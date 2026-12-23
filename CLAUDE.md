@@ -58,6 +58,14 @@ Scale and shape, not "simple": ~29.5k contacts, ~58k opportunities.
 - **Decision (owner, 2026-12-23): rebuild ALL current processes and
   automations, including bulk promotion.** The client knows the ban risk and
   accepts it. Improvements are proposed separately and only added when approved.
+- **Approved improvements (owner, 2026-12-23):**
+  - v1: (a) a dedicated promotion number, separate from sales/CS numbers, with
+    daily caps, opt-out keyword and working-hours window; (b) one record per
+    request and per complaint moving through stages, instead of copying
+    opportunities between pipelines; (c) WhatsApp connection monitoring with
+    instant alerts when a number disconnects.
+  - Phase 2: per-request government-transaction tracking, slow-reply alerts,
+    contract-expiry reminders, manager reports.
 - People named inside workflows (assignees, complaint managers) must become
   admin-editable settings, not code.
 - Currency: assume AED; confirm.
@@ -94,7 +102,7 @@ UI component library (must support RTL), queue library.
 - Development/staging: Oracle Cloud Always Free, Ampere A1 (ARM64). Stay within
   the Always Free limits (currently about 2 OCPU / 12 GB total); check the
   tenancy's real limits before creating anything. Oracle now bills overage.
-- Production for the client: a paid VPS (likely Hostinger KVM 1). Do not run a
+- Production for the client: a paid VPS (Hostinger KVM 2 recommended for 5–6 numbers). Do not run a
   paying client's production on the free tier.
 - All images must work on both arm64 and amd64.
 
@@ -137,7 +145,7 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
 ## Status
 
 - [x] Repository created, project memory written
-- [ ] GoHighLevel inventory with client → `docs/spec.md`
+- [x] GoHighLevel inventory → `docs/spec.md` (draft, open questions in §15)
 - [ ] Oracle Cloud account + dev server (cloud-init: Docker, GOWA, Postgres)
 - [ ] `docker-compose.yml` skeleton + messaging abstraction
 - [ ] v1 features
