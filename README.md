@@ -8,3 +8,8 @@
 - واجهة عربية (RTL)
 
 قرارات المشروع وحالته في [`CLAUDE.md`](./CLAUDE.md).
+
+## التشغيل
+
+- على جهازك للتجربة: [`docs/run-locally.md`](./docs/run-locally.md)
+- على السيرفر: `docker compose up -d --build` بعد تعبئة `.env` من `.env.example`.

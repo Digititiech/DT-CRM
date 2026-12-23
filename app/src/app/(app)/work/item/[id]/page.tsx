@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { actorOf, getSessionUser } from "@/lib/auth";
+import { actorOf, requireUser } from "@/lib/auth";
 import { getWorkItem, userNames } from "@/lib/work/service";
 import { ActionForm, btnCls, inputCls } from "@/components/action-form";
 import { FieldInputs } from "@/components/fields/field-inputs";
@@ -9,7 +9,7 @@ import { reassignAction, restoreAction, saveItemAction, statusAction } from "../
 
 export default async function Item({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = (await getSessionUser())!;
+  const user = (await requireUser());
   const a = actorOf(user);
   const t = await getTranslations("work");
   const locale = await getLocale();

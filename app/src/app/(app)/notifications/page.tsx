@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
-import { actorOf, getSessionUser } from "@/lib/auth";
+import { actorOf, getSessionUser, requireUser } from "@/lib/auth";
 import { listNotifications, markAllRead } from "@/lib/work/service";
 
 async function markRead() {
@@ -12,7 +12,7 @@ async function markRead() {
 }
 
 export default async function Notifications() {
-  const user = (await getSessionUser())!;
+  const user = (await requireUser());
   const t = await getTranslations("notifications");
   const fmt = await getFormatter();
   const rows = await listNotifications(actorOf(user));

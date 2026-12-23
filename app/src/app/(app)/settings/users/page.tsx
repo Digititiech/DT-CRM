@@ -1,12 +1,12 @@
 import { getTranslations } from "next-intl/server";
-import { actorOf, getSessionUser } from "@/lib/auth";
+import { actorOf, requireUser } from "@/lib/auth";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { ActionForm, btnCls, inputCls } from "@/components/action-form";
 import { createUserAction, updateUserAction } from "../actions";
 
 export default async function Users() {
-  const u = (await getSessionUser())!;
+  const u = (await requireUser());
   const t = await getTranslations("settings");
   const users = await withActor(actorOf(u), (tx) => tx.select().from(s.user).orderBy(s.user.name));
   const roles = ["agent", "manager", "admin"] as const;

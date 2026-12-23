@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { getDb, type Actor } from "@/db/client";
 import * as schema from "@/db/schema";
 
@@ -41,4 +42,11 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
 export function actorOf(u: SessionUser): Actor {
   return { kind: "user", userId: u.id, role: u.role };
+}
+
+/** For pages: the signed-in user, or a redirect to sign-in (layouts and pages render in parallel). */
+export async function requireUser(): Promise<SessionUser> {
+  const u = await getSessionUser();
+  if (!u) redirect("/login");
+  return u;
 }

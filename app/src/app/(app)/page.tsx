@@ -1,8 +1,8 @@
 import { getTranslations } from "next-intl/server";
-import { getSessionUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 
 export default async function Home() {
-  const user = (await getSessionUser())!;
+  const user = (await requireUser());
   const t = await getTranslations("home");
   return (
     <div className="p-8">

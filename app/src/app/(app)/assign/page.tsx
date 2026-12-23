@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { actorOf, getSessionUser } from "@/lib/auth";
+import { actorOf, requireUser } from "@/lib/auth";
 import { assignmentQueue, userNames } from "@/lib/work/service";
 import { ActionForm, btnCls, inputCls } from "@/components/action-form";
 import { assignOwnerAction } from "../contacts/actions";
 
 export default async function Assign() {
-  const user = (await getSessionUser())!;
+  const user = (await requireUser());
   if (user.role === "agent") redirect("/");
   const a = actorOf(user);
   const t = await getTranslations("assign");

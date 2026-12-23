@@ -7,6 +7,9 @@ RUN npm ci
 FROM deps AS build
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# Build-time placeholders only; real values come from the environment at runtime.
+ENV DATABASE_URL=postgresql://build:build@localhost:5432/build \
+    BETTER_AUTH_SECRET=build-time-placeholder-not-used-at-runtime-000000
 RUN npm run build
 
 FROM node:22-bookworm-slim AS runtime
