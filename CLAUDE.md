@@ -106,12 +106,18 @@ Scale and shape, not "simple": ~29.5k contacts, ~58k opportunities.
 - **Everything runs with one `docker-compose.yml`** so the stack can move
   between servers with no code changes.
 
-Open (decide when we reach them, then record here): auth library, ORM,
-UI component library (must support RTL), queue library.
+- **Stack (adopted 2026-12-24 for the cut-over sprint):** Drizzle ORM,
+  Better Auth, shadcn/ui + Tailwind (RTL), next-intl (Arabic default), BullMQ
+  on Redis, Server-Sent Events for the inbox, local-disk file storage behind an
+  interface, Vitest + Playwright.
+- **Deadline:** GoHighLevel ends 2026-12-31, no extension. Follow the cut-over
+  sprint in `docs/plan.md`; defer anything not in it.
 
 ## Hosting
 
-- Development/staging: Oracle Cloud Always Free, Ampere A1 (ARM64). Stay within
+- Oracle sign-up failed (2026-12-24); owner is getting another VPS. Oracle is
+  no longer the plan.
+- Development/staging (old plan): Oracle Cloud Always Free, Ampere A1 (ARM64). Stay within
   the Always Free limits (currently about 2 OCPU / 12 GB total); check the
   tenancy's real limits before creating anything. Oracle now bills overage.
 - Production for the client: a paid VPS (Hostinger KVM 2 recommended for 5–6 numbers). Do not run a

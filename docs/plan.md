@@ -8,6 +8,33 @@ Every task ships with tests; a parity-checklist item is ticked only when built
 and checked. Estimates are working days for one developer working with Claude
 Code, and include tests.
 
+## Cut-over sprint (owner decision, 2026-12-24)
+
+GoHighLevel ends on **2026-12-31** and cannot be extended. The full plan below
+stays the target; this sprint delivers what the team needs to keep working on
+day one without GoHighLevel. Stack: the recommendations below, adopted to save
+time (can be revisited).
+
+| Day | Date | Deliver |
+|---|---|---|
+| 1 | Dec 24 | Phase 0 core: app, compose stack, auth + roles, RTL shell, visibility layer |
+| 2 | Dec 25 | WhatsApp: numbers by QR, webhook ingest, inbox (text/media), routing by number, owner alert, connection alert |
+| 3 | Dec 26 | Contacts + owner/followers + custom fields; work items (5 types, today's stages), Kanban, assignment queue, complaint assignment |
+| 4 | Dec 27 | Templates (quick replies), complaint + sales-request + VIP + inquiry forms, intake + assignment notifications; importer for contacts and active (90-day) items from GoHighLevel CSV exports |
+| 5 | Dec 28 | Deploy on the production VPS, backups on, full import dry run, fixes |
+| 6 | Dec 29 | Pilot: one employee, one number |
+| 7 | Dec 30–31 | Cut-over number by number; training; GoHighLevel read-only until it ends |
+
+**After cut-over (January, in this order):** auto-reply menu, ratings and Google
+review, campaigns from the promotion number, automation editor UI (sprint
+automations are code-defined but use settings for people/numbers), archive
+import of older records, remaining settings screens, Phase 7 hardening.
+
+**Data backup:** structure + 20 workflow definitions saved to the owner's Drive
+(2026-12-24). Contacts and opportunities via GoHighLevel's own CSV export (owner).
+Messages (~1.23M) are not exported through the API; history stays on the phones
+and is re-synced by GOWA.
+
 ## Proposed stack choices (confirm before Phase 0)
 
 The open choices in `CLAUDE.md`, with a recommendation each:
