@@ -53,6 +53,22 @@ services:
     volumes:
       - files:/data/files
 
+  worker:
+    build: { context: ./app, target: build }
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: postgresql://dtcrm_app:${APP_DB_PASSWORD}@postgres:5432/dtcrm
+      REDIS_URL: redis://redis:6379
+      GOWA_URL: http://gowa:3000
+      GOWA_BASIC_AUTH: ${GOWA_BASIC_AUTH}
+      GOWA_WEBHOOK_SECRET: ${GOWA_WEBHOOK_SECRET}
+      FILES_DIR: /data/files
+    volumes:
+      - files:/data/files
+    command: ["npx", "tsx", "src/worker/index.ts"]
+
   gowa:
     image: aldinokemal2104/go-whatsapp-web-multidevice:${GOWA_VERSION:-latest}
     restart: unless-stopped

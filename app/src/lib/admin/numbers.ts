@@ -1,0 +1,58 @@
+import { eq } from "drizzle-orm";
+import { withActor, type Actor } from "@/db/client";
+import * as s from "@/db/schema";
+import { messaging, webhookSecret, webhookUrl } from "@/lib/messaging";
+
+export function normalisePhone(input: string): string {
+  const d = input.replace(/\D/g, "").replace(/^00/, "");
+  if (d.length < 8 || d.length > 15) throw new Error("invalid phone");
+  return d;
+}
+
+export async function createNumber(actor: Actor, v: { phone: string; label: string; type: "sales" | "customer_service" | "promotion"; ownerUserId: string | null; handlers: string[] }) {
+  return withActor(actor, async (tx) => {
+    const [n] = await tx
+      .insert(s.whatsappNumber)
+      .values({ phone: normalisePhone(v.phone), label: v.label.trim(), type: v.type, ownerUserId: v.ownerUserId })
+      .returning();
+    if (v.handlers.length) await tx.insert(s.numberHandler).values(v.handlers.map((userId) => ({ numberId: n.id, userId })));
+    await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "whatsapp_number", entityId: n.id, action: "created", data: v });
+    return n;
+  });
+}
+
+export async function updateNumber(actor: Actor, id: string, v: { label: string; type: "sales" | "customer_service" | "promotion"; ownerUserId: string | null; handlers: string[] }) {
+  return withActor(actor, async (tx) => {
+    await tx.update(s.whatsappNumber).set({ label: v.label.trim(), type: v.type, ownerUserId: v.ownerUserId }).where(eq(s.whatsappNumber.id, id));
+    await tx.delete(s.numberHandler).where(eq(s.numberHandler.numberId, id));
+    if (v.handlers.length) await tx.insert(s.numberHandler).values(v.handlers.map((userId) => ({ numberId: id, userId })));
+    await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "whatsapp_number", entityId: id, action: "updated", data: v });
+  });
+}
+
+/** Creates the provider device (once) and returns a fresh QR to scan. */
+export async function startLinking(actor: Actor, id: string) {
+  const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
+  if (!n) throw new Error("not found");
+  if (!n.deviceId) {
+    await messaging().createDevice(n.id, { url: webhookUrl(), secret: webhookSecret() });
+    await withActor(actor, (tx) => tx.update(s.whatsappNumber).set({ deviceId: n.id, status: "connecting" }).where(eq(s.whatsappNumber.id, id)));
+  }
+  return messaging().getLoginQr(n.deviceId ?? n.id);
+}
+
+/** Reads the provider status and records it. */
+export async function refreshStatus(actor: Actor, id: string) {
+  const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
+  if (!n?.deviceId) return "disconnected";
+  const st = await messaging().getStatus(n.deviceId);
+  const status = st.loggedIn ? "connected" : st.connected ? "connecting" : "disconnected";
+  await withActor(actor, (tx) => tx.update(s.whatsappNumber).set({ status, lastStatusAt: new Date() }).where(eq(s.whatsappNumber.id, id)));
+  return status;
+}
+
+export async function unlinkNumber(actor: Actor, id: string) {
+  const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
+  if (n?.deviceId) await messaging().deleteDevice(n.deviceId).catch(() => {});
+  await withActor(actor, (tx) => tx.update(s.whatsappNumber).set({ deviceId: null, status: "disconnected" }).where(eq(s.whatsappNumber.id, id)));
+}

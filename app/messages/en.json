@@ -1,5 +1,7 @@
 {
-  "app": { "name": "DT-CRM" },
+  "app": {
+    "name": "DT-CRM"
+  },
   "nav": {
     "inbox": "Inbox",
     "contacts": "Contacts",
@@ -18,7 +20,90 @@
   },
   "home": {
     "welcome": "Hello {name}",
-    "role": { "admin": "Administrator", "manager": "Manager", "agent": "Agent" },
+    "role": {
+      "admin": "Administrator",
+      "manager": "Manager",
+      "agent": "Agent"
+    },
     "soon": "This section is being built."
+  },
+  "inbox": {
+    "title": "Inbox",
+    "filters": {
+      "all": "All",
+      "mine": "Mine",
+      "following": "Following",
+      "unassigned": "Unassigned"
+    },
+    "empty": "No conversations",
+    "pick": "Pick a conversation",
+    "write": "Write a message…",
+    "send": "Send",
+    "note": "Internal note",
+    "attach": "Attach file",
+    "noteBadge": "Note",
+    "failed": "Not sent",
+    "sending": "Sending",
+    "sent": "Sent",
+    "delivered": "Delivered",
+    "read": "Read",
+    "on": "on",
+    "media": {
+      "image": "Photo",
+      "video": "Video",
+      "audio": "Voice message",
+      "document": "File"
+    },
+    "notLinked": "This number is not linked"
+  },
+  "settings": {
+    "title": "Settings",
+    "numbers": "WhatsApp numbers",
+    "users": "Team",
+    "general": "General",
+    "defaultAssignee": "Default owner for new customers",
+    "defaultAssigneeHelp": "New customers who write to the customer-service number, or a number without an owner, go to this person.",
+    "none": "None",
+    "save": "Save",
+    "saved": "Saved",
+    "phone": "Number",
+    "label": "Name",
+    "type": "Type",
+    "owner": "Owner",
+    "handlers": "Answer this number",
+    "status": "Status",
+    "actions": "",
+    "types": {
+      "sales": "Sales",
+      "customer_service": "Customer service",
+      "promotion": "Promotion"
+    },
+    "statuses": {
+      "connected": "Connected",
+      "connecting": "Linking",
+      "disconnected": "Disconnected",
+      "logged_out": "Logged out"
+    },
+    "addNumber": "Add number",
+    "link": "Link by QR",
+    "unlink": "Unlink",
+    "refresh": "Refresh status",
+    "edit": "Edit",
+    "scan": "On the phone: WhatsApp → Linked devices → Link a device, then scan.",
+    "qrExpires": "The code is valid for {seconds} seconds and refreshes by itself.",
+    "linked": "Number linked",
+    "name": "Name",
+    "email": "Email",
+    "role": "Role",
+    "password": "Password (10+ characters)",
+    "active": "Active",
+    "addUser": "Add team member",
+    "userPhone": "Their WhatsApp (for alerts)",
+    "resetPassword": "New password",
+    "roles": {
+      "admin": "Administrator",
+      "manager": "Manager",
+      "agent": "Agent"
+    }
   }
 }

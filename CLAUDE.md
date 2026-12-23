@@ -166,5 +166,7 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
 - [x] GoHighLevel inventory → `docs/spec.md` (draft, open questions in §15)
 - [x] Implementation plan → `docs/plan.md` (draft; stack choices to confirm)
 - [ ] Oracle Cloud account + dev server (cloud-init: Docker, GOWA, Postgres)
-- [ ] `docker-compose.yml` skeleton + messaging abstraction
+- [x] Day 1: app, auth, RTL shell, RLS visibility, compose stack, CI
+- [x] Day 2: messaging abstraction + GOWA adapter, signed webhook ingest with routing rules 1–3, inbox (live), send text/media/notes, numbers by QR, users, default assignee, connection monitor
+- [ ] Day 3: contacts page, custom fields, work items + boards, assignment queue, complaints
 - [ ] v1 features

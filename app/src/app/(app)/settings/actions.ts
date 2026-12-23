@@ -1,0 +1,115 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { actorOf } from "@/lib/auth";
+import { requireAdmin } from "@/lib/admin/guard";
+import { createNumber, refreshStatus, startLinking, unlinkNumber, updateNumber } from "@/lib/admin/numbers";
+import { createUser, resetPassword, updateUser } from "@/lib/admin/users";
+import { withActor } from "@/db/client";
+import * as s from "@/db/schema";
+import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
+
+type Result = { ok: true } | { ok: false; error: string };
+const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "error" });
+const numberType = (v: FormDataEntryValue | null) => (v === "customer_service" || v === "promotion" ? v : "sales");
+const role = (v: FormDataEntryValue | null) => (v === "admin" || v === "manager" ? v : "agent");
+
+export async function createNumberAction(f: FormData): Promise<Result> {
+  try {
+    const a = actorOf(await requireAdmin());
+    await createNumber(a, {
+      phone: String(f.get("phone")),
+      label: String(f.get("label")),
+      type: numberType(f.get("type")),
+      ownerUserId: String(f.get("owner") || "") || null,
+      handlers: f.getAll("handlers").map(String).filter(Boolean),
+    });
+    revalidatePath("/settings/numbers");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function updateNumberAction(id: string, f: FormData): Promise<Result> {
+  try {
+    const a = actorOf(await requireAdmin());
+    await updateNumber(a, id, {
+      label: String(f.get("label")),
+      type: numberType(f.get("type")),
+      ownerUserId: String(f.get("owner") || "") || null,
+      handlers: f.getAll("handlers").map(String).filter(Boolean),
+    });
+    revalidatePath("/settings/numbers");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function qrAction(id: string): Promise<{ ok: true; qr: string; seconds: number } | { ok: false; error: string }> {
+  try {
+    const a = actorOf(await requireAdmin());
+    const { qrImage, validForSeconds } = await startLinking(a, id);
+    return { ok: true, qr: `data:image/png;base64,${qrImage.toString("base64")}`, seconds: validForSeconds };
+  } catch (e) {
+    return fail(e) as { ok: false; error: string };
+  }
+}
+
+export async function statusAction(id: string): Promise<string> {
+  const a = actorOf(await requireAdmin());
+  const st = await refreshStatus(a, id).catch(() => "disconnected");
+  revalidatePath("/settings/numbers");
+  return st;
+}
+
+export async function unlinkAction(id: string): Promise<Result> {
+  try {
+    await unlinkNumber(actorOf(await requireAdmin()), id);
+    revalidatePath("/settings/numbers");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function createUserAction(f: FormData): Promise<Result> {
+  try {
+    const a = actorOf(await requireAdmin());
+    await createUser(a, { name: String(f.get("name")), email: String(f.get("email")), role: role(f.get("role")), password: String(f.get("password")), phone: String(f.get("phone") ?? "") });
+    revalidatePath("/settings/users");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function updateUserAction(id: string, f: FormData): Promise<Result> {
+  try {
+    const a = actorOf(await requireAdmin());
+    await updateUser(a, id, { role: role(f.get("role")), active: f.get("active") === "on", phone: String(f.get("phone") ?? "") });
+    const pw = String(f.get("password") ?? "");
+    if (pw) await resetPassword(a, id, pw);
+    revalidatePath("/settings/users");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveGeneralAction(f: FormData): Promise<Result> {
+  try {
+    const a = actorOf(await requireAdmin());
+    const v = String(f.get("defaultAssignee") || "");
+    await withActor(a, (tx) =>
+      tx
+        .insert(s.setting)
+        .values({ key: DEFAULT_ASSIGNEE_KEY, value: v })
+        .onConflictDoUpdate({ target: s.setting.key, set: { value: v, updatedAt: new Date() } }),
+    );
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}

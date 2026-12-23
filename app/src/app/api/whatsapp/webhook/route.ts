@@ -1,0 +1,25 @@
+import { after } from "next/server";
+import { withSystem } from "@/db/client";
+import { parseGowaWebhook } from "@/lib/messaging/gowa";
+import { WebhookSignatureError } from "@/lib/messaging/types";
+import { webhookSecret } from "@/lib/messaging";
+import { ingestEvent } from "@/lib/inbox/ingest";
+import { copyInboundMedia } from "@/lib/inbox/media";
+
+export async function POST(req: Request) {
+  const raw = await req.text();
+  let ev;
+  try {
+    ev = parseGowaWebhook(raw, req.headers.get("x-hub-signature-256"), webhookSecret());
+  } catch (e) {
+    if (e instanceof WebhookSignatureError) return new Response("bad signature", { status: 401 });
+    return new Response("bad request", { status: 400 });
+  }
+  const result = await withSystem((tx) => ingestEvent(tx, ev));
+  if (result.kind === "message" && result.messageId && ev.type === "message" && ev.media) {
+    const { ref, filename } = ev.media;
+    const id = result.messageId;
+    after(() => copyInboundMedia(id, ref, filename).catch((e) => console.error("media copy failed", id, e)));
+  }
+  return Response.json({ ok: true, result: result.kind });
+}

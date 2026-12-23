@@ -1,0 +1,187 @@
+import { and, eq, inArray, sql } from "drizzle-orm";
+import type { Tx } from "@/db/client";
+import * as s from "@/db/schema";
+import type { InboundEvent } from "@/lib/messaging/types";
+
+export const DEFAULT_ASSIGNEE_KEY = "default_assignee_user_id";
+
+export type IngestResult =
+  | { kind: "message"; conversationId: string; contactId: string; messageId: string | null; isNewContact: boolean; duplicate: boolean }
+  | { kind: "ack"; updated: number }
+  | { kind: "logged_out"; numberId: string | null }
+  | { kind: "ignored"; reason: string };
+
+async function findNumber(tx: Tx, deviceId: string | null, devicePhone: string | null) {
+  if (deviceId) {
+    const [n] = await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.deviceId, deviceId));
+    if (n) return n;
+  }
+  if (devicePhone) {
+    const [n] = await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.phone, devicePhone));
+    if (n) return n;
+  }
+  return null;
+}
+
+async function getSetting<T>(tx: Tx, key: string): Promise<T | null> {
+  const [row] = await tx.select().from(s.setting).where(eq(s.setting.key, key));
+  return row ? (row.value as T) : null;
+}
+
+async function notify(tx: Tx, userIds: string[], n: { kind: string; title: string; body?: string; link?: string }) {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (!ids.length) return;
+  await tx.insert(s.notification).values(ids.map((userId) => ({ userId, ...n })));
+}
+
+/**
+ * Applies one inbound WhatsApp event. Must run as the system actor.
+ * Routing (spec §3):
+ *  1. new customer on a sales number -> owner = the number's owner
+ *  2. new customer on another number -> owner = default assignee (setting)
+ *  3. existing customer with an owner writes to a number that is not the
+ *     owner's -> that number's people become followers; the owner is notified
+ */
+export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResult> {
+  if (ev.type === "ignored") return { kind: "ignored", reason: ev.reason };
+
+  if (ev.type === "ack") {
+    const rows = await tx
+      .update(s.message)
+      .set({ status: ev.status })
+      .where(and(inArray(s.message.externalId, ev.externalIds), eq(s.message.direction, "out")))
+      .returning({ id: s.message.id });
+    return { kind: "ack", updated: rows.length };
+  }
+
+  const number = await findNumber(tx, ev.deviceId, ev.devicePhone);
+
+  if (ev.type === "logged_out") {
+    if (number) {
+      await tx
+        .update(s.whatsappNumber)
+        .set({ status: "logged_out", lastStatusAt: new Date() })
+        .where(eq(s.whatsappNumber.id, number.id));
+      const admins = await tx.select({ id: s.user.id }).from(s.user).where(and(eq(s.user.role, "admin"), eq(s.user.active, true)));
+      await notify(tx, admins.map((a) => a.id), {
+        kind: "number_disconnected",
+        title: `انفصل رقم الواتساب ${number.label}`,
+        body: ev.reason,
+        link: "/settings/numbers",
+      });
+    }
+    return { kind: "logged_out", numberId: number?.id ?? null };
+  }
+
+  if (!number) return { kind: "ignored", reason: "unknown number" };
+  if (ev.contactPhone === number.phone) return { kind: "ignored", reason: "message to self" };
+
+  const handlers = (
+    await tx.select({ userId: s.numberHandler.userId }).from(s.numberHandler).where(eq(s.numberHandler.numberId, number.id))
+  ).map((h) => h.userId);
+  const numberPeople = [...new Set([...(number.ownerUserId ? [number.ownerUserId] : []), ...handlers])];
+
+  // Contact: find or create, applying routing rules 1 and 2.
+  let [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, ev.contactPhone));
+  let isNewContact = false;
+  if (!contact) {
+    isNewContact = true;
+    const owner =
+      number.type === "sales" && number.ownerUserId
+        ? number.ownerUserId
+        : ((await getSetting<string>(tx, DEFAULT_ASSIGNEE_KEY)) || null);
+    [contact] = await tx
+      .insert(s.contact)
+      .values({
+        phone: ev.contactPhone,
+        name: ev.fromMe ? null : ev.contactName,
+        source: "whatsapp",
+        ownerUserId: owner,
+      })
+      .onConflictDoNothing({ target: s.contact.phone })
+      .returning();
+    if (!contact) {
+      [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, ev.contactPhone));
+      isNewContact = false;
+    } else if (owner) {
+      await tx.insert(s.auditLog).values({
+        entity: "contact",
+        entityId: contact.id,
+        action: "owner_assigned",
+        data: { owner, reason: number.type === "sales" ? "sales_number" : "default_assignee", numberId: number.id },
+      });
+      await notify(tx, [owner], {
+        kind: "contact_assigned",
+        title: "عميل جديد مسند لك",
+        body: ev.contactName ?? `+${ev.contactPhone}`,
+        link: `/contacts/${contact.id}`,
+      });
+    }
+  } else if (!contact.name && ev.contactName && !ev.fromMe) {
+    await tx.update(s.contact).set({ name: ev.contactName, updatedAt: new Date() }).where(eq(s.contact.id, contact.id));
+  }
+
+  // Rule 3: an owned customer writes to someone else's number.
+  if (!isNewContact && !ev.fromMe && contact.ownerUserId && !numberPeople.includes(contact.ownerUserId)) {
+    const newFollowers = numberPeople.filter((u) => u !== contact.ownerUserId);
+    if (newFollowers.length) {
+      const added = await tx
+        .insert(s.contactFollower)
+        .values(newFollowers.map((userId) => ({ contactId: contact.id, userId })))
+        .onConflictDoNothing()
+        .returning();
+      if (added.length) {
+        await tx.insert(s.auditLog).values({
+          entity: "contact",
+          entityId: contact.id,
+          action: "followers_added",
+          data: { users: added.map((a) => a.userId), numberId: number.id },
+        });
+      }
+    }
+    await notify(tx, [contact.ownerUserId], {
+      kind: "customer_on_other_number",
+      title: `عميلك يتواصل على رقم ${number.label}`,
+      body: contact.name ?? `+${contact.phone}`,
+      link: `/contacts/${contact.id}`,
+    });
+  }
+
+  // Conversation per (contact, number).
+  const [conv] = await tx
+    .insert(s.conversation)
+    .values({ contactId: contact.id, numberId: number.id, lastMessageAt: ev.at })
+    .onConflictDoUpdate({
+      target: [s.conversation.contactId, s.conversation.numberId],
+      set: { lastMessageAt: sql`greatest(${s.conversation.lastMessageAt}, excluded.last_message_at)` },
+    })
+    .returning();
+
+  const inserted = await tx
+    .insert(s.message)
+    .values({
+      conversationId: conv.id,
+      externalId: ev.externalId,
+      direction: ev.fromMe ? "out" : "in",
+      kind: ev.media?.kind ?? "text",
+      body: ev.body,
+      mediaPath: ev.media ? `provider:${ev.media.ref}` : null,
+      status: ev.fromMe ? "sent" : "received",
+      createdAt: ev.at,
+    })
+    .onConflictDoNothing({ target: s.message.externalId })
+    .returning({ id: s.message.id });
+
+  const duplicate = inserted.length === 0;
+  if (!duplicate && !ev.fromMe) {
+    await tx
+      .update(s.conversation)
+      .set({ unreadCount: sql`${s.conversation.unreadCount} + 1` })
+      .where(eq(s.conversation.id, conv.id));
+  }
+  if (!duplicate) {
+    await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: conv.id, contactId: contact.id })})`);
+  }
+
+  return { kind: "message", conversationId: conv.id, contactId: contact.id, messageId: inserted[0]?.id ?? null, isNewContact, duplicate };
+}
