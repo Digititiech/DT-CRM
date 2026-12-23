@@ -20,7 +20,8 @@ but do not build multi-tenancy until asked.
 3. Team members with roles. **Each agent sees only the contacts assigned to
    them**; admins/owner see everything. Enforced on the server/database, never
    only in the UI.
-4. Opportunities pipeline: configurable stages, Kanban board, drag and drop.
+4. Work items (tickets) by type: configurable fields and stages, Kanban board,
+   drag and drop.
 5. Message templates (our own, with variables — not Meta-approved templates).
 6. Automated messages (triggered and scheduled), sent slowly to avoid bans.
 7. Simple task automation (e.g. stage change → send template + create task).
@@ -68,7 +69,11 @@ Scale and shape, not "simple": ~29.5k contacts, ~58k opportunities.
     contract-expiry reminders, manager reports.
 - People named inside workflows (assignees, complaint managers) must become
   admin-editable settings, not code.
-- Currency: assume AED; confirm.
+- Currency: AED (confirmed).
+- Pipelines are used as a work-item (ticket) system, not a sales funnel: model
+  admin-configurable work-item types with their own fields and stages. The
+  "Sales Manager" pipeline is only owner assignment + notification → an
+  assignment queue. Complaints are assigned to the customer's owner.
 
 ## Architecture decisions
 

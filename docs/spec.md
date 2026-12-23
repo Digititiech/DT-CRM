@@ -90,39 +90,57 @@ Complaints-General). A user can hold more than one area.
 - Search by name, phone, tag, reference number.
 - Duplicate detection on phone; manual merge.
 
-## 5. Requests and complaints (pipelines)
+## 5. Work items (tickets), not sales pipelines
 
-**[improvement]** One record per request and one per complaint, moving through
-stages. No more copying opportunities between pipelines. The team still sees the
-same boards and stage names.
+The client uses GoHighLevel opportunities and pipelines as a **workflow and
+role-distribution system** (closer to tickets/cases) rather than a classic
+sales funnel. DT-CRM models this directly.
 
-### 5.1 Records
+**[improvement]** One work item per piece of work, moving through its own
+stages. No more copying opportunities between pipelines.
 
-| Record | Replaces pipelines | Key fields |
-|---|---|---|
-| **Request** (sales order) | Call Center, Sales Manager, VIP Service flow, Client With Owner and Follower* | type (sales / VIP / general inquiry), profession, worker name, inside/outside country, interest level, required transactions, CC agent, contacting type, reference number, notes, documents |
-| **Refund** | Refunds from sales | linked request, amount transferred, amount refunded, reason, transfer slip, refund paper, status |
-| **Complaint** | Notes & Complaints, Sales / Admin / General Complain | linked contact (+ request if any), complaint type (16 types), category (sales / admin / general), responsible manager, notes, status-update log |
+### 5.1 Work items
 
-\* "Client With Owner and Follower" has one stage; confirm whether it is a
-board or just the owner/follower relation (open question).
+- A **work item** (ticket) belongs to one contact and has: type, reference
+  number (auto), stage, status, assignee, watchers, priority, due date, type
+  fields, files, linked conversation, full history.
+- **Types are configured by admins** (fields + stages + rules per type), so a
+  new kind of work needs no developer. Default types = today's work:
 
-### 5.2 Boards and stages (configurable; defaults = today's)
+| Type | Replaces | Stages (default) | Main fields |
+|---|---|---|---|
+| Sales request | Call Center → Sales Request | New → In progress → Pending → Won / Lost / Abandoned | profession, worker name, inside/outside country, interest level, required transactions, CC agent, contacting type, documents |
+| VIP request | VIP Service flow, Call Center → VIP | New VIP → Fund Transferred → Processing → Completed | amount transferred, transfer slip, documents |
+| General inquiry | Call Center → General Inquiries | Open → Answered → Closed | inquiry notes |
+| Refund | Refunds from sales | Pending (ريفندات معلقة) → Paid | linked request, amounts (AED), reason, transfer slip, refund paper |
+| Complaint | Notes & Complaints, Sales / Admin / General Complain | New → With manager → Pending → Solved / Un-solved → Closed | complaint type (16), category (sales / admin / general), notes, status-update log, linked request |
 
-| Board | Stages |
-|---|---|
-| Call center intake | Sales Request → Complaints → VIP → General Inquiries |
-| Sales manager | New Orders → My Orders → Pending Orders |
-| VIP | New VIP → Fund Transferred → Processing → Completed |
-| Refunds | Pending (ريفندات معلقة) → Paid |
-| Complaints | New → With Manager → Pending → Solved / Un-solved → Closed |
+- Status: open / won / lost / abandoned (per type which ones apply).
+  **Lost** needs a lost reason (missing → alert manager); **Abandoned** needs
+  one of 4 reasons + note.
+- Views: Kanban per type (drag and drop), list, "my work", filters, saved views.
+- Currency: **AED**.
 
-Each record has a status: open / won / lost / abandoned.
-- **Lost** requires a lost reason; missing reason → alert manager.
-  *(today: "6-Lost Reason")*
-- **Abandoned** requires one of 4 reasons + note *(today: "abandoned update")*.
-- Kanban with drag and drop, list view, filters, saved views.
-- Money fields in AED (confirm).
+### 5.2 Customer assignment (replaces the "Sales Manager" pipeline)
+
+The Sales Manager pipeline only assigns the responsible employee and notifies
+them. In DT-CRM this is an **assignment queue**, not a board:
+
+- New or unowned customers appear in the sales manager's queue.
+- The manager picks the owner → the owner is notified (in-app + WhatsApp) and
+  the customer gets the configured message.
+- Reassignment works the same way and is logged.
+
+"Client With Owner and Follower" (one stage) becomes the owner/follower
+relation on the contact (section 2) — no board.
+
+### 5.3 Complaint handling
+
+- A complaint is assigned to **the customer's owner** (the responsible
+  employee); the managers of its category are watchers and see it.
+- Proposed safeguard: when the complaint is *about* the employee (e.g. type
+  "أسلوب موظف"), it goes to the category manager instead of the owner
+  (open question).
 
 ## 6. Automations (rebuild of the 36 live workflows)
 
@@ -147,7 +165,8 @@ settings, never hard-coded.
 - Call-center sales request form → request in "Sales Request" + "New Orders",
   tag "new order", note, notify sales manager, confirmation message to customer.
   New vs. existing customer handled differently (existing keeps owner).
-- Sales manager assigns to a sales member → message to customer + notify agent.
+- Sales manager assigns the owner from the assignment queue (5.2) → message to
+  customer + notify the owner.
 - VIP form → VIP request, tag "vip". General-queries form → inquiry request.
 - Status changes update tags (won deal / lost deal / abandoned order) and clear
   them when status moves back.
@@ -155,13 +174,13 @@ settings, never hard-coded.
 ### 6.4 Complaints
 - Complaint form → assign complaint intake owner, set fields, notify, confirm to
   customer, create complaint, tag "complaint".
-- Manager chosen → complaint routed to Sales / Admin / General board and that
-  manager notified.
+- Complaint assigned to the customer's owner; category (sales / admin /
+  general) sets which managers watch it (5.3).
 - Moving to Pending / Solved / Un-solved → message to customer, notify managers,
   update status log; solved → tag "complaint solved".
 
 ### 6.5 Ratings and Google reviews
-- Request won or lost → message with the employee-rating link.
+- Sales request won or lost → message with the employee-rating link.
 - Rating form submitted: good rating → after a wait, Google review link;
   low rating → alert managers.
 - Review-request form → assign reviewer + message.
@@ -247,13 +266,16 @@ calls, social channels other than WhatsApp, native mobile app, multi-tenancy.
 
 ## 15. Open questions
 
-1. Currency: AED only?
-2. "Client With Owner and Follower" pipeline: a real board or only the
-   owner/follower relation?
-3. Archive cut-off: which closed records stay "live"?
-4. Default assignee for new CS-number contacts, and who receives intake alerts.
-5. Which user(s) are the complaint managers per category (as settings).
-6. Is the external WhatsApp alert service (notifywebhook) used for anything
+Answered 2026-12-23: currency AED; complaints go to the customer's owner;
+Sales Manager pipeline = assignment only; pipelines are used as a work-item
+system.
+
+1. Complaints about the owner themselves (e.g. "أسلوب موظف"): route to the
+   category manager instead? (proposed: yes)
+2. Archive cut-off: which closed records stay "live"?
+3. Default assignee for new customer-service-number contacts, and who receives
+   intake alerts.
+4. Is the external WhatsApp alert service (notifywebhook) used for anything
    else?
-7. Any GoHighLevel feature outside this list in daily use (calendar, email,
+5. Any GoHighLevel feature outside this list in daily use (calendar, email,
    invoices, Google Business messages)?
