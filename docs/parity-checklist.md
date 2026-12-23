@@ -42,7 +42,7 @@ Source: read-only GoHighLevel API, 2026-12-23. Staff names replaced by roles.
 | [ ] | Send Google Review | §6.5 rating → Google review |
 | [ ] | GOOGLE REVIEW VIA FORM | §6.5 review-request form |
 | [ ] | 0001-ترويج | §6.6 campaigns |
-| [ ] | WorkflowBack to school | §6.6 campaigns (test content "test100"; confirm) |
+| — | WorkflowBack to school | deferred: test campaign (owner, 2026-12-24) |
 | [ ] | wait 24H to remove form sub Tag | §6.7 housekeeping |
 
 Drafts (22) are not migrated.
@@ -128,7 +128,7 @@ Drafts (22) are not migrated.
 
 Fields that look unused (confirm before dropping): Dwelling Type, Preferred Contact Method, Best time to contact you, Employee Rating 2.
 
-## Forms (9 to rebuild; 4 "Copy" duplicates dropped)
+## Forms (7 to rebuild; 2 deferred; 4 "Copy" duplicates dropped)
 
 | Done | Form | DT-CRM |
 |---|---|---|
@@ -136,10 +136,10 @@ Fields that look unused (confirm before dropping): Dwelling Type, Preferred Cont
 | [ ] | CC-Sales Request - VIP | §6.3 VIP |
 | [ ] | CC-general queries | §6.3 inquiry |
 | [ ] | Complaint Form | §6.4 |
-| [ ] | Sales Form | §8 (confirm use) |
+| — | Sales Form | deferred (owner, 2026-12-24) |
 | [ ] | REVIEW REQUEST FORM | §6.5 |
 | [ ] | Sales Rep Rating | §6.5 |
-| [ ] | Community Application | §8 (confirm use) |
+| — | Community Application | deferred (owner, 2026-12-24) |
 | [ ] | File Upload | §8 / §9 |
 
 ## Tags

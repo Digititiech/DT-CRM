@@ -158,6 +158,7 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
 
 - [x] Repository created, project memory written
 - [x] GoHighLevel inventory → `docs/spec.md` (draft, open questions in §15)
+- [x] Implementation plan → `docs/plan.md` (draft; stack choices to confirm)
 - [ ] Oracle Cloud account + dev server (cloud-init: Docker, GOWA, Postgres)
 - [ ] `docker-compose.yml` skeleton + messaging abstraction
 - [ ] v1 features

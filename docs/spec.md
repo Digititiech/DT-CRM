@@ -238,7 +238,7 @@ settings, never hard-coded.
   uploads; Arabic/English; spam protection.
 - On submit → runs the linked automation (section 6).
 - Personal links per contact (pre-filled, attributable).
-- The 9 non-duplicate current forms are rebuilt.
+- 7 current forms are rebuilt (2 deferred, 4 duplicates dropped).
 
 ## 9. Files
 
@@ -321,5 +321,6 @@ window 90 days with automatic archiving on.
    else?
 2. Any GoHighLevel feature outside this list in daily use (calendar, email,
    invoices, Google Business messages)?
-3. Two forms and two campaign workflows look unused or test-only ("Sales Form",
-   "Community Application", "Back to school" with text "test100"): keep?
+
+Deferred (owner, 2026-12-24): "Sales Form", "Community Application" and the
+"Back to school" test campaign are not rebuilt for now.
