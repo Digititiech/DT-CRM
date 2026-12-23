@@ -13,6 +13,32 @@ Replace GoHighLevel and its QR-linked WhatsApp app for one recruitment office
 Success = the team handles all WhatsApp conversations, requests, VIP orders,
 refunds, complaints and ratings in DT-CRM, and GoHighLevel is switched off.
 
+## 1a. Experience first (owner priority)
+
+The client's team must find DT-CRM **easier** than GoHighLevel from day one,
+and every setting and function they use today must exist. Rules for every
+screen and decision:
+
+- **Familiar:** same stage names, field names, form names and tags as today
+  (renamable later). Inbox, contact page and boards sit where a GoHighLevel
+  user expects them.
+- **Fewer clicks:** the common jobs — reply, assign, move a stage, open a
+  complaint, send a template — take one or two clicks from the inbox or the
+  contact page, without leaving it.
+- **Arabic first:** natural Arabic labels and messages written for this office,
+  not machine translation; English available per user.
+- **Everything is a setting:** admins change numbers, people, stages, fields,
+  menus, templates, forms, automations and limits in the UI. No developer
+  needed for day-to-day change. Full list in `docs/parity-checklist.md`.
+- **Nothing missing at cut-over:** `docs/parity-checklist.md` maps every
+  GoHighLevel workflow, pipeline, field, form and tag to DT-CRM; it is the
+  acceptance list, walked through with the client before switching.
+- **Guided start:** first-login tour per role, short Arabic videos/how-tos for
+  the 10 most common jobs, contextual help on settings screens.
+- **Safe change:** pilot with one employee and one number, then a parallel
+  run, then cut-over by number; training session per role; a support channel
+  and daily check-ins in the first two weeks.
+
 ## 2. Users and visibility
 
 ### Roles
@@ -246,7 +272,7 @@ Facts (GoHighLevel, 2026-12-23): 57,970 opportunities since 2024-04; 53,810
 to close work, so "open" does not mean "active"; archiving goes by activity.
 
 - **Active** (imported to the boards): open items with activity (stage change,
-  update or customer message) in the last N days. Default N = 90; owner sets it.
+  update or customer message) in the last N days. N = 90 (approved).
 - **Archived** (imported, off the boards): older open items, plus all
   won/lost/abandoned items. Read-only by default, shown in the customer's
   timeline and in search, excluded from boards, counters and automations.
@@ -256,8 +282,8 @@ to close work, so "open" does not mean "active"; archiving goes by activity.
 - **Pre-cutover review:** one week before cut-over, each employee gets the list
   of their items about to be archived and can mark any to keep active.
 - Contacts are never archived (29.5k is small); all stay searchable.
-- **Ongoing [improvement, needs approval]:** items with no activity for N days
-  are archived automatically (setting, off by default), so boards stay clean.
+- **Ongoing [improvement, approved]:** items with no activity for N days are
+  archived automatically (setting, on, N = 90), so boards stay clean.
 
 
 ## 12. Non-functional
@@ -288,11 +314,12 @@ calls, social channels other than WhatsApp, native mobile app, multi-tenancy.
 
 Answered 2026-12-23: currency AED; complaints go to the customer's owner and
 admins can reassign to anyone; Sales Manager pipeline = assignment only;
-pipelines are a work-item system; default assignee is a setting.
+pipelines are a work-item system; default assignee is a setting; archive
+window 90 days with automatic archiving on.
 
-1. Archiving: active window N (proposed 90 days) and whether automatic
-   archiving after N days of inactivity is switched on.
-2. Is the external WhatsApp alert service (notifywebhook) used for anything
+1. Is the external WhatsApp alert service (notifywebhook) used for anything
    else?
-3. Any GoHighLevel feature outside this list in daily use (calendar, email,
+2. Any GoHighLevel feature outside this list in daily use (calendar, email,
    invoices, Google Business messages)?
+3. Two forms and two campaign workflows look unused or test-only ("Sales Form",
+   "Community Application", "Back to school" with text "test100"): keep?

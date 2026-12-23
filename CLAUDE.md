@@ -76,7 +76,11 @@ Scale and shape, not "simple": ~29.5k contacts, ~58k opportunities.
   assignment queue. Complaints are assigned to the customer's owner; admins
   can reassign any complaint. Default assignee for new contacts is a setting.
 - 93% of the 58k opportunities are still "open": archive by inactivity, never
-  delete (spec §11.1).
+  delete (spec §11.1). Active window 90 days; automatic archiving on.
+- **Owner priority: the client's experience.** The team must find DT-CRM easier
+  than GoHighLevel, and every setting and function they use today must exist
+  (spec §1a). `docs/parity-checklist.md` is the acceptance list: keep it
+  updated, tick items only when built and checked.
 
 ## Architecture decisions
 
