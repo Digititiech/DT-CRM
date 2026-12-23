@@ -31,3 +31,6 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Schema migrations are code, not client data
+!app/drizzle/*.sql

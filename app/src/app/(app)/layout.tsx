@@ -1,0 +1,43 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getSessionUser } from "@/lib/auth";
+import { setLocale } from "@/lib/locale-actions";
+import { SignOutButton } from "@/components/sign-out-button";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
+  const t = await getTranslations("nav");
+  const locale = await getLocale();
+  const items = [
+    { href: "/inbox", label: t("inbox") },
+    { href: "/contacts", label: t("contacts") },
+    { href: "/work", label: t("work") },
+    ...(user.role !== "agent" ? [{ href: "/assign", label: t("assign") }] : []),
+    ...(user.role === "admin" ? [{ href: "/settings", label: t("settings") }] : []),
+  ];
+  return (
+    <div className="flex min-h-screen">
+      <aside className="flex w-56 shrink-0 flex-col border-e border-line bg-surface">
+        <Link href="/" className="px-5 py-4 text-lg font-semibold text-brand">DT-CRM</Link>
+        <nav className="flex-1 space-y-1 px-3">
+          {items.map((i) => (
+            <Link key={i.href} href={i.href} className="block rounded-md px-3 py-2 hover:bg-background">
+              {i.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="space-y-2 border-t border-line p-3 text-sm">
+          <div className="truncate px-3 text-muted">{user.name}</div>
+          <form action={setLocale}>
+            <input type="hidden" name="locale" value={locale === "en" ? "ar" : "en"} />
+            <button className="w-full rounded-md px-3 py-1.5 text-start hover:bg-background">{t("language")}</button>
+          </form>
+          <SignOutButton label={t("signOut")} />
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1">{children}</main>
+    </div>
+  );
+}

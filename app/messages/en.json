@@ -1,0 +1,24 @@
+{
+  "app": { "name": "DT-CRM" },
+  "nav": {
+    "inbox": "Inbox",
+    "contacts": "Contacts",
+    "work": "Tickets",
+    "assign": "Assignment",
+    "settings": "Settings",
+    "signOut": "Sign out",
+    "language": "العربية"
+  },
+  "login": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "error": "Wrong email or password"
+  },
+  "home": {
+    "welcome": "Hello {name}",
+    "role": { "admin": "Administrator", "manager": "Manager", "agent": "Agent" },
+    "soon": "This section is being built."
+  }
+}

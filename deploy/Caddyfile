@@ -1,0 +1,5 @@
+{$APP_DOMAIN} {
+	encode zstd gzip
+	# GOWA is internal only; never proxied.
+	reverse_proxy app:3000
+}
