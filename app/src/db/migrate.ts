@@ -6,11 +6,13 @@ import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import path from "node:path";
+import { seedDefaults } from "./seed-defaults";
 
 export async function runMigrations(url: string, appPassword?: string) {
   const pool = new Pool({ connectionString: url, max: 1 });
   try {
     await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    await seedDefaults(pool);
     if (appPassword) {
       const client = await pool.connect();
       try {

@@ -1,0 +1,126 @@
+import { describe, it, expect, afterAll, beforeEach, beforeAll } from "vitest";
+import { eq } from "drizzle-orm";
+import { appDb, ownerDb, resetData } from "./helpers";
+import * as s from "../src/db/schema";
+import { seedDefaults } from "../src/db/seed-defaults";
+import { getPool } from "../src/db/client";
+import { COMPLAINT_WATCHERS_KEY } from "../src/lib/work/defaults";
+import {
+  archiveInactive,
+  assignOwner,
+  assignmentQueue,
+  board,
+  createWorkItem,
+  getContact,
+  listContacts,
+  moveStage,
+  reassignWorkItem,
+  setFollowers,
+  setStatus,
+  updateContact,
+} from "../src/lib/work/service";
+
+const app = appDb();
+const owner = ownerDb();
+const ali = { kind: "user", userId: "ali", role: "agent" } as const;
+const sara = { kind: "user", userId: "sara", role: "agent" } as const;
+const mgr = { kind: "user", userId: "mgr", role: "manager" } as const;
+let aliCustomer: string, orphan: string;
+
+beforeAll(() => {
+  process.env.DATABASE_URL = app.pool.options.connectionString;
+});
+
+beforeEach(async () => {
+  await resetData(owner.pool);
+  await seedDefaults(owner.pool);
+  for (const [id, role] of [["ali", "agent"], ["sara", "agent"], ["mgr", "manager"], ["cmgr", "manager"]] as const)
+    await owner.db.insert(s.user).values({ id, name: id, email: `${id}@x.test`, role });
+  [{ id: aliCustomer }] = await owner.db.insert(s.contact).values({ phone: "971509990001", name: "أم خالد", ownerUserId: "ali" }).returning();
+  [{ id: orphan }] = await owner.db.insert(s.contact).values({ phone: "971509990002", name: "بدون" }).returning();
+  await owner.db.insert(s.setting).values({ key: COMPLAINT_WATCHERS_KEY, value: { sales: ["cmgr"] } });
+});
+
+afterAll(async () => {
+  await getPool().end();
+  await app.pool.end();
+  await owner.pool.end();
+});
+
+describe("contacts", () => {
+  it("search respects visibility", async () => {
+    expect((await listContacts(ali, "خالد")).map((c) => c.id)).toEqual([aliCustomer]);
+    expect(await listContacts(sara, "خالد")).toHaveLength(0);
+    expect((await listContacts(ali, "9990001")).map((c) => c.id)).toEqual([aliCustomer]);
+  });
+
+  it("assignment queue lists unowned customers; assigning notifies the new owner", async () => {
+    expect((await assignmentQueue(mgr)).map((c) => c.id)).toEqual([orphan]);
+    await expect(assignmentQueue(ali)).rejects.toThrow();
+    await assignOwner(mgr, orphan, "sara");
+    expect(await assignmentQueue(mgr)).toHaveLength(0);
+    const n = await owner.db.select().from(s.notification).where(eq(s.notification.userId, "sara"));
+    expect(n[0].kind).toBe("contact_assigned");
+    await expect(assignOwner(ali, aliCustomer, "sara")).rejects.toThrow();
+  });
+
+  it("the owner can set followers, others cannot", async () => {
+    await setFollowers(ali, aliCustomer, ["sara"]);
+    expect((await getContact(sara, aliCustomer))?.followers).toEqual(["sara"]);
+    await expect(setFollowers(sara, aliCustomer, [])).rejects.toThrow();
+  });
+
+  it("merges custom fields", async () => {
+    await updateContact(ali, aliCustomer, { custom: { profession: "maid" } });
+    await updateContact(ali, aliCustomer, { custom: { worker_name: "Siti" } });
+    expect((await getContact(ali, aliCustomer))?.contact.custom).toEqual({ profession: "maid", worker_name: "Siti" });
+  });
+});
+
+describe("work items", () => {
+  it("a complaint goes to the customer's owner with category managers watching", async () => {
+    const item = await createWorkItem(mgr, {
+      typeKey: "complaint",
+      contactId: aliCustomer,
+      data: { complaint_type: "أسلوب موظف", category: "sales" },
+    });
+    expect(item.assigneeUserId).toBe("ali");
+    expect(item.stage).toBe("new");
+    const w = await owner.db.select().from(s.workItemWatcher).where(eq(s.workItemWatcher.workItemId, item.id));
+    expect(w.map((x) => x.userId)).toEqual(["cmgr"]);
+    // admins/managers can reassign it to anyone
+    await reassignWorkItem(mgr, item.id, "sara");
+    const { items } = await board(sara, "complaint");
+    expect(items.map((i) => i.id)).toEqual([item.id]);
+  });
+
+  it("validates required fields and option values", async () => {
+    await expect(createWorkItem(ali, { typeKey: "complaint", contactId: aliCustomer, data: { category: "sales" } })).rejects.toThrow("required");
+    await expect(createWorkItem(ali, { typeKey: "sales_request", contactId: aliCustomer, data: { profession: "pilot" } })).rejects.toThrow("invalid");
+  });
+
+  it("an agent cannot create items on customers they cannot see", async () => {
+    await expect(createWorkItem(sara, { typeKey: "sales_request", contactId: aliCustomer })).rejects.toThrow();
+  });
+
+  it("moves stages and enforces lost/abandoned reasons", async () => {
+    const item = await createWorkItem(ali, { typeKey: "sales_request", contactId: aliCustomer, data: { profession: "maid", interest_level: "high" } });
+    await moveStage(ali, item.id, "my_orders");
+    await expect(moveStage(ali, item.id, "nowhere")).rejects.toThrow();
+    await expect(setStatus(ali, item.id, "lost")).rejects.toThrow("reason");
+    await expect(setStatus(ali, item.id, "abandoned", "سبب آخر")).rejects.toThrow();
+    await setStatus(ali, item.id, "abandoned", "انتظار اختيار العمالة");
+    const { items } = await board(ali, "sales_request");
+    expect(items).toHaveLength(0); // closed items leave the open board
+    const all = await board(ali, "sales_request", { status: "all" });
+    expect(all.items[0]).toMatchObject({ stage: "my_orders", status: "abandoned" });
+  });
+
+  it("archives inactive items and keeps them on the customer", async () => {
+    const item = await createWorkItem(ali, { typeKey: "general_inquiry", contactId: aliCustomer });
+    await owner.pool.query(`update work_item set last_activity_at = now() - interval '120 days' where id = $1`, [item.id]);
+    expect(await archiveInactive({ kind: "system" }, 90)).toBe(1);
+    expect((await board(ali, "general_inquiry")).items).toHaveLength(0);
+    expect((await getContact(ali, aliCustomer))?.items[0].archivedAt).not.toBeNull();
+  });
+});

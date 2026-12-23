@@ -168,5 +168,6 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
 - [ ] Oracle Cloud account + dev server (cloud-init: Docker, GOWA, Postgres)
 - [x] Day 1: app, auth, RTL shell, RLS visibility, compose stack, CI
 - [x] Day 2: messaging abstraction + GOWA adapter, signed webhook ingest with routing rules 1–3, inbox (live), send text/media/notes, numbers by QR, users, default assignee, connection monitor
-- [ ] Day 3: contacts page, custom fields, work items + boards, assignment queue, complaints
+- [x] Day 3: contacts list/page with custom fields, owner + followers, tickets (5 default types from GHL), Kanban boards, ticket page with required reasons, assignment queue, complaints to owner + category watchers, notifications, nightly archiving
+- [ ] Day 4: templates, forms, importer (GHL API: contacts, opportunities, messages)
 - [ ] v1 features

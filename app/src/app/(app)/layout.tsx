@@ -4,14 +4,18 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { setLocale } from "@/lib/locale-actions";
 import { SignOutButton } from "@/components/sign-out-button";
+import { actorOf } from "@/lib/auth";
+import { unreadCount } from "@/lib/work/service";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
   const t = await getTranslations("nav");
   const locale = await getLocale();
+  const unread = await unreadCount(actorOf(user));
   const items = [
     { href: "/inbox", label: t("inbox") },
+    { href: "/notifications", label: unread ? `${t("notifications")} (${unread})` : t("notifications") },
     { href: "/contacts", label: t("contacts") },
     { href: "/work", label: t("work") },
     ...(user.role !== "agent" ? [{ href: "/assign", label: t("assign") }] : []),

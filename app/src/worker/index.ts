@@ -1,6 +1,7 @@
 /** Background worker: connection monitoring (more jobs join here: automations, campaigns). */
 import { messaging } from "@/lib/messaging";
 import { checkConnections } from "@/lib/monitor/connections";
+import { archiveInactive } from "@/lib/work/service";
 
 const EVERY_MS = 30_000;
 
@@ -13,6 +14,17 @@ async function tick() {
   }
 }
 
+async function nightly() {
+  try {
+    const n = await archiveInactive({ kind: "system" }, Number(process.env.ARCHIVE_AFTER_DAYS ?? 90));
+    if (n) console.log(`archived ${n} inactive work items`);
+  } catch (e) {
+    console.error("archive failed", e);
+  }
+}
+
 console.log("worker started");
+void nightly();
+setInterval(nightly, 24 * 60 * 60 * 1000);
 void tick();
 setInterval(tick, EVERY_MS);

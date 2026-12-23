@@ -9,7 +9,8 @@
     "assign": "التعيين",
     "settings": "الإعدادات",
     "signOut": "تسجيل الخروج",
-    "language": "English"
+    "language": "English",
+    "notifications": "التنبيهات"
   },
   "login": {
     "title": "تسجيل الدخول",
@@ -104,6 +105,76 @@
       "admin": "مسؤول النظام",
       "manager": "مدير",
       "agent": "موظف"
-    }
+    },
+    "complaintWatchers": "متابعو الشكاوى",
+    "complaintWatchersHelp": "الشكوى تُسند لمسؤول العميل، وهؤلاء يتابعونها حسب جهتها.",
+    "watchSales": "شكاوى المبيعات",
+    "watchAdmin": "شكاوى الإدارة",
+    "watchGeneral": "الشكاوى العامة"
+  },
+  "contacts": {
+    "title": "العملاء",
+    "search": "ابحث بالاسم أو الرقم",
+    "new": "عميل جديد",
+    "phone": "الرقم",
+    "name": "الاسم",
+    "owner": "المسؤول",
+    "followers": "المتابعين",
+    "noOwner": "بدون مسؤول",
+    "save": "حفظ",
+    "create": "إضافة",
+    "details": "بيانات العميل",
+    "conversations": "المحادثات",
+    "tickets": "التذاكر",
+    "newTicket": "تذكرة جديدة",
+    "history": "السجل",
+    "assign": "تعيين",
+    "email": "البريد",
+    "empty": "لا يوجد عملاء",
+    "openChat": "فتح المحادثة",
+    "archived": "مؤرشفة",
+    "type": "النوع"
+  },
+  "work": {
+    "title": "التذاكر",
+    "mine": "المسندة لي فقط",
+    "all": "الكل",
+    "closed": "عرض المغلقة",
+    "stage": "المرحلة",
+    "status": "الحالة",
+    "assignee": "المسؤول عن التذكرة",
+    "watchers": "المتابعين",
+    "customer": "العميل",
+    "save": "حفظ",
+    "statuses": {
+      "open": "مفتوحة",
+      "won": "ناجحة",
+      "lost": "خاسرة",
+      "abandoned": "متعثّرة"
+    },
+    "reason": "السبب",
+    "setStatus": "تغيير الحالة",
+    "lostReason": "سبب الخسارة",
+    "abandonedReason": "سبب التعثّر",
+    "restore": "استرجاع من الأرشيف",
+    "archived": "مؤرشفة",
+    "drag": "اسحب البطاقة لتغيير المرحلة",
+    "create": "إنشاء",
+    "titleField": "العنوان",
+    "history": "السجل",
+    "noItems": "لا توجد تذاكر"
+  },
+  "assign": {
+    "title": "التعيين",
+    "help": "عملاء بدون مسؤول. اختر الموظف المسؤول ليصله تنبيه.",
+    "empty": "كل العملاء لهم مسؤول",
+    "pick": "اختر موظف",
+    "assign": "تعيين",
+    "source": "المصدر"
+  },
+  "notifications": {
+    "title": "التنبيهات",
+    "empty": "لا توجد تنبيهات",
+    "markRead": "تعليم الكل كمقروء"
   }
 }

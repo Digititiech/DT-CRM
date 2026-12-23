@@ -9,7 +9,8 @@
     "assign": "Assignment",
     "settings": "Settings",
     "signOut": "Sign out",
-    "language": "العربية"
+    "language": "العربية",
+    "notifications": "Notifications"
   },
   "login": {
     "title": "Sign in",
@@ -104,6 +105,76 @@
       "admin": "Administrator",
       "manager": "Manager",
       "agent": "Agent"
-    }
+    },
+    "complaintWatchers": "Complaint watchers",
+    "complaintWatchersHelp": "Complaints go to the customer's owner; these people watch them by category.",
+    "watchSales": "Sales complaints",
+    "watchAdmin": "Admin complaints",
+    "watchGeneral": "General complaints"
+  },
+  "contacts": {
+    "title": "Contacts",
+    "search": "Search name or number",
+    "new": "New contact",
+    "phone": "Number",
+    "name": "Name",
+    "owner": "Owner",
+    "followers": "Followers",
+    "noOwner": "No owner",
+    "save": "Save",
+    "create": "Add",
+    "details": "Details",
+    "conversations": "Conversations",
+    "tickets": "Tickets",
+    "newTicket": "New ticket",
+    "history": "History",
+    "assign": "Assign",
+    "email": "Email",
+    "empty": "No contacts",
+    "openChat": "Open chat",
+    "archived": "Archived",
+    "type": "Type"
+  },
+  "work": {
+    "title": "Tickets",
+    "mine": "Assigned to me",
+    "all": "All",
+    "closed": "Show closed",
+    "stage": "Stage",
+    "status": "Status",
+    "assignee": "Assignee",
+    "watchers": "Watchers",
+    "customer": "Customer",
+    "save": "Save",
+    "statuses": {
+      "open": "Open",
+      "won": "Won",
+      "lost": "Lost",
+      "abandoned": "Abandoned"
+    },
+    "reason": "Reason",
+    "setStatus": "Set status",
+    "lostReason": "Lost reason",
+    "abandonedReason": "Abandoned reason",
+    "restore": "Restore from archive",
+    "archived": "Archived",
+    "drag": "Drag a card to change its stage",
+    "create": "Create",
+    "titleField": "Title",
+    "history": "History",
+    "noItems": "No tickets"
+  },
+  "assign": {
+    "title": "Assignment",
+    "help": "Customers without an owner. Pick the owner; they get notified.",
+    "empty": "Every customer has an owner",
+    "pick": "Pick someone",
+    "assign": "Assign",
+    "source": "Source"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications",
+    "markRead": "Mark all read"
   }
 }

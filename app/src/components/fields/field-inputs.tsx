@@ -1,0 +1,90 @@
+import type { FieldDef } from "@/lib/work/defaults";
+import type { StoredFile } from "@/lib/work/form";
+import { inputCls } from "@/components/action-form";
+
+/** Renders inputs for configurable fields. Names are prefixed with f_. */
+export function FieldInputs({
+  fields,
+  values = {},
+  locale,
+  fileLink,
+}: {
+  fields: FieldDef[];
+  values?: Record<string, unknown>;
+  locale: string;
+  fileLink?: (fieldKey: string, index: number) => string;
+}) {
+  const label = (f: FieldDef) => (locale === "en" ? f.labelEn : f.labelAr);
+  const optLabel = (o: { labelAr: string; labelEn: string }) => (locale === "en" ? o.labelEn : o.labelAr);
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {fields.map((f) => {
+        const v = values[f.key];
+        const name = `f_${f.key}`;
+        const wide = f.type === "longtext" || f.type === "multiselect" || f.type === "file";
+        return (
+          <label key={f.key} className={`block space-y-1 ${wide ? "sm:col-span-2" : ""}`}>
+            <span className="text-sm text-muted">
+              {label(f)}
+              {f.required && " *"}
+            </span>
+            {f.type === "longtext" && <textarea name={name} rows={3} defaultValue={(v as string) ?? ""} className={inputCls} />}
+            {(f.type === "text" || f.type === "phone") && (
+              <input name={name} defaultValue={(v as string) ?? ""} dir={f.type === "phone" ? "ltr" : undefined} className={inputCls} />
+            )}
+            {(f.type === "number" || f.type === "money") && (
+              <div className="flex items-center gap-2">
+                <input name={name} type="number" step="any" defaultValue={v == null ? "" : String(v)} dir="ltr" className={inputCls} />
+                {f.type === "money" && <span className="text-sm text-muted">{locale === "en" ? "AED" : "درهم"}</span>}
+              </div>
+            )}
+            {f.type === "date" && <input name={name} type="date" defaultValue={(v as string) ?? ""} className={inputCls} />}
+            {f.type === "select" && (
+              <select name={name} defaultValue={(v as string) ?? ""} className={inputCls}>
+                <option value="">—</option>
+                {f.options?.map((o) => (
+                  <option key={o.value} value={o.value}>{optLabel(o)}</option>
+                ))}
+              </select>
+            )}
+            {f.type === "multiselect" && (
+              <span className="flex flex-wrap gap-3 rounded-md border border-line p-2">
+                <input type="hidden" name={`${name}__present`} value="1" />
+                {f.options?.map((o) => (
+                  <span key={o.value} className="flex items-center gap-1 text-sm">
+                    <input type="checkbox" name={name} value={o.value} defaultChecked={Array.isArray(v) && v.includes(o.value)} />
+                    {optLabel(o)}
+                  </span>
+                ))}
+              </span>
+            )}
+            {f.type === "file" && (
+              <span className="block space-y-1">
+                {Array.isArray(v) &&
+                  (v as StoredFile[]).map((file, i) => (
+                    <a key={i} href={fileLink?.(f.key, i)} target="_blank" className="block text-sm text-brand underline">
+                      {file.name}
+                    </a>
+                  ))}
+                <input type="file" name={name} multiple className="text-sm" />
+              </span>
+            )}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Read-only display value for a field (cards, lists). */
+export function fieldText(f: FieldDef | undefined, v: unknown, locale: string): string {
+  if (!f || v == null || v === "") return "";
+  if (f.type === "select") {
+    const o = f.options?.find((x) => x.value === v);
+    return o ? (locale === "en" ? o.labelEn : o.labelAr) : String(v);
+  }
+  if (f.type === "multiselect" && Array.isArray(v)) return v.map((x) => fieldText({ ...f, type: "select" }, x, locale)).join("، ");
+  if (f.type === "money") return `${Number(v).toLocaleString(locale === "en" ? "en-AE" : "ar-AE")} ${locale === "en" ? "AED" : "درهم"}`;
+  if (f.type === "file") return Array.isArray(v) ? `(${v.length})` : "";
+  return String(v);
+}

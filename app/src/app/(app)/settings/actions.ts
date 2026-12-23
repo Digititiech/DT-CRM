@@ -7,6 +7,7 @@ import { createUser, resetPassword, updateUser } from "@/lib/admin/users";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
+import { COMPLAINT_WATCHERS_KEY } from "@/lib/work/defaults";
 
 type Result = { ok: true } | { ok: false; error: string };
 const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "error" });
@@ -101,12 +102,21 @@ export async function saveGeneralAction(f: FormData): Promise<Result> {
   try {
     const a = actorOf(await requireAdmin());
     const v = String(f.get("defaultAssignee") || "");
-    await withActor(a, (tx) =>
-      tx
-        .insert(s.setting)
-        .values({ key: DEFAULT_ASSIGNEE_KEY, value: v })
-        .onConflictDoUpdate({ target: s.setting.key, set: { value: v, updatedAt: new Date() } }),
-    );
+    const watchers = {
+      sales: f.getAll("watch_sales").map(String),
+      admin: f.getAll("watch_admin").map(String),
+      general: f.getAll("watch_general").map(String),
+    };
+    await withActor(a, async (tx) => {
+      for (const [key, value] of [
+        [DEFAULT_ASSIGNEE_KEY, v],
+        [COMPLAINT_WATCHERS_KEY, watchers],
+      ] as const)
+        await tx
+          .insert(s.setting)
+          .values({ key, value })
+          .onConflictDoUpdate({ target: s.setting.key, set: { value, updatedAt: new Date() } });
+    });
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) {
