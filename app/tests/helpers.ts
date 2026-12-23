@@ -19,5 +19,5 @@ export function ownerDb(): { db: Db; pool: Pool } {
 }
 
 export async function resetData(pool: Pool) {
-  await pool.query(`TRUNCATE "user", contact, whatsapp_number, work_item_type, tag, setting, audit_log RESTART IDENTITY CASCADE`);
+  await pool.query(`TRUNCATE "user", contact, whatsapp_number, work_item_type, tag, setting, audit_log, import_map RESTART IDENTITY CASCADE`);
 }

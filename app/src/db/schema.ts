@@ -294,3 +294,17 @@ export const auditLog = pgTable(
   },
   (t) => [index("audit_entity_idx").on(t.entity, t.entityId)],
 );
+
+/* ---------- Import bookkeeping ---------- */
+
+/** Maps external ids (e.g. GoHighLevel) to ours, so imports are resumable and idempotent. */
+export const importMap = pgTable(
+  "import_map",
+  {
+    source: text("source").notNull(), // "ghl"
+    kind: text("kind").notNull(), // user | contact | opportunity | field
+    externalId: text("external_id").notNull(),
+    internalId: text("internal_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.source, t.kind, t.externalId] })],
+);

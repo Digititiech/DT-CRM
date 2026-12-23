@@ -32,6 +32,9 @@ services:
     environment:
       MIGRATION_DATABASE_URL: postgresql://dtcrm_owner:${POSTGRES_PASSWORD}@postgres:5432/dtcrm
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+      # Only used by the GoHighLevel importer (src/import/ghl.ts); empty otherwise.
+      GHL_PRIVATE_TOKEN: ${GHL_PRIVATE_TOKEN:-}
+      GHL_LOCATION_ID: ${GHL_LOCATION_ID:-}
     command: ["npx", "tsx", "src/db/migrate.ts"]
     restart: "no"
 

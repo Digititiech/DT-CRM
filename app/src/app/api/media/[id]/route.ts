@@ -23,6 +23,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       const { data, mime } = await messaging().fetchMedia(m.path.slice(9));
       return new Response(new Uint8Array(data), { headers: { "Content-Type": mime, "Cache-Control": "private, max-age=3600" } });
     }
+    if (m.path.startsWith("url:https://")) {
+      // Imported history (GoHighLevel): the file still lives on their CDN.
+      return Response.redirect(m.path.slice(4), 302);
+    }
   } catch {
     return new Response("unavailable", { status: 502 });
   }
