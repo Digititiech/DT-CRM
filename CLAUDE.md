@@ -30,6 +30,38 @@ but do not build multi-tenancy until asked.
 Exact scope is set by the GoHighLevel inventory with the client
 (see `docs/spec.md` once written). Do not add features beyond it without asking.
 
+## What the client actually runs (read from GoHighLevel, 2026-12-23)
+
+The client is a domestic-workers recruitment office in Abu Dhabi (UAE).
+Scale and shape, not "simple": ~29.5k contacts, ~58k opportunities.
+
+- **WhatsApp:** 4 numbers today, may grow to 5. Each number belongs to a sales
+  person; a shared customer-service number also exists. A customer is routed to
+  the owner of the number they wrote to; if an owned customer writes to the
+  shared number, the CS agent is added as a follower and the owner is notified.
+  → Model numbers as first-class (number ↔ owner), plus "owner + followers"
+  on contacts. Visibility = owner, followers, managers.
+- **9 pipelines, all in use; old records may be archived:** Call Center, Sales
+  Manager, VIP Service flow, Refunds, Notes & Complaints, Sales/Admin/General
+  Complain, Client With Owner and Follower.
+- **~60 custom fields**, incl. 6 file-upload fields (sponsor/worker documents,
+  transfer slips, refund papers) → file storage + backups are core, not extra.
+- **13 forms** (4 are duplicates): sales request, VIP, general queries,
+  complaint, sales-rep rating, review request, file upload, etc.
+- **36 live workflows** = 6 processes: new-contact intake; numbered auto-reply
+  menu (AR/EN, 1–4, `*` back, `#` main); routing by WhatsApp number; sales
+  assignment and won/lost/abandoned handling with required reasons; complaints
+  routed by manager to Sales/Admin/General with customer + manager updates;
+  post-sale rating → Google review link if good, alert managers if bad.
+- Two promotional drip workflows send bulk messages (10 per 5–10 min). This is
+  the main ban risk with QR-linked WhatsApp.
+- **Decision (owner, 2026-12-23): rebuild ALL current processes and
+  automations, including bulk promotion.** The client knows the ban risk and
+  accepts it. Improvements are proposed separately and only added when approved.
+- People named inside workflows (assignees, complaint managers) must become
+  admin-editable settings, not code.
+- Currency: assume AED; confirm.
+
 ## Architecture decisions
 
 - **WhatsApp layer:** GOWA (`aldinokemal/go-whatsapp-web-multidevice`, MIT,
