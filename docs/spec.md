@@ -60,8 +60,8 @@ Complaints-General). A user can hold more than one area.
 ### Routing rules *(today: "Whatsapp Agent", "Contact with …" workflows)*
 
 1. New customer writes to a **sales** number → owner = that number's agent.
-2. New customer writes to the **CS** number → owner = default assignee
-   (configurable); intake process runs (section 6.1).
+2. New customer writes to the **CS** number → owner = default assignee, chosen
+   by admins in settings; intake process runs (section 6.1).
 3. Existing customer with an owner writes to a **different** number → the
    person handling that number is added as a **follower**, and the owner gets a
    WhatsApp alert naming the customer. *(today sent via an external webhook
@@ -138,9 +138,8 @@ relation on the contact (section 2) — no board.
 
 - A complaint is assigned to **the customer's owner** (the responsible
   employee); the managers of its category are watchers and see it.
-- Proposed safeguard: when the complaint is *about* the employee (e.g. type
-  "أسلوب موظف"), it goes to the category manager instead of the owner
-  (open question).
+- Admins can reassign any complaint to any employee (e.g. when it is about the
+  owner). Logged like any reassignment.
 
 ## 6. Automations (rebuild of the 36 live workflows)
 
@@ -231,14 +230,35 @@ settings, never hard-coded.
 ## 11. Migration from GoHighLevel
 
 - Contacts (~29.5k), custom fields, tags, owners/followers.
-- Requests from opportunities (~58k): open records fully; closed records
-  archived (read-only, searchable). Archive cut-off date: owner decides.
+- Work items from opportunities (~58k) — **nothing is deleted**; see 11.1.
 - Notes, tasks, files where the API provides them.
 - Conversations: re-sync from phones via GOWA history sync; GoHighLevel export
   kept as an archive.
 - Templates and menu texts copied from workflows.
 - Parallel run on a test number before cut-over; then unlink each number from
   the GoHighLevel app and link it to GOWA.
+
+### 11.1 Archiving old records
+
+Facts (GoHighLevel, 2026-12-23): 57,970 opportunities since 2024-04; 53,810
+(93%) are still "open", only 4,160 were ever closed (274 won, 357 lost,
+3,529 abandoned). 11,562 were created in the last 6 months. Status is not used
+to close work, so "open" does not mean "active"; archiving goes by activity.
+
+- **Active** (imported to the boards): open items with activity (stage change,
+  update or customer message) in the last N days. Default N = 90; owner sets it.
+- **Archived** (imported, off the boards): older open items, plus all
+  won/lost/abandoned items. Read-only by default, shown in the customer's
+  timeline and in search, excluded from boards, counters and automations.
+  Any user who can see the customer can reopen an archived item.
+- Customer writes again about an archived item → the conversation lands as
+  usual; the agent reopens the old item or opens a new one.
+- **Pre-cutover review:** one week before cut-over, each employee gets the list
+  of their items about to be archived and can mark any to keep active.
+- Contacts are never archived (29.5k is small); all stay searchable.
+- **Ongoing [improvement, needs approval]:** items with no activity for N days
+  are archived automatically (setting, off by default), so boards stay clean.
+
 
 ## 12. Non-functional
 
@@ -266,16 +286,13 @@ calls, social channels other than WhatsApp, native mobile app, multi-tenancy.
 
 ## 15. Open questions
 
-Answered 2026-12-23: currency AED; complaints go to the customer's owner;
-Sales Manager pipeline = assignment only; pipelines are used as a work-item
-system.
+Answered 2026-12-23: currency AED; complaints go to the customer's owner and
+admins can reassign to anyone; Sales Manager pipeline = assignment only;
+pipelines are a work-item system; default assignee is a setting.
 
-1. Complaints about the owner themselves (e.g. "أسلوب موظف"): route to the
-   category manager instead? (proposed: yes)
-2. Archive cut-off: which closed records stay "live"?
-3. Default assignee for new customer-service-number contacts, and who receives
-   intake alerts.
-4. Is the external WhatsApp alert service (notifywebhook) used for anything
+1. Archiving: active window N (proposed 90 days) and whether automatic
+   archiving after N days of inactivity is switched on.
+2. Is the external WhatsApp alert service (notifywebhook) used for anything
    else?
-5. Any GoHighLevel feature outside this list in daily use (calendar, email,
+3. Any GoHighLevel feature outside this list in daily use (calendar, email,
    invoices, Google Business messages)?

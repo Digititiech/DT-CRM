@@ -73,7 +73,10 @@ Scale and shape, not "simple": ~29.5k contacts, ~58k opportunities.
 - Pipelines are used as a work-item (ticket) system, not a sales funnel: model
   admin-configurable work-item types with their own fields and stages. The
   "Sales Manager" pipeline is only owner assignment + notification → an
-  assignment queue. Complaints are assigned to the customer's owner.
+  assignment queue. Complaints are assigned to the customer's owner; admins
+  can reassign any complaint. Default assignee for new contacts is a setting.
+- 93% of the 58k opportunities are still "open": archive by inactivity, never
+  delete (spec §11.1).
 
 ## Architecture decisions
 
