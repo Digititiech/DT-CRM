@@ -1,0 +1,33 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+oci_api_key*
+
+# Client data — never commit (keep in private Google Drive)
+data/
+exports/
+backups/
+*.csv
+*.xlsx
+*.sql
+*.dump
+
+# GOWA / WhatsApp session storage
+storages/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

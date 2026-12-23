@@ -1,0 +1,111 @@
+# DT-CRM — Project Memory
+
+Read this file first in every session. It records decisions already made; do not
+re-open them unless the owner asks.
+
+## What this is
+
+A lightweight, self-hosted CRM built around WhatsApp, made for one client
+(Gulf region, Arabic-speaking team) who is leaving GoHighLevel and its in-app
+"WhatsApp WebApp" (QR-linked WhatsApp). Goal: the team keeps working the way it
+does today, on its own number, without GoHighLevel's subscription.
+It may later be offered to other clients, so keep it clean and configurable,
+but do not build multi-tenancy until asked.
+
+## Required features (v1)
+
+1. WhatsApp linked by QR code (no Meta approval) — view chats, send/receive
+   text and media, in real time.
+2. Contacts (customers) with tags and custom fields.
+3. Team members with roles. **Each agent sees only the contacts assigned to
+   them**; admins/owner see everything. Enforced on the server/database, never
+   only in the UI.
+4. Opportunities pipeline: configurable stages, Kanban board, drag and drop.
+5. Message templates (our own, with variables — not Meta-approved templates).
+6. Automated messages (triggered and scheduled), sent slowly to avoid bans.
+7. Simple task automation (e.g. stage change → send template + create task).
+8. Public intake forms → create contact (+ opportunity) and auto-assign.
+9. Arabic-first UI, full RTL. English as a secondary locale.
+
+Exact scope is set by the GoHighLevel inventory with the client
+(see `docs/spec.md` once written). Do not add features beyond it without asking.
+
+## Architecture decisions
+
+- **WhatsApp layer:** GOWA (`aldinokemal/go-whatsapp-web-multidevice`, MIT,
+  Go, built on whatsmeow). Run it unmodified in Docker.
+  - Store its sessions in Postgres via `DB_URI` (not the default SQLite), so
+    sessions are included in backups and survive moves.
+  - Use **per-device webhooks** with an HMAC secret for integration. Do not use
+    GOWA's `/ws` hub for agent-facing events: it does not isolate by device.
+  - Enable Basic Auth; never expose GOWA publicly without it.
+- **Messaging abstraction:** the CRM talks to WhatsApp only through one internal
+  module (e.g. `lib/messaging/`) exposing `sendMessage`, `onMessage`, status
+  events, etc. GOWA is one adapter. This keeps the option to swap in WuzAPI or
+  the official Meta Cloud API later by changing one adapter.
+- **App:** Next.js (TypeScript) — UI + API routes.
+- **Database:** PostgreSQL on the same server (Docker), internal network only.
+- **Per-agent visibility:** enforce in the data layer (scoped queries and/or
+  Postgres Row-Level Security). Every query touching contacts, conversations,
+  opportunities or tasks must be scoped by the current user's role/assignment.
+- **Background jobs:** a queue for automated/scheduled sends with rate limiting
+  and random delays (Redis-backed if needed).
+- **Reverse proxy:** Caddy with automatic HTTPS.
+- **Everything runs with one `docker-compose.yml`** so the stack can move
+  between servers with no code changes.
+
+Open (decide when we reach them, then record here): auth library, ORM,
+UI component library (must support RTL), queue library.
+
+## Hosting
+
+- Development/staging: Oracle Cloud Always Free, Ampere A1 (ARM64). Stay within
+  the Always Free limits (currently about 2 OCPU / 12 GB total); check the
+  tenancy's real limits before creating anything. Oracle now bills overage.
+- Production for the client: a paid VPS (likely Hostinger KVM 1). Do not run a
+  paying client's production on the free tier.
+- All images must work on both arm64 and amd64.
+
+## Data and security rules
+
+- **Never commit client data** (GoHighLevel exports, contact lists, chats,
+  screenshots of real customers). Those live in a private Google Drive folder.
+- Never commit secrets. Use environment variables; keep `.env.example` with
+  placeholder values only.
+- Postgres and GOWA ports are never exposed to the internet.
+- Daily `pg_dump` backup to off-server storage; test restores monthly.
+- Snapshot the server before major upgrades.
+
+## WhatsApp risk (tell the client plainly)
+
+QR-linked WhatsApp is unofficial. Numbers can be banned, especially for bulk
+messages to people who never wrote first. The client already carries this risk
+with their current GoHighLevel app. Mitigate: slow, rate-limited automations;
+only message contacts who started a conversation; no cold broadcasts.
+Protocol changes can break the connection until GOWA/whatsmeow update.
+
+## Migration from GoHighLevel
+
+- Export contacts and opportunities (CSV) and conversations (third-party export
+  tool) **before** the client cancels; GoHighLevel may delete data 90 days after
+  termination.
+- Workflows, forms and templates do not export: document and rebuild them.
+- Chat history can be re-synced from the phone when linking GOWA
+  (`WHATSAPP_FULL_HISTORY_SYNC`).
+- Unlink the number from the GoHighLevel app before linking it to GOWA.
+
+## How we work
+
+- Plan before code: spec → plan → small tested tasks.
+- Write tests with each feature; run them before calling anything done.
+- Small, focused commits with clear messages.
+- Use the repository's own patterns once they exist; keep this file updated
+  when a decision is made or changed.
+
+## Status
+
+- [x] Repository created, project memory written
+- [ ] GoHighLevel inventory with client → `docs/spec.md`
+- [ ] Oracle Cloud account + dev server (cloud-init: Docker, GOWA, Postgres)
+- [ ] `docker-compose.yml` skeleton + messaging abstraction
+- [ ] v1 features
