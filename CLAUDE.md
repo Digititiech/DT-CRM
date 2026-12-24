@@ -223,5 +223,7 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
   - [x] Tasks: task table + RLS (own/created; managers and the tasks.team permission see all), page with views and day groups, reminders in the worker, tasks box on customer and request pages. 87 tests.
   - [x] Contacts list/profile (DND, archive, delete on request, export), boards, request page (notes, stages, required reasons), home, login, settings, users table
   - [x] Templates (variables, signed personal form links), forms (builder, public page /f/<company>/<form>, duplicate rule), automation engine + editor, template picker in the inbox, starter pack of rebuilt GHL processes (installed off). 140 tests.
-  - [ ] Auto-reply menu tree, promotion campaigns, reports
+  - [x] General settings (7 sections), request types editor, customer fields/tags editor, permissions tools (select all, copy), employee hand-over, board reassign, variable picker, speed work (indexes, inlined visibility), phone "More" menu
+  - [x] Campaigns (promotion number only, caps, hours, opt-out), template attachments, customer merge, CSV import, saved lists, reports, audit log page, switchable routing rules, phone push notifications (worker every 5 s; VAPID keys on the files volume). 186 tests.
+  - [ ] Auto-reply menu tree (owner: not now); WhatsApp alerts to employees; push for each new customer message
 - [ ] v1 features

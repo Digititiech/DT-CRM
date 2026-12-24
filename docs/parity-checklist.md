@@ -153,19 +153,19 @@ Plus 4 tags named after staff members (become owner/follower data, not tags).
 
 ## Settings the admin must be able to change in the UI
 
-- [ ] WhatsApp numbers: link by QR, type (sales / customer service / promotion), owner
-- [ ] Users, roles, areas, active/inactive, bulk reassignment
-- [ ] Default assignee for new contacts; intake alert recipients
-- [ ] Complaint categories and their manager watchers
-- [ ] Work-item types: fields, stages, statuses, required reasons (lost / abandoned)
-- [ ] Custom contact fields and tags
-- [ ] Auto-reply menu (tree, AR/EN texts, waits)
-- [ ] Message templates (AR/EN, variables, attachments) — AR/EN + variables done; attachments not yet
+- [x] WhatsApp numbers: link by QR, type (sales / customer service / promotion), owner — phone recorded on link
+- [x] Users, roles, areas, active/inactive, bulk reassignment — hand-over card on the user page
+- [x] Default assignee for new contacts; intake alert recipients
+- [x] Complaint categories and their manager watchers
+- [x] Work-item types: fields, stages, statuses, required reasons (lost / abandoned)
+- [x] Custom contact fields and tags
+- [ ] Auto-reply menu (tree, AR/EN texts, waits) — NOT BUILT (owner: "not now"), GHL menu stays off
+- [x] Message templates (AR/EN, variables, attachments)
 - [x] Forms (fields, mapping, linked automation)
-- [ ] Automations (triggers, conditions, actions, waits, working hours) — all but working hours done
-- [ ] Campaign limits: batch size, interval, daily cap, hours, opt-out keywords
-- [ ] Rating: link, "good rating" threshold, Google review link, alert recipients
-- [ ] Archiving: active window (90 days), automatic archiving on/off
-- [ ] Notifications: in-app / WhatsApp per user
-- [ ] Working hours and time zone (Asia/Dubai)
-- [ ] Currency (AED) and number formats
+- [x] Automations (triggers, conditions, actions, waits, working hours); built-in routing rules switchable
+- [x] Campaign limits: batch size, interval, daily cap, hours, opt-out keywords
+- [x] Rating: link, "good rating" threshold, Google review link, alert recipients — review link must be entered by the client
+- [x] Archiving: active window (90 days), automatic archiving on/off
+- [ ] Notifications: in-app / WhatsApp per user — in-app + phone push with per-user choice built; WhatsApp-to-employee alerts not built
+- [x] Working hours and time zone (Asia/Dubai)
+- [x] Currency (AED) and number formats
