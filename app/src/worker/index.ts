@@ -7,6 +7,8 @@ import { sendDueScheduled } from "@/lib/inbox/service";
 import { sendTaskReminders } from "@/lib/tasks/service";
 import { processAutomations } from "@/lib/automation/engine";
 import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports";
+import { withSystem } from "@/db/client";
+import { getCompanySettings } from "@/lib/settings/company";
 import { numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
 
 const EVERY_MS = 30_000; // connection checks and scheduled messages
@@ -35,8 +37,10 @@ async function tick() {
 async function nightly() {
   try {
     for (const companyId of await activeCompanyIds()) {
-      const n = await archiveInactive({ kind: "system", companyId }, Number(process.env.ARCHIVE_AFTER_DAYS ?? 90));
-      if (n) console.log(`company ${companyId}: archived ${n} inactive work items`);
+      const c = (await withSystem(companyId, (tx) => getCompanySettings(tx))).customers;
+      if (!c.autoArchive) continue;
+      const n = await archiveInactive({ kind: "system", companyId }, c.archiveDays);
+      if (n) console.log(`company ${companyId}: archived ${n} inactive work items (${c.archiveDays} days)`);
     }
   } catch (e) {
     console.error("archive failed", e);
@@ -81,7 +85,6 @@ console.log("worker started");
 // State of each number (no personal data), to check links after a deploy.
 void (async () => {
   try {
-    const { withSystem } = await import("@/db/client");
     const s = await import("@/db/schema");
     for (const companyId of await activeCompanyIds()) {
       const rows = await withSystem(companyId, (tx) => tx.select().from(s.whatsappNumber));

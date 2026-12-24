@@ -4,6 +4,7 @@
  * one company. Messages are never sent directly: they become scheduled messages
  * with random spacing per number, delivered by the existing slow sender.
  */
+import { getCompanySettings, nextOpenAt, type CompanySettings } from "@/lib/settings/company";
 import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { withSystem, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
@@ -18,6 +19,7 @@ type Ctx = {
   contact: (typeof s.contact.$inferSelect & { tags: string[]; ownerName?: string | null }) | null;
   item: (typeof s.workItem.$inferSelect & { typeKey: string; typeName: string }) | null;
   company: { name: string; slug: string };
+  settings: CompanySettings;
 };
 export type RunOptions = { random?: () => number; now?: () => Date; baseUrl?: string };
 
@@ -44,7 +46,8 @@ async function loadCtx(tx: Tx, companyId: string, payload: Payload): Promise<Ctx
       contact = { ...c, tags: tags.map((t) => t.name), ownerName: o?.name ?? null };
     }
   }
-  return { payload, contact, item, company };
+  const settings = await getCompanySettings(tx);
+  return { payload, contact, item, company, settings };
 }
 
 /** Reads a condition's left side from the context. */
@@ -77,7 +80,8 @@ export function check(ctx: Ctx, c: RuleCondition): boolean {
   if (c.op === "unset") return empty;
   if (empty) return c.op === "neq";
   const sv = Array.isArray(v) ? v.map(String) : [String(v)];
-  const want = c.value ?? "";
+  // "setting:goodRating" compares against the company's rating threshold.
+  const want = c.value === "setting:goodRating" ? String(ctx.settings?.rating?.goodRating ?? 4) : (c.value ?? "");
   if (c.op === "eq") return sv.some((x) => x === want);
   if (c.op === "neq") return sv.every((x) => x !== want);
   if (c.op === "contains") return sv.some((x) => x.toLowerCase().includes(want.toLowerCase()));
@@ -134,7 +138,14 @@ function renderCtx(ctx: Ctx, baseUrl?: string): RenderContext {
     contact: ctx.contact ? { id: ctx.contact.id, name: ctx.contact.name, phone: ctx.contact.phone } : undefined,
     user: ctx.contact?.ownerName ? { name: ctx.contact.ownerName } : undefined,
     request: ctx.item ? { ref: ctx.item.ref, type: ctx.item.typeName, stage: ctx.item.stage } : undefined,
-    company: ctx.company,
+    company: {
+      ...ctx.company,
+      legalName: ctx.settings.company.legalNameAr || null,
+      phone: ctx.settings.company.phone,
+      email: ctx.settings.company.email,
+      website: ctx.settings.company.website,
+      reviewLink: ctx.settings.rating.reviewLink,
+    },
     baseUrl,
   };
 }
@@ -161,7 +172,8 @@ async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: number,
         if (!text) { log.push(`${a.type}: empty message`); break; }
         const conv = await conversationFor(tx, ctx);
         if (!conv) { log.push(`${a.type}: no WhatsApp number`); break; }
-        const at = await nextSlot(tx, conv, opts.now(), opts.random);
+        const wh = ctx.settings.region;
+        const at = nextOpenAt(wh.workingHours, wh.timeZone, await nextSlot(tx, conv, opts.now(), opts.random));
         await tx.insert(s.message).values({ conversationId: conv, direction: "out", kind: "text", body: text, status: "scheduled", scheduledAt: at });
         log.push(`${a.type}: queued for ${at.toISOString()}`);
         break;
@@ -198,6 +210,11 @@ async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: number,
           if (u === "owner" && c?.ownerUserId) ids.add(c.ownerUserId);
           else if (u === "item_assignee" && ctx.item?.assigneeUserId) ids.add(ctx.item.assigneeUserId);
           else if (u === "managers") (await tx.select({ id: s.user.id }).from(s.user).where(and(inArray(s.user.role, ["admin", "manager"]), eq(s.user.active, true)))).forEach((x) => ids.add(x.id));
+          else if (u === "rating_alert") {
+            const chosen = ctx.settings.rating.lowRatingAlertUsers;
+            if (chosen.length) chosen.forEach((x) => ids.add(x));
+            else (await tx.select({ id: s.user.id }).from(s.user).where(and(inArray(s.user.role, ["admin", "manager"]), eq(s.user.active, true)))).forEach((x) => ids.add(x.id));
+          } else if (u === "intake_alert") ctx.settings.customers.intakeAlertUsers.forEach((x) => ids.add(x));
           else if (u && !["owner", "item_assignee", "managers"].includes(u)) ids.add(u);
         }
         const text = render(a.text, renderCtx(ctx, opts.baseUrl));

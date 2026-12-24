@@ -5,9 +5,6 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { createNumber, refreshStatus, startLinking, unlinkNumber, updateNumber } from "@/lib/admin/numbers";
 import { createUser, resetPassword, updateUser, inviteUser } from "@/lib/admin/users";
 import { withActor } from "@/db/client";
-import * as s from "@/db/schema";
-import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
-import { COMPLAINT_WATCHERS_KEY } from "@/lib/work/defaults";
 
 type Result = { ok: true } | { ok: false; error: string };
 const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "error" });
@@ -114,29 +111,40 @@ export async function updateUserAction(id: string, f: FormData): Promise<Result>
   }
 }
 
-export async function saveGeneralAction(f: FormData): Promise<Result> {
+export type SectionResult = { ok: true } | { ok: false; field: string | null; error: string };
+
+/** Saves one section of the general settings. */
+export async function saveSettingsSectionAction(section: string, value: unknown): Promise<SectionResult> {
   try {
-    const a = actorOf(await requireAdmin());
-    const v = String(f.get("defaultAssignee") || "");
-    const watchers = {
-      sales: f.getAll("watch_sales").map(String),
-      admin: f.getAll("watch_admin").map(String),
-      general: f.getAll("watch_general").map(String),
-    };
-    await withActor(a, async (tx) => {
-      for (const [key, value] of [
-        [DEFAULT_ASSIGNEE_KEY, v],
-        [COMPLAINT_WATCHERS_KEY, watchers],
-      ] as const)
-        await tx
-          .insert(s.setting)
-          .values({ key, value })
-          .onConflictDoUpdate({ target: [s.setting.companyId, s.setting.key], set: { value, updatedAt: new Date() } });
-    });
+    const { saveSection, SECTIONS } = await import("@/lib/settings/company");
+    if (!(SECTIONS as readonly string[]).includes(section)) return { ok: false, field: null, error: "unknown section" };
+    await saveSection(actorOf(await requireAdmin()), section as (typeof SECTIONS)[number], value);
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) {
-    return fail(e);
+    const field = e && typeof e === "object" && "field" in e ? ((e as { field: string | null }).field ?? null) : null;
+    return { ok: false, field, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
+/** Company logo: png/jpeg/webp up to 2 MB. Returns the stored path. */
+export async function uploadLogoAction(f: FormData): Promise<SectionResult & { path?: string }> {
+  try {
+    const a = actorOf(await requireAdmin());
+    const file = f.get("logo");
+    if (!(file instanceof File) || !file.size) return { ok: false, field: "logo", error: "choose an image" };
+    if (!LOGO_TYPES.includes(file.type)) return { ok: false, field: "logo", error: "PNG, JPG or WEBP only" };
+    if (file.size > 2 * 1024 * 1024) return { ok: false, field: "logo", error: "up to 2 MB" };
+    const { saveFile } = await import("@/lib/files/store");
+    const { getCompanySettings, saveSection } = await import("@/lib/settings/company");
+    const path = await saveFile(Buffer.from(await file.arrayBuffer()), file.type, file.name);
+    const cur = await withActor(a, (tx) => getCompanySettings(tx));
+    await saveSection(a, "company", { ...cur.company, logo: path });
+    revalidatePath("/settings");
+    return { ok: true, path };
+  } catch (e) {
+    return { ok: false, field: "logo", error: e instanceof Error ? e.message : "error" };
   }
 }
 

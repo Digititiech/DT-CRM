@@ -3,8 +3,10 @@ import type { Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import type { InboundEvent } from "@/lib/messaging/types";
 import { emit } from "@/lib/automation/emit";
+import { alertNewCustomer } from "@/lib/settings/company";
 
-export const DEFAULT_ASSIGNEE_KEY = "default_assignee_user_id";
+export { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
+import { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
 
 export type IngestResult =
   | { kind: "message"; conversationId: string; contactId: string; messageId: string | null; isNewContact: boolean; duplicate: boolean }
@@ -214,7 +216,10 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
     await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: conv.id, contactId: contact.id })})`);
   }
   if (!duplicate && !ev.fromMe && !history) {
-    if (isNewContact) await emit(tx, "contact.created", { contactId: contact.id, source: "whatsapp", numberId: number.id });
+    if (isNewContact) {
+      await emit(tx, "contact.created", { contactId: contact.id, source: "whatsapp", numberId: number.id });
+      await alertNewCustomer(tx, contact, `واتساب ${number.label}`);
+    }
     await emit(tx, "message.received", { contactId: contact.id, conversationId: conv.id, messageId: inserted[0].id, numberId: number.id, text: ev.body ?? "", firstMessage: isNewContact });
   }
 

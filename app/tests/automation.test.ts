@@ -39,7 +39,7 @@ afterAll(async () => {
 });
 
 describe("conditions", () => {
-  const ctx = { payload: { answers: { score: 5 } }, contact: { tags: ["VIP"], ownerUserId: null, dnd: false } as never, item: null, company: { name: "x", slug: "x" } };
+  const ctx = { payload: { answers: { score: 5 } }, contact: { tags: ["VIP"], ownerUserId: null, dnd: false } as never, item: null, company: { name: "x", slug: "x" }, settings: {} as never };
   it("compares numbers, tags and empty values", () => {
     expect(check(ctx, { field: "form.score", op: "gte", value: "4" })).toBe(true);
     expect(check(ctx, { field: "form.score", op: "lte", value: "2" })).toBe(false);

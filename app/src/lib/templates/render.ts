@@ -5,7 +5,7 @@ export type RenderContext = {
   contact?: { id?: string; name?: string | null; phone?: string | null };
   user?: { name?: string | null };
   request?: { ref?: number | string | null; type?: string | null; stage?: string | null };
-  company?: { name?: string | null; slug?: string | null };
+  company?: { name?: string | null; slug?: string | null; legalName?: string | null; phone?: string | null; email?: string | null; website?: string | null; reviewLink?: string | null };
   baseUrl?: string;
 };
 
@@ -49,6 +49,11 @@ export function render(body: string, ctx: RenderContext) {
     "request.type": ctx.request?.type ?? "",
     "request.stage": ctx.request?.stage ?? "",
     "company.name": ctx.company?.name ?? "",
+    "company.legal_name": ctx.company?.legalName || ctx.company?.name || "",
+    "company.phone": ctx.company?.phone ?? "",
+    "company.email": ctx.company?.email ?? "",
+    "company.website": ctx.company?.website ?? "",
+    "company.review_link": ctx.company?.reviewLink ?? "",
   };
   return body.replace(/\{\{\s*([a-z_.]+|form:[a-z0-9-]+)\s*\}\}/gi, (all, key: string) => {
     if (key.startsWith("form:")) {

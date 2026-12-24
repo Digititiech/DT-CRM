@@ -3,6 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { listTemplates } from "@/lib/templates/service";
 import { render } from "@/lib/templates/render";
+import { getCompanySettings } from "@/lib/settings/company";
+import { withActor } from "@/db/client";
 import { VariableText } from "@/components/variable-text";
 import { listForms } from "@/lib/forms/service";
 import { ActionForm } from "@/components/action-form";
@@ -21,7 +23,14 @@ export default async function Templates({ searchParams }: { searchParams: Promis
   const open = sp.edit === "new" || !!editing;
   const groups = new Map<string, typeof list>();
   for (const x of list) groups.set(x.category ?? "", [...(groups.get(x.category ?? "") ?? []), x]);
-  const sample = { contact: { name: "مريم الكعبي", phone: "971501234567" }, user: { name: user.name }, request: { ref: 4182, type: "طلب VIP" }, company: { name: "شركتك" } };
+  const cs = await withActor(actorOf(user), (tx) => getCompanySettings(tx));
+  const sample = {
+    contact: { name: "مريم الكعبي", phone: "971501234567" },
+    user: { name: user.name },
+    request: { ref: 4182, type: "طلب VIP" },
+    company: { name: user.companyName ?? "شركتك", slug: "office", legalName: cs.company.legalNameAr, phone: cs.company.phone, email: cs.company.email, website: cs.company.website, reviewLink: cs.rating.reviewLink || "https://g.page/r/…" },
+    baseUrl: "https://…",
+  };
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">

@@ -11,6 +11,8 @@ import { Icon } from "@/components/icons";
 import { Thread } from "./thread";
 import { listTemplates } from "@/lib/templates/service";
 import { render } from "@/lib/templates/render";
+import { getCompanySettings } from "@/lib/settings/company";
+import { withActor } from "@/db/client";
 import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -34,7 +36,13 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
     a.can("templates") ? listTemplates(actor) : [],
     getDb().select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(eq(s.company.id, user.companyId)).then((r) => r[0]),
   ]);
-  const tctx = { contact: { id: conv.contactId, name: conv.contactName, phone: conv.contactPhone }, user: { name: user.name }, company, baseUrl: process.env.BETTER_AUTH_URL };
+  const cs = await withActor(actor, (tx) => getCompanySettings(tx));
+  const tctx = {
+    contact: { id: conv.contactId, name: conv.contactName, phone: conv.contactPhone },
+    user: { name: user.name },
+    company: { ...company, legalName: cs.company.legalNameAr, phone: cs.company.phone, email: cs.company.email, website: cs.company.website, reviewLink: cs.rating.reviewLink },
+    baseUrl: process.env.BETTER_AUTH_URL,
+  };
   const quick = templates.map((tp) => ({ id: tp.id, name: tp.name, text: render((locale === "en" && tp.bodyEn) || tp.bodyAr || tp.bodyEn, tctx) }));
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
   const team = people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));

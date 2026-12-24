@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 import { getDb, type Db } from "@/db/client";
 import * as s from "@/db/schema";
-import { getSmtp, type Smtp } from "./settings";
+import { companySmtp, getSmtp, type Smtp } from "./settings";
 
 export type Mail = { to: string; subject: string; html: string; text: string; kind: string; companyId?: string | null };
 export type Transport = { sendMail(m: { from: string; to: string; subject: string; html: string; text: string }): Promise<unknown> };
@@ -29,7 +29,7 @@ export async function sendMail(m: Mail, opts: { db?: Db; strict?: boolean } = {}
   const db = opts.db ?? getDb();
   const log = (status: string, error?: string) =>
     db.insert(s.mailLog).values({ to: m.to, kind: m.kind, status, error: error?.slice(0, 500) ?? null, companyId: m.companyId ?? null });
-  const smtp = testTransport ? null : await getSmtp(db);
+  const smtp = testTransport ? null : ((m.companyId ? await companySmtp(m.companyId, db).catch(() => null) : null) ?? (await getSmtp(db)));
   if (!testTransport && !smtp) {
     await log("skipped", "no mail server configured");
     if (opts.strict) throw new Error("no mail server configured");
@@ -37,7 +37,7 @@ export async function sendMail(m: Mail, opts: { db?: Db; strict?: boolean } = {}
   }
   try {
     const t = testTransport ?? transportFor(smtp!);
-    const from = smtp ? `"${smtp.fromName.replace(/"/g, "")}" <${smtp.fromEmail}>` : "DT-CRM <test@example.test>";
+    const from = smtp ? (smtp.fromName ? `"${smtp.fromName.replace(/"/g, "")}" <${smtp.fromEmail}>` : smtp.fromEmail) : "DT-CRM <test@example.test>";
     await t.sendMail({ from, to: m.to, subject: m.subject, html: m.html, text: m.text });
     await log("sent");
     return "sent" as const;

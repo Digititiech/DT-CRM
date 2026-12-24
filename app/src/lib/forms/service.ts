@@ -3,12 +3,14 @@ import { getDb, withActor, withSystem, type Actor, type Db, type Tx } from "@/db
 import * as s from "@/db/schema";
 import type { FormFieldDef } from "@/db/schema";
 import { saveFile } from "@/lib/files/store";
+import { alertNewCustomer } from "@/lib/settings/company";
 import { emit } from "@/lib/automation/emit";
 import { readContactToken } from "@/lib/templates/render";
-import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
+import { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
 import { toInternational } from "./phone";
 
-export const DUPLICATE_RULE_KEY = "contacts.duplicate_rule";
+export { DUPLICATE_RULE_KEY } from "@/lib/settings/keys";
+import { DUPLICATE_RULE_KEY } from "@/lib/settings/keys";
 export type DuplicateRule = "phone" | "email" | "both" | "allow";
 const MAX_FILE = 16 * 1024 * 1024;
 
@@ -176,6 +178,7 @@ export async function submitForm(companySlug: string, formSlug: string, data: Fo
           .values({ phone, name: (contactPatch.name as string) ?? null, email: (contactPatch.email as string) ?? null, custom, ownerUserId: owner, source: `form:${form.slug}`, consent, lastActivityAt: new Date() })
           .returning();
         await emit(tx, "contact.created", { contactId: contact!.id, source: "form" });
+        await alertNewCustomer(tx, { id: contact!.id, name: contact!.name, phone }, form.name);
       } else {
         await tx
           .update(s.contact)

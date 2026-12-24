@@ -230,4 +230,4 @@ export const defaultContactFields: FieldDef[] = [
 ];
 
 export const CONTACT_FIELDS_KEY = "contact_fields";
-export const COMPLAINT_WATCHERS_KEY = "complaint_watchers"; // { sales: userId[], admin: userId[], general: userId[] }
+export { COMPLAINT_WATCHERS_KEY } from "@/lib/settings/keys";

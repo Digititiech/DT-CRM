@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import { seal, unseal } from "@/lib/crypto/seal";
@@ -53,4 +53,23 @@ export async function saveSmtp(by: PlatformUser, v: Omit<Smtp, "pass"> & { pass?
     .insert(s.platformSetting)
     .values({ key: "smtp", value })
     .onConflictDoUpdate({ target: s.platformSetting.key, set: { value, updatedAt: new Date() } });
+}
+
+/**
+ * A company's own mail server, when its settings choose one and it is complete
+ * (General settings → Email). Otherwise null, and the platform's server is used.
+ */
+export async function companySmtp(companyId: string, db: Db = getDb()): Promise<Smtp | null> {
+  const { withSystem } = await import("@/db/client");
+  const rows = await withSystem(
+    companyId,
+    (tx) => tx.select().from(s.setting).where(inArray(s.setting.key, ["settings.mail", "settings.mail.password"])),
+    db,
+  );
+  const v = rows.find((r) => r.key === "settings.mail")?.value as { mode?: string; host?: string; port?: number; user?: string; from?: string } | undefined;
+  const sealed = rows.find((r) => r.key === "settings.mail.password")?.value as string | undefined;
+  if (v?.mode !== "own" || !v.host || !v.user || !sealed) return null;
+  const m = /^\s*"?([^"<]*)"?\s*<([^>]+)>\s*$/.exec(v.from ?? "");
+  const port = v.port ?? 587;
+  return { host: v.host, port, secure: port === 465, user: v.user, pass: unseal(sealed, "company-smtp"), fromName: m?.[1]?.trim() || "", fromEmail: m?.[2]?.trim() || v.from || v.user };
 }

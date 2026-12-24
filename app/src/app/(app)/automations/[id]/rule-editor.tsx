@@ -126,7 +126,7 @@ export function RuleEditor({ id, data, initial }: { id: string | null; data: Edi
                 <>
                   <fieldset className="flex w-full flex-wrap gap-3 text-sm">
                     <legend className="sr-only">{t("editor.users")}</legend>
-                    {[{ id: "owner", name: t("editor.owner") }, { id: "item_assignee", name: t("editor.itemAssignee") }, { id: "managers", name: t("editor.managers") }, ...data.people].map((p) => (
+                    {[{ id: "owner", name: t("editor.owner") }, { id: "item_assignee", name: t("editor.itemAssignee") }, { id: "managers", name: t("editor.managers") }, { id: "rating_alert", name: t("editor.ratingAlert") }, { id: "intake_alert", name: t("editor.intakeAlert") }, ...data.people].map((p) => (
                       <label key={p.id} className="flex items-center gap-1.5">
                         <input type="checkbox" checked={a.users.includes(p.id)} onChange={(e) => up({ users: e.target.checked ? [...a.users, p.id] : a.users.filter((x) => x !== p.id) })} />
                         {p.name}
