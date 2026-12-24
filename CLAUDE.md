@@ -18,6 +18,9 @@ hand (no self sign-up).
 
 Roles: platform admin (everything) · platform staff (by platform permissions) ·
 company admin (company-wide, above employee) · employee (by granted permissions).
+**(owner, 2026-12-25):** a company manager has ALL company settings (employees,
+automation, workflows, everything): the old in-between "manager" role is folded
+into company admin (migration 0014); GHL "admin" users import as company admins.
 Separate permissions for: see all contacts vs own/followed only (a per-user
 switch, e.g. accounts staff), export, delete.
 Permissions UI (owner, 2026-12-24): a matrix listing EVERY feature of the app,

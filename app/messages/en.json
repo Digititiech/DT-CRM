@@ -181,9 +181,9 @@
     "userPhone": "Their WhatsApp (for alerts)",
     "resetPassword": "New password",
     "roles": {
-      "admin": "Administrator",
-      "manager": "Manager",
-      "agent": "Agent"
+      "admin": "Company manager (all settings and permissions)",
+      "manager": "Company manager",
+      "agent": "Employee (by permissions)"
     },
     "complaintWatchers": "Complaint watchers",
     "complaintWatchersHelp": "Complaints go to the customer's owner; these people watch them by category.",

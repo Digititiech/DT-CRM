@@ -27,7 +27,7 @@ export default async function Users() {
   const label = new Map(numbers.map((n) => [n.id, n.label]));
   const numbersOf = (uid: string) =>
     [...new Set([...numbers.filter((n) => n.ownerUserId === uid).map((n) => n.id), ...handlers.filter((h) => h.userId === uid).map((h) => h.numberId)])].map((id) => label.get(id)).filter(Boolean);
-  const roles = ["agent", "manager", "admin"] as const;
+  const roles = ["agent", "admin"] as const;
   const roleStyle: Record<string, string> = { admin: "bg-violet-100 text-violet-800", manager: "bg-blue-100 text-blue-800", agent: "bg-line-soft text-gray-700" };
 
   return (

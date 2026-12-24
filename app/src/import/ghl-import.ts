@@ -79,7 +79,7 @@ export async function importUsers(db: Db, ghl: GhlClient, log: Log) {
         id,
         name: u.name ?? [u.firstName, u.lastName].filter(Boolean).join(" ") ?? email,
         email,
-        role: u.roles?.role === "admin" ? "manager" : "agent",
+        role: u.roles?.role === "admin" ? "admin" : "agent", // GHL admins manage the company here too
         active: false,
       });
       created++;

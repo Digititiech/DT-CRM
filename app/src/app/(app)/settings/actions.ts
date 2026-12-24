@@ -12,7 +12,7 @@ import { COMPLAINT_WATCHERS_KEY } from "@/lib/work/defaults";
 type Result = { ok: true } | { ok: false; error: string };
 const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "error" });
 const numberType = (v: FormDataEntryValue | null) => (v === "customer_service" || v === "promotion" ? v : "sales");
-const role = (v: FormDataEntryValue | null) => (v === "admin" || v === "manager" ? v : "agent");
+const role = (v: FormDataEntryValue | null) => (v === "admin" || v === "manager" ? "admin" : "agent"); // managers are company admins
 
 export async function createNumberAction(f: FormData): Promise<Result> {
   try {

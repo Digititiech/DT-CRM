@@ -27,7 +27,7 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
   const perms = (u.permissions ?? {}) as Permissions;
   const groups = ["communication", "contacts", "work", "admin"] as const;
   const L = (x: { labelAr: string; labelEn: string }) => (locale === "en" ? x.labelEn : x.labelAr);
-  const roles = ["agent", "manager", "admin"] as const;
+  const roles = ["agent", "admin"] as const;
   const tt = await getTranslations("settings.team");
   return (
     <div className="space-y-4">
