@@ -675,3 +675,49 @@ export const automationJob = pgTable(
   },
   (t) => [index("automation_job_due_idx").on(t.status, t.runAt)],
 );
+
+/**
+ * Promotion campaigns (spec §6.6): a template sent to a filtered audience from
+ * the promotion number, in small batches inside working hours, under a daily
+ * cap; customers who opted out (DND) are always skipped.
+ */
+export type CampaignAudience = { tags?: string[]; ownerUserId?: string | null; activeDays?: number | null; numberIds?: string[] };
+export const campaign = pgTable(
+  "campaign",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    name: text("name").notNull(),
+    templateId: uuid("template_id").references(() => messageTemplate.id, { onDelete: "set null" }),
+    numberId: uuid("number_id").references(() => whatsappNumber.id, { onDelete: "set null" }),
+    audience: jsonb("audience").$type<CampaignAudience>().notNull().default({}),
+    status: text("status").notNull().default("draft"), // draft | running | paused | done | cancelled
+    startAt: timestamp("start_at", { withTimezone: true }),
+    nextBatchAt: timestamp("next_batch_at", { withTimezone: true }),
+    total: integer("total").notNull().default(0),
+    sent: integer("sent").notNull().default(0),
+    skipped: integer("skipped").notNull().default(0),
+    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("campaign_status_idx").on(t.companyId, t.status, t.nextBatchAt)],
+);
+
+export const campaignRecipient = pgTable(
+  "campaign_recipient",
+  {
+    companyId: companyId(),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => campaign.id, { onDelete: "cascade" }),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contact.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("pending"), // pending | queued | skipped
+    reason: text("reason"),
+    messageId: uuid("message_id"),
+    queuedAt: timestamp("queued_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.campaignId, t.contactId] }), index("campaign_recipient_pending_idx").on(t.campaignId, t.status)],
+);

@@ -6,6 +6,7 @@ import { activeCompanyIds } from "@/lib/tenancy";
 import { sendDueScheduled } from "@/lib/inbox/service";
 import { sendTaskReminders } from "@/lib/tasks/service";
 import { processAutomations } from "@/lib/automation/engine";
+import { processCampaigns } from "@/lib/campaigns/service";
 import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports";
 import { withSystem } from "@/db/client";
 import { getCompanySettings } from "@/lib/settings/company";
@@ -24,6 +25,8 @@ async function tick() {
     for (const companyId of await activeCompanyIds()) {
       const n = await sendDueScheduled(companyId);
       if (n) console.log(`company ${companyId}: sent ${n} scheduled messages`);
+      const cq = await processCampaigns(companyId);
+      if (cq) console.log(`company ${companyId}: ${cq} campaign messages queued`);
       const a = await processAutomations(companyId);
       if (a) console.log(`company ${companyId}: ${a} automation jobs`);
       const r = await sendTaskReminders(companyId);

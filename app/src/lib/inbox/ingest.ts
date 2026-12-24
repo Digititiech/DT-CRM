@@ -4,6 +4,7 @@ import * as s from "@/db/schema";
 import type { InboundEvent } from "@/lib/messaging/types";
 import { emit } from "@/lib/automation/emit";
 import { alertNewCustomer } from "@/lib/settings/company";
+import { applyOptOut } from "@/lib/campaigns/service";
 
 export { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
 import { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
@@ -216,6 +217,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
     await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: conv.id, contactId: contact.id })})`);
   }
   if (!duplicate && !ev.fromMe && !history) {
+    await applyOptOut(tx, contact.id, ev.body);
     if (isNewContact) {
       await emit(tx, "contact.created", { contactId: contact.id, source: "whatsapp", numberId: number.id });
       await alertNewCustomer(tx, contact, `واتساب ${number.label}`);

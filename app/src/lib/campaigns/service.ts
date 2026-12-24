@@ -1,0 +1,208 @@
+import { and, asc, desc, eq, exists, gte, isNull, sql, type SQL } from "drizzle-orm";
+import { withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
+import * as s from "@/db/schema";
+import type { CampaignAudience } from "@/db/schema";
+import { getCompanySettings, isOpenAt, nextOpenAt } from "@/lib/settings/company";
+import { render } from "@/lib/templates/render";
+
+/**
+ * Promotion campaigns (spec §6.6, approved improvement (a)): only from a
+ * promotion number, in small batches with random waits, inside working hours,
+ * under a daily cap, never to customers who opted out.
+ */
+export class CampaignError extends Error {}
+
+const privileged = (a: Actor) => a.kind === "system" || a.role === "admin" || a.role === "manager";
+const CID = sql.raw('"contact"."id"');
+
+/** The customers a campaign reaches (opted-out and archived customers never count). */
+function audienceWhere(a: CampaignAudience): SQL | undefined {
+  const c: (SQL | undefined)[] = [eq(s.contact.dnd, false), isNull(s.contact.archivedAt)];
+  if (a.tags?.length) c.push(exists(sql`(SELECT 1 FROM contact_tag ct JOIN tag t ON t.id = ct.tag_id WHERE ct.contact_id = ${CID} AND t.name IN (${sql.join(a.tags.map((x) => sql`${x}`), sql`, `)}))`));
+  if (a.ownerUserId === "none") c.push(isNull(s.contact.ownerUserId));
+  else if (a.ownerUserId) c.push(eq(s.contact.ownerUserId, a.ownerUserId));
+  if (a.activeDays) c.push(sql`${s.contact.lastActivityAt} >= now() - make_interval(days => ${a.activeDays})`);
+  if (a.numberIds?.length) c.push(exists(sql`(SELECT 1 FROM conversation cv WHERE cv.contact_id = ${CID} AND cv.number_id IN (${sql.join(a.numberIds.map((x) => sql`${x}`), sql`, `)}))`));
+  return and(...c);
+}
+
+export async function previewAudience(actor: Actor, a: CampaignAudience) {
+  if (!privileged(actor)) throw new CampaignError("not allowed");
+  return withActor(actor, async (tx) => (await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(audienceWhere(a)))[0].n);
+}
+
+export async function listCampaigns(actor: Actor) {
+  if (!privileged(actor)) throw new CampaignError("not allowed");
+  return withActor(actor, (tx) =>
+    tx
+      .select({ c: s.campaign, template: s.messageTemplate.name, number: s.whatsappNumber.label })
+      .from(s.campaign)
+      .leftJoin(s.messageTemplate, eq(s.messageTemplate.id, s.campaign.templateId))
+      .leftJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.campaign.numberId))
+      .orderBy(desc(s.campaign.createdAt)),
+  );
+}
+
+/** Creates a campaign and freezes its audience (who matches now). Starts it unless `draft`. */
+export async function createCampaign(actor: Actor, v: { name: string; templateId: string; numberId: string; audience: CampaignAudience; startAt?: Date | null; draft?: boolean }) {
+  if (!privileged(actor)) throw new CampaignError("not allowed");
+  if (!v.name.trim()) throw new CampaignError("name required");
+  return withActor(actor, async (tx) => {
+    const [n] = await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, v.numberId));
+    if (!n || n.type !== "promotion") throw new CampaignError("campaigns send only from a promotion number");
+    const [tpl] = await tx.select({ id: s.messageTemplate.id }).from(s.messageTemplate).where(eq(s.messageTemplate.id, v.templateId));
+    if (!tpl) throw new CampaignError("choose a template");
+    const [c] = await tx
+      .insert(s.campaign)
+      .values({ name: v.name.trim(), templateId: v.templateId, numberId: v.numberId, audience: v.audience, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
+      .returning();
+    await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
+      SELECT company_id, ${c.id}, id FROM contact WHERE ${audienceWhere(v.audience)} ON CONFLICT DO NOTHING`);
+    const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, c.id));
+    if (!total) throw new CampaignError("no customers match");
+    await tx.update(s.campaign).set({ total }).where(eq(s.campaign.id, c.id));
+    await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "campaign", entityId: c.id, action: "campaign.created", data: { name: c.name, total } });
+    return { id: c.id, total };
+  });
+}
+
+/** running ⇄ paused, draft → running, anything open → cancelled. */
+export async function setCampaignStatus(actor: Actor, id: string, to: "running" | "paused" | "cancelled") {
+  if (!privileged(actor)) throw new CampaignError("not allowed");
+  return withActor(actor, async (tx) => {
+    const [c] = await tx.select().from(s.campaign).where(eq(s.campaign.id, id));
+    if (!c) throw new CampaignError("not found");
+    if (c.status === "done" || c.status === "cancelled") throw new CampaignError("campaign has ended");
+    const patch: Partial<typeof s.campaign.$inferInsert> = { status: to };
+    if (to === "cancelled") {
+      patch.finishedAt = new Date();
+      // Messages queued but not sent yet are withdrawn too.
+      await tx.execute(sql`UPDATE message SET status = 'cancelled' WHERE status = 'scheduled' AND id IN (SELECT message_id FROM campaign_recipient WHERE campaign_id = ${id} AND message_id IS NOT NULL)`);
+    }
+    if (to === "running") patch.nextBatchAt = null;
+    await tx.update(s.campaign).set(patch).where(eq(s.campaign.id, id));
+    await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "campaign", entityId: id, action: `campaign.${to}`, data: {} });
+  });
+}
+
+/** Start of the company's local day, as an instant. */
+function localDayStart(now: Date, tz: string) {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const g = (t: string) => Number(p.find((x) => x.type === t)?.value);
+  const sinceMidnight = (g("hour") * 3600 + g("minute") * 60 + g("second")) * 1000;
+  return new Date(Math.floor(now.getTime() / 1000) * 1000 - sinceMidnight);
+}
+
+async function conversationOn(tx: Tx, contactId: string, numberId: string) {
+  const [cv] = await tx
+    .insert(s.conversation)
+    .values({ contactId, numberId, lastMessageAt: new Date() })
+    .onConflictDoUpdate({ target: [s.conversation.contactId, s.conversation.numberId], set: { contactId } })
+    .returning({ id: s.conversation.id });
+  return cv.id;
+}
+
+/**
+ * One worker pass for one company: each due running campaign queues at most
+ * one batch, spaced 20–60 s apart on the promotion number.
+ */
+export async function processCampaigns(companyId: string, db?: Db, opts: { now?: () => Date; random?: () => number; baseUrl?: string } = {}) {
+  const now = (opts.now ?? (() => new Date()))();
+  const random = opts.random ?? Math.random;
+  return withSystem(
+    companyId,
+    async (tx) => {
+      const due = await tx
+        .select()
+        .from(s.campaign)
+        .where(and(eq(s.campaign.status, "running"), sql`coalesce(${s.campaign.startAt}, now()) <= ${now}`, sql`(${s.campaign.nextBatchAt} IS NULL OR ${s.campaign.nextBatchAt} <= ${now})`))
+        .orderBy(asc(s.campaign.createdAt));
+      if (!due.length) return 0;
+      const st = await getCompanySettings(tx);
+      const { timeZone: tz, workingHours } = st.region;
+      const lim = st.campaigns;
+      const [company] = await tx.select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(eq(s.company.id, companyId));
+      let queued = 0;
+      for (const c of due) {
+        if (!isOpenAt(workingHours, tz, now)) {
+          await tx.update(s.campaign).set({ nextBatchAt: nextOpenAt(workingHours, tz, now) }).where(eq(s.campaign.id, c.id));
+          continue;
+        }
+        const [num] = c.numberId ? await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, c.numberId)) : [];
+        const [tpl] = c.templateId ? await tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, c.templateId)) : [];
+        if (!num || num.type !== "promotion" || !tpl) {
+          await tx.update(s.campaign).set({ status: "paused" }).where(eq(s.campaign.id, c.id));
+          continue;
+        }
+        const [{ today }] = await tx
+          .select({ today: sql<number>`count(*)::int` })
+          .from(s.campaignRecipient)
+          .where(and(eq(s.campaignRecipient.status, "queued"), gte(s.campaignRecipient.queuedAt, localDayStart(now, tz))));
+        const room = Math.min(lim.batchSize, lim.dailyCap - today);
+        if (room <= 0) {
+          const tomorrow = new Date(localDayStart(now, tz).getTime() + 864e5);
+          await tx.update(s.campaign).set({ nextBatchAt: nextOpenAt(workingHours, tz, tomorrow) }).where(eq(s.campaign.id, c.id));
+          continue;
+        }
+        const batch = await tx
+          .select({ r: s.campaignRecipient, contact: s.contact })
+          .from(s.campaignRecipient)
+          .innerJoin(s.contact, eq(s.contact.id, s.campaignRecipient.contactId))
+          .where(and(eq(s.campaignRecipient.campaignId, c.id), eq(s.campaignRecipient.status, "pending")))
+          .limit(room)
+          .for("update", { of: s.campaignRecipient, skipLocked: true });
+        let at = now.getTime();
+        let sent = 0, skipped = 0;
+        for (const { contact } of batch) {
+          const done = (patch: Partial<typeof s.campaignRecipient.$inferInsert>) =>
+            tx.update(s.campaignRecipient).set(patch).where(and(eq(s.campaignRecipient.campaignId, c.id), eq(s.campaignRecipient.contactId, contact.id)));
+          if (contact.dnd) {
+            await done({ status: "skipped", reason: "opted out" });
+            skipped++;
+            continue;
+          }
+          const body = render((contact.locale === "en" && tpl.bodyEn) || tpl.bodyAr || tpl.bodyEn, {
+            contact: { id: contact.id, name: contact.name, phone: contact.phone },
+            company: { ...company, legalName: st.company.legalNameAr, phone: st.company.phone, email: st.company.email, website: st.company.website, reviewLink: st.rating.reviewLink },
+            baseUrl: opts.baseUrl ?? process.env.BETTER_AUTH_URL,
+          }).trim();
+          if (!body) {
+            await done({ status: "skipped", reason: "empty message" });
+            skipped++;
+            continue;
+          }
+          at += (20 + Math.floor(random() * 41)) * 1000;
+          const conv = await conversationOn(tx, contact.id, num.id);
+          const [m] = await tx.insert(s.message).values({ conversationId: conv, direction: "out", kind: "text", body, status: "scheduled", scheduledAt: new Date(at) }).returning({ id: s.message.id });
+          await done({ status: "queued", messageId: m.id, queuedAt: now });
+          sent++;
+        }
+        queued += sent;
+        const [{ left }] = await tx.select({ left: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(and(eq(s.campaignRecipient.campaignId, c.id), eq(s.campaignRecipient.status, "pending")));
+        const waitMin = lim.intervalMin + Math.floor(random() * (lim.intervalMax - lim.intervalMin + 1));
+        await tx
+          .update(s.campaign)
+          .set({
+            sent: sql`${s.campaign.sent} + ${sent}`,
+            skipped: sql`${s.campaign.skipped} + ${skipped}`,
+            ...(left === 0 ? { status: "done", finishedAt: now, nextBatchAt: null } : { nextBatchAt: new Date(Math.max(at, now.getTime()) + waitMin * 60_000) }),
+          })
+          .where(eq(s.campaign.id, c.id));
+      }
+      return queued;
+    },
+    db,
+  );
+}
+
+/** A customer wrote an opt-out word: stop all bulk and automated sending to them. */
+export async function applyOptOut(tx: Tx, contactId: string, text: string | null) {
+  if (!text) return false;
+  const words = (await getCompanySettings(tx)).campaigns.optOutKeywords.map((w) => w.trim().toLowerCase()).filter(Boolean);
+  const said = text.trim().toLowerCase().replace(/[.!؟?]+$/, "");
+  if (!words.includes(said)) return false;
+  const r = await tx.update(s.contact).set({ dnd: true, dndAt: new Date(), updatedAt: new Date() }).where(and(eq(s.contact.id, contactId), eq(s.contact.dnd, false))).returning({ id: s.contact.id });
+  if (r.length) await tx.insert(s.auditLog).values({ entity: "contact", entityId: contactId, action: "dnd.opt_out", data: { word: said } });
+  return r.length > 0;
+}
+
