@@ -1,3 +1,4 @@
+import { agentContactScope } from "@/lib/visibility";
 import { and, asc, desc, eq, exists, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
@@ -24,6 +25,7 @@ function where(actor: Actor, v: ContactQuery): SQL | undefined {
   const c: (SQL | undefined)[] = [];
   const view = v.view ?? "all";
   c.push(view === "archived" ? isNotNull(s.contact.archivedAt) : isNull(s.contact.archivedAt));
+  c.push(agentContactScope(actor, s.contact.id));
   if (view === "mine") c.push(eq(s.contact.ownerUserId, uid(actor)));
   if (view === "unowned") c.push(isNull(s.contact.ownerUserId));
   if (view === "following")
@@ -99,7 +101,8 @@ export async function contactCounts(actor: Actor) {
         unowned: sql<number>`count(*) filter (where archived_at is null and owner_user_id is null)::int`,
         archived: sql<number>`count(*) filter (where archived_at is not null)::int`,
       })
-      .from(s.contact);
+      .from(s.contact)
+      .where(agentContactScope(actor, s.contact.id));
     return r;
   });
 }

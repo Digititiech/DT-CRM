@@ -1,3 +1,4 @@
+import { agentContactScope } from "@/lib/visibility";
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
@@ -17,7 +18,7 @@ export async function homeData(actor: Actor, now = new Date()) {
     const [unread] = await tx
       .select({ n: sql<number>`count(*)::int`, old: sql<number>`count(*) filter (where ${s.conversation.lastMessageAt} < ${hourAgo})::int` })
       .from(s.conversation)
-      .where(gt(s.conversation.unreadCount, 0));
+      .where(and(gt(s.conversation.unreadCount, 0), agentContactScope(actor, s.conversation.contactId)));
     const [mine] = await tx
       .select({ n: sql<number>`count(*)::int`, late: sql<number>`count(*) filter (where ${s.workItem.lastActivityAt} < ${threeDays})::int` })
       .from(s.workItem)
@@ -28,12 +29,12 @@ export async function homeData(actor: Actor, now = new Date()) {
         yesterday: sql<number>`count(*) filter (where ${s.workItem.createdAt} >= ${yesterday} and ${s.workItem.createdAt} < ${dayStart})::int`,
       })
       .from(s.workItem)
-      .where(gt(s.workItem.createdAt, yesterday));
+      .where(and(gt(s.workItem.createdAt, yesterday), agentContactScope(actor, s.workItem.contactId)));
     const [complaints] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(s.workItem)
       .innerJoin(s.workItemType, eq(s.workItemType.id, s.workItem.typeId))
-      .where(and(eq(s.workItemType.key, "complaint"), eq(s.workItem.status, "open"), isNull(s.workItem.archivedAt)));
+      .where(and(eq(s.workItemType.key, "complaint"), eq(s.workItem.status, "open"), isNull(s.workItem.archivedAt), agentContactScope(actor, s.workItem.contactId)));
 
     // Waiting for a reply: the newest message in the conversation is from the customer.
     const waiting = await tx
@@ -48,7 +49,7 @@ export async function homeData(actor: Actor, now = new Date()) {
       .from(s.conversation)
       .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
       .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
-      .where(and(gt(s.conversation.unreadCount, 0), ne(s.whatsappNumber.status, "archive")))
+      .where(and(gt(s.conversation.unreadCount, 0), ne(s.whatsappNumber.status, "archive"), agentContactScope(actor, s.conversation.contactId)))
       .orderBy(s.conversation.lastMessageAt)
       .limit(30);
     const numbers = await tx
@@ -56,7 +57,7 @@ export async function homeData(actor: Actor, now = new Date()) {
       .from(s.whatsappNumber)
       .where(ne(s.whatsappNumber.status, "archive"))
       .orderBy(s.whatsappNumber.label);
-    const [unowned] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(and(isNull(s.contact.ownerUserId), isNull(s.contact.archivedAt)));
+    const [unowned] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(and(isNull(s.contact.ownerUserId), isNull(s.contact.archivedAt), agentContactScope(actor, s.contact.id)));
     return {
       stats: { unread: unread.n, unreadOld: unread.old, mine: mine.n, mineLate: mine.late, today: fresh.today, yesterday: fresh.yesterday, complaints: complaints.n },
       waiting: waiting.filter((w) => w.lastIn !== false).slice(0, 6),

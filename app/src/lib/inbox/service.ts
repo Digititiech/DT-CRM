@@ -1,3 +1,4 @@
+import { agentContactScope } from "@/lib/visibility";
 import { and, asc, desc, eq, exists, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
@@ -26,6 +27,8 @@ export async function listConversations(actor: Actor, filter: InboxFilter = "all
         exists(tx.select({ one: sql`1` }).from(s.conversationStar).where(and(eq(s.conversationStar.conversationId, s.conversation.id), eq(s.conversationStar.userId, uid)))),
       );
     if (numberId) conds.push(eq(s.conversation.numberId, numberId));
+    const scope = agentContactScope(actor, s.conversation.contactId);
+    if (scope) conds.push(scope);
     return tx
       .select({
         id: s.conversation.id,
