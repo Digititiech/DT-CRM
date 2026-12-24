@@ -151,8 +151,13 @@ Scale and shape, not "simple": ~29.5k contacts, ~58k opportunities.
 
 ## Hosting
 
-- Oracle sign-up failed (2026-12-24); owner is getting another VPS. Oracle is
-  no longer the plan.
+- **Production (2026-12-24): Hostinger KVM 2, Mumbai, Ubuntu 24.04 with Docker,
+  VM 2305447, IPv4 189.31.97.95, https://dtcrm.deshalbm.com** (A/AAAA records on
+  Hostinger DNS). Installed by `deploy/install.sh` as a Hostinger post-install script;
+  `dtcrm-update.timer` pulls main every 5 min and redeploys. Domain lives in
+  `deploy/site.env`. No SSH from the agent workspace: manage via git, the Hostinger
+  API (Docker Manager lists the `dtcrm` project and its logs) and `/api/health`.
+- Oracle: Ampere A1 was out of capacity (2026-12-24); not used.
 - Development/staging (old plan): Oracle Cloud Always Free, Ampere A1 (ARM64). Stay within
   the Always Free limits (currently about 2 OCPU / 12 GB total); check the
   tenancy's real limits before creating anything. Oracle now bills overage.
