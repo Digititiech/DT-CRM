@@ -53,3 +53,14 @@ describe("tags", () => {
     expect((await owner.pool.query(`SELECT count(*)::int n FROM contact`)).rows[0].n).toBe(1);
   });
 });
+
+describe("imported GoHighLevel fields", () => {
+  it("are offered and can be adopted under their stored key", async () => {
+    await owner.pool.query(`INSERT INTO contact (company_id, phone, custom) VALUES ($1,'971511','{"ghl:Maid Name":"Ana","ghl:whatsapp_numbers":["x"]}')`, [CO]);
+    const { hidden } = await listContactFields(admin);
+    expect(hidden).toEqual([{ key: "ghl:Maid Name", name: "Maid Name", n: 1 }]);
+    const saved = await saveContactFields(admin, [{ key: "ghl:Maid Name", labelAr: "اسم العاملة", labelEn: "Maid Name", type: "text" }]);
+    expect(saved[0].key).toBe("ghl:Maid Name");
+    expect((await listContactFields(admin)).hidden).toEqual([]);
+  });
+});

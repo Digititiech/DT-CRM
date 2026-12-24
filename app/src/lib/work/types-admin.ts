@@ -69,7 +69,8 @@ export function cleanFields(input: TypeInput["fields"], existingFields: FieldDef
   return input.map((f) => {
     if (!f.labelAr?.trim()) throw new TypeError_("fields", "every field needs a name");
     if (!FIELD_TYPES.includes(f.type)) throw new TypeError_("fields", "unknown field type");
-    const known = f.key && existing?.fields.find((e) => e.key === f.key);
+    // Values imported from GoHighLevel live under "ghl:<name>"; adopting one keeps that key.
+    const known = f.key && (existing?.fields.find((e) => e.key === f.key) || f.key.startsWith("ghl:"));
     let key = known ? f.key! : slug(f.labelEn || "") || `f_${rand()}`;
     while (fieldKeys.has(key) || (!known && existing?.fields.some((e) => e.key === key))) key = `${key}_${rand()}`;
     fieldKeys.add(key);

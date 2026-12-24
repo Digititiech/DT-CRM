@@ -68,3 +68,15 @@ describe("starter pack", () => {
     expect(m.body).toContain("معك ali");
   });
 });
+
+describe("starter forms", () => {
+  it("installs the office's seven forms once, wired to request fields", async () => {
+    await installStarterPack(admin);
+    await installStarterPack(admin);
+    const forms = (await owner.pool.query(`SELECT slug, create_type_key FROM form ORDER BY slug`)).rows;
+    expect(forms.map((f) => f.slug)).toEqual(["complaint", "file-upload", "general-queries", "rating", "review-request", "sales-request", "vip-request"]);
+    const r = await submitForm(slug, "sales-request", (() => { const f = new FormData(); f.set("q_name", "x"); f.set("q_phone", "0501112299"); f.set("q_profession", "driver"); f.set("q_lead_source", "whatsapp"); return f; })(), app.db);
+    const [item] = (await owner.pool.query(`SELECT data FROM work_item WHERE id=$1`, [r.workItemId])).rows;
+    expect(item.data).toMatchObject({ profession: "driver", lead_source: "whatsapp" });
+  });
+});

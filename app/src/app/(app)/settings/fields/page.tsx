@@ -9,7 +9,7 @@ export default async function Fields() {
   const u = await requireUser();
   const a = actorOf(u);
   const t = await getTranslations("settings.fieldsPage");
-  const [{ fields, usage }, tags] = await Promise.all([listContactFields(a), listTagsForAdmin(a)]);
+  const [{ fields, usage, hidden }, tags] = await Promise.all([listContactFields(a), listTagsForAdmin(a)]);
   return (
     <div className="flex max-w-4xl flex-col gap-5">
       <div>
@@ -19,7 +19,7 @@ export default async function Fields() {
       <section id="fields" className="rounded-[14px] border border-line bg-surface p-5">
         <h2 className="text-lg font-semibold">{t("fields")}</h2>
         <p className="mb-3 text-sm text-muted">{t("fieldsHelp")}</p>
-        <ContactFields initial={fields} usage={usage} />
+        <ContactFields initial={fields} usage={usage} hidden={hidden} />
       </section>
       <section id="tags" className="rounded-[14px] border border-line bg-surface p-5">
         <h2 className="text-lg font-semibold">{t("tags")}</h2>

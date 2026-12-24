@@ -4,6 +4,8 @@ import * as s from "@/db/schema";
 import type { RuleAction, RuleCondition } from "@/db/schema";
 import type { Trigger } from "./triggers";
 import { saveForm } from "@/lib/forms/service";
+import { defaultTypes } from "@/lib/work/defaults";
+import type { FormFieldDef } from "@/db/schema";
 
 /**
  * Starter pack: the client's GoHighLevel processes (spec §6) rebuilt as rules.
@@ -71,6 +73,8 @@ function rules(t: Record<string, string>): Starter[] {
       otherwise: [{ type: "add_tag", tag: "bad rating" }, { type: "notify", users: ["rating_alert"], text: "تقييم منخفض من {{contact.name}} ({{contact.phone}})" }],
     },
     { name: "شكوى جديدة: تأكيد للعميل وتنبيه المدراء", trigger: "item.created", filter: { typeKey: "complaint" }, then: [{ type: "add_tag", tag: "complaint" }, { type: "send_template", templateId: t.complaint }, { type: "notify", users: ["managers"], text: "شكوى جديدة {{request.ref}} من {{contact.name}}" }] },
+    { name: "طلب مراجعة: تنبيه المدراء", trigger: "form.submitted", filter: { formSlug: "review-request" }, then: [{ type: "notify", users: ["managers"], text: "طلب مراجعة من {{contact.name}} ({{contact.phone}})" }] },
+    { name: "رفع مستندات: تنبيه المسؤول", trigger: "form.submitted", filter: { formSlug: "file-upload" }, then: [{ type: "notify", users: ["owner"], text: "رفع {{contact.name}} مستندات جديدة" }, { type: "create_task", title: "مراجعة مستندات {{contact.name}}", assignee: "owner", dueHours: 24 }] },
     complaintStage("pending", t.c_pending),
     complaintStage("solved", t.c_solved, [{ type: "add_tag", tag: "complaint solved" }]),
     complaintStage("unsolved", t.c_unsolved),
@@ -94,19 +98,113 @@ export async function installStarterPack(actor: Actor) {
       await tx.insert(s.automationRule).values({ name: r.name, trigger: r.trigger, triggerFilter: r.filter ?? {}, match: r.match ?? "all", conditions: r.when ?? [], actions: r.then, elseActions: r.otherwise ?? [], active: false, position: pos++ });
     return list.length;
   });
-  const [hasForm] = await withActor(actor, (tx) => tx.select({ id: s.form.id }).from(s.form).where(eq(s.form.slug, "rating")));
-  if (!hasForm)
-    await saveForm(actor, null, {
+  const have = new Set((await withActor(actor, (tx) => tx.select({ slug: s.form.slug }).from(s.form))).map((f) => f.slug));
+  for (const f of starterForms()) if (!have.has(f.slug)) await saveForm(actor, null, f);
+  return added;
+}
+
+/* ---------------- the office's GoHighLevel forms ---------------- */
+
+/** A request field's options, so form answers land on valid values. */
+const optionsOf = (typeKey: string, fieldKey: string) => defaultTypes.find((t) => t.key === typeKey)?.fields.find((f) => f.key === fieldKey)?.options ?? [];
+const nameQ: FormFieldDef = { key: "name", labelAr: "الاسم", labelEn: "Name", type: "text", required: true, mapsTo: "contact.name" };
+const phoneQ: FormFieldDef = { key: "phone", labelAr: "رقم الهاتف (واتساب)", labelEn: "Phone (WhatsApp)", type: "phone", required: true, mapsTo: "contact.phone" };
+const emailQ: FormFieldDef = { key: "email", labelAr: "البريد الإلكتروني", labelEn: "Email", type: "email", mapsTo: "contact.email" };
+const sel = (typeKey: string, key: string, labelAr: string, labelEn: string, required = false): FormFieldDef => ({ key, labelAr, labelEn, type: "select", required, options: optionsOf(typeKey, key), mapsTo: `item.${key}` });
+
+/**
+ * The forms the office used in GoHighLevel (CC-Sales Request, VIP, general
+ * queries, Complaint, Review request, File upload), rebuilt with the same
+ * questions; answers go to the request's fields. The GHL "CC-Agent" question
+ * named staff in the form: here the request's assignee does that job.
+ */
+function starterForms() {
+  return [
+    {
+      name: "طلب مبيعات (مركز الاتصال)",
+      slug: "sales-request",
+      titleAr: "طلب عاملة منزلية",
+      titleEn: "Domestic worker request",
+      introAr: "املأ بياناتك وسيتواصل معك موظف المبيعات.",
+      createTypeKey: "sales_request",
+      tag: "new order",
+      fields: [
+        nameQ,
+        phoneQ,
+        emailQ,
+        sel("sales_request", "profession", "المهنة المطلوبة", "Profession needed", true),
+        sel("sales_request", "interest_level", "درجة الاهتمام", "Interest level"),
+        sel("sales_request", "lead_source", "مصدر الطلب", "Lead source"),
+        sel("sales_request", "contacting_type", "نوع التواصل", "Contacting type"),
+        { key: "notes", labelAr: "ملاحظات الطلب", labelEn: "Request notes", type: "longtext", mapsTo: "item.notes" } as FormFieldDef,
+      ],
+    },
+    {
+      name: "طلب VIP",
+      slug: "vip-request",
+      titleAr: "طلب خدمة VIP",
+      titleEn: "VIP service request",
+      createTypeKey: "vip_request",
+      tag: "vip",
+      fields: [nameQ, phoneQ, emailQ, sel("vip_request", "profession", "المهنة المطلوبة", "Profession needed"), { key: "notes", labelAr: "ملاحظات", labelEn: "Notes", type: "longtext", mapsTo: "item.notes" } as FormFieldDef],
+    },
+    {
+      name: "استفسار عام",
+      slug: "general-queries",
+      titleAr: "استفسار عام",
+      titleEn: "General query",
+      createTypeKey: "general_inquiry",
+      fields: [
+        nameQ,
+        phoneQ,
+        { key: "source", labelAr: "مصدر الطلب", labelEn: "Lead source", type: "select", options: optionsOf("sales_request", "lead_source"), mapsTo: "none" } as FormFieldDef,
+        { key: "notes", labelAr: "استفسارك", labelEn: "Your question", type: "longtext", required: true, mapsTo: "item.notes" } as FormFieldDef,
+      ],
+    },
+    {
+      name: "نموذج شكوى",
+      slug: "complaint",
+      titleAr: "تقديم شكوى",
+      titleEn: "Submit a complaint",
+      introAr: "نأسف لما حدث. اكتب التفاصيل وسيتابعها المسؤول ويبلغك بالتطورات.",
+      createTypeKey: "complaint",
+      tag: "complaint",
+      fields: [
+        nameQ,
+        phoneQ,
+        emailQ,
+        sel("complaint", "complaint_type", "نوع الشكوى", "Complaint type", true),
+        { key: "complaint_notes", labelAr: "تفاصيل الشكوى", labelEn: "Complaint details", type: "longtext", required: true, mapsTo: "item.complaint_notes" } as FormFieldDef,
+      ],
+    },
+    {
+      name: "طلب مراجعة",
+      slug: "review-request",
+      titleAr: "شاركنا رأيك",
+      titleEn: "Share your feedback",
+      tag: "review request",
+      fields: [nameQ, phoneQ, { key: "feedback", labelAr: "رأيك في الخدمة", labelEn: "Your feedback", type: "longtext", mapsTo: "none" } as FormFieldDef],
+    },
+    {
+      name: "رفع الملفات",
+      slug: "file-upload",
+      titleAr: "رفع المستندات",
+      titleEn: "Upload documents",
+      introAr: "ارفع صور المستندات المطلوبة (جواز، هوية، إيصال تحويل…).",
+      tag: "documents",
+      fields: [nameQ, phoneQ, { key: "documents", labelAr: "المستندات", labelEn: "Documents", type: "file", required: true, mapsTo: "contact.custom.customer_documents" } as FormFieldDef],
+    },
+    {
       name: "تقييم الموظف",
       slug: "rating",
       titleAr: "قيّم خدمة موظفنا",
       titleEn: "Rate our service",
       fields: [
-        { key: "name", labelAr: "الاسم", labelEn: "Name", type: "text", required: true, mapsTo: "contact.name" },
-        { key: "phone", labelAr: "رقم الهاتف (واتساب)", labelEn: "Phone (WhatsApp)", type: "phone", required: true, mapsTo: "contact.phone" },
-        { key: "score", labelAr: "كم تقيّم الخدمة؟", labelEn: "How would you rate the service?", type: "rating", required: true, mapsTo: "none" },
-        { key: "comment", labelAr: "ملاحظاتك", labelEn: "Your comments", type: "longtext", mapsTo: "none" },
+        nameQ,
+        phoneQ,
+        { key: "score", labelAr: "كم تقيّم الخدمة؟", labelEn: "How would you rate the service?", type: "rating", required: true, mapsTo: "none" } as FormFieldDef,
+        { key: "comment", labelAr: "ملاحظاتك", labelEn: "Your comments", type: "longtext", mapsTo: "none" } as FormFieldDef,
       ],
-    });
-  return added;
+    },
+  ];
 }

@@ -455,7 +455,9 @@
       "saveName": "Save",
       "delete": "Delete tag {name}",
       "deleteShort": "Delete",
-      "mergeHelp": "Renaming a tag to an existing tag's name merges them. Deleting only takes the tag off customers."
+      "mergeHelp": "Renaming a tag to an existing tag's name merges them. Deleting only takes the tag off customers.",
+      "hiddenTitle": "Fields imported from GoHighLevel, not shown yet",
+      "hiddenHelp": "Their values are stored on customers but not shown. Click one to show it (number = customers), adjust its name and type, then save."
     },
     "navFields": "Customer fields and tags"
   },

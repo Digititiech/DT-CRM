@@ -18,7 +18,13 @@ export async function listContactFields(actor: Actor) {
       sql`SELECT k, count(*)::int AS n FROM contact, jsonb_each(coalesce(custom, '{}'::jsonb)) AS e(k, v)
           WHERE v IS NOT NULL AND v <> 'null'::jsonb AND v <> '""'::jsonb AND v <> '[]'::jsonb GROUP BY k`,
     );
-    return { fields: ((row?.value ?? []) as FieldDef[]), usage: Object.fromEntries(usage.rows.map((r) => [r.k, r.n])) as Record<string, number> };
+    const fields = (row?.value ?? []) as FieldDef[];
+    // Imported values with no field yet (stored as "ghl:<name>"): offered for adoption.
+    const hidden = usage.rows
+      .filter((r) => r.k.startsWith("ghl:") && r.k !== "ghl:whatsapp_numbers" && !fields.some((f) => f.key === r.k))
+      .sort((a, b) => b.n - a.n)
+      .map((r) => ({ key: r.k, name: r.k.slice(4), n: r.n }));
+    return { fields, usage: Object.fromEntries(usage.rows.map((r) => [r.k, r.n])) as Record<string, number>, hidden };
   });
 }
 
