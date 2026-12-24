@@ -108,3 +108,12 @@ describe("GOWA device list", () => {
     ]);
   });
 });
+
+describe("device_id forms", () => {
+  it("reads device_id as our device id when it is not a JID", () => {
+    const b = JSON.stringify({ event: "message", device_id: "dcaf8269-cef9-4e5e-a5ad-f95203cf09cf", payload: { id: "x1", chat_id: "96899752256@s.whatsapp.net", is_from_me: false, body: "hi" } });
+    expect(parseGowaWebhook(b, sign(b), secret)).toMatchObject({ deviceId: "dcaf8269-cef9-4e5e-a5ad-f95203cf09cf", devicePhone: null, contactPhone: "96899752256" });
+    expect(phoneFromJid("dcaf8269-cef9-4e5e-a5ad-f95203cf09cf")).toBeNull();
+    expect(phoneFromJid("+968 9975 2256")).toBe("96899752256");
+  });
+});

@@ -14,6 +14,7 @@ export function phoneFromJid(jid: string | undefined | null): string | null {
   if (!jid) return null;
   const [user, server] = jid.split("@");
   if (server && server !== "s.whatsapp.net" && server !== "c.us") return null;
+  if (!server && !/^\+?[\d\s-]+$/.test(user ?? "")) return null; // a device id, not a phone
   const digits = (user ?? "").split(":")[0].replace(/\D/g, "");
   return digits.length >= 7 ? digits : null;
 }
@@ -64,8 +65,10 @@ export function parseGowaWebhook(rawBody: string, signature: string | null, secr
   if (!verifySignature(rawBody, signature, secret)) throw new WebhookSignatureError("bad signature");
   const env = JSON.parse(rawBody) as Json;
   const event = str(env.event) ?? "";
-  const deviceId = str(env.session_id);
-  const devicePhone = phoneFromJid(str(env.device_id));
+  // device_id is the receiving JID in some GOWA versions and our device id in others.
+  const rawDevice = str(env.device_id);
+  const deviceId = str(env.session_id) ?? (rawDevice && !rawDevice.includes("@") ? rawDevice : null);
+  const devicePhone = rawDevice?.includes("@") ? phoneFromJid(rawDevice) : null;
   const p = (env.payload ?? {}) as Json;
 
   if (event === "message") {
