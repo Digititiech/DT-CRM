@@ -1,0 +1,158 @@
+/**
+ * Every feature of the app, for two matrices:
+ *  - the company feature matrix (platform decides which features a company has)
+ *  - the employee permission matrix (company admin sets hidden / read / write)
+ *
+ * RULE: a new feature must be added here, or it cannot be granted.
+ */
+
+export type Level = "hidden" | "read" | "write";
+export const LEVELS: Level[] = ["hidden", "read", "write"];
+const rank: Record<Level, number> = { hidden: 0, read: 1, write: 2 };
+
+export type FeatureDef = {
+  key: string;
+  group: "communication" | "contacts" | "work" | "admin";
+  labelAr: string;
+  labelEn: string;
+  /** Extra switches that write access alone does not grant (export, delete…). */
+  extras?: { key: string; labelAr: string; labelEn: string }[];
+  /** Features that only company admins may ever reach (no read/write grants). */
+  adminOnly?: boolean;
+};
+
+export const FEATURES: FeatureDef[] = [
+  { key: "inbox", group: "communication", labelAr: "الرسائل", labelEn: "Messages", extras: [
+    { key: "attachments", labelAr: "إرسال مرفقات", labelEn: "Send attachments" },
+    { key: "forward", labelAr: "إعادة توجيه", labelEn: "Forward" },
+  ] },
+  { key: "team_inbox", group: "communication", labelAr: "صندوق الفريق", labelEn: "Team inbox" },
+  { key: "scheduled", group: "communication", labelAr: "الرسائل المجدولة", labelEn: "Scheduled messages" },
+  { key: "notes", group: "communication", labelAr: "الملاحظات الداخلية والإشارة @", labelEn: "Internal notes & @mentions" },
+  { key: "templates", group: "communication", labelAr: "قوالب الرسائل", labelEn: "Message templates", extras: [
+    { key: "manage", labelAr: "إدارة القوالب", labelEn: "Manage templates" },
+  ] },
+  { key: "campaigns", group: "communication", labelAr: "الحملات الترويجية", labelEn: "Campaigns" },
+  { key: "contacts", group: "contacts", labelAr: "العملاء", labelEn: "Contacts", extras: [
+    { key: "see_all", labelAr: "يرى كل العملاء", labelEn: "Sees all contacts" },
+    { key: "export", labelAr: "تصدير", labelEn: "Export" },
+    { key: "delete", labelAr: "حذف أو دمج", labelEn: "Delete or merge" },
+    { key: "import", labelAr: "استيراد", labelEn: "Import" },
+  ] },
+  { key: "assignment", group: "contacts", labelAr: "تعيين المسؤول والمتابعين", labelEn: "Owner & followers" },
+  { key: "tags", group: "contacts", labelAr: "الوسوم والقوائم الذكية", labelEn: "Tags & smart lists" },
+  { key: "tasks", group: "work", labelAr: "المهام", labelEn: "Tasks", extras: [
+    { key: "team", labelAr: "مهام الفريق", labelEn: "Team tasks" },
+  ] },
+  { key: "work", group: "work", labelAr: "مسارات العمل والطلبات", labelEn: "Pipelines & requests", extras: [
+    { key: "close", labelAr: "إغلاق الطلبات", labelEn: "Close requests" },
+    { key: "reassign", labelAr: "إعادة التعيين", labelEn: "Reassign" },
+  ] },
+  { key: "amounts", group: "work", labelAr: "المبالغ والاسترجاع", labelEn: "Amounts & refunds", extras: [
+    { key: "approve_refund", labelAr: "اعتماد الاسترجاع", labelEn: "Approve refunds" },
+  ] },
+  { key: "forms", group: "work", labelAr: "النماذج", labelEn: "Forms", extras: [
+    { key: "build", labelAr: "إنشاء وتعديل النماذج", labelEn: "Build forms" },
+  ] },
+  { key: "reports", group: "admin", labelAr: "التقارير", labelEn: "Reports", extras: [
+    { key: "export", labelAr: "تصدير التقارير", labelEn: "Export reports" },
+  ] },
+  { key: "automations", group: "admin", labelAr: "الأتمتة", labelEn: "Automations" },
+  { key: "numbers", group: "admin", labelAr: "أرقام الواتساب", labelEn: "WhatsApp numbers" },
+  { key: "users", group: "admin", labelAr: "الموظفون والصلاحيات", labelEn: "Staff & permissions" },
+  { key: "company", group: "admin", labelAr: "بيانات الشركة", labelEn: "Company settings" },
+  { key: "pipelines_setup", group: "admin", labelAr: "مسارات العمل والحقول", labelEn: "Pipelines & fields setup" },
+  { key: "api", group: "admin", labelAr: "API و Webhooks", labelEn: "API & webhooks" },
+  { key: "audit", group: "admin", labelAr: "سجل التدقيق والأمان", labelEn: "Audit log & security" },
+];
+
+export const FEATURE_KEYS = FEATURES.map((f) => f.key);
+const byKey = new Map(FEATURES.map((f) => [f.key, f]));
+
+/** Stored on user.permissions: { [feature]: { level, extras: { [extra]: true } } } */
+export type Permissions = Record<string, { level: Level; extras?: Record<string, boolean> }>;
+/** Stored on company.features: { [feature]: false } turns a feature off. Missing = on. */
+export type CompanyFeatures = Record<string, boolean>;
+
+export type Subject = {
+  role: "admin" | "manager" | "agent";
+  platformRole?: string | null;
+  permissions: Permissions;
+};
+
+/** Built-in starting points; an admin applies one and then adjusts. */
+export const PRESETS: Record<string, Permissions> = {
+  sales: {
+    inbox: { level: "write", extras: { attachments: true, forward: true } },
+    scheduled: { level: "write" }, notes: { level: "write" }, templates: { level: "read" },
+    contacts: { level: "write" }, tags: { level: "write" }, tasks: { level: "write" },
+    work: { level: "write", extras: { close: true } }, amounts: { level: "write" }, forms: { level: "read" },
+  },
+  customer_service: {
+    inbox: { level: "write", extras: { attachments: true } }, team_inbox: { level: "write" },
+    notes: { level: "write" }, templates: { level: "read" }, contacts: { level: "read" },
+    tasks: { level: "write" }, work: { level: "write" }, forms: { level: "read" },
+  },
+  accounts: {
+    inbox: { level: "read" }, notes: { level: "write" }, templates: { level: "read" },
+    contacts: { level: "read", extras: { see_all: true } }, tasks: { level: "write" },
+    work: { level: "read" }, amounts: { level: "write", extras: { approve_refund: true } },
+    forms: { level: "read" }, reports: { level: "read", extras: { export: true } },
+  },
+};
+
+export function companyHas(features: CompanyFeatures, key: string) {
+  if (!byKey.has(key)) return false;
+  return features[key] !== false;
+}
+
+/**
+ * Effective level of a feature for a user in a company. Company admins have
+ * write on everything the company has; managers too, except staff & company
+ * settings; everyone else gets exactly what was granted.
+ */
+export function levelOf(subject: Subject, company: CompanyFeatures, key: string): Level {
+  const def = byKey.get(key);
+  if (!def || !companyHas(company, key)) return "hidden";
+  if (subject.platformRole === "admin" || subject.role === "admin") return "write";
+  if (subject.role === "manager") return key === "users" || key === "company" || key === "api" ? "read" : "write";
+  const p = subject.permissions[key];
+  return p && rank[p.level] !== undefined ? p.level : "hidden";
+}
+
+export function can(subject: Subject, company: CompanyFeatures, key: string, need: Exclude<Level, "hidden"> = "read") {
+  return rank[levelOf(subject, company, key)] >= rank[need];
+}
+
+/** An extra switch (export, delete…). Needs at least read on the feature. */
+export function hasExtra(subject: Subject, company: CompanyFeatures, key: string, extra: string) {
+  if (!can(subject, company, key, "read")) return false;
+  if (subject.platformRole === "admin" || subject.role === "admin") return true;
+  if (subject.role === "manager") return true;
+  return subject.permissions[key]?.extras?.[extra] === true;
+}
+
+/** Cleans a matrix posted by an admin: unknown features and extras are dropped. */
+export function sanitizePermissions(input: unknown): Permissions {
+  const out: Permissions = {};
+  if (!input || typeof input !== "object") return out;
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    const def = byKey.get(k);
+    if (!def || !v || typeof v !== "object") continue;
+    const level = (v as { level?: unknown }).level;
+    if (level !== "hidden" && level !== "read" && level !== "write") continue;
+    const extras: Record<string, boolean> = {};
+    const raw = (v as { extras?: unknown }).extras;
+    if (raw && typeof raw === "object")
+      for (const e of def.extras ?? []) if ((raw as Record<string, unknown>)[e.key] === true) extras[e.key] = true;
+    out[k] = Object.keys(extras).length ? { level, extras } : { level };
+  }
+  return out;
+}
+
+export function sanitizeCompanyFeatures(input: unknown): CompanyFeatures {
+  const out: CompanyFeatures = {};
+  if (!input || typeof input !== "object") return out;
+  for (const k of FEATURE_KEYS) if ((input as Record<string, unknown>)[k] === false) out[k] = false;
+  return out;
+}

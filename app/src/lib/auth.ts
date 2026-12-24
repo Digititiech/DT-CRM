@@ -3,7 +3,10 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getDb, type Actor } from "@/db/client";
+import { getDb } from "@/db/client";
+import { loadSessionUser, type SessionUser } from "@/lib/session";
+
+export { loadSessionUser, actorOf, type SessionUser } from "@/lib/session";
 import * as schema from "@/db/schema";
 
 export const auth = betterAuth({
@@ -24,29 +27,22 @@ export const auth = betterAuth({
   plugins: [nextCookies()],
 });
 
-export type SessionUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: "admin" | "manager" | "agent";
-  locale: string;
-};
+/** The raw ids of the current sign-in (for actions that change the session itself). */
+export async function getSessionIds(): Promise<{ userId: string; sessionId: string } | null> {
+  const s = await auth.api.getSession({ headers: await headers() });
+  return s ? { userId: s.user.id, sessionId: s.session.id } : null;
+}
 
 export async function getSessionUser(): Promise<SessionUser | null> {
   const s = await auth.api.getSession({ headers: await headers() });
   if (!s) return null;
-  const u = s.user as unknown as SessionUser & { active?: boolean };
-  if (u.active === false) return null;
-  return { id: u.id, name: u.name, email: u.email, role: u.role, locale: u.locale ?? "ar" };
+  return loadSessionUser(s.user.id, s.session.id);
 }
 
-export function actorOf(u: SessionUser): Actor {
-  return { kind: "user", userId: u.id, role: u.role };
-}
-
-/** For pages: the signed-in user, or a redirect to sign-in (layouts and pages render in parallel). */
-export async function requireUser(): Promise<SessionUser> {
+/** For pages: the signed-in user inside a company, or a redirect (sign-in, or the platform page). */
+export async function requireUser(): Promise<SessionUser & { companyId: string }> {
   const u = await getSessionUser();
   if (!u) redirect("/login");
-  return u;
+  if (!u.companyId) redirect(u.platformRole ? "/platform" : "/login");
+  return u as SessionUser & { companyId: string };
 }

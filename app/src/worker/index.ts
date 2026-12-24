@@ -2,6 +2,7 @@
 import { messaging } from "@/lib/messaging";
 import { checkConnections } from "@/lib/monitor/connections";
 import { archiveInactive } from "@/lib/work/service";
+import { activeCompanyIds } from "@/lib/tenancy";
 
 const EVERY_MS = 30_000;
 
@@ -16,8 +17,10 @@ async function tick() {
 
 async function nightly() {
   try {
-    const n = await archiveInactive({ kind: "system" }, Number(process.env.ARCHIVE_AFTER_DAYS ?? 90));
-    if (n) console.log(`archived ${n} inactive work items`);
+    for (const companyId of await activeCompanyIds()) {
+      const n = await archiveInactive({ kind: "system", companyId }, Number(process.env.ARCHIVE_AFTER_DAYS ?? 90));
+      if (n) console.log(`company ${companyId}: archived ${n} inactive work items`);
+    }
   } catch (e) {
     console.error("archive failed", e);
   }

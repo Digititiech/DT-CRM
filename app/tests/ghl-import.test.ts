@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
-import { ownerDb, resetData } from "./helpers";
+import { ownerDb, resetData, CO } from "./helpers";
 import * as s from "../src/db/schema";
 import { seedDefaults } from "../src/db/seed-defaults";
 import { GhlClient } from "../src/import/ghl-client";
@@ -94,7 +94,7 @@ function fakeGhl() {
 
 beforeEach(async () => {
   await resetData(owner.pool);
-  await seedDefaults(owner.pool);
+  await seedDefaults(owner.pool, CO);
 });
 afterAll(() => owner.pool.end());
 

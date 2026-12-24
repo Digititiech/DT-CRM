@@ -115,7 +115,7 @@ export async function saveGeneralAction(f: FormData): Promise<Result> {
         await tx
           .insert(s.setting)
           .values({ key, value })
-          .onConflictDoUpdate({ target: s.setting.key, set: { value, updatedAt: new Date() } });
+          .onConflictDoUpdate({ target: [s.setting.companyId, s.setting.key], set: { value, updatedAt: new Date() } });
     });
     revalidatePath("/settings");
     return { ok: true };

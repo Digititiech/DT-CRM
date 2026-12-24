@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { withSystem } from "@/db/client";
+import { companyOfNumber } from "@/lib/tenancy";
 import { parseGowaWebhook } from "@/lib/messaging/gowa";
 import { WebhookSignatureError } from "@/lib/messaging/types";
 import { webhookSecret } from "@/lib/messaging";
@@ -15,11 +16,15 @@ export async function POST(req: Request) {
     if (e instanceof WebhookSignatureError) return new Response("bad signature", { status: 401 });
     return new Response("bad request", { status: 400 });
   }
-  const result = await withSystem((tx) => ingestEvent(tx, ev));
+  const deviceId = "deviceId" in ev ? ev.deviceId : null;
+  const devicePhone = "devicePhone" in ev ? ev.devicePhone : null;
+  const companyId = await companyOfNumber(deviceId ?? null, devicePhone ?? null);
+  if (!companyId) return Response.json({ ok: true, result: "unknown_number" });
+  const result = await withSystem(companyId, (tx) => ingestEvent(tx, ev));
   if (result.kind === "message" && result.messageId && ev.type === "message" && ev.media) {
     const { ref, filename } = ev.media;
     const id = result.messageId;
-    after(() => copyInboundMedia(id, ref, filename).catch((e) => console.error("media copy failed", id, e)));
+    after(() => copyInboundMedia(companyId, id, ref, filename).catch((e) => console.error("media copy failed", id, e)));
   }
   return Response.json({ ok: true, result: result.kind });
 }

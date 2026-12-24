@@ -98,7 +98,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
         source: "whatsapp",
         ownerUserId: owner,
       })
-      .onConflictDoNothing({ target: s.contact.phone })
+      .onConflictDoNothing({ target: [s.contact.companyId, s.contact.phone] })
       .returning();
     if (!contact) {
       [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, ev.contactPhone));
@@ -169,7 +169,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
       status: ev.fromMe ? "sent" : "received",
       createdAt: ev.at,
     })
-    .onConflictDoNothing({ target: s.message.externalId })
+    .onConflictDoNothing({ target: [s.message.companyId, s.message.externalId] })
     .returning({ id: s.message.id });
 
   const duplicate = inserted.length === 0;

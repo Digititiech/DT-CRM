@@ -1,7 +1,7 @@
 /**
  * CLI: import GoHighLevel data into DT-CRM (read-only on GoHighLevel).
  *
- *   npx tsx src/import/ghl.ts --steps users,contacts,opportunities,messages [--since 2026-01-01]
+ *   npx tsx src/import/ghl.ts --company etmam --steps users,contacts,opportunities,messages [--since 2026-01-01]
  *
  * Needs GHL_PRIVATE_TOKEN, GHL_LOCATION_ID and MIGRATION_DATABASE_URL (owner role,
  * bypasses RLS) in the environment. The token is never printed.
@@ -35,7 +35,22 @@ async function main() {
     process.exit(2);
   }
 
-  const pool = new Pool({ connectionString: dbUrl, max: 4 });
+  const slug = arg("company");
+  if (!slug) {
+    console.error("Missing --company <slug> (the DT-CRM company to import into).");
+    process.exit(2);
+  }
+  const lookup = new Pool({ connectionString: dbUrl, max: 1 });
+  const found = await lookup.query<{ id: string }>("SELECT id FROM company WHERE slug = $1", [slug]);
+  await lookup.end();
+  const companyId = found.rows[0]?.id;
+  if (!companyId || !/^[0-9a-f-]{36}$/.test(companyId)) {
+    console.error(`Company "${slug}" not found. Create it first (see docs/run-locally.md).`);
+    process.exit(2);
+  }
+  // Work as the restricted app role inside this one company, so RLS keeps every
+  // row of the import in it.
+  const pool = new Pool({ connectionString: dbUrl, max: 4, options: `-c role=dtcrm_app -c app.role=system -c app.company_id=${companyId}` });
   const db = drizzle(pool, { schema }) as unknown as Db;
   const ghl = new GhlClient(token, locationId);
   const log = (m: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);

@@ -1,16 +1,16 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { getSessionUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
+import { exitCompanyAction } from "@/app/platform/actions";
 import { setLocale } from "@/lib/locale-actions";
 import { SignOutButton } from "@/components/sign-out-button";
 import { actorOf } from "@/lib/auth";
 import { unreadCount } from "@/lib/work/service";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await getSessionUser();
-  if (!user) redirect("/login");
+  const user = await requireUser();
   const t = await getTranslations("nav");
+  const tp0 = await getTranslations("platform");
   const locale = await getLocale();
   const unread = await unreadCount(actorOf(user));
   const items = [
@@ -20,8 +20,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/work", label: t("work") },
     ...(user.role !== "agent" ? [{ href: "/assign", label: t("assign") }] : []),
     ...(user.role === "admin" ? [{ href: "/settings", label: t("settings") }] : []),
+    ...(user.platformRole ? [{ href: "/platform", label: tp0("title") }] : []),
   ];
+  const tp = await getTranslations("platform");
   return (
+    <>
+    {user.actingAsPlatform && (
+      <div role="status" className="flex items-center gap-3 bg-orange-900 px-5 py-2 text-sm text-white">
+        <span className="flex-1">{tp("banner", { company: user.companyName ?? "" })}</span>
+        <form action={exitCompanyAction}>
+          <button className="rounded-md bg-white px-3 py-1 font-semibold text-orange-900">{tp("exit")}</button>
+        </form>
+      </div>
+    )}
     <div className="flex min-h-screen">
       <aside className="flex w-56 shrink-0 flex-col border-e border-line bg-surface">
         <Link href="/" className="px-5 py-4 text-lg font-semibold text-brand">DT-CRM</Link>
@@ -43,5 +54,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
       <main className="min-w-0 flex-1">{children}</main>
     </div>
+    </>
   );
 }

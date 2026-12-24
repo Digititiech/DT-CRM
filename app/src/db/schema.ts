@@ -12,6 +12,34 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+/* ---------- Companies (tenants) ---------- */
+
+/** One row per customer company on the platform. Not tenant-scoped itself. */
+export const company = pgTable("company", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  status: text("status").notNull().default("active"), // active | trial | suspended
+  /** Feature key -> enabled. Missing key = enabled (see lib/permissions/features.ts). */
+  features: jsonb("features").notNull().default({}),
+  /** e.g. { users: 10, numbers: 6 } */
+  limits: jsonb("limits").notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Every business row belongs to a company. The default reads the company of the
+ * current transaction (set by withActor), and RLS checks it, so a row can never
+ * be written into another company.
+ */
+const companyId = () =>
+  uuid("company_id")
+    .notNull()
+    .default(sql`app.cid()`)
+    .references(() => company.id, { onDelete: "cascade" });
+
 
 /* ---------- Auth (Better Auth tables) ---------- */
 
@@ -24,6 +52,12 @@ export const user = pgTable("user", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   role: roleEnum("role").notNull().default("agent"),
+  /** Null for platform-only accounts. */
+  companyId: uuid("company_id").default(sql`app.cid()`).references(() => company.id, { onDelete: "cascade" }),
+  /** Platform level: null | "admin" | "staff". */
+  platformRole: text("platform_role"),
+  /** Feature key -> "hidden" | "read" | "write", plus extras (see lib/permissions). */
+  permissions: jsonb("permissions").notNull().default({}),
   locale: text("locale").notNull().default("ar"),
   phone: text("phone"), // the user's own WhatsApp number, for alerts
   active: boolean("active").notNull().default(true),
@@ -39,6 +73,8 @@ export const session = pgTable("session", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
+  /** Company a platform user is working inside (switch company). */
+  activeCompanyId: uuid("active_company_id").references(() => company.id, { onDelete: "set null" }),
   userId: text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
@@ -73,11 +109,16 @@ export const verification = pgTable("verification", {
 
 /* ---------- Settings ---------- */
 
-export const setting = pgTable("setting", {
-  key: text("key").primaryKey(),
-  value: jsonb("value").notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const setting = pgTable(
+  "setting",
+  {
+    companyId: companyId(),
+    key: text("key").notNull(),
+    value: jsonb("value").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.key] })],
+);
 
 /* ---------- WhatsApp numbers ---------- */
 
@@ -85,7 +126,8 @@ export const numberTypeEnum = pgEnum("number_type", ["sales", "customer_service"
 
 export const whatsappNumber = pgTable("whatsapp_number", {
   id: uuid("id").primaryKey().defaultRandom(),
-  phone: text("phone").notNull().unique(), // E.164 without +
+  companyId: companyId(),
+  phone: text("phone").notNull().unique(), // E.164 without +; one company per number
   label: text("label").notNull(),
   type: numberTypeEnum("type").notNull(),
   ownerUserId: text("owner_user_id").references(() => user.id),
@@ -99,6 +141,7 @@ export const whatsappNumber = pgTable("whatsapp_number", {
 export const numberHandler = pgTable(
   "number_handler",
   {
+    companyId: companyId(),
     numberId: uuid("number_id")
       .notNull()
       .references(() => whatsappNumber.id, { onDelete: "cascade" }),
@@ -115,23 +158,29 @@ export const contact = pgTable(
   "contact",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    phone: text("phone").notNull().unique(), // E.164 without +
+    companyId: companyId(),
+    phone: text("phone").notNull(), // E.164 without +; unique per company
     name: text("name"),
     email: text("email"),
     locale: text("locale"),
     source: text("source"),
     ownerUserId: text("owner_user_id").references(() => user.id),
     custom: jsonb("custom").notNull().default({}),
-    externalId: text("external_id").unique(), // GoHighLevel id after import
+    externalId: text("external_id"), // GoHighLevel id after import
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("contact_owner_idx").on(t.ownerUserId)],
+  (t) => [
+    index("contact_owner_idx").on(t.ownerUserId),
+    uniqueIndex("contact_company_phone_uq").on(t.companyId, t.phone),
+    uniqueIndex("contact_company_external_uq").on(t.companyId, t.externalId),
+  ],
 );
 
 export const contactFollower = pgTable(
   "contact_follower",
   {
+    companyId: companyId(),
     contactId: uuid("contact_id")
       .notNull()
       .references(() => contact.id, { onDelete: "cascade" }),
@@ -142,14 +191,20 @@ export const contactFollower = pgTable(
   (t) => [primaryKey({ columns: [t.contactId, t.userId] }), index("follower_user_idx").on(t.userId)],
 );
 
-export const tag = pgTable("tag", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull().unique(),
-});
+export const tag = pgTable(
+  "tag",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    name: text("name").notNull(),
+  },
+  (t) => [uniqueIndex("tag_company_name_uq").on(t.companyId, t.name)],
+);
 
 export const contactTag = pgTable(
   "contact_tag",
   {
+    companyId: companyId(),
     contactId: uuid("contact_id")
       .notNull()
       .references(() => contact.id, { onDelete: "cascade" }),
@@ -166,6 +221,7 @@ export const conversation = pgTable(
   "conversation",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
     contactId: uuid("contact_id")
       .notNull()
       .references(() => contact.id, { onDelete: "cascade" }),
@@ -184,10 +240,11 @@ export const message = pgTable(
   "message",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
     conversationId: uuid("conversation_id")
       .notNull()
       .references(() => conversation.id, { onDelete: "cascade" }),
-    externalId: text("external_id").unique(), // WhatsApp message id
+    externalId: text("external_id"), // WhatsApp message id, unique per company
     direction: directionEnum("direction").notNull(),
     kind: text("kind").notNull().default("text"), // text|image|video|audio|document|location|note
     body: text("body"),
@@ -197,14 +254,18 @@ export const message = pgTable(
     sentByUserId: text("sent_by_user_id").references(() => user.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("message_conversation_idx").on(t.conversationId, t.createdAt)],
+  (t) => [
+    index("message_conversation_idx").on(t.conversationId, t.createdAt),
+    uniqueIndex("message_company_external_uq").on(t.companyId, t.externalId),
+  ],
 );
 
 /* ---------- Work items (tickets) ---------- */
 
 export const workItemType = pgTable("work_item_type", {
   id: uuid("id").primaryKey().defaultRandom(),
-  key: text("key").notNull().unique(),
+  companyId: companyId(),
+  key: text("key").notNull(),
   nameAr: text("name_ar").notNull(),
   nameEn: text("name_en").notNull(),
   /** [{ key, nameAr, nameEn, kind: "open"|"won"|"lost"|"done" }] */
@@ -215,7 +276,7 @@ export const workItemType = pgTable("work_item_type", {
   rules: jsonb("rules").notNull().default({}),
   position: integer("position").notNull().default(0),
   active: boolean("active").notNull().default(true),
-});
+}, (t) => [uniqueIndex("work_item_type_company_key_uq").on(t.companyId, t.key)]);
 
 export const workItemStatusEnum = pgEnum("work_item_status", ["open", "won", "lost", "abandoned"]);
 
@@ -223,6 +284,7 @@ export const workItem = pgTable(
   "work_item",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
     ref: bigserial("ref", { mode: "number" }).notNull().unique(),
     typeId: uuid("type_id")
       .notNull()
@@ -238,11 +300,12 @@ export const workItem = pgTable(
     data: jsonb("data").notNull().default({}),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
-    externalId: text("external_id").unique(),
+    externalId: text("external_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex("work_item_company_external_uq").on(t.companyId, t.externalId),
     index("work_item_board_idx").on(t.typeId, t.archivedAt, t.stage),
     index("work_item_assignee_idx").on(t.assigneeUserId),
     index("work_item_contact_idx").on(t.contactId),
@@ -252,6 +315,7 @@ export const workItem = pgTable(
 export const workItemWatcher = pgTable(
   "work_item_watcher",
   {
+    companyId: companyId(),
     workItemId: uuid("work_item_id")
       .notNull()
       .references(() => workItem.id, { onDelete: "cascade" }),
@@ -268,6 +332,7 @@ export const notification = pgTable(
   "notification",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -285,6 +350,8 @@ export const auditLog = pgTable(
   "audit_log",
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),
+    /** Null for platform-level events. */
+    companyId: uuid("company_id").default(sql`app.cid()`).references(() => company.id, { onDelete: "cascade" }),
     actorUserId: text("actor_user_id"),
     entity: text("entity").notNull(),
     entityId: text("entity_id").notNull(),
@@ -301,10 +368,11 @@ export const auditLog = pgTable(
 export const importMap = pgTable(
   "import_map",
   {
+    companyId: companyId(),
     source: text("source").notNull(), // "ghl"
     kind: text("kind").notNull(), // user | contact | opportunity | field
     externalId: text("external_id").notNull(),
     internalId: text("internal_id").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.source, t.kind, t.externalId] })],
+  (t) => [primaryKey({ columns: [t.companyId, t.source, t.kind, t.externalId] })],
 );

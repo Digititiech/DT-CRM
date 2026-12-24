@@ -1,0 +1,118 @@
+/**
+ * Platform-level operations (platform admin / staff). Companies themselves are
+ * not tenant rows; everything created *inside* a company goes through
+ * withSystem(companyId) so RLS still applies.
+ */
+import { eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
+import { getDb, withActor, withSystem, type Actor, type Db } from "@/db/client";
+import * as s from "@/db/schema";
+import { CONTACT_FIELDS_KEY, defaultContactFields, defaultTypes } from "@/lib/work/defaults";
+import { sanitizeCompanyFeatures, sanitizePermissions, type CompanyFeatures, type Permissions } from "@/lib/permissions/features";
+
+export type PlatformUser = { id: string; platformRole: "admin" | "staff" | null };
+
+function requirePlatform(u: PlatformUser, need: "admin" | "staff" = "staff") {
+  if (!u.platformRole || (need === "admin" && u.platformRole !== "admin")) throw new Error("forbidden");
+}
+
+export const slugify = (v: string) =>
+  v
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+
+/** Gives a company its default ticket types and settings (idempotent). */
+export async function seedCompany(companyId: string, db: Db = getDb()) {
+  await withSystem(
+    companyId,
+    async (tx) => {
+      for (const t of defaultTypes)
+        await tx
+          .insert(s.workItemType)
+          .values({ key: t.key, nameAr: t.nameAr, nameEn: t.nameEn, stages: t.stages, fields: t.fields, rules: t.rules, position: t.position })
+          .onConflictDoNothing({ target: [s.workItemType.companyId, s.workItemType.key] });
+      await tx
+        .insert(s.setting)
+        .values({ key: CONTACT_FIELDS_KEY, value: defaultContactFields })
+        .onConflictDoNothing({ target: [s.setting.companyId, s.setting.key] });
+    },
+    db,
+  );
+}
+
+/** Creates a company with its owner (a company admin). Platform admin only. */
+export async function createCompany(
+  by: PlatformUser,
+  v: { name: string; slug?: string; owner: { name: string; email: string; password: string }; features?: CompanyFeatures; limits?: Record<string, number> },
+  db: Db = getDb(),
+) {
+  requirePlatform(by, "admin");
+  if (v.owner.password.length < 10) throw new Error("password must be at least 10 characters");
+  const slug = slugify(v.slug || v.name) || `co-${Date.now()}`;
+  const [c] = await db
+    .insert(s.company)
+    .values({ name: v.name.trim(), slug, features: sanitizeCompanyFeatures(v.features ?? {}), limits: v.limits ?? {} })
+    .returning();
+  await seedCompany(c.id, db);
+  const ownerId = randomUUID();
+  const hash = await hashPassword(v.owner.password);
+  await withSystem(
+    c.id,
+    async (tx) => {
+      await tx.insert(s.user).values({ id: ownerId, name: v.owner.name.trim(), email: v.owner.email.trim().toLowerCase(), role: "admin", emailVerified: true });
+      await tx.insert(s.account).values({ id: randomUUID(), accountId: ownerId, providerId: "credential", userId: ownerId, password: hash });
+      await tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: c.id, action: "platform.created", data: { name: c.name, owner: v.owner.email } });
+    },
+    db,
+  );
+  return { companyId: c.id, ownerId, slug };
+}
+
+export async function listCompanies(by: PlatformUser, db: Db = getDb()) {
+  requirePlatform(by);
+  return db.select().from(s.company).orderBy(s.company.name);
+}
+
+/** Platform admin turns features on or off for a whole company. */
+export async function setCompanyFeatures(by: PlatformUser, companyId: string, features: unknown, db: Db = getDb()) {
+  requirePlatform(by, "admin");
+  const clean = sanitizeCompanyFeatures(features);
+  await db.update(s.company).set({ features: clean }).where(eq(s.company.id, companyId));
+  await withSystem(companyId, (tx) => tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: companyId, action: "platform.features", data: clean }), db);
+  return clean;
+}
+
+/**
+ * A platform user switches the company they work in (null = back to the
+ * platform). Recorded in the target company's audit log.
+ */
+export async function switchCompany(by: PlatformUser, sessionId: string, companyId: string | null, db: Db = getDb()) {
+  requirePlatform(by);
+  if (companyId) {
+    const [c] = await db.select({ id: s.company.id }).from(s.company).where(eq(s.company.id, companyId));
+    if (!c) throw new Error("company not found");
+  }
+  await db.update(s.session).set({ activeCompanyId: companyId }).where(eq(s.session.id, sessionId));
+  if (companyId)
+    await withSystem(companyId, (tx) => tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: companyId, action: "platform.entered" }), db);
+}
+
+/** Company admin sets an employee's permission matrix (RLS keeps it inside the company). */
+export async function setUserPermissions(actor: Actor, userId: string, input: unknown, db: Db = getDb()): Promise<Permissions> {
+  if (actor.kind !== "system" && actor.role !== "admin") throw new Error("forbidden");
+  const clean = sanitizePermissions(input);
+  await withActor(
+    actor,
+    async (tx) => {
+      const res = await tx.update(s.user).set({ permissions: clean, updatedAt: new Date() }).where(eq(s.user.id, userId)).returning({ id: s.user.id });
+      if (!res.length) throw new Error("user not found");
+      await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "user", entityId: userId, action: "permissions", data: clean });
+    },
+    db,
+  );
+  return clean;
+}

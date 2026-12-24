@@ -1,17 +1,17 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
-import { appDb, ownerDb, resetData } from "./helpers";
+import { appDb, ownerDb, resetData, CO } from "./helpers";
 import { withActor } from "../src/db/client";
 import * as s from "../src/db/schema";
 
 const app = appDb();
 const owner = ownerDb();
 
-const admin = { kind: "user", userId: "u-admin", role: "admin" } as const;
-const manager = { kind: "user", userId: "u-mgr", role: "manager" } as const;
-const ali = { kind: "user", userId: "u-ali", role: "agent" } as const;
-const sara = { kind: "user", userId: "u-sara", role: "agent" } as const;
-const cs = { kind: "user", userId: "u-cs", role: "agent" } as const;
+const admin = { kind: "user", userId: "u-admin", role: "admin", companyId: CO } as const;
+const manager = { kind: "user", userId: "u-mgr", role: "manager", companyId: CO } as const;
+const ali = { kind: "user", userId: "u-ali", role: "agent", companyId: CO } as const;
+const sara = { kind: "user", userId: "u-sara", role: "agent", companyId: CO } as const;
+const cs = { kind: "user", userId: "u-cs", role: "agent", companyId: CO } as const;
 
 let aliContact: string, saraContact: string, csContact: string;
 

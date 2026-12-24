@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll, beforeEach, beforeAll } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { appDb, ownerDb, resetData } from "./helpers";
+import { appDb, ownerDb, resetData, CO } from "./helpers";
 import * as s from "../src/db/schema";
 import type { MessagingProvider } from "../src/lib/messaging/types";
 import { setMessagingForTests } from "../src/lib/messaging";
@@ -32,8 +32,8 @@ const fake: MessagingProvider = {
   fetchMedia: async () => ({ data: Buffer.from(""), mime: "image/jpeg" }),
 };
 
-const ali = { kind: "user", userId: "ali", role: "agent" } as const;
-const sara = { kind: "user", userId: "sara", role: "agent" } as const;
+const ali = { kind: "user", userId: "ali", role: "agent", companyId: CO } as const;
+const sara = { kind: "user", userId: "sara", role: "agent", companyId: CO } as const;
 let aliConv: string, saraConv: string;
 
 beforeAll(() => {

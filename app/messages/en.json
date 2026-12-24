@@ -110,7 +110,29 @@
     "complaintWatchersHelp": "Complaints go to the customer's owner; these people watch them by category.",
     "watchSales": "Sales complaints",
     "watchAdmin": "Admin complaints",
-    "watchGeneral": "General complaints"
+    "watchGeneral": "General complaints",
+    "permissions": "Permissions",
+    "permissionsHelp": "Every feature of the app is listed. Choose hidden, read or write for each. Export and delete are separate switches.",
+    "levels": {
+      "hidden": "Hidden",
+      "read": "Read",
+      "write": "Write"
+    },
+    "groups": {
+      "communication": "Communication",
+      "contacts": "Contacts",
+      "work": "Work",
+      "admin": "Admin & settings"
+    },
+    "applyPreset": "Or apply a preset",
+    "presets": {
+      "": "— none —",
+      "sales": "Sales",
+      "customer_service": "Customer service",
+      "accounts": "Accounts"
+    },
+    "notInPlan": "Not enabled for the company",
+    "fullAccess": "This role has full access automatically."
   },
   "contacts": {
     "title": "Contacts",
@@ -176,5 +198,25 @@
     "title": "Notifications",
     "empty": "No notifications",
     "markRead": "Mark all read"
+  },
+  "platform": {
+    "title": "Platform",
+    "companies": "Companies",
+    "enter": "Enter company",
+    "createCompany": "Create company",
+    "companyName": "Company name",
+    "slug": "Short name (latin)",
+    "ownerName": "Owner name",
+    "ownerEmail": "Owner email",
+    "ownerPassword": "Temporary owner password",
+    "maxUsers": "Max staff",
+    "maxNumbers": "Max numbers",
+    "features": "Company features",
+    "featuresHelp": "A feature turned off disappears for the whole company.",
+    "save": "Save",
+    "status": "Status",
+    "banner": "You are inside “{company}” as platform staff. Everything you do is recorded in the audit log.",
+    "exit": "Back to platform",
+    "noCompanies": "No companies yet."
   }
 }

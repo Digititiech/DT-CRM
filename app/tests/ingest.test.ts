@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
-import { appDb, ownerDb, resetData } from "./helpers";
+import { appDb, ownerDb, resetData, CO } from "./helpers";
 import { withActor, withSystem } from "../src/db/client";
 import { ingestEvent, DEFAULT_ASSIGNEE_KEY } from "../src/lib/inbox/ingest";
 import type { InboundEvent } from "../src/lib/messaging/types";
@@ -23,7 +23,7 @@ const msg = (over: Partial<Extract<InboundEvent, { type: "message" }>> = {}): In
   media: null,
   ...over,
 });
-const ingest = (ev: InboundEvent) => withSystem((tx) => ingestEvent(tx, ev), app.db);
+const ingest = (ev: InboundEvent) => withSystem(CO, (tx) => ingestEvent(tx, ev), app.db);
 
 beforeEach(async () => {
   await resetData(owner.pool);
@@ -69,7 +69,7 @@ describe("routing", () => {
     const n = await owner.db.select().from(s.notification).where(eq(s.notification.userId, "ali"));
     expect(n.map((x) => x.kind)).toContain("customer_on_other_number");
     // the CS agent can now see the contact
-    const seen = await withActor({ kind: "user", userId: "cs", role: "agent" }, (tx) => tx.select().from(s.contact), app.db);
+    const seen = await withActor({ kind: "user", userId: "cs", role: "agent", companyId: CO }, (tx) => tx.select().from(s.contact), app.db);
     expect(seen.map((x) => x.id)).toEqual([c.id]);
   });
 

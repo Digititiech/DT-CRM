@@ -43,7 +43,7 @@ async function remember(db: Db, kind: string, pairs: [string, string][]) {
     .insert(s.importMap)
     .values(pairs.map(([externalId, internalId]) => ({ source: SRC, kind, externalId, internalId })))
     .onConflictDoUpdate({
-      target: [s.importMap.source, s.importMap.kind, s.importMap.externalId],
+      target: [s.importMap.companyId, s.importMap.source, s.importMap.kind, s.importMap.externalId],
       set: { internalId: sql`excluded.internal_id` },
     });
 }
@@ -144,7 +144,7 @@ export async function importContacts(db: Db, ghl: GhlClient, fieldNames: Map<str
         })
         .onConflictDoUpdate({
           // Already created by a WhatsApp message or an earlier run: fill gaps, keep our edits.
-          target: s.contact.phone,
+          target: [s.contact.companyId, s.contact.phone],
           set: {
             externalId: sql`coalesce(${s.contact.externalId}, excluded.external_id)`,
             name: sql`coalesce(${s.contact.name}, excluded.name)`,
@@ -239,7 +239,7 @@ export async function importOpportunities(db: Db, ghl: GhlClient, fieldNames: Ma
           createdAt: o.createdAt ? new Date(String(o.createdAt)) : last,
           updatedAt: last,
         })
-        .onConflictDoNothing({ target: s.workItem.externalId });
+        .onConflictDoNothing({ target: [s.workItem.companyId, s.workItem.externalId] });
       counts.imported++;
     }
     log(`opportunities: ${counts.imported} imported (${counts.active} active, ${counts.archived} archived)`);
@@ -314,7 +314,7 @@ export async function importMessages(db: Db, ghl: GhlClient, log: Log, opts: { s
         if (!prev || prev < row.createdAt) lastAt.set(conv, row.createdAt);
       }
     }
-    for (let i = 0; i < rows.length; i += 500) await db.insert(s.message).values(rows.slice(i, i + 500)).onConflictDoNothing({ target: s.message.externalId });
+    for (let i = 0; i < rows.length; i += 500) await db.insert(s.message).values(rows.slice(i, i + 500)).onConflictDoNothing({ target: [s.message.companyId, s.message.externalId] });
     for (const [id, at] of lastAt)
       await db.update(s.conversation).set({ lastMessageAt: sql`greatest(${s.conversation.lastMessageAt}, ${at.toISOString()}::timestamptz)` }).where(eq(s.conversation.id, id));
     total += page.length;
@@ -322,7 +322,7 @@ export async function importMessages(db: Db, ghl: GhlClient, log: Log, opts: { s
     await db
       .insert(s.setting)
       .values({ key: PROGRESS_KEY, value: { lastDate: startDate } })
-      .onConflictDoUpdate({ target: s.setting.key, set: { value: { lastDate: startDate }, updatedAt: new Date() } });
+      .onConflictDoUpdate({ target: [s.setting.companyId, s.setting.key], set: { value: { lastDate: startDate }, updatedAt: new Date() } });
     log(`messages: ${total} read${unmatched ? `, ${unmatched} without an imported contact` : ""} (up to ${startDate})`);
     if (!r.nextCursor) break;
     cursor = r.nextCursor;

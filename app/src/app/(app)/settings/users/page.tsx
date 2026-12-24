@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { withActor } from "@/db/client";
@@ -15,8 +16,11 @@ export default async function Users() {
       <ul className="space-y-3">
         {users.map((x) => (
           <li key={x.id} className="rounded-lg border border-line bg-surface p-4">
-            <div className="mb-2 font-semibold">
-              {x.name} <span className="text-sm font-normal text-muted" dir="ltr">{x.email}</span>
+            <div className="mb-2 flex items-center gap-2 font-semibold">
+              <span className="flex-1">
+                {x.name} <span className="text-sm font-normal text-muted" dir="ltr">{x.email}</span>
+              </span>
+              <Link href={`/settings/users/${x.id}`} className="text-sm font-normal text-brand underline">{t("permissions")}</Link>
             </div>
             <ActionForm action={updateUserAction.bind(null, x.id)} className="flex flex-wrap items-center gap-2">
               <select name="role" defaultValue={x.role} className={`${inputCls} w-36`}>

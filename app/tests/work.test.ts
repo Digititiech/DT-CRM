@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach, beforeAll } from "vitest";
 import { eq } from "drizzle-orm";
-import { appDb, ownerDb, resetData } from "./helpers";
+import { appDb, ownerDb, resetData, CO } from "./helpers";
 import * as s from "../src/db/schema";
 import { seedDefaults } from "../src/db/seed-defaults";
 import { getPool } from "../src/db/client";
@@ -22,9 +22,9 @@ import {
 
 const app = appDb();
 const owner = ownerDb();
-const ali = { kind: "user", userId: "ali", role: "agent" } as const;
-const sara = { kind: "user", userId: "sara", role: "agent" } as const;
-const mgr = { kind: "user", userId: "mgr", role: "manager" } as const;
+const ali = { kind: "user", userId: "ali", role: "agent", companyId: CO } as const;
+const sara = { kind: "user", userId: "sara", role: "agent", companyId: CO } as const;
+const mgr = { kind: "user", userId: "mgr", role: "manager", companyId: CO } as const;
 let aliCustomer: string, orphan: string;
 
 beforeAll(() => {
@@ -33,7 +33,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   await resetData(owner.pool);
-  await seedDefaults(owner.pool);
+  await seedDefaults(owner.pool, CO);
   for (const [id, role] of [["ali", "agent"], ["sara", "agent"], ["mgr", "manager"], ["cmgr", "manager"]] as const)
     await owner.db.insert(s.user).values({ id, name: id, email: `${id}@x.test`, role });
   [{ id: aliCustomer }] = await owner.db.insert(s.contact).values({ phone: "971509990001", name: "أم خالد", ownerUserId: "ali" }).returning();
@@ -119,7 +119,7 @@ describe("work items", () => {
   it("archives inactive items and keeps them on the customer", async () => {
     const item = await createWorkItem(ali, { typeKey: "general_inquiry", contactId: aliCustomer });
     await owner.pool.query(`update work_item set last_activity_at = now() - interval '120 days' where id = $1`, [item.id]);
-    expect(await archiveInactive({ kind: "system" }, 90)).toBe(1);
+    expect(await archiveInactive({ kind: "system", companyId: CO }, 90)).toBe(1);
     expect((await board(ali, "general_inquiry")).items).toHaveLength(0);
     expect((await getContact(ali, aliCustomer))?.items[0].archivedAt).not.toBeNull();
   });

@@ -20,7 +20,16 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm \
-  -e ADMIN_EMAIL=you@example.com -e ADMIN_NAME="اسمك" -e ADMIN_PASSWORD="كلمة-مرور-طويلة" \
+  -e ADMIN_EMAIL=you@example.com -e ADMIN_NAME="اسمك" -e ADMIN_PASSWORD='كلمة-مرور-طويلة' \
+  -e COMPANY_SLUG=etmam -e COMPANY_NAME="اسم الشركة" \
+  migrate npx tsx src/db/seed-admin.ts
+```
+
+هذا ينشئ الشركة (إذا ما كانت موجودة) ومديرها. ولحساب **مدير المنصة** (يدير كل الشركات ويدخل أي شركة):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm \
+  -e ADMIN_EMAIL=platform@example.com -e ADMIN_NAME="مدير المنصة" -e ADMIN_PASSWORD='كلمة-مرور-طويلة' -e PLATFORM=1 \
   migrate npx tsx src/db/seed-admin.ts
 ```
 
@@ -66,9 +75,11 @@ GHL_LOCATION_ID=معرّف-الحساب-الفرعي
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm migrate \
-  npx tsx src/import/ghl.ts --steps users,contacts,opportunities,messages
+  npx tsx src/import/ghl.ts --company etmam --steps users,contacts,opportunities,messages
 ```
 
+- `--company` هو الاسم المختصر للشركة اللي بتستورد لها (يشتغل داخل هالشركة فقط).
+  إذا كان عندك حساب من قبل تعدد الشركات، شركتك اسمها المختصر `default`.
 - يمكنك تشغيل خطوة واحدة، مثل `--steps messages`.
 - آمن أن تعيد تشغيله: لا يكرّر شيئاً، ويكمل الرسائل من آخر نقطة وصل لها.
   أعد تشغيله يوم الانتقال لجلب الجديد فقط.
