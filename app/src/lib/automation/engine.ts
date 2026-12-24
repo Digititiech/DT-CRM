@@ -15,7 +15,7 @@ import { emit, type Trigger } from "./emit";
 type Payload = Record<string, unknown> & { contactId?: string; workItemId?: string; conversationId?: string; depth?: number };
 type Ctx = {
   payload: Payload;
-  contact: (typeof s.contact.$inferSelect & { tags: string[] }) | null;
+  contact: (typeof s.contact.$inferSelect & { tags: string[]; ownerName?: string | null }) | null;
   item: (typeof s.workItem.$inferSelect & { typeKey: string; typeName: string }) | null;
   company: { name: string; slug: string };
 };
@@ -40,7 +40,8 @@ async function loadCtx(tx: Tx, companyId: string, payload: Payload): Promise<Ctx
     const [c] = await tx.select().from(s.contact).where(eq(s.contact.id, contactId));
     if (c) {
       const tags = await tx.select({ name: s.tag.name }).from(s.contactTag).innerJoin(s.tag, eq(s.tag.id, s.contactTag.tagId)).where(eq(s.contactTag.contactId, c.id));
-      contact = { ...c, tags: tags.map((t) => t.name) };
+      const [o] = c.ownerUserId ? await tx.select({ name: s.user.name }).from(s.user).where(eq(s.user.id, c.ownerUserId)) : [];
+      contact = { ...c, tags: tags.map((t) => t.name), ownerName: o?.name ?? null };
     }
   }
   return { payload, contact, item, company };
@@ -131,6 +132,7 @@ async function nextSlot(tx: Tx, conversationId: string, now: Date, random: () =>
 function renderCtx(ctx: Ctx, baseUrl?: string): RenderContext {
   return {
     contact: ctx.contact ? { id: ctx.contact.id, name: ctx.contact.name, phone: ctx.contact.phone } : undefined,
+    user: ctx.contact?.ownerName ? { name: ctx.contact.ownerName } : undefined,
     request: ctx.item ? { ref: ctx.item.ref, type: ctx.item.typeName, stage: ctx.item.stage } : undefined,
     company: ctx.company,
     baseUrl,

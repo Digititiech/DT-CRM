@@ -1,3 +1,4 @@
+import { installStarterAction } from "./actions";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
@@ -21,6 +22,11 @@ export default async function Automations() {
     <div className="flex min-w-0 flex-col gap-5 px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex-1 text-[22px] font-bold">{t("title")}</h1>
+        {canWrite && user.role === "admin" && (
+          <form action={installStarterAction}>
+            <button className="h-10 rounded-[10px] border border-line bg-surface px-4 text-sm font-semibold">{t("starter")}</button>
+          </form>
+        )}
         {canWrite && (
           <Link href="/automations/new" className="flex h-10 items-center gap-1.5 rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink">
             <Icon name="plus" size={16} />

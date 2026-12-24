@@ -773,7 +773,8 @@
       "move_stage": "Move request to stage",
       "add_note": "Add note to request",
       "wait": "Wait"
-    }
+    },
+    "starter": "Add the ready GoHighLevel processes"
   },
   "templates": {
     "title": "Message templates",
