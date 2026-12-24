@@ -9,8 +9,36 @@ A lightweight, self-hosted CRM built around WhatsApp, made for one client
 (Gulf region, Arabic-speaking team) who is leaving GoHighLevel and its in-app
 "WhatsApp WebApp" (QR-linked WhatsApp). Goal: the team keeps working the way it
 does today, on its own number, without GoHighLevel's subscription.
-It may later be offered to other clients, so keep it clean and configurable,
-but do not build multi-tenancy until asked.
+**Multi-tenant (decision, owner, 2026-12-24):** build it as a platform for many
+companies. Every business table carries a company (tenant) id and RLS isolates
+companies. Phase 1: the platform admin creates each company's owner account by
+hand (no self sign-up).
+
+## Owner's scope decisions (2026-12-24)
+
+Roles: platform admin (everything) · platform staff (by platform permissions) ·
+company admin (company-wide, above employee) · employee (by granted permissions).
+Separate permissions for: see all contacts vs own/followed only (a per-user
+switch, e.g. accounts staff), export, delete.
+
+In scope: number ↔ several employees (routing by number is a built-in rule,
+shown and switchable on the automation page); three-pane inbox with reply,
+forward, star, scheduled messages; team inbox (unassigned queue, transfer,
+collision warning); internal notes with @mentions; DND/opt-out (respected by
+every bulk send); contacts with smart lists, tags, custom fields, merge,
+delete, archive, import by template, export, history (archived tickets are
+reached from the contact's history); tasks + a tasks page (core); form
+builder with public links (submission attaches to existing contact or creates
+one, by the company's duplicate rule: phone / email / both / allow); simple
+automation rules (When → If → Then, not a visual canvas yet); pipelines with
+stages and required reasons on close; rating flow (send request → score →
+rating pipeline); message templates; reports; company settings (legal data,
+contacts, logo, SMTP); custom fields; API + outgoing webhooks; audit log;
+2FA, device sign-out, login log; daily backups with restore tests; UAE PDPL
+(consent, delete on request); readable request numbers; AED amounts; web app
+for phones with push notifications.
+
+Not now: numbered auto-reply menu, calendar/appointments.
 
 ## Required features (v1)
 
