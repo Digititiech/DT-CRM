@@ -61,19 +61,12 @@ export async function listTypesForAdmin(actor: Actor) {
   });
 }
 
-function validate(v: TypeInput, existing: { stages: StageDef[]; fields: FieldDef[] } | null) {
-  if (!v.nameAr?.trim()) throw new TypeError_("nameAr", "name required");
-  if (!v.stages?.length) throw new TypeError_("stages", "at least one stage");
-  const stageKeys = new Set<string>();
-  const stages: StageDef[] = v.stages.map((st) => {
-    if (!st.nameAr?.trim()) throw new TypeError_("stages", "every stage needs a name");
-    const key = st.key && (existing?.stages.some((e) => e.key === st.key) || /^[a-z0-9_]+$/.test(st.key)) ? st.key : `s_${rand()}`;
-    if (stageKeys.has(key)) throw new TypeError_("stages", "duplicate stage");
-    stageKeys.add(key);
-    return { key, nameAr: st.nameAr.trim(), nameEn: (st.nameEn || st.nameAr).trim() };
-  });
+
+/** Validates and keys a field list (request types and customer fields share it). Existing keys are kept. */
+export function cleanFields(input: TypeInput["fields"], existingFields: FieldDef[] | null): FieldDef[] {
+  const existing = existingFields ? { fields: existingFields } : null;
   const fieldKeys = new Set<string>();
-  const fields: FieldDef[] = (v.fields ?? []).map((f) => {
+  return input.map((f) => {
     if (!f.labelAr?.trim()) throw new TypeError_("fields", "every field needs a name");
     if (!FIELD_TYPES.includes(f.type)) throw new TypeError_("fields", "unknown field type");
     const known = f.key && existing?.fields.find((e) => e.key === f.key);
@@ -89,6 +82,20 @@ function validate(v: TypeInput, existing: { stages: StageDef[]; fields: FieldDef
     }
     return out;
   });
+}
+
+function validate(v: TypeInput, existing: { stages: StageDef[]; fields: FieldDef[] } | null) {
+  if (!v.nameAr?.trim()) throw new TypeError_("nameAr", "name required");
+  if (!v.stages?.length) throw new TypeError_("stages", "at least one stage");
+  const stageKeys = new Set<string>();
+  const stages: StageDef[] = v.stages.map((st) => {
+    if (!st.nameAr?.trim()) throw new TypeError_("stages", "every stage needs a name");
+    const key = st.key && (existing?.stages.some((e) => e.key === st.key) || /^[a-z0-9_]+$/.test(st.key)) ? st.key : `s_${rand()}`;
+    if (stageKeys.has(key)) throw new TypeError_("stages", "duplicate stage");
+    stageKeys.add(key);
+    return { key, nameAr: st.nameAr.trim(), nameEn: (st.nameEn || st.nameAr).trim() };
+  });
+  const fields = cleanFields(v.fields ?? [], existing?.fields ?? null);
   const statuses = STATUSES.filter((x) => x === "open" || v.rules?.statuses?.includes(x));
   const rules: TypeDef["rules"] = {
     statuses,

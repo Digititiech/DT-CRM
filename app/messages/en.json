@@ -433,8 +433,31 @@
       "err_nameAr": "Write the Arabic name",
       "err_stages": "Every stage needs a name, and at least one stage",
       "err_fields": "Every field needs a name; list fields need options",
-      "err_generic": "Couldn't save"
-    }
+      "err_generic": "Couldn't save",
+      "usedBy": "{n} records have a value"
+    },
+    "fieldsPage": {
+      "title": "Customer fields and tags",
+      "help": "Fields show on every customer's page and can be filled by form questions. Tags group customers for filters, automations and campaigns.",
+      "fields": "Customer fields",
+      "fieldsHelp": "Removing a field hides it from screens and forms only; values already stored on customers are kept.",
+      "save": "Save fields",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "error": "Couldn't save — every field needs a name; list fields need options",
+      "tags": "Tags",
+      "tagsHelp": "A rename applies to every customer at once.",
+      "newTag": "New tag",
+      "add": "Add",
+      "noTags": "No tags yet.",
+      "rename": "Name of tag {name}",
+      "used": "{n} customers",
+      "saveName": "Save",
+      "delete": "Delete tag {name}",
+      "deleteShort": "Delete",
+      "mergeHelp": "Renaming a tag to an existing tag's name merges them. Deleting only takes the tag off customers."
+    },
+    "navFields": "Customer fields and tags"
   },
   "contacts": {
     "title": "Customers",

@@ -5,21 +5,12 @@ import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import type { TypeInput } from "@/lib/work/types-admin";
 import { saveTypeAction } from "../actions";
+import { FieldsEditor, readFieldOptions, moveItem as move } from "@/components/fields-editor";
 
 type Stage = TypeInput["stages"][number];
-type Field = TypeInput["fields"][number];
-const FIELD_TYPES = ["text", "longtext", "number", "money", "date", "select", "multiselect", "file", "phone"] as const;
 const input = "h-10 w-full min-w-0 rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
 const card = "rounded-[14px] border border-line bg-surface p-5";
 
-/** Move item i by d places. */
-const move = <T,>(list: T[], i: number, d: number) => {
-  const j = i + d;
-  if (j < 0 || j >= list.length) return list;
-  const out = [...list];
-  [out[i], out[j]] = [out[j], out[i]];
-  return out;
-};
 
 /** Edits one request type: name, stages, fields and how it closes. */
 export function TypeEditor({ typeKey, initial, counts }: { typeKey: string | null; initial: TypeInput; counts: Record<string, number> }) {
@@ -35,19 +26,12 @@ export function TypeEditor({ typeKey, initial, counts }: { typeKey: string | nul
   };
   const removed = initial.stages.filter((st) => st.key && !v.stages.some((n) => n.key === st.key) && (counts[st.key] ?? 0) > 0);
   const setStage = (i: number, patch: Partial<Stage>) => set({ stages: v.stages.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
-  const setField = (i: number, patch: Partial<Field>) => set({ fields: v.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
   const statuses = v.rules.statuses ?? [];
   const toggleStatus = (s: "won" | "lost" | "abandoned", on: boolean) => set({ rules: { ...v.rules, statuses: on ? [...statuses, s] : statuses.filter((x) => x !== s) } });
-  const parseOptions = (text: string, prev: Field["options"]) =>
-    text
-      .split("\n")
-      .map((line) => line.split("|").map((x) => x.trim()))
-      .filter(([ar]) => ar)
-      .map(([ar, en]) => ({ value: prev?.find((o) => o.labelAr === ar)?.value ?? "", labelAr: ar, labelEn: en || ar }));
   const save = (form: HTMLFormElement) => {
     // Lists typed in textareas are read here, so the last keystroke is never lost.
     const data = new FormData(form);
-    const fields = v.fields.map((f, i) => (data.has(`opts-${i}`) ? { ...f, options: parseOptions(String(data.get(`opts-${i}`)), f.options) } : f));
+    const fields = readFieldOptions(data, v.fields);
     const abandoned = data.has("abandoned") ? String(data.get("abandoned")).split("\n").map((x) => x.trim()).filter(Boolean) : v.rules.abandonedReasons;
     start(async () => {
       const r = await saveTypeAction(typeKey, { ...v, fields, rules: { ...v.rules, abandonedReasons: abandoned }, moveTo });
@@ -126,40 +110,7 @@ export function TypeEditor({ typeKey, initial, counts }: { typeKey: string | nul
       <section className={card}>
         <h2 className="text-lg font-semibold">{t("fields")}</h2>
         <p className="mb-3 text-sm text-muted">{t("fieldsHelp")}</p>
-        <div className="flex flex-col gap-3">
-          {v.fields.map((f, i) => (
-            <div key={f.key ?? `nf-${i}`} className="grid gap-2 rounded-xl border border-line-soft p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <input aria-label={`${t("field")} ${i + 1}: ${t("nameAr")}`} required value={f.labelAr} placeholder={t("nameAr")} onChange={(e) => setField(i, { labelAr: e.target.value })} className={`${input} flex-[2_1_160px]`} />
-                <input aria-label={`${t("field")} ${i + 1}: ${t("nameEn")}`} dir="ltr" value={f.labelEn} placeholder={t("nameEn")} onChange={(e) => setField(i, { labelEn: e.target.value })} className={`${input} flex-[2_1_140px]`} />
-                <select aria-label={`${t("field")} ${i + 1}: ${t("fieldType")}`} value={f.type} onChange={(e) => setField(i, { type: e.target.value as Field["type"] })} className={`${input} w-auto`}>
-                  {FIELD_TYPES.map((x) => <option key={x} value={x}>{t(`type_${x}`)}</option>)}
-                </select>
-                <label className="flex items-center gap-1 text-sm">
-                  <input type="checkbox" checked={!!f.required} onChange={(e) => setField(i, { required: e.target.checked })} />
-                  {t("required")}
-                </label>
-                <span className="flex gap-1">
-                  <button type="button" aria-label={t("moveUp")} onClick={() => set({ fields: move(v.fields, i, -1) })} disabled={i === 0} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-30">▲</button>
-                  <button type="button" aria-label={t("moveDown")} onClick={() => set({ fields: move(v.fields, i, 1) })} disabled={i === v.fields.length - 1} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-30">▼</button>
-                  <button type="button" aria-label={t("remove")} onClick={() => set({ fields: v.fields.filter((_, j) => j !== i) })} className="rounded-lg border border-line px-2 py-1 text-xs text-danger">✕</button>
-                </span>
-              </div>
-              {(f.type === "select" || f.type === "multiselect") && (
-                <label className="grid gap-1 text-sm">
-                  <span className="text-xs text-muted">{t("optionsHelp")}</span>
-                  <textarea
-                    name={`opts-${i}`}
-                    rows={Math.min(8, Math.max(3, (f.options?.length ?? 0) + 1))}
-                    defaultValue={(f.options ?? []).map((o) => (o.labelEn && o.labelEn !== o.labelAr ? `${o.labelAr} | ${o.labelEn}` : o.labelAr)).join("\n")}
-                    className="rounded-[10px] border border-line px-3 py-2 text-sm outline-none focus:border-brand"
-                  />
-                </label>
-              )}
-            </div>
-          ))}
-        </div>
-        <button type="button" onClick={() => set({ fields: [...v.fields, { labelAr: "", labelEn: "", type: "text" }] })} className="mt-2 text-sm font-semibold text-brand">+ {t("addField")}</button>
+        <FieldsEditor fields={v.fields} onChange={(fields) => set({ fields })} />
       </section>
 
       <section className={card}>

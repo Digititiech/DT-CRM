@@ -1,0 +1,50 @@
+import { getTranslations } from "next-intl/server";
+import { actorOf, requireUser } from "@/lib/auth";
+import { listContactFields, listTagsForAdmin } from "@/lib/contacts/fields-admin";
+import { ContactFields } from "./contact-fields";
+import { createTagAction, deleteTagAction, renameTagAction } from "./actions";
+
+/** Customer fields and tags. */
+export default async function Fields() {
+  const u = await requireUser();
+  const a = actorOf(u);
+  const t = await getTranslations("settings.fieldsPage");
+  const [{ fields, usage }, tags] = await Promise.all([listContactFields(a), listTagsForAdmin(a)]);
+  return (
+    <div className="flex max-w-4xl flex-col gap-5">
+      <div>
+        <h1 className="text-[22px] font-bold">{t("title")}</h1>
+        <p className="text-sm text-muted">{t("help")}</p>
+      </div>
+      <section id="fields" className="rounded-[14px] border border-line bg-surface p-5">
+        <h2 className="text-lg font-semibold">{t("fields")}</h2>
+        <p className="mb-3 text-sm text-muted">{t("fieldsHelp")}</p>
+        <ContactFields initial={fields} usage={usage} />
+      </section>
+      <section id="tags" className="rounded-[14px] border border-line bg-surface p-5">
+        <h2 className="text-lg font-semibold">{t("tags")}</h2>
+        <p className="mb-3 text-sm text-muted">{t("tagsHelp")}</p>
+        <form action={createTagAction} className="mb-4 flex gap-2">
+          <input name="name" required aria-label={t("newTag")} placeholder={t("newTag")} className="h-10 w-64 rounded-[10px] border border-line px-3 text-sm outline-none focus:border-brand" />
+          <button className="h-10 rounded-[10px] border border-line px-4 text-sm font-semibold">+ {t("add")}</button>
+        </form>
+        {tags.length === 0 && <p className="text-sm text-subtle">{t("noTags")}</p>}
+        <ul className="divide-y divide-line-soft">
+          {tags.map((tag) => (
+            <li key={tag.id} className="flex flex-wrap items-center gap-2 py-2">
+              <form action={renameTagAction.bind(null, tag.id)} className="flex flex-1 items-center gap-2">
+                <input name="name" defaultValue={tag.name} aria-label={t("rename", { name: tag.name })} className="h-9 min-w-0 flex-1 rounded-lg border border-transparent px-2 text-sm hover:border-line focus:border-brand focus:outline-none" />
+                <span className="shrink-0 text-xs text-subtle">{t("used", { n: tag.n })}</span>
+                <button className="shrink-0 text-xs text-brand">{t("saveName")}</button>
+              </form>
+              <form action={deleteTagAction.bind(null, tag.id)}>
+                <button aria-label={t("delete", { name: tag.name })} className="text-xs text-danger">{t("deleteShort")}</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-muted">{t("mergeHelp")}</p>
+      </section>
+    </div>
+  );
+}
