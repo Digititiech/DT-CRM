@@ -4,7 +4,8 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { listCompanies } from "@/lib/platform/companies";
 import { IMPORT_STEPS, listImports } from "@/lib/platform/imports";
-import { ActionForm, btnCls, inputCls } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { btnCls, inputCls } from "@/components/ui-classes";
 import { startImportAction } from "../../actions";
 import { Refresher } from "./refresher";
 

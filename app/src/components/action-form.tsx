@@ -44,5 +44,4 @@ export function ActionForm({
   );
 }
 
-export const inputCls = "w-full rounded-md border border-line bg-surface px-3 py-2 outline-none focus:border-brand";
-export const btnCls = "rounded-md bg-brand px-4 py-2 font-medium text-brand-ink disabled:opacity-60";
+export { btnCls, inputCls } from "./ui-classes";

@@ -6,7 +6,8 @@ import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { getSmtpPublic } from "@/lib/mail/settings";
-import { ActionForm, btnCls, inputCls } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { btnCls, inputCls } from "@/components/ui-classes";
 import { saveSmtpAction, testSmtpAction } from "../actions";
 
 export const dynamic = "force-dynamic";

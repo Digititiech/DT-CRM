@@ -4,7 +4,8 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature } from "@/lib/guard";
 import { assignmentQueue, userNames } from "@/lib/work/service";
-import { ActionForm, btnCls, inputCls } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { btnCls, inputCls } from "@/components/ui-classes";
 import { assignOwnerAction } from "../contacts/actions";
 
 export default async function Assign() {

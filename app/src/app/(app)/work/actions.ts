@@ -69,3 +69,25 @@ export async function restoreAction(id: string): Promise<Result> {
     return fail(e);
   }
 }
+
+export async function noteAction(id: string, f: FormData): Promise<Result> {
+  try {
+    const { addNote } = await import("@/lib/work/notes");
+    await addNote(await actor(), id, String(f.get("body") ?? ""));
+    revalidatePath(`/work/item/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function closeAction(id: string, status: "won" | "lost" | "abandoned" | "open", reason: string): Promise<Result> {
+  try {
+    await setStatus(await actor("close"), id, status, reason);
+    revalidatePath(`/work/item/${id}`);
+    revalidatePath("/work");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}

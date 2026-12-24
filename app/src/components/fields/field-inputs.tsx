@@ -1,6 +1,6 @@
 import type { FieldDef } from "@/lib/work/defaults";
 import type { StoredFile } from "@/lib/work/form";
-import { inputCls } from "@/components/action-form";
+import { inputCls } from "@/components/ui-classes";
 
 /** Renders inputs for configurable fields. Names are prefixed with f_. */
 export function FieldInputs({

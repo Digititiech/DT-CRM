@@ -4,7 +4,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { listCompanies } from "@/lib/platform/companies";
 import { FEATURES, companyHas, type CompanyFeatures } from "@/lib/permissions/features";
-import { ActionForm, btnCls, inputCls } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { btnCls, inputCls } from "@/components/ui-classes";
 import { SignOutButton } from "@/components/sign-out-button";
 import { createCompanyAction, deleteCompanyAction, enterCompanyAction, saveFeaturesAction } from "./actions";
 

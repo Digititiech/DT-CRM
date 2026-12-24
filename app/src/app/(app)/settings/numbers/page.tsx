@@ -3,7 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
-import { ActionForm, btnCls, inputCls } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { btnCls, inputCls } from "@/components/ui-classes";
 import { createNumberAction, updateNumberAction } from "../actions";
 import { LinkPanel } from "./link-panel";
 

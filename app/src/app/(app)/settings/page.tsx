@@ -5,7 +5,8 @@ import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
 import { COMPLAINT_WATCHERS_KEY } from "@/lib/work/defaults";
-import { ActionForm, btnCls, inputCls } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { btnCls, inputCls } from "@/components/ui-classes";
 import { saveGeneralAction } from "./actions";
 
 export default async function General() {

@@ -4,7 +4,8 @@ import { actorOf, requireUser } from "@/lib/auth";
 import { inArray } from "drizzle-orm";
 import { getDb, withActor } from "@/db/client";
 import * as s from "@/db/schema";
-import { ActionForm, btnCls, inputCls } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { btnCls, inputCls } from "@/components/ui-classes";
 import { createUserAction, inviteUserAction, updateUserAction } from "../actions";
 
 export default async function Users() {

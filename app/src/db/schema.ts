@@ -512,3 +512,20 @@ export const mailLog = pgTable(
   },
   (t) => [index("mail_log_created_idx").on(t.createdAt)],
 );
+
+/** Internal notes on a request (with @mentions). Visible to whoever can see the request's customer. */
+export const workItemNote = pgTable(
+  "work_item_note",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    workItemId: uuid("work_item_id")
+      .notNull()
+      .references(() => workItem.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    mentions: jsonb("mentions").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("work_item_note_item_idx").on(t.workItemId, t.createdAt)],
+);
