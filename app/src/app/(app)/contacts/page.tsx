@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { listSavedLists } from "@/lib/contacts/lists";
+import { deleteListAction } from "./actions";
+import { SaveList } from "./save-list";
 import { formatPhone } from "@/lib/ui/phone";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
@@ -21,6 +24,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const t = await getTranslations("contacts");
   const fmt = await getFormatter();
   const view = (VIEWS.includes(sp.view as ContactView) ? sp.view : "all") as ContactView;
+  const currentQuery = new URLSearchParams(Object.entries(sp).filter(([k, v]) => ["view", "q", "tag", "owner", "number", "days", "sort"].includes(k) && v && !(k === "view" && v === "all")) as [string, string][]).toString();
   const q: ContactQuery = {
     view,
     q: sp.q ?? "",
@@ -32,7 +36,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
     page: Number(sp.page) || 1,
     size: Number(sp.size) || 25,
   };
-  const [list, counts, tags, numbers, people] = await Promise.all([listContactsPage(actor, q), contactCounts(actor), listTags(actor), listNumbers(actor), userNames(actor)]);
+  const [list, counts, tags, numbers, people, lists] = await Promise.all([listContactsPage(actor, q), contactCounts(actor), listTags(actor), listNumbers(actor), userNames(actor), listSavedLists(actor)]);
   const name = new Map(people.map((p) => [p.id, p.name]));
   const link = (over: Record<string, string | number | null>) => {
     const p = new URLSearchParams();
@@ -59,6 +63,11 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
               {t("export")}
             </a>
           )}
+          {(a.extra("contacts", "import") || user.role === "admin") && (
+            <Link href="/contacts/import" className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] text-gray-700 hover:bg-background">
+              {t("importLink")}
+            </Link>
+          )}
           {a.can("contacts", "write") && <NewContact />}
         </div>
         <nav aria-label={t("title")} className="flex flex-wrap items-center gap-1 overflow-x-auto">
@@ -75,6 +84,21 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
               )}
             </Link>
           ))}
+          {lists.map((l) => {
+            const active = currentQuery === l.query;
+            return (
+              <span key={l.id} className={`flex h-[42px] items-center gap-1 whitespace-nowrap border-b-2 px-3 text-sm ${active ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600"}`}>
+                <Link href={`/contacts?${l.query}`} aria-current={active ? "page" : undefined}>
+                  ★ {l.name}
+                </Link>
+                {(l.userId === user.id || user.role === "admin") && (
+                  <form action={deleteListAction.bind(null, l.id)}>
+                    <button aria-label={t("lists.delete", { name: l.name })} className="text-xs text-subtle hover:text-danger">×</button>
+                  </form>
+                )}
+              </span>
+            );
+          })}
           {tags.slice(0, 3).map((tg) => (
             <Link key={tg.id} href={link({ view: "all", tag: tg.id, page: null })} aria-current={q.tag === tg.id ? "page" : undefined} className={`flex h-[42px] items-center whitespace-nowrap border-b-2 px-3.5 text-sm ${q.tag === tg.id ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600"}`}>
               {tg.name}
@@ -84,6 +108,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       </header>
 
       <div className="flex flex-col gap-3 px-4 py-4 md:px-7">
+        {currentQuery && !lists.some((l) => l.query === currentQuery) && <SaveList query={currentQuery} canShare={user.role === "admin"} />}
         <form className="flex flex-wrap items-center gap-2" role="search">
           {view !== "all" && <input type="hidden" name="view" value={view} />}
           <label className="sr-only" htmlFor="f-tag">{t("filters.tag")}</label>

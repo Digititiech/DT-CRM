@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
-import { archiveContactAction, deleteContactAction, dndAction } from "../actions";
+import { mergeContactAction, archiveContactAction, deleteContactAction, dndAction } from "../actions";
 
 export function DndSwitch({ id, on, canWrite }: { id: string; on: boolean; canWrite: boolean }) {
   const t = useTranslations("contacts.profile");
@@ -52,6 +52,23 @@ export function HeaderActions({ id, archived, canWrite, canDelete }: { id: strin
         >
           <Icon name="archive" size={15} />
           {archived ? t("unarchive") : t("archive")}
+        </button>
+      )}
+      {canDelete && (
+        <button
+          disabled={pending}
+          onClick={() => {
+            const phone = prompt(t("mergeAsk"));
+            if (!phone) return;
+            start(async () => {
+              const r = await mergeContactAction(id, phone);
+              setErr(r.ok ? null : r.error === "no customer with that phone" ? t("mergeNotFound") : r.error);
+            });
+          }}
+          className={btn}
+        >
+          <Icon name="merge" size={15} />
+          {t("merge")}
         </button>
       )}
       {canDelete && (

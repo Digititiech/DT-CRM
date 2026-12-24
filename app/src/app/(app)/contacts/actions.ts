@@ -109,3 +109,39 @@ export async function deleteContactAction(id: string, confirmPhone: string): Pro
   }
   redirect("/contacts");
 }
+
+/** Merge the customer with this phone into the open one. */
+export async function mergeContactAction(keepId: string, otherPhone: string): Promise<Result> {
+  try {
+    const a = await actor();
+    const { toInternational } = await import("@/lib/forms/phone");
+    const { mergeContacts } = await import("@/lib/contacts/merge");
+    const phone = toInternational(otherPhone) ?? otherPhone.replace(/\D/g, "");
+    const [other] = await withActor(a, (tx) => tx.select({ id: s.contact.id }).from(s.contact).where(eq(s.contact.phone, phone)));
+    if (!other) return { ok: false, error: "no customer with that phone" };
+    await mergeContacts(a, keepId, other.id);
+    revalidatePath(`/contacts/${keepId}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveListAction(query: string, f: FormData): Promise<Result> {
+  try {
+    const u = await assertFeature("contacts", "read");
+    const { saveList } = await import("@/lib/contacts/lists");
+    await saveList(actorOf(u), String(f.get("name") ?? ""), query, f.get("shared") === "on");
+    revalidatePath("/contacts");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteListAction(id: string) {
+  const u = await assertFeature("contacts", "read");
+  const { deleteList } = await import("@/lib/contacts/lists");
+  await deleteList(actorOf(u), id);
+  revalidatePath("/contacts");
+}

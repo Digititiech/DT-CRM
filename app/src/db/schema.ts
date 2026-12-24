@@ -725,3 +725,17 @@ export const campaignRecipient = pgTable(
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.contactId] }), index("campaign_recipient_pending_idx").on(t.campaignId, t.status)],
 );
+
+/** Saved customer filters ("smart lists"): a name and the list page's query string. */
+export const contactList = pgTable(
+  "contact_list",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }), // null = shared with everyone
+    name: text("name").notNull(),
+    query: text("query").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("contact_list_user_idx").on(t.companyId, t.userId)],
+);

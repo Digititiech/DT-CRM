@@ -580,9 +580,37 @@
         "won": "Won",
         "lost": "Lost",
         "abandoned": "Abandoned"
-      }
+      },
+      "merge": "Merge",
+      "mergeAsk": "Type the duplicate customer's phone to merge it into this one. Its chats, requests and tags move here; then the duplicate is deleted.",
+      "mergeNotFound": "No customer with that phone"
     },
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "import": {
+      "back": "Customers",
+      "title": "Import customers",
+      "help": "Add customers from an Excel or CSV file. A customer whose phone already exists is not duplicated: only empty details are filled and tags added.",
+      "step1": "Download the template",
+      "step1Help": "It has your company's columns: name, phone, email, tags, owner email, then customer fields.",
+      "download": "Download template",
+      "step2": "Fill it in Excel and save as CSV (UTF-8)",
+      "step2Help": "Phones in any UAE form (05… or 971…). Separate tags with |. Leave the owner email empty to send the customer to the assignment queue.",
+      "step3": "Upload the file",
+      "import": "Import",
+      "importing": "Importing…",
+      "done": "Done: {created} new customers, {updated} existing customers updated.",
+      "skipped": "{n} rows not imported (invalid phone)",
+      "row": "Row {row}"
+    },
+    "importLink": "Import",
+    "lists": {
+      "save": "Save this filter as a list",
+      "name": "List name",
+      "shared": "Shared with everyone",
+      "saveShort": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete list {name}"
+    }
   },
   "work": {
     "title": "Tickets",
