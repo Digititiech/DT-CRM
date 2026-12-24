@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatPhone } from "@/lib/ui/phone";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
@@ -39,7 +40,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-bold">{name}</div>
             <div className="truncate text-xs text-subtle">
-              <bdi dir="ltr">+{conv.contactPhone}</bdi> · {conv.numberLabel}
+              <bdi dir="ltr">{formatPhone(conv.contactPhone)}</bdi> · {conv.numberLabel}
             </div>
           </div>
           <ThreadHeaderActions

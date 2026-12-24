@@ -67,7 +67,7 @@ export default async function PlatformSettings() {
                 <li key={m.id} className="flex flex-wrap gap-x-2">
                   <span className={`font-semibold ${color[m.status] ?? ""}`}>{t(`status.${m.status}` as "status.sent")}</span>
                   <span dir="ltr">{m.to}</span>
-                  <span className="text-subtle">{t(`kind.${m.kind}` as "kind.test")}</span>
+                  <span className="text-subtle">{t(`kind.${m.kind.replace(/\./g, "_")}` as "kind.test")}</span>
                   <span className="ms-auto text-xs text-subtle">{fmt.relativeTime(m.createdAt)}</span>
                   {m.error && <span className="w-full text-xs text-red-700" dir="ltr">{m.error}</span>}
                 </li>

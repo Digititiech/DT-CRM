@@ -1,4 +1,5 @@
 "use client";
+import { formatPhone } from "@/lib/ui/phone";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -118,7 +119,7 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex justify-between gap-2">
-                    <span className="truncate font-semibold">{c.contactName ?? <bdi dir="ltr">+{c.contactPhone}</bdi>}</span>
+                    <span className="truncate font-semibold">{c.contactName ?? <bdi dir="ltr">{formatPhone(c.contactPhone)}</bdi>}</span>
                     {c.lastMessageAt && <span className={`shrink-0 text-xs ${c.unread ? "text-green-700" : "text-subtle"}`}>{fmt.relativeTime(new Date(c.lastMessageAt))}</span>}
                   </span>
                   <span className="flex items-center justify-between gap-2">

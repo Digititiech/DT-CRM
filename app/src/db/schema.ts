@@ -167,12 +167,20 @@ export const contact = pgTable(
     source: text("source"),
     ownerUserId: text("owner_user_id").references(() => user.id),
     custom: jsonb("custom").notNull().default({}),
+    /** Do not disturb: no bulk sends and no automated messages (UAE PDPL opt-out). */
+    dnd: boolean("dnd").notNull().default(false),
+    dndAt: timestamp("dnd_at", { withTimezone: true }),
+    /** Where consent to be contacted came from, e.g. { source: "form", formName, at }. */
+    consent: jsonb("consent"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
     externalId: text("external_id"), // GoHighLevel id after import
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("contact_owner_idx").on(t.ownerUserId),
+    index("contact_company_activity_idx").on(t.companyId, t.lastActivityAt),
     uniqueIndex("contact_company_phone_uq").on(t.companyId, t.phone),
     uniqueIndex("contact_company_external_uq").on(t.companyId, t.externalId),
   ],

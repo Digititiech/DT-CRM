@@ -1,0 +1,35 @@
+"use client";
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { Icon } from "@/components/icons";
+import { ActionForm, inputCls } from "@/components/action-form";
+import { createContactAction } from "./actions";
+
+/** "New customer" button opening a small form (phone + name). */
+export function NewContact() {
+  const t = useTranslations("contacts");
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex h-10 items-center gap-1.5 rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink">
+        <Icon name="plus" size={16} />
+        {t("new")}
+      </button>
+      {open && (
+        <div className="absolute end-0 top-12 z-20 w-72 rounded-xl border border-line bg-surface p-4 shadow-lg">
+          <ActionForm action={createContactAction} className="grid gap-2">
+            <label className="grid gap-1 text-sm">
+              <span>{t("phone")}</span>
+              <input name="phone" required dir="ltr" inputMode="tel" placeholder="+971 50 123 4567" className={inputCls} autoFocus />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span>{t("name")}</span>
+              <input name="name" className={inputCls} />
+            </label>
+            <button className="h-10 rounded-[10px] bg-brand font-semibold text-brand-ink">{t("create")}</button>
+          </ActionForm>
+        </div>
+      )}
+    </div>
+  );
+}

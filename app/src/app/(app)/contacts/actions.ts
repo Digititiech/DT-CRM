@@ -76,3 +76,36 @@ export async function newTicketAction(contactId: string, f: FormData): Promise<R
   }
   redirect(`/work/item/${id}`);
 }
+
+export async function dndAction(id: string, on: boolean): Promise<Result> {
+  try {
+    const { setDnd } = await import("@/lib/contacts/profile");
+    await setDnd(await actor(), id, on);
+    revalidatePath(`/contacts/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function archiveContactAction(id: string, archived: boolean): Promise<Result> {
+  try {
+    const { setArchived } = await import("@/lib/contacts/profile");
+    await setArchived(await actor(), id, archived);
+    revalidatePath(`/contacts/${id}`);
+    revalidatePath("/contacts");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteContactAction(id: string, confirmPhone: string): Promise<Result> {
+  try {
+    const { deleteContactData } = await import("@/lib/contacts/profile");
+    await deleteContactData(await actor(), id, confirmPhone);
+  } catch (e) {
+    return fail(e);
+  }
+  redirect("/contacts");
+}

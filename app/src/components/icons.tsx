@@ -30,6 +30,12 @@ const P: Record<string, string> = {
   logout: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l-5-5 5-5M5 12h12",
   transfer: "M16 3h5v5M21 3l-7 7M8 21H3v-5M3 21l7-7",
   chevron: "m6 9 6 6 6-6",
+  download: "M12 3v12M7 10l5 5 5-5M4 21h16",
+  chat: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z",
+  archive: "M3 5h18v4H3zM5 9v11h14V9M10 13h4",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  merge: "M6 3v6a6 6 0 0 0 6 6h6M6 21v-6M15 12l3 3-3 3",
+  grip: "M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01",
 };
 export type IconName = keyof typeof P;
 

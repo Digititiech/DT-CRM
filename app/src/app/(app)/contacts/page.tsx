@@ -1,64 +1,209 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { formatPhone } from "@/lib/ui/phone";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
-import { requireFeature } from "@/lib/guard";
-import { listContacts, userNames } from "@/lib/work/service";
-import { ActionForm, btnCls, inputCls } from "@/components/action-form";
-import { createContactAction } from "./actions";
+import { abilities, requireFeature } from "@/lib/guard";
+import { contactCounts, listContactsPage, listNumbers, listTags, type ContactQuery, type ContactView } from "@/lib/contacts/list";
+import { userNames } from "@/lib/work/service";
+import { avatarColors, initialOf } from "@/lib/ui/avatar";
+import { tagColors } from "@/lib/ui/tags";
+import { Icon } from "@/components/icons";
+import { NewContact } from "./new-contact";
 
-export default async function Contacts({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
-  const { q = "", page = "1" } = await searchParams;
-  const user = (await requireFeature("contacts"));
-  const a = actorOf(user);
+const VIEWS: ContactView[] = ["all", "mine", "unowned", "following", "archived"];
+
+/** Customers list from the approved design: saved views, filters, table, paging. */
+export default async function ContactsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const user = await requireFeature("contacts");
+  const a = abilities(user);
+  const actor = actorOf(user);
   const t = await getTranslations("contacts");
-  const p = Math.max(1, Number(page) || 1);
-  const [rows, users] = await Promise.all([listContacts(a, q, 50, (p - 1) * 50), userNames(a)]);
-  const name = new Map(users.map((u) => [u.id, u.name]));
+  const fmt = await getFormatter();
+  const view = (VIEWS.includes(sp.view as ContactView) ? sp.view : "all") as ContactView;
+  const q: ContactQuery = {
+    view,
+    q: sp.q ?? "",
+    tag: sp.tag || null,
+    owner: sp.owner || null,
+    number: sp.number || null,
+    activeDays: sp.days ? Number(sp.days) || null : null,
+    sort: (["recent", "added", "name"].includes(sp.sort ?? "") ? sp.sort : "recent") as ContactQuery["sort"],
+    page: Number(sp.page) || 1,
+    size: Number(sp.size) || 25,
+  };
+  const [list, counts, tags, numbers, people] = await Promise.all([listContactsPage(actor, q), contactCounts(actor), listTags(actor), listNumbers(actor), userNames(actor)]);
+  const name = new Map(people.map((p) => [p.id, p.name]));
+  const link = (over: Record<string, string | number | null>) => {
+    const p = new URLSearchParams();
+    const cur: Record<string, string | number | null | undefined> = { view, q: q.q, tag: q.tag, owner: q.owner, number: q.number, days: q.activeDays, sort: q.sort === "recent" ? null : q.sort, size: q.size === 25 ? null : q.size, ...over };
+    for (const [k, v] of Object.entries(cur)) if (v !== null && v !== undefined && v !== "" && !(k === "view" && v === "all")) p.set(k, String(v));
+    const s = p.toString();
+    return `/contacts${s ? `?${s}` : ""}`;
+  };
+  const filtersOn = [q.tag, q.owner, q.number, q.activeDays].filter(Boolean).length;
+  const countOf: Partial<Record<ContactView, number>> = { all: counts.all, mine: counts.mine, unowned: counts.unowned, archived: counts.archived };
+  const from = list.total ? (list.page - 1) * list.size + 1 : 0;
+  const to = Math.min(list.page * list.size, list.total);
+  const sel = "h-9 rounded-[10px] border border-line bg-surface px-2 text-[13px]";
+  const canExport = a.extra("contacts", "export") || user.role === "admin";
+
   return (
-    <div className="space-y-6 p-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <form className="flex gap-2">
-          <input name="q" defaultValue={q} placeholder={t("search")} className={`${inputCls} w-72`} />
-        </form>
-      </div>
-      <table className="w-full overflow-hidden rounded-lg border border-line bg-surface text-sm">
-        <thead className="bg-background text-muted">
-          <tr>
-            <th className="p-3 text-start font-medium">{t("name")}</th>
-            <th className="p-3 text-start font-medium">{t("phone")}</th>
-            <th className="p-3 text-start font-medium">{t("owner")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={3} className="p-4 text-muted">{t("empty")}</td>
-            </tr>
+    <div className="flex min-h-screen min-w-0 flex-col">
+      <header className="flex flex-col gap-3 border-b border-line bg-surface px-4 pt-[18px] md:px-7">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="flex-1 text-[22px] font-bold">{t("title")}</h1>
+          {canExport && (
+            <a href={`/api/contacts/export?${new URLSearchParams(Object.entries({ view, q: q.q ?? "", tag: q.tag ?? "", owner: q.owner ?? "", number: q.number ?? "", days: String(q.activeDays ?? "") }).filter(([, v]) => v)).toString()}`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] text-gray-700 hover:bg-background">
+              <Icon name="download" size={16} />
+              {t("export")}
+            </a>
           )}
-          {rows.map((c) => (
-            <tr key={c.id} className="border-t border-line hover:bg-background">
-              <td className="p-3">
-                <Link href={`/contacts/${c.id}`} className="font-medium text-brand">{c.name ?? "—"}</Link>
-              </td>
-              <td className="p-3"><bdi dir="ltr">+{c.phone}</bdi></td>
-              <td className="p-3">{c.ownerUserId ? name.get(c.ownerUserId) : <span className="text-muted">{t("noOwner")}</span>}</td>
-            </tr>
+          {a.can("contacts", "write") && <NewContact />}
+        </div>
+        <nav aria-label={t("title")} className="flex flex-wrap items-center gap-1 overflow-x-auto">
+          {VIEWS.map((v) => (
+            <Link
+              key={v}
+              href={link({ view: v, page: null })}
+              aria-current={v === view ? "page" : undefined}
+              className={`flex h-[42px] items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-sm ${v === view ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600 hover:text-foreground"}`}
+            >
+              {t(`views.${v}`)}
+              {countOf[v] !== undefined && (
+                <span className={`rounded-[10px] px-2 text-xs ${v === view ? "bg-teal-100 text-brand-dark" : "bg-line-soft text-muted"}`}>{fmt.number(countOf[v]!)}</span>
+              )}
+            </Link>
           ))}
-        </tbody>
-      </table>
-      <div className="flex gap-3 text-sm">
-        {p > 1 && <Link href={`?q=${encodeURIComponent(q)}&page=${p - 1}`} className="text-brand">‹</Link>}
-        {rows.length === 50 && <Link href={`?q=${encodeURIComponent(q)}&page=${p + 1}`} className="text-brand">›</Link>}
+          {tags.slice(0, 3).map((tg) => (
+            <Link key={tg.id} href={link({ view: "all", tag: tg.id, page: null })} aria-current={q.tag === tg.id ? "page" : undefined} className={`flex h-[42px] items-center whitespace-nowrap border-b-2 px-3.5 text-sm ${q.tag === tg.id ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600"}`}>
+              {tg.name}
+            </Link>
+          ))}
+        </nav>
+      </header>
+
+      <div className="flex flex-col gap-3 px-4 py-4 md:px-7">
+        <form className="flex flex-wrap items-center gap-2" role="search">
+          {view !== "all" && <input type="hidden" name="view" value={view} />}
+          <label className="sr-only" htmlFor="f-tag">{t("filters.tag")}</label>
+          <select id="f-tag" name="tag" defaultValue={q.tag ?? ""} className={sel}>
+            <option value="">{t("filters.anyTag")}</option>
+            {tags.map((tg) => (
+              <option key={tg.id} value={tg.id}>{tg.name} ({tg.n})</option>
+            ))}
+          </select>
+          {user.role !== "agent" && (
+            <>
+              <label className="sr-only" htmlFor="f-owner">{t("filters.owner")}</label>
+              <select id="f-owner" name="owner" defaultValue={q.owner ?? ""} className={sel}>
+                <option value="">{t("filters.anyOwner")}</option>
+                <option value="none">{t("noOwner")}</option>
+                {people.filter((p) => p.active).map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </>
+          )}
+          <label className="sr-only" htmlFor="f-number">{t("filters.number")}</label>
+          <select id="f-number" name="number" defaultValue={q.number ?? ""} className={sel}>
+            <option value="">{t("filters.anyNumber")}</option>
+            {numbers.map((n) => (
+              <option key={n.id} value={n.id}>{n.label}</option>
+            ))}
+          </select>
+          <label className="sr-only" htmlFor="f-days">{t("filters.active")}</label>
+          <select id="f-days" name="days" defaultValue={q.activeDays ? String(q.activeDays) : ""} className={sel}>
+            <option value="">{t("filters.active")}: {t("filters.anyTime")}</option>
+            {[7, 30, 90, 365].map((d) => (
+              <option key={d} value={d}>{t("filters.active")}: {t("filters.days", { n: d })}</option>
+            ))}
+          </select>
+          <label className="sr-only" htmlFor="f-sort">{t("filters.sort")}</label>
+          <select id="f-sort" name="sort" defaultValue={q.sort} className={sel}>
+            <option value="recent">{t("filters.sort")}: {t("filters.recent")}</option>
+            <option value="added">{t("filters.sort")}: {t("filters.added")}</option>
+            <option value="name">{t("filters.sort")}: {t("filters.byName")}</option>
+          </select>
+          {filtersOn > 0 && <Link href={link({ tag: null, owner: null, number: null, days: null, page: null })} className="text-[13px] text-brand underline">{t("filters.clear")}</Link>}
+          <span className="flex-1" />
+          <label className="flex h-9 w-full items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-subtle sm:w-[260px]">
+            <Icon name="search" size={15} />
+            <span className="sr-only">{t("search")}</span>
+            <input name="q" defaultValue={q.q} placeholder={t("search")} className="flex-1 bg-transparent text-foreground outline-none" />
+          </label>
+          <button className="h-9 rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-ink">{t("filters.apply")}</button>
+        </form>
+
+        <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
+          <table className="w-full min-w-[980px] border-collapse text-[13px]">
+            <thead>
+              <tr className="bg-[#F9FAFB] text-xs text-gray-600">
+                {(["customer", "phone", "owner", "line", "tags", "added", "last"] as const).map((c, i) => (
+                  <th key={c} scope="col" className={`px-2 py-3 text-start font-semibold ${i === 0 ? "ps-4" : ""} ${c === "last" ? "pe-4" : ""}`}>{t(`cols.${c}`)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {list.rows.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-muted">{t("empty")}</td>
+                </tr>
+              )}
+              {list.rows.map((r) => (
+                <tr key={r.id} className="border-t border-line-soft hover:bg-background">
+                  <td className="px-2 py-2.5 ps-4">
+                    <Link href={`/contacts/${r.id}`} className="flex items-center gap-2.5 text-foreground">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold" style={avatarColors(r.phone)}>{initialOf(r.name)}</span>
+                      <span className="font-medium">{r.name ?? t("noName")}</span>
+                      {r.dnd && <span className="rounded bg-gray-100 px-1.5 text-[11px] text-gray-600">{t("dnd")}</span>}
+                    </Link>
+                  </td>
+                  <td className="px-2 py-2.5 text-gray-700" dir="ltr">{formatPhone(r.phone)}</td>
+                  <td className="px-2 py-2.5">
+                    <span className={`inline-flex rounded-[14px] px-2.5 py-0.5 text-xs ${r.ownerUserId ? "bg-[#F0FDFA] text-brand-dark" : "bg-orange-100 text-orange-800"}`}>
+                      {r.ownerUserId ? (name.get(r.ownerUserId) ?? "—") : t("noOwner")}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2.5 text-gray-600">{r.line ?? "—"}</td>
+                  <td className="px-2 py-2.5">
+                    <span className="flex flex-wrap gap-1">
+                      {r.tags.slice(0, 2).map((tg) => (
+                        <span key={tg} className="rounded-md px-2 py-0.5 text-xs" style={tagColors(tg)}>{tg}</span>
+                      ))}
+                      {r.tags.length > 2 && <span className="text-xs text-subtle">+{r.tags.length - 2}</span>}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2.5 text-gray-600">{fmt.dateTime(r.createdAt, { day: "numeric", month: "short", year: "numeric" })}</td>
+                  <td className="px-2 py-2.5 pe-4 text-gray-600">
+                    {r.lastActivityAt && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Icon name="chat" size={14} />
+                        {fmt.relativeTime(r.lastActivityAt)}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex flex-wrap items-center gap-3 border-t border-line-soft px-4 py-3 text-[13px] text-gray-600">
+            <span>{t("range", { from: fmt.number(from), to: fmt.number(to), total: fmt.number(list.total) })}</span>
+            <span className="flex-1" />
+            {list.page > 1 ? (
+              <Link href={link({ page: list.page - 1 })} className="flex h-8 items-center rounded-lg border border-line bg-surface px-3 text-foreground">{t("prev")}</Link>
+            ) : (
+              <span className="flex h-8 items-center rounded-lg border border-line px-3 text-gray-400">{t("prev")}</span>
+            )}
+            <span>{t("page", { page: fmt.number(list.page), pages: fmt.number(list.pages) })}</span>
+            {list.page < list.pages ? (
+              <Link href={link({ page: list.page + 1 })} className="flex h-8 items-center rounded-lg border border-line bg-surface px-3 text-foreground">{t("next")}</Link>
+            ) : (
+              <span className="flex h-8 items-center rounded-lg border border-line px-3 text-gray-400">{t("next")}</span>
+            )}
+          </div>
+        </div>
       </div>
-      <section className="max-w-md rounded-lg border border-line bg-surface p-4">
-        <h2 className="mb-3 font-semibold">{t("new")}</h2>
-        <ActionForm action={createContactAction} className="grid gap-2">
-          <input name="phone" required dir="ltr" placeholder="+971 50 000 0000" className={inputCls} />
-          <input name="name" placeholder={t("name")} className={inputCls} />
-          <button className={btnCls}>{t("create")}</button>
-        </ActionForm>
-      </section>
     </div>
   );
 }
