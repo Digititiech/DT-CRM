@@ -47,6 +47,8 @@ export async function startLinking(actor: Actor, id: string) {
  * Refused (and logged) if another number already holds that phone.
  */
 export async function recordLinkedPhone(tx: Parameters<Parameters<typeof withActor>[1]>[0], numberId: string, phone: string) {
+  const [me] = await tx.select({ status: s.whatsappNumber.status, phone: s.whatsappNumber.phone }).from(s.whatsappNumber).where(eq(s.whatsappNumber.id, numberId));
+  if (!me || me.status === "archive" || me.phone === "000000000000") return false; // the history record keeps its marker
   const [other] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(eq(s.whatsappNumber.phone, phone));
   if (other && other.id !== numberId) {
     console.warn("linked phone already used by another number", numberId);
