@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin/guard";
 import { createNumber, refreshStatus, startLinking, unlinkNumber, updateNumber } from "@/lib/admin/numbers";
-import { createUser, resetPassword, updateUser } from "@/lib/admin/users";
+import { createUser, resetPassword, updateUser, inviteUser } from "@/lib/admin/users";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
@@ -77,8 +77,18 @@ export async function unlinkAction(id: string): Promise<Result> {
 export async function createUserAction(f: FormData): Promise<Result> {
   try {
     const a = actorOf(await requireAdmin());
-    await createUser(a, { name: String(f.get("name")), email: String(f.get("email")), role: role(f.get("role")), password: String(f.get("password")), phone: String(f.get("phone") ?? "") });
+    await createUser(a, { name: String(f.get("name")), email: String(f.get("email")), role: role(f.get("role")), password: String(f.get("password") ?? "") || undefined, phone: String(f.get("phone") ?? "") });
     revalidatePath("/settings/users");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function inviteUserAction(id: string): Promise<Result> {
+  try {
+    const a = actorOf(await requireAdmin());
+    await inviteUser(a, id);
     return { ok: true };
   } catch (e) {
     return fail(e);

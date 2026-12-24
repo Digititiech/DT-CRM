@@ -4,6 +4,8 @@
  * withSystem(companyId) so RLS still applies.
  */
 import { eq, sql } from "drizzle-orm";
+import { mailReady } from "@/lib/mail/mailer";
+import { sendInvite } from "@/lib/mail/password-links";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { getDb, withActor, withSystem, type Actor, type Db } from "@/db/client";
@@ -53,7 +55,9 @@ export async function createCompany(
   requirePlatform(by, "admin");
   if (!v.name.trim()) throw new Error("company name is required");
   if (!v.owner.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.owner.email.trim())) throw new Error("owner name and a valid email are required");
-  if (v.owner.password.length < 10) throw new Error("password must be at least 10 characters");
+  const invite = !v.owner.password;
+  if (!invite && v.owner.password.length < 10) throw new Error("password must be at least 10 characters");
+  if (invite && !(await mailReady(db))) throw new Error("set a password, or set up the platform mail server to send an invite");
   const email = v.owner.email.trim().toLowerCase();
   const slug = slugify(v.slug || v.name) || `co-${Date.now()}`;
   const taken = await db.select({ id: s.user.id }).from(s.user).where(eq(s.user.email, email));
@@ -67,12 +71,12 @@ export async function createCompany(
   const ownerId = randomUUID();
   try {
     await seedCompany(c.id, db);
-    const hash = await hashPassword(v.owner.password);
+    const hash = invite ? null : await hashPassword(v.owner.password);
     await withSystem(
       c.id,
       async (tx) => {
-        await tx.insert(s.user).values({ id: ownerId, name: v.owner.name.trim(), email, role: "admin", emailVerified: true });
-        await tx.insert(s.account).values({ id: randomUUID(), accountId: ownerId, providerId: "credential", userId: ownerId, password: hash });
+        await tx.insert(s.user).values({ id: ownerId, name: v.owner.name.trim(), email, role: "admin", emailVerified: true, active: !invite });
+        if (hash) await tx.insert(s.account).values({ id: randomUUID(), accountId: ownerId, providerId: "credential", userId: ownerId, password: hash });
         await tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: c.id, action: "platform.created", data: { name: c.name, owner: email } });
       },
       db,
@@ -82,7 +86,9 @@ export async function createCompany(
     await db.delete(s.company).where(eq(s.company.id, c.id));
     throw e;
   }
-  return { companyId: c.id, ownerId, slug };
+  // The owner always gets an email: a set-password link (no password ever goes by email).
+  const mail = await sendInvite(ownerId, db).catch(() => "failed" as const);
+  return { companyId: c.id, ownerId, slug, mail };
 }
 
 export async function listCompanies(by: PlatformUser, db: Db = getDb()) {

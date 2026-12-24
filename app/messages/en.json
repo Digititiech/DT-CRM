@@ -20,7 +20,8 @@
     "email": "Email",
     "password": "Password",
     "submit": "Sign in",
-    "error": "Wrong email or password"
+    "error": "Wrong email or password",
+    "forgot": "Forgot your password?"
   },
   "home": {
     "welcome": "Hello {name}",
@@ -171,7 +172,12 @@
       "accounts": "Accounts"
     },
     "notInPlan": "Not enabled for the company",
-    "fullAccess": "This role has full access automatically."
+    "fullAccess": "This role has full access automatically.",
+    "noLogin": "No password yet",
+    "inactive": "Inactive",
+    "sendInvite": "Email an invite",
+    "passwordOptional": "Password (optional)",
+    "inviteHelp": "Leave empty and the employee gets an email with a link to choose their own password."
   },
   "contacts": {
     "title": "Contacts",
@@ -247,7 +253,7 @@
     "slug": "Short name (latin)",
     "ownerName": "Owner name",
     "ownerEmail": "Owner email",
-    "ownerPassword": "Temporary owner password",
+    "ownerPassword": "Temporary password (optional — empty = email invite)",
     "maxUsers": "Max staff",
     "maxNumbers": "Max numbers",
     "features": "Company features",
@@ -258,7 +264,8 @@
     "exit": "Back to platform",
     "noCompanies": "No companies yet.",
     "import": "Import",
-    "deleteEmpty": "Delete (no users)"
+    "deleteEmpty": "Delete (no users)",
+    "mail": "Email"
   },
   "tasks": {
     "title": "Tasks",
@@ -359,6 +366,62 @@
       "running": "Running",
       "done": "Done",
       "failed": "Failed"
+    }
+  },
+  "password": {
+    "inviteTitle": "Hello {name}, choose your password",
+    "resetTitle": "Choose a new password",
+    "for": "For",
+    "new": "New password",
+    "confirm": "Type it again",
+    "rule": "At least 10 characters.",
+    "save": "Save password",
+    "done": "Password saved. You can sign in now.",
+    "toLogin": "Sign in",
+    "expiredTitle": "This link doesn't work",
+    "expired": "This link has expired or was already used.",
+    "askNew": "Ask for a new link",
+    "forgotTitle": "Forgot your password?",
+    "forgotHelp": "Enter your email and we'll send you a link to choose a new password.",
+    "email": "Email",
+    "send": "Send link",
+    "forgotSent": "If this email has an account, a message is on its way. Check your spam folder too.",
+    "errors": {
+      "link expired or already used": "This link has expired or was already used.",
+      "password must be at least 10 characters": "Password must be at least 10 characters.",
+      "mismatch": "The passwords don't match.",
+      "failed": "Could not save."
+    }
+  },
+  "mailSettings": {
+    "back": "Platform",
+    "title": "Platform email",
+    "server": "Outgoing mail server (SMTP)",
+    "help": "Used for invites, password links and system notices. For Gmail: server smtp.gmail.com, port 465, and the password is a Google \"App password\", not the account password.",
+    "host": "Server",
+    "port": "Port",
+    "secure": "Encrypted connection (SSL)",
+    "user": "Username (email)",
+    "pass": "Password / App password",
+    "passKept": "Saved — leave empty to keep it",
+    "passHelp": "Stored encrypted and never shown again.",
+    "fromName": "Sender name",
+    "fromEmail": "Sender email",
+    "save": "Save",
+    "test": "Send a test email",
+    "send": "Send",
+    "log": "Recent emails",
+    "noLog": "No email sent yet.",
+    "status": {
+      "sent": "Sent",
+      "failed": "Failed",
+      "skipped": "Not sent"
+    },
+    "kind": {
+      "test": "Test",
+      "invite": "Invite",
+      "reset": "Reset",
+      "password.changed": "Password changed"
     }
   }
 }

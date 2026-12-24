@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { authClient } from "@/lib/auth-client";
@@ -43,6 +44,7 @@ export default function LoginPage() {
         <button disabled={busy} className="w-full rounded-md bg-brand px-3 py-2 font-medium text-brand-ink disabled:opacity-60">
           {t("submit")}
         </button>
+        <Link href="/forgot" className="block text-center text-sm text-brand">{t("forgot")}</Link>
       </form>
     </main>
   );

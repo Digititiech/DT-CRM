@@ -85,3 +85,41 @@ export async function startImportAction(companyId: string, f: FormData): Promise
     return { ok: false, error: e instanceof Error ? e.message : "error" };
   }
 }
+
+export async function saveSmtpAction(f: FormData): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { saveSmtp } = await import("@/lib/mail/settings");
+    await saveSmtp(p, {
+      host: String(f.get("host") ?? ""),
+      port: Number(f.get("port") ?? 465),
+      secure: f.get("secure") === "on",
+      user: String(f.get("user") ?? ""),
+      pass: String(f.get("pass") ?? ""),
+      fromName: String(f.get("fromName") ?? ""),
+      fromEmail: String(f.get("fromEmail") ?? ""),
+    });
+    revalidatePath("/platform/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+export async function testSmtpAction(f: FormData): Promise<Result> {
+  try {
+    const p = await platformUser();
+    if (p.platformRole !== "admin") throw new Error("forbidden");
+    const to = String(f.get("to") ?? "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new Error("bad email");
+    const { sendMail } = await import("@/lib/mail/mailer");
+    await sendMail(
+      { to, subject: "DT-CRM — رسالة تجربة / test email", text: "إعدادات البريد تعمل.\nMail settings work.", html: "<p dir='rtl'>إعدادات البريد تعمل.</p><p>Mail settings work.</p>", kind: "test" },
+      { strict: true },
+    );
+    revalidatePath("/platform/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}

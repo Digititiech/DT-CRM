@@ -23,6 +23,7 @@ export default async function Platform() {
       <header className="flex items-center gap-3 bg-gray-900 px-6 py-3 text-white">
         <span className="rounded-md bg-teal-500 px-2 py-1 text-sm font-bold text-teal-950">DT</span>
         <h1 className="flex-1 font-semibold">{t("title")}</h1>
+        {u.platformRole === "admin" && <Link href="/platform/settings" className="text-sm text-gray-300 hover:text-white">{t("mail")}</Link>}
         <span className="text-sm text-gray-300">{u.name}</span>
         <div className="w-28"><SignOutButton label={tn("signOut")} /></div>
       </header>
@@ -70,7 +71,7 @@ export default async function Platform() {
             <input name="slug" dir="ltr" placeholder={t("slug")} className={inputCls} />
             <input name="ownerName" required placeholder={t("ownerName")} className={inputCls} />
             <input name="ownerEmail" type="email" required dir="ltr" placeholder={t("ownerEmail")} className={inputCls} />
-            <input name="ownerPassword" type="password" required minLength={10} dir="ltr" autoComplete="new-password" placeholder={t("ownerPassword")} className={inputCls} />
+            <input name="ownerPassword" type="password" minLength={10} dir="ltr" autoComplete="new-password" placeholder={t("ownerPassword")} className={inputCls} />
             <div className="grid grid-cols-2 gap-2">
               <input name="maxUsers" type="number" min={0} placeholder={t("maxUsers")} className={inputCls} />
               <input name="maxNumbers" type="number" min={0} placeholder={t("maxNumbers")} className={inputCls} />

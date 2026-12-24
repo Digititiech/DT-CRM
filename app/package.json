@@ -20,6 +20,7 @@
     "ioredis": "^6.2.0",
     "next": "16.5.3",
     "next-intl": "^4.17.5",
+    "nodemailer": "^7.0.13",
     "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",

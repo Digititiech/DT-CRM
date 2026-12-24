@@ -4,7 +4,7 @@
  * admin, stored encrypted (AES-256-GCM, key derived from BETTER_AUTH_SECRET) and
  * wiped as soon as the job ends, whatever the outcome.
  */
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { seal, unseal } from "@/lib/crypto/seal";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -17,25 +17,8 @@ import type { PlatformUser } from "./companies";
 export const IMPORT_STEPS = ["users", "contacts", "opportunities", "messages"] as const;
 export type ImportStep = (typeof IMPORT_STEPS)[number];
 
-function key() {
-  const secret = process.env.BETTER_AUTH_SECRET;
-  if (!secret || secret.length < 16) throw new Error("BETTER_AUTH_SECRET is not set");
-  return createHash("sha256").update(`${secret}:ghl-import`).digest();
-}
-
-export function sealToken(token: string) {
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key(), iv);
-  const enc = Buffer.concat([c.update(token, "utf8"), c.final()]);
-  return [iv, c.getAuthTag(), enc].map((b) => b.toString("base64")).join(".");
-}
-
-export function openToken(sealed: string) {
-  const [iv, tag, enc] = sealed.split(".").map((p) => Buffer.from(p, "base64"));
-  const d = createDecipheriv("aes-256-gcm", key(), iv);
-  d.setAuthTag(tag);
-  return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
-}
+export const sealToken = (token: string) => seal(token, "ghl-import");
+export const openToken = (sealed: string) => unseal(sealed, "ghl-import");
 
 const mask = (s: string) => s.replace(/Bearer\s+\S+/g, "Bearer ***").replace(/pit-[A-Za-z0-9-]+/g, "pit-***");
 

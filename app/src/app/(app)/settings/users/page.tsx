@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
-import { withActor } from "@/db/client";
+import { inArray } from "drizzle-orm";
+import { getDb, withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { ActionForm, btnCls, inputCls } from "@/components/action-form";
-import { createUserAction, updateUserAction } from "../actions";
+import { createUserAction, inviteUserAction, updateUserAction } from "../actions";
 
 export default async function Users() {
   const u = (await requireUser());
   const t = await getTranslations("settings");
   const users = await withActor(actorOf(u), (tx) => tx.select().from(s.user).orderBy(s.user.name));
+  const withLogin = new Set(
+    (await getDb().select({ id: s.account.userId }).from(s.account).where(inArray(s.account.userId, users.map((x) => x.id).concat("-")))).map((r) => r.id),
+  );
   const roles = ["agent", "manager", "admin"] as const;
   return (
     <div className="space-y-8">
@@ -20,6 +24,13 @@ export default async function Users() {
               <span className="flex-1">
                 {x.name} <span className="text-sm font-normal text-muted" dir="ltr">{x.email}</span>
               </span>
+              {!withLogin.has(x.id) && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-normal text-amber-800">{t("noLogin")}</span>}
+              {!x.active && <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-normal text-gray-600">{t("inactive")}</span>}
+              {x.id !== u.id && (
+                <ActionForm action={inviteUserAction.bind(null, x.id)}>
+                  <button className="rounded-md border border-line px-2.5 py-1 text-xs font-normal hover:bg-background">{t("sendInvite")}</button>
+                </ActionForm>
+              )}
               <Link href={`/settings/users/${x.id}`} className="text-sm font-normal text-brand underline">{t("permissions")}</Link>
             </div>
             <ActionForm action={updateUserAction.bind(null, x.id)} className="flex flex-wrap items-center gap-2">
@@ -50,7 +61,8 @@ export default async function Users() {
               <option key={r} value={r}>{t(`roles.${r}`)}</option>
             ))}
           </select>
-          <input name="password" type="password" required minLength={10} dir="ltr" autoComplete="new-password" placeholder={t("password")} className={inputCls} />
+          <input name="password" type="password" minLength={10} dir="ltr" autoComplete="new-password" placeholder={t("passwordOptional")} className={inputCls} />
+          <p className="text-xs text-subtle">{t("inviteHelp")}</p>
           <button className={btnCls}>{t("addUser")}</button>
         </ActionForm>
       </section>

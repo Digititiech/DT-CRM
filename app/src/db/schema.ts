@@ -460,3 +460,47 @@ export const importJob = pgTable(
   },
   (t) => [index("import_job_status_idx").on(t.status, t.createdAt)],
 );
+
+/**
+ * Platform-wide settings (key → JSON), e.g. the platform's outgoing mail server.
+ * Platform-level, no RLS: only platform code reads it. Secrets inside are sealed.
+ */
+export const platformSetting = pgTable("platform_setting", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One-time links to set a password (invite) or reset it. Only a SHA-256 of the
+ * token is stored, so a database copy cannot be used to sign in.
+ */
+export const passwordToken = pgTable(
+  "password_token",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    purpose: text("purpose").notNull(), // invite | reset
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("password_token_user_idx").on(t.userId)],
+);
+
+/** Every email the system tried to send: who, what, and whether it went out. */
+export const mailLog = pgTable(
+  "mail_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id").references(() => company.id, { onDelete: "cascade" }),
+    to: text("to").notNull(),
+    kind: text("kind").notNull(),
+    status: text("status").notNull(), // sent | failed | skipped
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("mail_log_created_idx").on(t.createdAt)],
+);
