@@ -1,4 +1,8 @@
 "use server";
+import { loadFile } from "@/lib/files/store";
+import { withActor } from "@/db/client";
+import * as s from "@/db/schema";
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { assertFeature } from "@/lib/guard";
@@ -43,6 +47,18 @@ export async function sendAction(conversationId: string, form: FormData): Promis
         data: Buffer.from(await file.arrayBuffer()),
         filename: file.name,
         mime: file.type || "application/octet-stream",
+        caption: text || undefined,
+      }, opts);
+    } else if (!asNote && form.get("templateAttachment")) {
+      // A template's file goes out with the (edited) text as its caption.
+      const a = actorOf(user);
+      const [tpl] = await withActor(a, (tx) => tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, String(form.get("templateAttachment")))));
+      if (!tpl?.attachmentPath) return { ok: false, error: "attachment missing" };
+      await sendInConversation(a, conversationId, {
+        kind: (tpl.attachmentMime ?? "").startsWith("image/") ? "image" : "document",
+        data: await loadFile(tpl.attachmentPath),
+        filename: tpl.attachmentName ?? "file",
+        mime: tpl.attachmentMime ?? "application/octet-stream",
         caption: text || undefined,
       }, opts);
     } else if (text) {

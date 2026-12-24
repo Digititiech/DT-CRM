@@ -75,7 +75,7 @@ export function Thread({
   conversationId: string;
   messages: Msg[];
   contactName: string;
-  templates: { id: string; name: string; text: string }[];
+  templates: { id: string; name: string; text: string; attachment: string | null }[];
   team: { id: string; name: string }[];
   targets: { id: string; name: string; number: string }[];
   numberDown: boolean;
@@ -274,7 +274,7 @@ function Composer({
   onClearReply: () => void;
   contactName: string;
   team: { id: string; name: string }[];
-  templates: { id: string; name: string; text: string }[];
+  templates: { id: string; name: string; text: string; attachment: string | null }[];
   can: { notes: boolean; schedule: boolean; attach: boolean };
 }) {
   const t = useTranslations("inbox");
@@ -289,6 +289,7 @@ function Composer({
   const [when, setWhen] = useState("");
   const [mentions, setMentions] = useState<{ id: string; name: string }[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [tplFile, setTplFile] = useState<{ id: string; name: string } | null>(null);
   const [picking, setPicking] = useState(false);
   const [tq, setTq] = useState("");
   const mentionQuery = note ? /@([^\s@]*)$/.exec(text)?.[1] : undefined;
@@ -338,6 +339,7 @@ function Composer({
         setShowSchedule(false);
         setMentions([]);
         setFileName(null);
+        setTplFile(null);
         onClearReply();
       } else setError(r.error ?? t("failed"));
     });
@@ -389,12 +391,13 @@ function Composer({
                         type="button"
                         onClick={() => {
                           setText(x.text);
+                          setTplFile(x.attachment ? { id: x.id, name: x.attachment } : null);
                           setPicking(false);
                           box.current?.focus();
                         }}
                         className="w-full rounded-lg px-2.5 py-2 text-start hover:bg-brand-soft"
                       >
-                        <div className="text-sm font-semibold">{x.name}</div>
+                        <div className="text-sm font-semibold">{x.name}{x.attachment ? " 📎" : ""}</div>
                         <div className="line-clamp-2 text-xs text-gray-500">{x.text}</div>
                       </button>
                     </li>
@@ -432,6 +435,13 @@ function Composer({
         <label className="flex min-h-11 flex-1 flex-col justify-center rounded-xl border border-line bg-surface px-3 py-1.5 focus-within:border-brand">
           <span className="sr-only">{t("write")}</span>
           {fileName && <span className="truncate text-xs text-brand">📎 {fileName}</span>}
+          {!fileName && tplFile && (
+            <span className="flex items-center gap-1 truncate text-xs text-brand">
+              📎 {tplFile.name}
+              <input type="hidden" name="templateAttachment" value={tplFile.id} />
+              <button type="button" aria-label={t("removeAttachment")} onClick={() => setTplFile(null)} className="text-subtle">×</button>
+            </span>
+          )}
           <textarea
             ref={box}
             name="text"
@@ -453,7 +463,7 @@ function Composer({
             <Icon name="clock" size={20} />
           </button>
         )}
-        <button disabled={pending || (!text.trim() && !fileName)} aria-label={when ? t("schedule") : t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50">
+        <button disabled={pending || (!text.trim() && !fileName && !tplFile)} aria-label={when ? t("schedule") : t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50">
           {when ? <Icon name="clock" size={20} /> : <Icon name="send" size={20} flip />}
         </button>
       </div>

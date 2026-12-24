@@ -43,7 +43,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
     company: { ...company, legalName: cs.company.legalNameAr, phone: cs.company.phone, email: cs.company.email, website: cs.company.website, reviewLink: cs.rating.reviewLink },
     baseUrl: process.env.BETTER_AUTH_URL,
   };
-  const quick = templates.map((tp) => ({ id: tp.id, name: tp.name, text: render((locale === "en" && tp.bodyEn) || tp.bodyAr || tp.bodyEn, tctx) }));
+  const quick = templates.map((tp) => ({ id: tp.id, name: tp.name, text: render((locale === "en" && tp.bodyEn) || tp.bodyAr || tp.bodyEn, tctx), attachment: tp.attachmentName ?? null }));
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
   const team = people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));
   const openItems = (contact?.items ?? []).filter((i) => i.status === "open" && !i.archivedAt);

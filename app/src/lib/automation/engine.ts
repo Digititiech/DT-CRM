@@ -163,18 +163,29 @@ async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: number,
         if (!c) { log.push(`${a.type}: no customer`); break; }
         if (c.dnd) { log.push(`${a.type}: skipped, do not disturb`); break; }
         let body = a.type === "send_text" ? a.text : "";
+        let attach: { path: string; mime: string } | null = null;
         if (a.type === "send_template") {
           const [tpl] = await tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, a.templateId));
           if (!tpl) { log.push("send_template: template missing"); break; }
           body = (c.locale === "en" && tpl.bodyEn) || tpl.bodyAr || tpl.bodyEn;
+          if (tpl.attachmentPath) attach = { path: tpl.attachmentPath, mime: tpl.attachmentMime ?? "application/octet-stream" };
         }
         const text = render(body, renderCtx(ctx, opts.baseUrl)).trim();
-        if (!text) { log.push(`${a.type}: empty message`); break; }
+        if (!text && !attach) { log.push(`${a.type}: empty message`); break; }
         const conv = await conversationFor(tx, ctx);
         if (!conv) { log.push(`${a.type}: no WhatsApp number`); break; }
         const wh = ctx.settings.region;
         const at = nextOpenAt(wh.workingHours, wh.timeZone, await nextSlot(tx, conv, opts.now(), opts.random));
-        await tx.insert(s.message).values({ conversationId: conv, direction: "out", kind: "text", body: text, status: "scheduled", scheduledAt: at });
+        await tx.insert(s.message).values({
+          conversationId: conv,
+          direction: "out",
+          kind: attach ? (attach.mime.startsWith("image/") ? "image" : "document") : "text",
+          body: text || null,
+          mediaPath: attach ? `file:${attach.path}` : null,
+          mediaMime: attach?.mime ?? null,
+          status: "scheduled",
+          scheduledAt: at,
+        });
         log.push(`${a.type}: queued for ${at.toISOString()}`);
         break;
       }

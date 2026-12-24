@@ -555,6 +555,10 @@ export const messageTemplate = pgTable(
     category: text("category"),
     bodyAr: text("body_ar").notNull().default(""),
     bodyEn: text("body_en").notNull().default(""),
+    /** Optional image or PDF sent with the text (the text becomes its caption). */
+    attachmentPath: text("attachment_path"),
+    attachmentMime: text("attachment_mime"),
+    attachmentName: text("attachment_name"),
     createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

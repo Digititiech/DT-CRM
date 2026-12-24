@@ -46,7 +46,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
               <h3 className="text-xs font-semibold text-subtle">{cat || t("uncategorised")}</h3>
               {items.map((x) => (
                 <Link key={x.id} href={`/settings/templates?edit=${x.id}`} aria-current={editing?.id === x.id ? "page" : undefined} className={`rounded-xl border px-4 py-3 text-foreground ${editing?.id === x.id ? "border-brand bg-teal-50" : "border-line bg-surface hover:bg-background"}`}>
-                  <div className="font-semibold">{x.name}</div>
+                  <div className="font-semibold">{x.name}{x.attachmentName ? " 📎" : ""}</div>
                   <div className="line-clamp-2 text-[13px] text-gray-500">{x.bodyAr || x.bodyEn}</div>
                 </Link>
               ))}
@@ -62,6 +62,17 @@ export default async function Templates({ searchParams }: { searchParams: Promis
               </div>
               <div className="grid gap-1 text-sm"><span className="font-semibold">{t("bodyAr")}</span><VariableText key={`ar-${editing?.id ?? "new"}`} name="bodyAr" rows={5} label={t("bodyAr")} defaultValue={editing?.bodyAr ?? ""} extra={formTokens} /></div>
               <div className="grid gap-1 text-sm"><span className="font-semibold">{t("bodyEn")}</span><VariableText key={`en-${editing?.id ?? "new"}`} name="bodyEn" rows={4} dir="ltr" label={t("bodyEn")} defaultValue={editing?.bodyEn ?? ""} extra={formTokens} /></div>
+              <div className="grid gap-1 text-sm">
+                <span className="font-semibold">{t("attachment")}</span>
+                {editing?.attachmentName && (
+                  <span className="flex flex-wrap items-center gap-3 text-sm">
+                    <span>📎 {editing.attachmentName}</span>
+                    <label className="flex items-center gap-1 text-xs text-danger"><input type="checkbox" name="removeAttachment" /> {t("removeAttachment")}</label>
+                  </span>
+                )}
+                <input type="file" name="attachment" accept="image/jpeg,image/png,image/webp,application/pdf" className="text-sm" />
+                <span className="text-xs text-muted">{t("attachmentHelp")}</span>
+              </div>
               <div className="flex gap-2">
                 <button className={btnCls}>{t("save")}</button>
                 <Link href="/settings/templates" className="flex h-10 items-center rounded-[10px] border border-line px-4 text-sm">{t("cancel")}</Link>

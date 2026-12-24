@@ -166,14 +166,27 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             company: { ...company, legalName: st.company.legalNameAr, phone: st.company.phone, email: st.company.email, website: st.company.website, reviewLink: st.rating.reviewLink },
             baseUrl: opts.baseUrl ?? process.env.BETTER_AUTH_URL,
           }).trim();
-          if (!body) {
+          if (!body && !tpl.attachmentPath) {
             await done({ status: "skipped", reason: "empty message" });
             skipped++;
             continue;
           }
           at += (20 + Math.floor(random() * 41)) * 1000;
           const conv = await conversationOn(tx, contact.id, num.id);
-          const [m] = await tx.insert(s.message).values({ conversationId: conv, direction: "out", kind: "text", body, status: "scheduled", scheduledAt: new Date(at) }).returning({ id: s.message.id });
+          const mime = tpl.attachmentMime ?? "application/octet-stream";
+          const [m] = await tx
+            .insert(s.message)
+            .values({
+              conversationId: conv,
+              direction: "out",
+              kind: tpl.attachmentPath ? (mime.startsWith("image/") ? "image" : "document") : "text",
+              body: body || null,
+              mediaPath: tpl.attachmentPath ? `file:${tpl.attachmentPath}` : null,
+              mediaMime: tpl.attachmentPath ? mime : null,
+              status: "scheduled",
+              scheduledAt: new Date(at),
+            })
+            .returning({ id: s.message.id });
           await done({ status: "queued", messageId: m.id, queuedAt: now });
           sent++;
         }

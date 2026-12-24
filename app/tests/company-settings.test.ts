@@ -117,3 +117,18 @@ describe("settings drive the rest of the program", () => {
     expect(new Date(m.scheduled_at).toISOString()).toBe("2026-12-26T04:00:00.000Z"); // Saturday 08:00 Dubai
   });
 });
+
+describe("template attachments", () => {
+  it("an automated template with a PDF queues a document with the text as caption", async () => {
+    const { processAutomations } = await import("../src/lib/automation/engine");
+    await owner.pool.query(`INSERT INTO whatsapp_number (company_id, phone, label, type, status) VALUES ($1,'971500000009','CS','customer_service','connected')`, [CO]);
+    const [{ id: c }] = (await owner.pool.query(`INSERT INTO contact (company_id, phone, name) VALUES ($1,'971501112233','سارة') RETURNING id`, [CO])).rows;
+    const [{ id: tpl }] = (await owner.pool.query(`INSERT INTO message_template (company_id, name, body_ar, attachment_path, attachment_mime, attachment_name) VALUES ($1,'عقد','مرفق العقد يا {{contact.first_name}}','2026-12-25/x.pdf','application/pdf','عقد.pdf') RETURNING id`, [CO])).rows;
+    await owner.pool.query(`INSERT INTO automation_rule (company_id, name, trigger, actions, active) VALUES ($1,'r','contact.created',$2,true)`, [CO, JSON.stringify([{ type: "send_template", templateId: tpl }])]);
+    const noon = new Date("2026-12-27T08:00:00Z");
+    await owner.pool.query(`INSERT INTO automation_job (company_id, event, payload, run_at) VALUES ($1,'contact.created',$2,$3)`, [CO, JSON.stringify({ contactId: c }), noon]);
+    await processAutomations(CO, app.db, { now: () => noon, random: () => 0, baseUrl: "https://x" });
+    const [m] = (await owner.pool.query(`SELECT kind, body, media_path, media_mime FROM message WHERE status='scheduled'`)).rows;
+    expect(m).toEqual({ kind: "document", body: "مرفق العقد يا سارة", media_path: "file:2026-12-25/x.pdf", media_mime: "application/pdf" });
+  });
+});
