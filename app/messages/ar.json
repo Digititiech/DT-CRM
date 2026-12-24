@@ -14,7 +14,8 @@
     "home": "الرئيسية",
     "account": "حسابي",
     "tasks": "المهام",
-    "automations": "الأتمتة"
+    "automations": "الأتمتة",
+    "more": "المزيد"
   },
   "login": {
     "title": "تسجيل الدخول",
@@ -435,7 +436,12 @@
       "newHelp": "اختر العميل من صفحته، ثم «طلب جديد».",
       "toContacts": "اختر عميلاً",
       "moved": "نُقل إلى {stage}",
-      "moveFailed": "تعذر النقل"
+      "moveFailed": "تعذر النقل",
+      "changeAssignee": "تغيير الموظف المسؤول",
+      "searchPeople": "ابحث عن موظف",
+      "unassign": "بدون موظف",
+      "reassigned": "صار المسؤول: {name}",
+      "reassignFailed": "تعذّر تغيير الموظف"
     },
     "item": {
       "close": {
@@ -881,5 +887,17 @@
       "lang": "English",
       "choose": "اختر…"
     }
+  },
+  "variables": {
+    "title": "المتغيرات",
+    "contact_name": "اسم العميل",
+    "contact_first_name": "الاسم الأول",
+    "contact_phone": "رقم العميل",
+    "user_name": "الموظف المسؤول",
+    "request_ref": "رقم الطلب",
+    "request_type": "نوع الطلب",
+    "request_stage": "مرحلة الطلب",
+    "company_name": "اسم الشركة",
+    "formLink": "رابط نموذج: {name}"
   }
 }

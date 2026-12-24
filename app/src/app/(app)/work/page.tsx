@@ -50,6 +50,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       title: i.title || i.contactName || formatPhone(i.contactPhone),
       chips: chipFields.map((f) => fieldText(f, d[f.key], locale)).filter(Boolean) as string[],
       assignee: i.assigneeUserId ? (name.get(i.assigneeUserId) ?? "") : "",
+      assigneeId: i.assigneeUserId,
       amount: money && i.amount ? aed(i.amount) : null,
       lateDays: i.status === "open" ? Math.floor((now - lastMs) / 864e5) : 0,
       ago: fmt.relativeTime(new Date(lastMs)),
@@ -130,7 +131,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       </form>
 
       {!list ? (
-        <Board columns={columns} cards={cards} canMove={ab.can("work", "write")} />
+        <Board columns={columns} cards={cards} canMove={ab.can("work", "write")} canReassign={user.role === "admin" || ab.extra("work", "reassign")} people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))} />
       ) : (
         <div className="px-4 pb-6 md:px-7">
           <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">

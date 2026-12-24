@@ -52,8 +52,9 @@ export async function statusAction(id: string, f: FormData): Promise<Result> {
 
 export async function reassignAction(id: string, f: FormData): Promise<Result> {
   try {
-    await reassignWorkItem(await actor("reassign"), id, String(f.get("assignee") || "") || null);
+    await reassignWorkItem(await actor("reassign"), id, String(f.get("assignee") || "") || null, { granted: true });
     revalidatePath(`/work/item/${id}`);
+    revalidatePath("/work");
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -85,6 +86,17 @@ export async function closeAction(id: string, status: "won" | "lost" | "abandone
   try {
     await setStatus(await actor("close"), id, status, reason);
     revalidatePath(`/work/item/${id}`);
+    revalidatePath("/work");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** From a board card: pick another employee for the request. */
+export async function reassignCardAction(id: string, userId: string | null): Promise<Result> {
+  try {
+    await reassignWorkItem(await actor("reassign"), id, userId, { granted: true });
     revalidatePath("/work");
     return { ok: true };
   } catch (e) {

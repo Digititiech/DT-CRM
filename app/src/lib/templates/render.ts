@@ -1,3 +1,4 @@
+import { VARIABLE_KEYS } from "./variables";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type RenderContext = {
@@ -9,16 +10,7 @@ export type RenderContext = {
 };
 
 /** The variables offered in the template editor (and accepted by render). */
-export const VARIABLES = [
-  "contact.name",
-  "contact.first_name",
-  "contact.phone",
-  "user.name",
-  "request.ref",
-  "request.type",
-  "request.stage",
-  "company.name",
-] as const;
+export const VARIABLES = VARIABLE_KEYS;
 
 function secret() {
   const s = process.env.BETTER_AUTH_SECRET;

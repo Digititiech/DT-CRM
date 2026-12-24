@@ -21,7 +21,7 @@ export default async function Home() {
   const name = new Map(people.map((p) => [p.id, p.name]));
   const dubaiHour = (now.getUTCHours() + 4) % 24;
   const first = user.name.split(" ")[0];
-  const down = d.numbers.filter((n) => n.status !== "connected");
+  const down = d.numbers.filter((n) => n.status !== "connected" && n.status !== "archive");
   const waitFor = (at: Date | null) => {
     if (!at) return "";
     const m = Math.max(1, Math.round((now.getTime() - at.getTime()) / 60e3));

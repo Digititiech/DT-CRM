@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { asc } from "drizzle-orm";
-import { getLocale } from "next-intl/server";
+import { getTranslations, getLocale } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature } from "@/lib/guard";
 import { withActor } from "@/db/client";
@@ -16,6 +16,7 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
   if (user.role !== "admin") redirect("/automations");
   const actor = actorOf(user);
   const locale = await getLocale();
+  const tv = await getTranslations("variables");
   const rule = id === "new" ? null : await getRule(actor, id);
   if (id !== "new" && !rule) notFound();
   const [types, people, lists] = await Promise.all([
@@ -23,7 +24,7 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
     userNames(actor),
     withActor(actor, async (tx) => ({
       templates: await tx.select({ id: s.messageTemplate.id, name: s.messageTemplate.name }).from(s.messageTemplate).orderBy(asc(s.messageTemplate.name)),
-      forms: await tx.select({ id: s.form.id, name: s.form.name, fields: s.form.fields }).from(s.form).orderBy(asc(s.form.name)),
+      forms: await tx.select({ id: s.form.id, name: s.form.name, slug: s.form.slug, fields: s.form.fields }).from(s.form).orderBy(asc(s.form.name)),
       tags: await tx.select({ name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name)),
       numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label }).from(s.whatsappNumber).orderBy(asc(s.whatsappNumber.label)),
     })),
@@ -36,6 +37,7 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
     forms: lists.forms.map((f) => ({ id: f.id, name: f.name, fields: (f.fields as s.FormFieldDef[]).map((x) => ({ key: x.key, label: L(x.labelAr, x.labelEn) || x.key })) })),
     tags: lists.tags.map((t) => t.name),
     numbers: lists.numbers,
+    formTokens: lists.forms.map((f) => ({ token: `{{form:${f.slug}}}`, label: tv("formLink", { name: f.name }) })),
   };
   return (
     <RuleEditor

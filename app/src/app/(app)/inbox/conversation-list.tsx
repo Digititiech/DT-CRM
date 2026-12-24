@@ -54,7 +54,7 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
     if (needle && !(c.contactName ?? "").toLowerCase().includes(needle) && !c.contactPhone.includes(needle.replace(/\D/g, "") || "\u0000")) return false;
     return true;
   });
-  const down = numbers.filter(([, n]) => n.status !== "connected");
+  const down = numbers.filter(([, n]) => n.status !== "connected" && n.status !== "archive");
   return (
     <>
       <div className="space-y-3 px-4 pt-4">
@@ -94,7 +94,7 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
           </button>
           {numbers.map(([id, n]) => (
             <button key={id} onClick={() => setNum(id)} className={`flex items-center gap-1 rounded-lg px-2 py-1 ${num === id ? "bg-brand-soft text-brand-dark" : "bg-line-soft text-muted"}`}>
-              <span className={`h-2 w-2 rounded-full ${n.status === "connected" ? "bg-green-600" : "bg-red-600"}`} />
+              <span className={`h-2 w-2 rounded-full ${n.status === "connected" ? "bg-green-600" : n.status === "archive" ? "bg-gray-400" : "bg-red-600"}`} />
               {n.label}
             </button>
           ))}

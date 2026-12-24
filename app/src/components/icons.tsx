@@ -35,6 +35,7 @@ const P: Record<string, string> = {
   archive: "M3 5h18v4H3zM5 9v11h14V9M10 13h4",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   merge: "M6 3v6a6 6 0 0 0 6 6h6M6 21v-6M15 12l3 3-3 3",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
   grip: "M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01",
 };
 export type IconName = keyof typeof P;

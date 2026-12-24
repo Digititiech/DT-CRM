@@ -250,10 +250,16 @@ export async function updateWorkItemData(actor: Actor, id: string, data: Record<
   });
 }
 
-export async function reassignWorkItem(actor: Actor, id: string, userId: string | null) {
-  if (!privileged(actor)) throw new RuleError("only managers reassign");
+/** `granted`: the caller already checked the employee's "reassign" permission. */
+export async function reassignWorkItem(actor: Actor, id: string, userId: string | null, opts: { granted?: boolean } = {}) {
+  if (!privileged(actor) && !opts.granted) throw new RuleError("only managers reassign");
   return withActor(actor, async (tx) => {
     const { item } = await loadItem(tx, id);
+    if (item.assigneeUserId === userId) return;
+    if (userId) {
+      const [u] = await tx.select({ id: s.user.id }).from(s.user).where(and(eq(s.user.id, userId), eq(s.user.active, true)));
+      if (!u) throw new RuleError("employee not found or inactive");
+    }
     await tx.update(s.workItem).set({ assigneeUserId: userId, lastActivityAt: new Date(), updatedAt: new Date() }).where(eq(s.workItem.id, id));
     await audit(tx, actor, "work_item", id, "reassigned", { from: item.assigneeUserId, to: userId });
     await notify(tx, [userId], { kind: "work_item_assigned", title: `تذكرة مسندة لك #${item.ref}`, link: `/work/item/${id}` }, actorId(actor));

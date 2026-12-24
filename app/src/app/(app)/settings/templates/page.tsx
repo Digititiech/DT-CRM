@@ -2,7 +2,9 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { listTemplates } from "@/lib/templates/service";
-import { render, VARIABLES } from "@/lib/templates/render";
+import { render } from "@/lib/templates/render";
+import { VariableText } from "@/components/variable-text";
+import { listForms } from "@/lib/forms/service";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { deleteTemplateAction, saveTemplateAction } from "./actions";
@@ -13,6 +15,8 @@ export default async function Templates({ searchParams }: { searchParams: Promis
   const user = await requireUser();
   const t = await getTranslations("templates");
   const list = await listTemplates(actorOf(user));
+  const tv = await getTranslations("variables");
+  const formTokens = (await listForms(actorOf(user))).map((f) => ({ token: `{{form:${f.slug}}}`, label: tv("formLink", { name: f.name }) }));
   const editing = sp.edit === "new" ? null : list.find((x) => x.id === sp.edit);
   const open = sp.edit === "new" || !!editing;
   const groups = new Map<string, typeof list>();
@@ -47,9 +51,8 @@ export default async function Templates({ searchParams }: { searchParams: Promis
                 <label className="grid gap-1 text-sm"><span className="font-semibold">{t("name")}</span><input name="name" required defaultValue={editing?.name ?? ""} className={inputCls} /></label>
                 <label className="grid gap-1 text-sm"><span className="font-semibold">{t("category")}</span><input name="category" defaultValue={editing?.category ?? ""} className={inputCls} /></label>
               </div>
-              <label className="grid gap-1 text-sm"><span className="font-semibold">{t("bodyAr")}</span><textarea name="bodyAr" rows={5} defaultValue={editing?.bodyAr ?? ""} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" /></label>
-              <label className="grid gap-1 text-sm"><span className="font-semibold">{t("bodyEn")}</span><textarea name="bodyEn" rows={4} dir="ltr" defaultValue={editing?.bodyEn ?? ""} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" /></label>
-              <p className="text-xs text-gray-500">{t("variables")} <span dir="ltr">{[...VARIABLES, "form:…"].map((v) => `{{${v}}}`).join("  ")}</span></p>
+              <div className="grid gap-1 text-sm"><span className="font-semibold">{t("bodyAr")}</span><VariableText key={`ar-${editing?.id ?? "new"}`} name="bodyAr" rows={5} label={t("bodyAr")} defaultValue={editing?.bodyAr ?? ""} extra={formTokens} /></div>
+              <div className="grid gap-1 text-sm"><span className="font-semibold">{t("bodyEn")}</span><VariableText key={`en-${editing?.id ?? "new"}`} name="bodyEn" rows={4} dir="ltr" label={t("bodyEn")} defaultValue={editing?.bodyEn ?? ""} extra={formTokens} /></div>
               <div className="flex gap-2">
                 <button className={btnCls}>{t("save")}</button>
                 <Link href="/settings/templates" className="flex h-10 items-center rounded-[10px] border border-line px-4 text-sm">{t("cancel")}</Link>

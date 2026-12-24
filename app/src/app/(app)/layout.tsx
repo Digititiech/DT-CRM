@@ -44,7 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           items={items}
           settings={settings}
           user={{ name: user.name, company: user.companyName, platform: !!user.platformRole }}
-          labels={{ signOut: t("signOut"), language: t("language"), platform: tp("title"), account: t("account") }}
+          labels={{ signOut: t("signOut"), language: t("language"), platform: tp("title"), account: t("account"), more: t("more") }}
           localeToggle={
             <form action={setLocale}>
               <input type="hidden" name="locale" value={locale === "en" ? "ar" : "en"} />

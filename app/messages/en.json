@@ -14,7 +14,8 @@
     "home": "Home",
     "account": "My account",
     "tasks": "Tasks",
-    "automations": "Automations"
+    "automations": "Automations",
+    "more": "More"
   },
   "login": {
     "title": "Sign in",
@@ -435,7 +436,12 @@
       "newHelp": "Open the customer, then use “New request”.",
       "toContacts": "Pick a customer",
       "moved": "Moved to {stage}",
-      "moveFailed": "Could not move"
+      "moveFailed": "Could not move",
+      "changeAssignee": "Change the responsible employee",
+      "searchPeople": "Search employees",
+      "unassign": "No one",
+      "reassigned": "Now with: {name}",
+      "reassignFailed": "Couldn't change the employee"
     },
     "item": {
       "close": {
@@ -881,5 +887,17 @@
       "lang": "العربية",
       "choose": "Choose…"
     }
+  },
+  "variables": {
+    "title": "Variables",
+    "contact_name": "Customer name",
+    "contact_first_name": "First name",
+    "contact_phone": "Customer phone",
+    "user_name": "Responsible employee",
+    "request_ref": "Request number",
+    "request_type": "Request type",
+    "request_stage": "Request stage",
+    "company_name": "Company name",
+    "formLink": "Form link: {name}"
   }
 }

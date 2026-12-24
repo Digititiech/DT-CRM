@@ -4,7 +4,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
-import { moveAction } from "./actions";
+import { moveAction, reassignCardAction } from "./actions";
 
 export type Card = {
   id: string;
@@ -13,6 +13,7 @@ export type Card = {
   title: string;
   chips: string[];
   assignee: string;
+  assigneeId: string | null;
   amount: string | null;
   lateDays: number;
   ago: string;
@@ -22,12 +23,22 @@ export type Card = {
 export type Column = { key: string; name: string; dot: string; total: string | null };
 
 /** Kanban from the design. Native drag and drop (mouse) plus a stage menu on each card (keyboard/touch). */
-export function Board({ columns, cards, canMove }: { columns: Column[]; cards: Card[]; canMove: boolean }) {
+export function Board({ columns, cards, canMove, canReassign = false, people = [] }: { columns: Column[]; cards: Card[]; canMove: boolean; canReassign?: boolean; people?: { id: string; name: string }[] }) {
   const t = useTranslations("work.board");
   const [, start] = useTransition();
   const [over, setOver] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const [view, move] = useOptimistic(cards, (state, m: { id: string; stage: string }) => state.map((c) => (c.id === m.id ? { ...c, stage: m.stage } : c)));
+  const [view, move] = useOptimistic(cards, (state, m: { id: string; stage?: string; assigneeId?: string | null; assignee?: string }) => state.map((c) => (c.id === m.id ? { ...c, ...m } : c)));
+  const [picking, setPicking] = useState<string | null>(null);
+  const [pq, setPq] = useState("");
+  const doReassign = (id: string, userId: string | null) =>
+    start(async () => {
+      setPicking(null);
+      const who = people.find((p) => p.id === userId)?.name ?? "";
+      move({ id, assigneeId: userId, assignee: who });
+      const r = await reassignCardAction(id, userId);
+      setMsg(r.ok ? t("reassigned", { name: who || t("nobody") }) : t("reassignFailed"));
+    });
   const doMove = (id: string, stage: string) =>
     start(async () => {
       move({ id, stage });
@@ -95,14 +106,54 @@ export function Board({ columns, cards, canMove }: { columns: Column[]; cards: C
                       </div>
                     )}
                     <div className="mt-2 flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 text-xs text-gray-700">
-                        {c.assignee ? (
-                          <>
-                            <span className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold" style={avatarColors(c.assignee)}>{initialOf(c.assignee)}</span>
-                            {c.assignee}
-                          </>
-                        ) : (
-                          <span className="rounded bg-orange-100 px-1.5 text-orange-800">{t("nobody")}</span>
+                      <div className="relative">
+                        {(() => {
+                          const who = c.assignee ? (
+                            <>
+                              <span className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold" style={avatarColors(c.assignee)}>{initialOf(c.assignee)}</span>
+                              {c.assignee}
+                            </>
+                          ) : (
+                            <span className="rounded bg-orange-100 px-1.5 text-orange-800">{t("nobody")}</span>
+                          );
+                          return canReassign ? (
+                            <button
+                              type="button"
+                              aria-haspopup="listbox"
+                              aria-expanded={picking === c.id}
+                              aria-label={`${t("changeAssignee")}: ${c.title}`}
+                              onClick={() => {
+                                setPq("");
+                                setPicking(picking === c.id ? null : c.id);
+                              }}
+                              className="-mx-1 flex items-center gap-1.5 rounded-lg px-1 py-0.5 text-xs text-gray-700 hover:bg-brand-soft"
+                            >
+                              {who}
+                              <Icon name="chevron" size={12} />
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-1.5 text-xs text-gray-700">{who}</div>
+                          );
+                        })()}
+                        {picking === c.id && (
+                          <div className="absolute start-0 top-full z-30 mt-1 flex max-h-72 w-56 flex-col rounded-xl border border-line bg-surface p-1.5 shadow-xl">
+                            <input autoFocus value={pq} onChange={(e) => setPq(e.target.value)} placeholder={t("searchPeople")} aria-label={t("searchPeople")} className="mb-1 h-8 rounded-lg border border-line px-2 text-sm outline-none" />
+                            <ul role="listbox" aria-label={t("changeAssignee")} className="overflow-y-auto">
+                              {people.filter((p) => p.name.toLowerCase().includes(pq.toLowerCase())).map((p) => (
+                                <li key={p.id} role="option" aria-selected={p.id === c.assigneeId}>
+                                  <button type="button" onClick={() => doReassign(c.id, p.id)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-sm hover:bg-brand-soft ${p.id === c.assigneeId ? "font-semibold text-brand" : ""}`}>
+                                    <span className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold" style={avatarColors(p.name)}>{initialOf(p.name)}</span>
+                                    {p.name}
+                                  </button>
+                                </li>
+                              ))}
+                              {c.assigneeId && (
+                                <li role="option" aria-selected={false}>
+                                  <button type="button" onClick={() => doReassign(c.id, null)} className="w-full rounded-lg px-2 py-1.5 text-start text-sm text-orange-800 hover:bg-orange-50">{t("unassign")}</button>
+                                </li>
+                              )}
+                            </ul>
+                          </div>
                         )}
                       </div>
                       {c.amount && <span className="text-xs font-semibold text-gray-700">{c.amount}</span>}

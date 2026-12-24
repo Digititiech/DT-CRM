@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
+import { VariableText } from "@/components/variable-text";
 import type { RuleAction, RuleCondition } from "@/db/schema";
 import type { RuleInput } from "@/lib/automation/rules";
 import { TRIGGERS, type Trigger } from "@/lib/automation/triggers";
@@ -16,6 +17,7 @@ export type EditorData = {
   forms: { id: string; name: string; fields: { key: string; label: string }[] }[];
   tags: string[];
   numbers: { id: string; label: string }[];
+  formTokens: { token: string; label: string }[];
 };
 
 const k = (x: string) => x.replace(/\./g, "_");
@@ -98,7 +100,7 @@ export function RuleEditor({ id, data, initial }: { id: string | null; data: Edi
                 </select>
               )}
               {(a.type === "send_text" || a.type === "add_note") && (
-                <textarea aria-label={t("editor.text")} value={a.text} onChange={(e) => up({ text: e.target.value })} rows={2} className="min-h-10 flex-1 rounded-[10px] border border-line px-3 py-2 text-sm outline-none focus:border-brand" />
+                <VariableText label={t("editor.text")} value={a.text} onChange={(v) => up({ text: v })} rows={2} extra={data.formTokens} className="flex-1" />
               )}
               {(a.type === "add_tag" || a.type === "remove_tag") && (
                 <>
@@ -131,7 +133,7 @@ export function RuleEditor({ id, data, initial }: { id: string | null; data: Edi
                       </label>
                     ))}
                   </fieldset>
-                  <input aria-label={t("editor.text")} placeholder={t("editor.text")} value={a.text} onChange={(e) => up({ text: e.target.value })} className={`${inp} flex-1`} />
+                  <VariableText label={t("editor.text")} value={a.text} onChange={(v) => up({ text: v })} rows={2} extra={data.formTokens} className="w-full" />
                 </>
               )}
               {a.type === "assign_owner" && (
