@@ -1,0 +1,152 @@
+import { describe, it, expect, afterAll, beforeEach, beforeAll } from "vitest";
+import { appDb, ownerDb, resetData, CO } from "./helpers";
+import { seedDefaults } from "../src/db/seed-defaults";
+import { processAutomations, check } from "../src/lib/automation/engine";
+
+const app = appDb();
+const owner = ownerDb();
+let contact: string, tpl: string, number: string;
+const T0 = new Date("2026-12-24T10:00:00Z");
+
+async function rule(v: Record<string, unknown>) {
+  const cols = Object.keys(v);
+  const vals = cols.map((c) => (typeof v[c] === "object" ? JSON.stringify(v[c]) : v[c]));
+  await owner.pool.query(
+    `INSERT INTO automation_rule (company_id, ${cols.join(",")}) VALUES ($1, ${cols.map((_, i) => `$${i + 2}`).join(",")})`,
+    [CO, ...vals],
+  );
+}
+const job = (event: string, payload: object, runAt = T0) =>
+  owner.pool.query(`INSERT INTO automation_job (company_id, event, payload, run_at) VALUES ($1,$2,$3,$4)`, [CO, event, JSON.stringify(payload), runAt]);
+const run = (at = T0) => processAutomations(CO, app.db, { now: () => at, random: () => 0.5, baseUrl: "https://crm.test" });
+
+beforeAll(() => {
+  process.env.BETTER_AUTH_SECRET = "test-secret-0123456789abcdef";
+});
+beforeEach(async () => {
+  await resetData(owner.pool);
+  await seedDefaults(owner.pool, CO);
+  for (const [id, role] of [["ali", "agent"], ["boss", "admin"], ["mgr", "manager"]])
+    await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ($1,$1,$1||'@x.test',$2,$3)`, [id, role, CO]);
+  [{ id: number }] = (await owner.pool.query(`INSERT INTO whatsapp_number (company_id, phone, label, type, status) VALUES ($1,'971500000999','CS','customer_service','connected') RETURNING id`, [CO])).rows;
+  [{ id: contact }] = (await owner.pool.query(`INSERT INTO contact (company_id, phone, name) VALUES ($1,'971501112223','مريم الكعبي') RETURNING id`, [CO])).rows;
+  [{ id: tpl }] = (await owner.pool.query(`INSERT INTO message_template (company_id, name, body_ar) VALUES ($1,'thanks','شكراً {{contact.first_name}}، قيّم خدمتنا: {{form:rating}}') RETURNING id`, [CO])).rows;
+  await owner.pool.query(`INSERT INTO setting (company_id, key, value) VALUES ($1,'default_assignee_user_id','"ali"')`, [CO]);
+});
+afterAll(async () => {
+  await app.pool.end();
+  await owner.pool.end();
+});
+
+describe("conditions", () => {
+  const ctx = { payload: { answers: { score: 5 } }, contact: { tags: ["VIP"], ownerUserId: null, dnd: false } as never, item: null, company: { name: "x", slug: "x" } };
+  it("compares numbers, tags and empty values", () => {
+    expect(check(ctx, { field: "form.score", op: "gte", value: "4" })).toBe(true);
+    expect(check(ctx, { field: "form.score", op: "lte", value: "2" })).toBe(false);
+    expect(check(ctx, { field: "", op: "has_tag", value: "vip" })).toBe(true);
+    expect(check(ctx, { field: "contact.owner", op: "unset" })).toBe(true);
+    expect(check(ctx, { field: "form.missing", op: "neq", value: "a" })).toBe(true);
+  });
+});
+
+describe("engine", () => {
+  it("good rating → personal message queued slowly; bad rating → managers alerted (Otherwise)", async () => {
+    await rule({
+      name: "rating",
+      trigger: "form.submitted",
+      conditions: [{ field: "form.score", op: "gte", value: "4" }],
+      actions: [{ type: "send_template", templateId: tpl }],
+      else_actions: [{ type: "notify", users: ["managers"], text: "تقييم منخفض من {{contact.name}}" }],
+    });
+    await job("form.submitted", { contactId: contact, answers: { score: 5 } });
+    await job("form.submitted", { contactId: contact, answers: { score: 2 } });
+    expect(await run()).toBe(2);
+    const msgs = (await owner.pool.query(`SELECT body, status, scheduled_at FROM message ORDER BY scheduled_at`)).rows;
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].status).toBe("scheduled");
+    expect(msgs[0].body).toMatch(/^شكراً مريم، قيّم خدمتنا: https:\/\/crm\.test\/f\/[a-z0-9-]+\/rating\?c=/);
+    expect(new Date(msgs[0].scheduled_at).getTime() - T0.getTime()).toBe(40_000); // 20 + 0.5*41 → 40 s
+    const n = (await owner.pool.query(`SELECT user_id, title FROM notification WHERE kind='automation' ORDER BY user_id`)).rows;
+    expect(n.map((x) => x.user_id)).toEqual(["boss", "mgr"]);
+    expect(n[0].title).toBe("تقييم منخفض من مريم الكعبي");
+  });
+
+  it("messages on one number are spaced out, never sent together", async () => {
+    await rule({ name: "two", trigger: "form.submitted", actions: [{ type: "send_text", text: "1" }, { type: "send_text", text: "2" }] });
+    await job("form.submitted", { contactId: contact });
+    await run();
+    const at = (await owner.pool.query(`SELECT scheduled_at FROM message ORDER BY scheduled_at`)).rows.map((r) => new Date(r.scheduled_at).getTime());
+    expect(at[1] - at[0]).toBe(40_000);
+  });
+
+  it("do-not-disturb customers get no automated messages", async () => {
+    await owner.pool.query(`UPDATE contact SET dnd = true`);
+    await rule({ name: "x", trigger: "form.submitted", actions: [{ type: "send_text", text: "hi" }, { type: "add_tag", tag: "seen" }] });
+    await job("form.submitted", { contactId: contact });
+    await run();
+    expect((await owner.pool.query(`SELECT count(*)::int n FROM message`)).rows[0].n).toBe(0);
+    const j = (await owner.pool.query(`SELECT log FROM automation_job`)).rows[0];
+    expect(j.log.join(" ")).toContain("do not disturb");
+  });
+
+  it("waits pause the rule and resume later", async () => {
+    await rule({ name: "w", trigger: "contact.created", actions: [{ type: "add_tag", tag: "a" }, { type: "wait", minutes: 10 }, { type: "add_tag", tag: "b" }] });
+    await job("contact.created", { contactId: contact });
+    await run();
+    const tags = async () => (await owner.pool.query(`SELECT t.name FROM contact_tag ct JOIN tag t ON t.id = ct.tag_id ORDER BY 1`)).rows.map((r) => r.name);
+    expect(await tags()).toEqual(["a"]);
+    expect(await run(new Date(T0.getTime() + 5 * 60e3))).toBe(0);
+    expect(await run(new Date(T0.getTime() + 11 * 60e3))).toBe(1);
+    expect(await tags()).toEqual(["a", "b"]);
+  });
+
+  it("new-customer intake: default owner, intake request and a task", async () => {
+    await rule({
+      name: "intake",
+      trigger: "contact.created",
+      conditions: [{ field: "contact.owner", op: "unset" }],
+      actions: [{ type: "assign_owner", userId: "default" }, { type: "create_item", typeKey: "general_inquiry" }, { type: "create_task", title: "رحّب بـ {{contact.name}}", assignee: "owner", dueHours: 2 }],
+    });
+    await job("contact.created", { contactId: contact });
+    await run();
+    expect((await owner.pool.query(`SELECT owner_user_id FROM contact`)).rows[0].owner_user_id).toBe("ali");
+    expect((await owner.pool.query(`SELECT count(*)::int n FROM work_item`)).rows[0].n).toBe(1);
+    const t = (await owner.pool.query(`SELECT title, assignee_user_id, source FROM task`)).rows[0];
+    expect(t).toEqual({ title: "رحّب بـ مريم الكعبي", assignee_user_id: "ali", source: "automation" });
+    // the new request raised its own event, ready for the next tick
+    expect((await owner.pool.query(`SELECT count(*)::int n FROM automation_job WHERE event='item.created' AND status='pending'`)).rows[0].n).toBe(1);
+  });
+
+  it("trigger filters narrow rules, and turned-off rules don't run", async () => {
+    await rule({ name: "only-complaints", trigger: "item.stage_changed", trigger_filter: { to: "solved" }, actions: [{ type: "add_tag", tag: "complaint solved" }] });
+    await rule({ name: "off", trigger: "item.stage_changed", active: false, actions: [{ type: "add_tag", tag: "never" }] });
+    await job("item.stage_changed", { contactId: contact, to: "pending" });
+    await job("item.stage_changed", { contactId: contact, to: "solved" });
+    await run();
+    const tags = (await owner.pool.query(`SELECT t.name FROM contact_tag ct JOIN tag t ON t.id = ct.tag_id`)).rows.map((r) => r.name);
+    expect(tags).toEqual(["complaint solved"]);
+  });
+
+  it("a failing job is retried, then marked failed, without blocking others", async () => {
+    await rule({ name: "bad", trigger: "form.submitted", actions: [{ type: "move_stage", stage: "x" }] });
+    await job("form.submitted", { contactId: contact, workItemId: "00000000-0000-0000-0000-00000000dead" });
+    await job("form.submitted", { contactId: "not-a-uuid" });
+    await run();
+    const rows = (await owner.pool.query(`SELECT status, attempts, error FROM automation_job ORDER BY created_at`)).rows;
+    expect(rows[0].status).toBe("done"); // missing request: logged, not an error
+    expect(rows[1]).toMatchObject({ status: "pending", attempts: 1 });
+    await run(new Date(T0.getTime() + 2 * 60e3));
+    await run(new Date(T0.getTime() + 4 * 60e3));
+    expect((await owner.pool.query(`SELECT status FROM automation_job ORDER BY created_at`)).rows[1].status).toBe("failed");
+  });
+
+  it("automations can move a request and leave a note on it", async () => {
+    const [t] = (await owner.pool.query(`SELECT id FROM work_item_type WHERE company_id=$1 AND key='complaint'`, [CO])).rows;
+    const [w] = (await owner.pool.query(`INSERT INTO work_item (company_id, type_id, contact_id, stage) VALUES ($1,$2,$3,'new') RETURNING id`, [CO, t.id, contact])).rows;
+    await rule({ name: "n", trigger: "item.created", actions: [{ type: "move_stage", stage: "pending" }, { type: "add_note", text: "نُقلت تلقائياً للعميل {{contact.name}}" }] });
+    await job("item.created", { workItemId: w.id });
+    await run();
+    expect((await owner.pool.query(`SELECT stage FROM work_item WHERE id=$1`, [w.id])).rows[0].stage).toBe("pending");
+    expect((await owner.pool.query(`SELECT body, user_id FROM work_item_note`)).rows).toEqual([{ body: "نُقلت تلقائياً للعميل مريم الكعبي", user_id: null }]);
+  });
+});

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
+import { emit } from "@/lib/automation/emit";
 import { COMPLAINT_WATCHERS_KEY, type FieldDef, type StageDef, type TypeDef } from "./defaults";
 
 export class RuleError extends Error {}
@@ -97,6 +98,7 @@ export async function assignOwner(actor: Actor, contactId: string, ownerUserId: 
     if (c.ownerUserId === ownerUserId) return;
     await tx.update(s.contact).set({ ownerUserId, updatedAt: new Date() }).where(eq(s.contact.id, contactId));
     await audit(tx, actor, "contact", contactId, "owner_assigned", { from: c.ownerUserId, to: ownerUserId });
+    await emit(tx, "contact.owner_assigned", { contactId, from: c.ownerUserId, to: ownerUserId });
     await notify(tx, [ownerUserId], { kind: "contact_assigned", title: "عميل مسند لك", body: c.name ?? `+${c.phone}`, link: `/contacts/${contactId}` }, actorId(actor));
   });
 }
@@ -177,6 +179,7 @@ export async function createWorkItem(actor: Actor, v: { typeKey: string; contact
       if (watchers.length) await tx.insert(s.workItemWatcher).values(watchers.map((userId) => ({ workItemId: item.id, userId }))).onConflictDoNothing();
     }
     await audit(tx, actor, "work_item", item.id, "created", { type: type.key, assignee });
+    await emit(tx, "item.created", { workItemId: item.id, contactId: v.contactId, typeKey: type.key });
     await notify(
       tx,
       [assignee, ...watchers],
@@ -215,6 +218,7 @@ export async function moveStage(actor: Actor, id: string, stage: string) {
     if (item.stage === stage) return;
     await tx.update(s.workItem).set({ stage, archivedAt: null, lastActivityAt: new Date(), updatedAt: new Date() }).where(eq(s.workItem.id, id));
     await audit(tx, actor, "work_item", id, "stage_changed", { from: item.stage, to: stage });
+    await emit(tx, "item.stage_changed", { workItemId: id, contactId: item.contactId, from: item.stage, to: stage });
     const watchers = (await tx.select().from(s.workItemWatcher).where(eq(s.workItemWatcher.workItemId, id))).map((w) => w.userId);
     const st = type.stages.find((x) => x.key === stage)!;
     await notify(tx, [item.assigneeUserId, ...watchers], { kind: "stage_changed", title: `#${item.ref} ← ${st.nameAr}`, link: `/work/item/${id}` }, actorId(actor));
@@ -233,6 +237,7 @@ export async function setStatus(actor: Actor, id: string, status: "open" | "won"
       .set({ status, statusReason: status === "open" ? null : r, lastActivityAt: new Date(), updatedAt: new Date() })
       .where(eq(s.workItem.id, id));
     await audit(tx, actor, "work_item", id, "status_changed", { from: item.status, to: status, reason: r });
+    await emit(tx, "item.status_changed", { workItemId: id, contactId: item.contactId, from: item.status, to: status, reason: r });
   });
 }
 

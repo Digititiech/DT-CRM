@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import type { InboundEvent } from "@/lib/messaging/types";
+import { emit } from "@/lib/automation/emit";
 
 export const DEFAULT_ASSIGNEE_KEY = "default_assignee_user_id";
 
@@ -181,6 +182,10 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
   }
   if (!duplicate) {
     await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: conv.id, contactId: contact.id })})`);
+  }
+  if (!duplicate && !ev.fromMe) {
+    if (isNewContact) await emit(tx, "contact.created", { contactId: contact.id, source: "whatsapp", numberId: number.id });
+    await emit(tx, "message.received", { contactId: contact.id, conversationId: conv.id, messageId: inserted[0].id, numberId: number.id, text: ev.body ?? "", firstMessage: isNewContact });
   }
 
   return { kind: "message", conversationId: conv.id, contactId: contact.id, messageId: inserted[0]?.id ?? null, isNewContact, duplicate };

@@ -1,0 +1,11 @@
+/** Automation triggers (no imports, so client components can use it). */
+export const TRIGGERS = [
+  "contact.created",
+  "message.received",
+  "form.submitted",
+  "item.created",
+  "item.stage_changed",
+  "item.status_changed",
+  "contact.owner_assigned",
+] as const;
+export type Trigger = (typeof TRIGGERS)[number];

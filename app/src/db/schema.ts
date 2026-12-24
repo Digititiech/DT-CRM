@@ -529,3 +529,134 @@ export const workItemNote = pgTable(
   },
   (t) => [index("work_item_note_item_idx").on(t.workItemId, t.createdAt)],
 );
+
+/** Message templates with variables ({{contact.name}}…), Arabic and English. */
+export const messageTemplate = pgTable(
+  "message_template",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    name: text("name").notNull(),
+    category: text("category"),
+    bodyAr: text("body_ar").notNull().default(""),
+    bodyEn: text("body_en").notNull().default(""),
+    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("message_template_company_name_uq").on(t.companyId, t.name)],
+);
+
+export type FormFieldDef = {
+  key: string;
+  labelAr: string;
+  labelEn: string;
+  type: "text" | "longtext" | "number" | "phone" | "email" | "select" | "date" | "file" | "rating";
+  required?: boolean;
+  options?: { value: string; labelAr: string; labelEn: string }[];
+  /** Where the answer goes: contact.name | contact.email | contact.phone | contact.custom.<key> | item.<key> | item.title | none */
+  mapsTo: string;
+};
+
+/** Public intake forms. A submission attaches to an existing customer or creates one, and can open a request. */
+export const form = pgTable(
+  "form",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    titleAr: text("title_ar").notNull().default(""),
+    titleEn: text("title_en").notNull().default(""),
+    introAr: text("intro_ar").notNull().default(""),
+    introEn: text("intro_en").notNull().default(""),
+    fields: jsonb("fields").$type<FormFieldDef[]>().notNull().default([]),
+    /** Request type to open on submit (work_item_type.key), or null for contact-only forms. */
+    createTypeKey: text("create_type_key"),
+    tag: text("tag"),
+    thanksAr: text("thanks_ar").notNull().default("شكراً لك، وصلنا طلبك وسنتواصل معك قريباً."),
+    thanksEn: text("thanks_en").notNull().default("Thank you, we received your request and will contact you soon."),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("form_company_slug_uq").on(t.companyId, t.slug)],
+);
+
+export const formSubmission = pgTable(
+  "form_submission",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    formId: uuid("form_id")
+      .notNull()
+      .references(() => form.id, { onDelete: "cascade" }),
+    contactId: uuid("contact_id").references(() => contact.id, { onDelete: "cascade" }),
+    workItemId: uuid("work_item_id").references(() => workItem.id, { onDelete: "set null" }),
+    data: jsonb("data").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("form_submission_form_idx").on(t.formId, t.createdAt), index("form_submission_contact_idx").on(t.contactId)],
+);
+
+export type RuleCondition = { field: string; op: "eq" | "neq" | "contains" | "gte" | "lte" | "set" | "unset" | "has_tag" | "no_tag"; value?: string };
+export type RuleAction =
+  | { type: "send_template"; templateId: string }
+  | { type: "send_text"; text: string }
+  | { type: "add_tag"; tag: string }
+  | { type: "remove_tag"; tag: string }
+  | { type: "create_task"; title: string; assignee: "owner" | "item_assignee" | string; dueHours?: number }
+  | { type: "notify"; users: string[]; text: string }
+  | { type: "assign_owner"; userId: "default" | string }
+  | { type: "create_item"; typeKey: string; title?: string }
+  | { type: "move_stage"; stage: string }
+  | { type: "add_note"; text: string }
+  | { type: "wait"; minutes: number };
+
+/** Trigger → When (conditions, all/any) → Then (actions in order) → Otherwise (optional). */
+export const automationRule = pgTable(
+  "automation_rule",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    trigger: text("trigger").notNull(),
+    /** Narrows the trigger: { formId }, { typeKey }, { stage }, { status }, { numberId }… */
+    triggerFilter: jsonb("trigger_filter").$type<Record<string, string>>().notNull().default({}),
+    match: text("match").notNull().default("all"),
+    conditions: jsonb("conditions").$type<RuleCondition[]>().notNull().default([]),
+    actions: jsonb("actions").$type<RuleAction[]>().notNull().default([]),
+    elseActions: jsonb("else_actions").$type<RuleAction[]>().notNull().default([]),
+    position: integer("position").notNull().default(0),
+    runs: integer("runs").notNull().default(0),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("automation_rule_trigger_idx").on(t.companyId, t.trigger, t.active)],
+);
+
+/**
+ * Work for the automation worker: an event to match against rules, or a rule
+ * run resuming after a wait (ruleId + step + branch set).
+ */
+export const automationJob = pgTable(
+  "automation_job",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    event: text("event").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    ruleId: uuid("rule_id").references(() => automationRule.id, { onDelete: "cascade" }),
+    branch: text("branch"),
+    step: integer("step").notNull().default(0),
+    runAt: timestamp("run_at", { withTimezone: true }).notNull().defaultNow(),
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    log: jsonb("log").$type<string[]>().notNull().default([]),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("automation_job_due_idx").on(t.status, t.runAt)],
+);

@@ -71,6 +71,13 @@
       "when": 1798135874691,
       "tag": "0009_work_item_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798136360292,
+      "tag": "0010_templates_forms_automation",
+      "breakpoints": true
     }
   ]
 }

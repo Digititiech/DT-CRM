@@ -1,0 +1,319 @@
+/**
+ * Automation engine: Trigger → When (conditions, all/any) → Then (actions in
+ * order) → Otherwise (optional). Runs in the worker as the "system" role inside
+ * one company. Messages are never sent directly: they become scheduled messages
+ * with random spacing per number, delivered by the existing slow sender.
+ */
+import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
+import { withSystem, type Db, type Tx } from "@/db/client";
+import * as s from "@/db/schema";
+import type { RuleAction, RuleCondition } from "@/db/schema";
+import { render, type RenderContext } from "@/lib/templates/render";
+import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
+import { emit, type Trigger } from "./emit";
+
+type Payload = Record<string, unknown> & { contactId?: string; workItemId?: string; conversationId?: string; depth?: number };
+type Ctx = {
+  payload: Payload;
+  contact: (typeof s.contact.$inferSelect & { tags: string[] }) | null;
+  item: (typeof s.workItem.$inferSelect & { typeKey: string; typeName: string }) | null;
+  company: { name: string; slug: string };
+};
+export type RunOptions = { random?: () => number; now?: () => Date; baseUrl?: string };
+
+const MAX_DEPTH = 3;
+
+async function loadCtx(tx: Tx, companyId: string, payload: Payload): Promise<Ctx> {
+  const [company] = await tx.select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(eq(s.company.id, companyId));
+  let item: Ctx["item"] = null;
+  if (payload.workItemId) {
+    const [r] = await tx
+      .select({ w: s.workItem, typeKey: s.workItemType.key, typeName: s.workItemType.nameAr })
+      .from(s.workItem)
+      .innerJoin(s.workItemType, eq(s.workItemType.id, s.workItem.typeId))
+      .where(eq(s.workItem.id, payload.workItemId));
+    if (r) item = { ...r.w, typeKey: r.typeKey, typeName: r.typeName };
+  }
+  const contactId = payload.contactId ?? item?.contactId;
+  let contact: Ctx["contact"] = null;
+  if (contactId) {
+    const [c] = await tx.select().from(s.contact).where(eq(s.contact.id, contactId));
+    if (c) {
+      const tags = await tx.select({ name: s.tag.name }).from(s.contactTag).innerJoin(s.tag, eq(s.tag.id, s.contactTag.tagId)).where(eq(s.contactTag.contactId, c.id));
+      contact = { ...c, tags: tags.map((t) => t.name) };
+    }
+  }
+  return { payload, contact, item, company };
+}
+
+/** Reads a condition's left side from the context. */
+function valueOf(ctx: Ctx, field: string): unknown {
+  const p = ctx.payload;
+  if (field === "contact.owner") return ctx.contact?.ownerUserId ?? null;
+  if (field === "contact.dnd") return ctx.contact?.dnd ? "true" : "false";
+  if (field === "contact.source") return ctx.contact?.source ?? null;
+  if (field === "contact.name") return ctx.contact?.name ?? null;
+  if (field === "item.type") return ctx.item?.typeKey ?? (p.typeKey as string) ?? null;
+  if (field === "item.stage") return ctx.item?.stage ?? null;
+  if (field === "item.status") return ctx.item?.status ?? null;
+  if (field === "item.assignee") return ctx.item?.assigneeUserId ?? null;
+  if (field.startsWith("item.field.")) return (ctx.item?.data as Record<string, unknown> | undefined)?.[field.slice(11)] ?? null;
+  if (field.startsWith("form.")) return (p.answers as Record<string, unknown> | undefined)?.[field.slice(5)] ?? null;
+  if (field === "message.text") return p.text ?? null;
+  if (field === "message.first") return p.firstMessage ? "true" : "false";
+  if (field === "event.to") return p.to ?? null;
+  if (field === "event.from") return p.from ?? null;
+  if (field === "number.id") return p.numberId ?? null;
+  return null;
+}
+
+export function check(ctx: Ctx, c: RuleCondition): boolean {
+  if (c.op === "has_tag") return !!ctx.contact?.tags.some((t) => t.toLowerCase() === (c.value ?? "").toLowerCase());
+  if (c.op === "no_tag") return !ctx.contact?.tags.some((t) => t.toLowerCase() === (c.value ?? "").toLowerCase());
+  const v = valueOf(ctx, c.field);
+  const empty = v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length);
+  if (c.op === "set") return !empty;
+  if (c.op === "unset") return empty;
+  if (empty) return c.op === "neq";
+  const sv = Array.isArray(v) ? v.map(String) : [String(v)];
+  const want = c.value ?? "";
+  if (c.op === "eq") return sv.some((x) => x === want);
+  if (c.op === "neq") return sv.every((x) => x !== want);
+  if (c.op === "contains") return sv.some((x) => x.toLowerCase().includes(want.toLowerCase()));
+  const n = Number(v), w = Number(want);
+  if (!Number.isFinite(n) || !Number.isFinite(w)) return false;
+  return c.op === "gte" ? n >= w : n <= w;
+}
+
+function filterMatches(filter: Record<string, string>, p: Payload) {
+  return Object.entries(filter).every(([k, v]) => !v || String(p[k] ?? "") === v);
+}
+
+async function ensureTag(tx: Tx, name: string) {
+  await tx.insert(s.tag).values({ name }).onConflictDoNothing();
+  const [t] = await tx.select({ id: s.tag.id }).from(s.tag).where(eq(s.tag.name, name));
+  return t.id;
+}
+
+/** Picks the conversation to send on: the event's, the newest one, else one on the owner's (or a shared) number. */
+async function conversationFor(tx: Tx, ctx: Ctx) {
+  const c = ctx.contact!;
+  if (ctx.payload.conversationId) return ctx.payload.conversationId;
+  const [last] = await tx
+    .select({ id: s.conversation.id })
+    .from(s.conversation)
+    .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
+    .where(and(eq(s.conversation.contactId, c.id), ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion")))
+    .orderBy(desc(s.conversation.lastMessageAt))
+    .limit(1);
+  if (last) return last.id;
+  const numbers = await tx
+    .select({ id: s.whatsappNumber.id, ownerUserId: s.whatsappNumber.ownerUserId, type: s.whatsappNumber.type })
+    .from(s.whatsappNumber)
+    .where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion")));
+  const pick = numbers.find((n) => n.ownerUserId && n.ownerUserId === c.ownerUserId) ?? numbers.find((n) => n.type === "customer_service") ?? numbers[0];
+  if (!pick) return null;
+  const [conv] = await tx.insert(s.conversation).values({ contactId: c.id, numberId: pick.id }).onConflictDoNothing().returning({ id: s.conversation.id });
+  if (conv) return conv.id;
+  const [again] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(and(eq(s.conversation.contactId, c.id), eq(s.conversation.numberId, pick.id)));
+  return again?.id ?? null;
+}
+
+/** When the next automated message on this number may go: after the last queued one, plus 20–60 s. */
+async function nextSlot(tx: Tx, conversationId: string, now: Date, random: () => number) {
+  const [r] = await tx.execute<{ last: Date | null }>(sql`
+    SELECT max(m.scheduled_at) AS last FROM message m JOIN conversation c ON c.id = m.conversation_id
+    WHERE c.number_id = (SELECT number_id FROM conversation WHERE id = ${conversationId}) AND m.status = 'scheduled'`).then((x) => x.rows);
+  const base = r?.last && new Date(r.last) > now ? new Date(r.last) : now;
+  return new Date(base.getTime() + (20 + Math.floor(random() * 41)) * 1000);
+}
+
+function renderCtx(ctx: Ctx, baseUrl?: string): RenderContext {
+  return {
+    contact: ctx.contact ? { id: ctx.contact.id, name: ctx.contact.name, phone: ctx.contact.phone } : undefined,
+    request: ctx.item ? { ref: ctx.item.ref, type: ctx.item.typeName, stage: ctx.item.stage } : undefined,
+    company: ctx.company,
+    baseUrl,
+  };
+}
+
+/** Runs actions from `step`; returns the step to resume at (after a wait) or null when finished. */
+async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: number, log: string[], opts: Required<RunOptions>): Promise<{ resumeAt: number; minutes: number } | null> {
+  for (let i = step; i < actions.length; i++) {
+    const a = actions[i];
+    const c = ctx.contact;
+    switch (a.type) {
+      case "wait":
+        return { resumeAt: i + 1, minutes: Math.max(1, Math.min(a.minutes, 60 * 24 * 30)) };
+      case "send_template":
+      case "send_text": {
+        if (!c) { log.push(`${a.type}: no customer`); break; }
+        if (c.dnd) { log.push(`${a.type}: skipped, do not disturb`); break; }
+        let body = a.type === "send_text" ? a.text : "";
+        if (a.type === "send_template") {
+          const [tpl] = await tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, a.templateId));
+          if (!tpl) { log.push("send_template: template missing"); break; }
+          body = (c.locale === "en" && tpl.bodyEn) || tpl.bodyAr || tpl.bodyEn;
+        }
+        const text = render(body, renderCtx(ctx, opts.baseUrl)).trim();
+        if (!text) { log.push(`${a.type}: empty message`); break; }
+        const conv = await conversationFor(tx, ctx);
+        if (!conv) { log.push(`${a.type}: no WhatsApp number`); break; }
+        const at = await nextSlot(tx, conv, opts.now(), opts.random);
+        await tx.insert(s.message).values({ conversationId: conv, direction: "out", kind: "text", body: text, status: "scheduled", scheduledAt: at });
+        log.push(`${a.type}: queued for ${at.toISOString()}`);
+        break;
+      }
+      case "add_tag":
+      case "remove_tag": {
+        if (!c) break;
+        const tagId = await ensureTag(tx, a.tag);
+        if (a.type === "add_tag") await tx.insert(s.contactTag).values({ contactId: c.id, tagId }).onConflictDoNothing();
+        else await tx.delete(s.contactTag).where(and(eq(s.contactTag.contactId, c.id), eq(s.contactTag.tagId, tagId)));
+        c.tags = a.type === "add_tag" ? [...new Set([...c.tags, a.tag])] : c.tags.filter((t) => t !== a.tag);
+        log.push(`${a.type}: ${a.tag}`);
+        break;
+      }
+      case "create_task": {
+        const assignee = a.assignee === "owner" ? c?.ownerUserId : a.assignee === "item_assignee" ? ctx.item?.assigneeUserId : a.assignee;
+        if (!assignee) { log.push("create_task: nobody to assign"); break; }
+        const title = render(a.title, renderCtx(ctx, opts.baseUrl));
+        await tx.insert(s.task).values({
+          title,
+          assigneeUserId: assignee,
+          contactId: c?.id ?? null,
+          workItemId: ctx.item?.id ?? null,
+          source: "automation",
+          dueAt: a.dueHours ? new Date(opts.now().getTime() + a.dueHours * 3600e3) : null,
+        });
+        await tx.insert(s.notification).values({ userId: assignee, kind: "task.assigned", title, link: "/tasks" });
+        log.push(`create_task: ${title}`);
+        break;
+      }
+      case "notify": {
+        const ids = new Set<string>();
+        for (const u of a.users) {
+          if (u === "owner" && c?.ownerUserId) ids.add(c.ownerUserId);
+          else if (u === "item_assignee" && ctx.item?.assigneeUserId) ids.add(ctx.item.assigneeUserId);
+          else if (u === "managers") (await tx.select({ id: s.user.id }).from(s.user).where(and(inArray(s.user.role, ["admin", "manager"]), eq(s.user.active, true)))).forEach((x) => ids.add(x.id));
+          else if (u && !["owner", "item_assignee", "managers"].includes(u)) ids.add(u);
+        }
+        const text = render(a.text, renderCtx(ctx, opts.baseUrl));
+        const link = ctx.item ? `/work/item/${ctx.item.id}` : c ? `/contacts/${c.id}` : null;
+        if (ids.size) await tx.insert(s.notification).values([...ids].map((userId) => ({ userId, kind: "automation", title: text.slice(0, 120), body: text, link })));
+        log.push(`notify: ${ids.size}`);
+        break;
+      }
+      case "assign_owner": {
+        if (!c) break;
+        const to = a.userId === "default" ? (((await tx.select({ value: s.setting.value }).from(s.setting).where(eq(s.setting.key, DEFAULT_ASSIGNEE_KEY)))[0]?.value as string) || null) : a.userId;
+        if (!to || to === c.ownerUserId) { log.push("assign_owner: nothing to change"); break; }
+        await tx.update(s.contact).set({ ownerUserId: to, updatedAt: new Date() }).where(eq(s.contact.id, c.id));
+        await tx.insert(s.notification).values({ userId: to, kind: "contact_assigned", title: "عميل مسند لك", body: c.name ?? `+${c.phone}`, link: `/contacts/${c.id}` });
+        await tx.insert(s.auditLog).values({ actorUserId: null, entity: "contact", entityId: c.id, action: "owner_assigned", data: { from: c.ownerUserId, to, by: "automation" } });
+        c.ownerUserId = to;
+        log.push(`assign_owner: ${to}`);
+        break;
+      }
+      case "create_item": {
+        if (!c) break;
+        const [type] = await tx.select().from(s.workItemType).where(eq(s.workItemType.key, a.typeKey));
+        if (!type) { log.push(`create_item: unknown type ${a.typeKey}`); break; }
+        const stages = type.stages as { key: string }[];
+        const [w] = await tx
+          .insert(s.workItem)
+          .values({ typeId: type.id, contactId: c.id, stage: stages[0]?.key ?? "new", title: a.title ? render(a.title, renderCtx(ctx, opts.baseUrl)) : null, assigneeUserId: c.ownerUserId, lastActivityAt: new Date() })
+          .returning({ id: s.workItem.id, ref: s.workItem.ref });
+        if ((ctx.payload.depth ?? 0) < MAX_DEPTH) await emit(tx, "item.created", { workItemId: w.id, contactId: c.id, typeKey: type.key, depth: (ctx.payload.depth ?? 0) + 1 });
+        log.push(`create_item: #${w.ref}`);
+        break;
+      }
+      case "move_stage": {
+        if (!ctx.item) { log.push("move_stage: no request"); break; }
+        if (ctx.item.stage === a.stage) break;
+        await tx.update(s.workItem).set({ stage: a.stage, lastActivityAt: new Date(), updatedAt: new Date() }).where(eq(s.workItem.id, ctx.item.id));
+        await tx.insert(s.auditLog).values({ actorUserId: null, entity: "work_item", entityId: ctx.item.id, action: "stage_changed", data: { from: ctx.item.stage, to: a.stage, by: "automation" } });
+        if ((ctx.payload.depth ?? 0) < MAX_DEPTH)
+          await emit(tx, "item.stage_changed", { workItemId: ctx.item.id, contactId: ctx.item.contactId, from: ctx.item.stage, to: a.stage, depth: (ctx.payload.depth ?? 0) + 1 });
+        ctx.item.stage = a.stage;
+        log.push(`move_stage: ${a.stage}`);
+        break;
+      }
+      case "add_note": {
+        if (!ctx.item) { log.push("add_note: no request"); break; }
+        await tx.insert(s.workItemNote).values({ workItemId: ctx.item.id, userId: null, body: render(a.text, renderCtx(ctx, opts.baseUrl)) });
+        log.push("add_note");
+        break;
+      }
+    }
+  }
+  return null;
+}
+
+/** Processes due automation jobs for one company. Returns how many jobs ran. */
+export async function processAutomations(companyId: string, db?: Db, options: RunOptions = {}) {
+  const opts: Required<RunOptions> = { random: options.random ?? Math.random, now: options.now ?? (() => new Date()), baseUrl: options.baseUrl ?? (process.env.BETTER_AUTH_URL ?? "") };
+  const due = await withSystem(
+    companyId,
+    (tx) =>
+      tx
+        .select({ id: s.automationJob.id })
+        .from(s.automationJob)
+        .where(and(eq(s.automationJob.status, "pending"), lte(s.automationJob.runAt, opts.now())))
+        .orderBy(asc(s.automationJob.runAt), asc(s.automationJob.createdAt))
+        .limit(100),
+    db,
+  );
+  let ran = 0;
+  for (const { id } of due) {
+    await withSystem(
+      companyId,
+      async (tx) => {
+        const [job] = await tx.select().from(s.automationJob).where(and(eq(s.automationJob.id, id), eq(s.automationJob.status, "pending"))).for("update", { skipLocked: true });
+        if (!job) return;
+        const log: string[] = [];
+        try {
+          await tx.transaction(async (sp) => {
+            const ctx = await loadCtx(sp, companyId, job.payload as Payload);
+            const runRule = async (rule: typeof s.automationRule.$inferSelect, branch: "then" | "else", step: number) => {
+              const actions = (branch === "then" ? rule.actions : rule.elseActions) as RuleAction[];
+              log.push(`rule "${rule.name}" → ${branch}`);
+              const wait = await runActions(sp, ctx, actions, step, log, opts);
+              if (wait)
+                await sp.insert(s.automationJob).values({ event: job.event, payload: job.payload, ruleId: rule.id, branch, step: wait.resumeAt, runAt: new Date(opts.now().getTime() + wait.minutes * 60e3) });
+              await sp.update(s.automationRule).set({ runs: sql`${s.automationRule.runs} + 1`, lastRunAt: opts.now() }).where(eq(s.automationRule.id, rule.id));
+            };
+            if (job.ruleId) {
+              const [rule] = await sp.select().from(s.automationRule).where(and(eq(s.automationRule.id, job.ruleId), eq(s.automationRule.active, true)));
+              if (rule) await runRule(rule, (job.branch as "then" | "else") ?? "then", job.step);
+              else log.push("rule off or deleted");
+            } else {
+              const rules = await sp
+                .select()
+                .from(s.automationRule)
+                .where(and(eq(s.automationRule.trigger, job.event as Trigger), eq(s.automationRule.active, true)))
+                .orderBy(asc(s.automationRule.position), asc(s.automationRule.createdAt));
+              for (const rule of rules) {
+                if (!filterMatches(rule.triggerFilter as Record<string, string>, ctx.payload)) continue;
+                const conds = rule.conditions as RuleCondition[];
+                const ok = !conds.length || (rule.match === "any" ? conds.some((c) => check(ctx, c)) : conds.every((c) => check(ctx, c)));
+                if (ok) await runRule(rule, "then", 0);
+                else if ((rule.elseActions as RuleAction[]).length) await runRule(rule, "else", 0);
+              }
+            }
+            await sp.update(s.automationJob).set({ status: "done", log, attempts: job.attempts + 1 }).where(eq(s.automationJob.id, id));
+          });
+        } catch (e) {
+          await tx
+            .update(s.automationJob)
+            .set({ status: job.attempts >= 2 ? "failed" : "pending", attempts: job.attempts + 1, error: e instanceof Error ? e.message : String(e), runAt: new Date(opts.now().getTime() + 60e3), log })
+            .where(eq(s.automationJob.id, id));
+        }
+      },
+      db,
+    );
+    ran++;
+  }
+  return ran;
+}
+

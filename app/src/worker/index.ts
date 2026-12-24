@@ -5,6 +5,7 @@ import { archiveInactive } from "@/lib/work/service";
 import { activeCompanyIds } from "@/lib/tenancy";
 import { sendDueScheduled } from "@/lib/inbox/service";
 import { sendTaskReminders } from "@/lib/tasks/service";
+import { processAutomations } from "@/lib/automation/engine";
 import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports";
 
 const EVERY_MS = 30_000; // connection checks and scheduled messages
@@ -20,6 +21,8 @@ async function tick() {
     for (const companyId of await activeCompanyIds()) {
       const n = await sendDueScheduled(companyId);
       if (n) console.log(`company ${companyId}: sent ${n} scheduled messages`);
+      const a = await processAutomations(companyId);
+      if (a) console.log(`company ${companyId}: ${a} automation jobs`);
       const r = await sendTaskReminders(companyId);
       if (r) console.log(`company ${companyId}: ${r} task reminders`);
     }

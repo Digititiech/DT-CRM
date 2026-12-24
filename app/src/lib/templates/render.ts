@@ -1,0 +1,70 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export type RenderContext = {
+  contact?: { id?: string; name?: string | null; phone?: string | null };
+  user?: { name?: string | null };
+  request?: { ref?: number | string | null; type?: string | null; stage?: string | null };
+  company?: { name?: string | null; slug?: string | null };
+  baseUrl?: string;
+};
+
+/** The variables offered in the template editor (and accepted by render). */
+export const VARIABLES = [
+  "contact.name",
+  "contact.first_name",
+  "contact.phone",
+  "user.name",
+  "request.ref",
+  "request.type",
+  "request.stage",
+  "company.name",
+] as const;
+
+function secret() {
+  const s = process.env.BETTER_AUTH_SECRET;
+  if (!s) throw new Error("BETTER_AUTH_SECRET is not set");
+  return s;
+}
+
+/** A personal form link token: the customer id plus a short HMAC, so it can't be guessed or altered. */
+export function contactToken(contactId: string) {
+  const mac = createHmac("sha256", secret()).update(`form:${contactId}`).digest("base64url").slice(0, 16);
+  return `${contactId}.${mac}`;
+}
+
+export function readContactToken(token: string | null | undefined) {
+  if (!token) return null;
+  const [id, mac] = token.split(".");
+  if (!id || !mac) return null;
+  const want = createHmac("sha256", secret()).update(`form:${id}`).digest("base64url").slice(0, 16);
+  const a = Buffer.from(mac), b = Buffer.from(want);
+  return a.length === b.length && timingSafeEqual(a, b) ? id : null;
+}
+
+/**
+ * Fills {{variables}}. Unknown variables are left as they are, so a typo is
+ * visible instead of silently empty. {{form:slug}} becomes the customer's
+ * personal link to that form.
+ */
+export function render(body: string, ctx: RenderContext) {
+  const name = ctx.contact?.name?.trim() || "";
+  const values: Record<string, string> = {
+    "contact.name": name,
+    "contact.first_name": name.split(/\s+/)[0] ?? "",
+    "contact.phone": ctx.contact?.phone ? `+${ctx.contact.phone}` : "",
+    "user.name": ctx.user?.name ?? "",
+    "request.ref": ctx.request?.ref != null ? `#${ctx.request.ref}` : "",
+    "request.type": ctx.request?.type ?? "",
+    "request.stage": ctx.request?.stage ?? "",
+    "company.name": ctx.company?.name ?? "",
+  };
+  return body.replace(/\{\{\s*([a-z_.]+|form:[a-z0-9-]+)\s*\}\}/gi, (all, key: string) => {
+    if (key.startsWith("form:")) {
+      if (!ctx.baseUrl || !ctx.company?.slug) return all;
+      const slug = key.slice(5);
+      const q = ctx.contact?.id ? `?c=${encodeURIComponent(contactToken(ctx.contact.id))}` : "";
+      return `${ctx.baseUrl}/f/${ctx.company.slug}/${slug}${q}`;
+    }
+    return key in values ? values[key] : all;
+  });
+}

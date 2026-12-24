@@ -20,7 +20,7 @@ CREATE POLICY note_select ON work_item_note FOR SELECT
   USING (company_id = app.cid() AND EXISTS (SELECT 1 FROM work_item w WHERE w.id = work_item_id));
 --> statement-breakpoint
 CREATE POLICY note_insert ON work_item_note FOR INSERT
-  WITH CHECK (company_id = app.cid() AND user_id = app.uid() AND EXISTS (SELECT 1 FROM work_item w WHERE w.id = work_item_id));
+  WITH CHECK (company_id = app.cid() AND (user_id = app.uid() OR (app.role() = 'system' AND user_id IS NULL)) AND EXISTS (SELECT 1 FROM work_item w WHERE w.id = work_item_id));
 --> statement-breakpoint
 CREATE POLICY note_delete ON work_item_note FOR DELETE
   USING (company_id = app.cid() AND (user_id = app.uid() OR app.privileged()));

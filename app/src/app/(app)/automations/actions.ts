@@ -1,0 +1,38 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { actorOf } from "@/lib/auth";
+import { assertFeature } from "@/lib/guard";
+import { deleteRule, saveRule, setRuleActive, type RuleInput } from "@/lib/automation/rules";
+
+type Result = { ok: true; id?: string } | { ok: false; error: string };
+const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "error" });
+
+export async function saveRuleAction(id: string | null, v: RuleInput): Promise<Result> {
+  try {
+    const rid = await saveRule(actorOf(await assertFeature("automations", "write")), id, v);
+    revalidatePath("/automations");
+    return { ok: true, id: rid };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function toggleRuleAction(id: string, active: boolean): Promise<Result> {
+  try {
+    await setRuleActive(actorOf(await assertFeature("automations", "write")), id, active);
+    revalidatePath("/automations");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteRuleAction(id: string): Promise<Result> {
+  try {
+    await deleteRule(actorOf(await assertFeature("automations", "write")), id);
+    revalidatePath("/automations");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
