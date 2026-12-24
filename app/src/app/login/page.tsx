@@ -26,26 +26,42 @@ export default function LoginPage() {
     else router.replace("/");
   }
 
+  const field = "h-12 w-full rounded-xl border border-gray-300 px-3.5 text-[15px] outline-none focus:border-brand";
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-xl border border-line bg-surface p-6 shadow-sm">
-        <h1 className="text-xl font-semibold">{t("title")}</h1>
-        <label className="block space-y-1">
-          <span className="text-sm text-muted">{t("email")}</span>
-          <input name="email" type="email" required dir="ltr" autoComplete="username"
-            className="w-full rounded-md border border-line px-3 py-2 outline-none focus:border-brand" />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-sm text-muted">{t("password")}</span>
-          <input name="password" type="password" required dir="ltr" autoComplete="current-password"
-            className="w-full rounded-md border border-line px-3 py-2 outline-none focus:border-brand" />
-        </label>
-        {error && <p role="alert" className="text-sm text-red-700">{t("error")}</p>}
-        <button disabled={busy} className="w-full rounded-md bg-brand px-3 py-2 font-medium text-brand-ink disabled:opacity-60">
-          {t("submit")}
-        </button>
-        <Link href="/forgot" className="block text-center text-sm text-brand">{t("forgot")}</Link>
-      </form>
+    <main className="flex min-h-screen flex-wrap bg-white">
+      <section className="flex min-w-0 flex-[1_1_420px] items-center justify-center px-6 py-10">
+        <form onSubmit={onSubmit} className="flex w-full max-w-[380px] flex-col gap-[18px]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand font-bold text-white">DT</span>
+            <span className="text-sm text-gray-600">DT-CRM</span>
+          </div>
+          <div>
+            <h1 className="text-[26px] font-bold">{t("welcome")}</h1>
+            <p className="text-gray-600">{t("sub")}</p>
+          </div>
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+            {t("email")}
+            <input name="email" type="email" required dir="ltr" autoComplete="username" placeholder="name@company.ae" className={field} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+            {t("password")}
+            <input name="password" type="password" required dir="ltr" autoComplete="current-password" className={field} />
+          </label>
+          <div className="flex justify-end">
+            <Link href="/forgot" className="text-[13px] text-brand">{t("forgot")}</Link>
+          </div>
+          {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{t("error")}</p>}
+          <button disabled={busy} className="h-12 rounded-xl bg-brand text-[15px] font-semibold text-brand-ink disabled:opacity-60">{t("submit")}</button>
+        </form>
+      </section>
+      <aside className="hidden flex-[1_1_420px] flex-col justify-center gap-6 bg-[#0B2E2B] px-14 py-10 text-white md:flex">
+        <h2 className="max-w-md text-[28px] font-bold leading-snug">{t("asideTitle")}</h2>
+        <ul className="space-y-3 text-[15px] text-teal-100">
+          {(t.raw("asideList") as string[]).map((x) => (
+            <li key={x}>• {x}</li>
+          ))}
+        </ul>
+      </aside>
     </main>
   );
 }

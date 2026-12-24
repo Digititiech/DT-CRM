@@ -176,7 +176,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             ))}
             {canWrite && types.length > 0 && (
               <ActionForm action={newTicketAction.bind(null, id)} className="flex flex-wrap gap-2 pt-1">
-                <select name="type" className={`${inputCls} w-44`} aria-label={t("type")}>
+                <select name="type" className={`${inputCls} !w-44`} aria-label={t("type")}>
                   {types.map((ty) => (
                     <option key={ty.key} value={ty.key}>{typeName(ty.nameAr, ty.nameEn)}</option>
                   ))}

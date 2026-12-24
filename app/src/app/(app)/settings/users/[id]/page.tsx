@@ -8,6 +8,7 @@ import { FEATURES, PRESETS, companyHas, LEVELS, type Permissions } from "@/lib/p
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { savePermissionsAction } from "../../permissions-actions";
+import { updateUserAction } from "../../actions";
 
 /** The permission matrix: every feature, hidden / read / write, plus separate extras. */
 export default async function UserPermissions({ params }: { params: Promise<{ id: string }> }) {
@@ -20,8 +21,28 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
   const perms = (u.permissions ?? {}) as Permissions;
   const groups = ["communication", "contacts", "work", "admin"] as const;
   const L = (x: { labelAr: string; labelEn: string }) => (locale === "en" ? x.labelEn : x.labelAr);
+  const roles = ["agent", "manager", "admin"] as const;
+  const tt = await getTranslations("settings.team");
   return (
     <div className="space-y-4">
+      <section className="space-y-3 rounded-[14px] border border-line bg-surface p-4">
+        <h2 className="text-lg font-semibold">{u.name} · <span className="text-sm font-normal text-muted" dir="ltr">{u.email}</span></h2>
+        <p className="text-sm font-semibold">{tt("editTitle")}</p>
+        <ActionForm action={updateUserAction.bind(null, u.id)} className="grid gap-2 sm:grid-cols-2">
+          <select name="role" defaultValue={u.role} className={inputCls} aria-label={tt("cols.role")}>
+            {roles.map((r) => (
+              <option key={r} value={r}>{t(`roles.${r}`)}</option>
+            ))}
+          </select>
+          <input name="phone" dir="ltr" defaultValue={u.phone ?? ""} placeholder={t("userPhone")} className={inputCls} />
+          <input name="password" type="password" dir="ltr" autoComplete="new-password" placeholder={t("resetPassword")} className={inputCls} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="active" defaultChecked={u.active} disabled={u.id === me.id} /> {t("active")}
+          </label>
+          {u.id === me.id && <input type="hidden" name="active" value="on" />}
+          <button className={`${btnCls} sm:col-span-2 sm:justify-self-start`}>{t("save")}</button>
+        </ActionForm>
+      </section>
       <div>
         <h2 className="text-lg font-semibold">
           {t("permissions")}: {u.name}
@@ -31,7 +52,7 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
       <ActionForm action={savePermissionsAction.bind(null, u.id)} className="space-y-4">
         <label className="flex items-center gap-2 text-sm">
           {t("applyPreset")}
-          <select name="preset" defaultValue="" className={`${inputCls} w-48`}>
+          <select name="preset" defaultValue="" className={`${inputCls} !w-48`}>
             {["", ...Object.keys(PRESETS)].map((p) => (
               <option key={p} value={p}>{t(`presets.${p}`)}</option>
             ))}

@@ -1,0 +1,68 @@
+import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
+import { withActor, type Actor } from "@/db/client";
+import * as s from "@/db/schema";
+
+const uid = (a: Actor) => (a.kind === "user" ? a.userId : "");
+const CV = sql.raw(`"conversation"."id"`);
+
+/** Everything the home page shows, in one transaction, scoped by RLS like every other page. */
+export async function homeData(actor: Actor, now = new Date()) {
+  return withActor(actor, async (tx) => {
+    const me = uid(actor);
+    const hourAgo = new Date(now.getTime() - 3600e3);
+    const threeDays = new Date(now.getTime() - 3 * 864e5);
+    const dayStart = new Date(now.getTime() - (((now.getUTCHours() + 4) % 24) * 3600e3 + now.getUTCMinutes() * 60e3 + now.getUTCSeconds() * 1e3)); // Dubai midnight
+    const yesterday = new Date(dayStart.getTime() - 864e5);
+
+    const [unread] = await tx
+      .select({ n: sql<number>`count(*)::int`, old: sql<number>`count(*) filter (where ${s.conversation.lastMessageAt} < ${hourAgo})::int` })
+      .from(s.conversation)
+      .where(gt(s.conversation.unreadCount, 0));
+    const [mine] = await tx
+      .select({ n: sql<number>`count(*)::int`, late: sql<number>`count(*) filter (where ${s.workItem.lastActivityAt} < ${threeDays})::int` })
+      .from(s.workItem)
+      .where(and(eq(s.workItem.assigneeUserId, me), eq(s.workItem.status, "open"), isNull(s.workItem.archivedAt)));
+    const [fresh] = await tx
+      .select({
+        today: sql<number>`count(*) filter (where ${s.workItem.createdAt} >= ${dayStart})::int`,
+        yesterday: sql<number>`count(*) filter (where ${s.workItem.createdAt} >= ${yesterday} and ${s.workItem.createdAt} < ${dayStart})::int`,
+      })
+      .from(s.workItem)
+      .where(gt(s.workItem.createdAt, yesterday));
+    const [complaints] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(s.workItem)
+      .innerJoin(s.workItemType, eq(s.workItemType.id, s.workItem.typeId))
+      .where(and(eq(s.workItemType.key, "complaint"), eq(s.workItem.status, "open"), isNull(s.workItem.archivedAt)));
+
+    // Waiting for a reply: the newest message in the conversation is from the customer.
+    const waiting = await tx
+      .select({
+        id: s.conversation.id,
+        lastMessageAt: s.conversation.lastMessageAt,
+        contactName: s.contact.name,
+        contactPhone: s.contact.phone,
+        preview: sql<string | null>`(SELECT m.body FROM message m WHERE m.conversation_id = ${CV} AND m.kind <> 'note' ORDER BY m.created_at DESC LIMIT 1)`,
+        lastIn: sql<boolean>`(SELECT m.direction = 'in' FROM message m WHERE m.conversation_id = ${CV} AND m.kind <> 'note' ORDER BY m.created_at DESC LIMIT 1)`,
+      })
+      .from(s.conversation)
+      .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
+      .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
+      .where(and(gt(s.conversation.unreadCount, 0), ne(s.whatsappNumber.status, "archive")))
+      .orderBy(s.conversation.lastMessageAt)
+      .limit(30);
+    const numbers = await tx
+      .select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status, lastStatusAt: s.whatsappNumber.lastStatusAt, ownerUserId: s.whatsappNumber.ownerUserId, type: s.whatsappNumber.type })
+      .from(s.whatsappNumber)
+      .where(ne(s.whatsappNumber.status, "archive"))
+      .orderBy(s.whatsappNumber.label);
+    const [unowned] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(and(isNull(s.contact.ownerUserId), isNull(s.contact.archivedAt)));
+    return {
+      stats: { unread: unread.n, unreadOld: unread.old, mine: mine.n, mineLate: mine.late, today: fresh.today, yesterday: fresh.yesterday, complaints: complaints.n },
+      waiting: waiting.filter((w) => w.lastIn !== false).slice(0, 6),
+      numbers,
+      unowned: unowned.n,
+    };
+  });
+}
+

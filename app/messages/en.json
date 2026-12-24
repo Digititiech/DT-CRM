@@ -21,7 +21,15 @@
     "password": "Password",
     "submit": "Sign in",
     "error": "Wrong email or password",
-    "forgot": "Forgot your password?"
+    "forgot": "Forgot your password?",
+    "welcome": "Welcome",
+    "sub": "Sign in to your company account.",
+    "asideTitle": "All WhatsApp conversations and customer requests in one place.",
+    "asideList": [
+      "Each agent sees their own customers; managers see everyone",
+      "Requests and complaints move through clear stages",
+      "Automations follow up for you"
+    ]
   },
   "home": {
     "welcome": "Hello {name}",
@@ -30,7 +38,36 @@
       "manager": "Manager",
       "agent": "Agent"
     },
-    "soon": "This section is being built."
+    "soon": "This section is being built.",
+    "morning": "Good morning, {name}",
+    "evening": "Good evening, {name}",
+    "openInbox": "Open messages",
+    "down": "{label} has been disconnected for {since}.",
+    "downHelp": "New messages on this number won't arrive until it is linked again.",
+    "relink": "Link again",
+    "stats": {
+      "unread": "Unread conversations",
+      "unreadNote": "{n} waiting over an hour",
+      "mine": "My open requests",
+      "mineNote": "{n} with no activity for 3 days",
+      "today": "New requests today",
+      "todayNote": "Yesterday: {n}",
+      "complaints": "Open complaints",
+      "complaintsNote": "In the complaints pipeline"
+    },
+    "waiting": "Waiting for your reply",
+    "allMessages": "All messages",
+    "waits": "Waiting {t}",
+    "none": "Nobody is waiting for a reply",
+    "numbers": "WhatsApp numbers",
+    "shared": "Shared",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "unowned": "Customers without an owner",
+    "unownedHelp": "New customers who wrote to the service number and weren't assigned yet.",
+    "assignNow": "Assign them now",
+    "noNumbers": "No number linked yet",
+    "addNumber": "Link a number"
   },
   "inbox": {
     "title": "Messages",
@@ -177,7 +214,31 @@
     "inactive": "Inactive",
     "sendInvite": "Email an invite",
     "passwordOptional": "Password (optional)",
-    "inviteHelp": "Leave empty and the employee gets an email with a link to choose their own password."
+    "inviteHelp": "Leave empty and the employee gets an email with a link to choose their own password.",
+    "groupCompany": "Company",
+    "groupWork": "Work",
+    "groupAdvanced": "Advanced",
+    "navGeneral": "General",
+    "navUsers": "Team and permissions",
+    "navNumbers": "WhatsApp numbers",
+    "team": {
+      "title": "Team and permissions",
+      "add": "Employee",
+      "cols": {
+        "employee": "Employee",
+        "role": "Role",
+        "sees": "Sees",
+        "numbers": "WhatsApp numbers",
+        "status": "Status",
+        "actions": ""
+      },
+      "seesAll": "All customers",
+      "seesOwn": "Own and followed customers",
+      "statusActive": "Active",
+      "edit": "Edit",
+      "editTitle": "Sign-in and role",
+      "none": "—"
+    }
   },
   "contacts": {
     "title": "Customers",

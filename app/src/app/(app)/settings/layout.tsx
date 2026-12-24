@@ -1,21 +1,20 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
+import { SettingsNav } from "./settings-nav";
 
+/** Settings shell from the design: grouped side menu + page. Company admins only. */
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const u = await getSessionUser();
   if (u?.role !== "admin") redirect("/");
   const t = await getTranslations("settings");
+  const groups = [
+    { title: t("groupCompany"), links: [{ href: "/settings", label: t("navGeneral") }, { href: "/settings/users", label: t("navUsers") }, { href: "/settings/numbers", label: t("navNumbers") }] },
+  ];
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
-      <nav className="mt-4 flex gap-2 border-b border-line pb-3 text-sm">
-        <Link href="/settings" className="rounded-md px-3 py-1.5 hover:bg-surface">{t("general")}</Link>
-        <Link href="/settings/numbers" className="rounded-md px-3 py-1.5 hover:bg-surface">{t("numbers")}</Link>
-        <Link href="/settings/users" className="rounded-md px-3 py-1.5 hover:bg-surface">{t("users")}</Link>
-      </nav>
-      <div className="mt-6">{children}</div>
+    <div className="flex min-h-screen min-w-0 flex-col md:flex-row">
+      <SettingsNav title={t("title")} groups={groups} />
+      <div className="min-w-0 flex-1 px-4 py-6 md:px-8">{children}</div>
     </div>
   );
 }

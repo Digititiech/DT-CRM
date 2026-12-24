@@ -31,7 +31,7 @@ export default async function Assign() {
               </div>
             </div>
             <ActionForm action={assignOwnerAction.bind(null, c.id)} className="flex gap-2">
-              <select name="owner" required defaultValue="" className={`${inputCls} w-48`}>
+              <select name="owner" required defaultValue="" className={`${inputCls} !w-48`}>
                 <option value="" disabled>{t("pick")}</option>
                 {active.map((u) => (
                   <option key={u.id} value={u.id}>{u.name}</option>

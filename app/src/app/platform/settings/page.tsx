@@ -56,7 +56,7 @@ export default async function PlatformSettings() {
           <div className="space-y-3 rounded-lg border border-line bg-surface p-4">
             <h2 className="font-semibold">{t("test")}</h2>
             <ActionForm action={testSmtpAction} className="flex gap-2">
-              <input name="to" type="email" required dir="ltr" defaultValue={u.email} className={`${inputCls} flex-1`} />
+              <input name="to" type="email" required dir="ltr" defaultValue={u.email} className={`${inputCls} !w-auto flex-1`} />
               <button className={btnCls}>{t("send")}</button>
             </ActionForm>
           </div>
