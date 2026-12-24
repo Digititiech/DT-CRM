@@ -16,7 +16,8 @@
     "tasks": "Tasks",
     "automations": "Automations",
     "more": "More",
-    "campaigns": "Campaigns"
+    "campaigns": "Campaigns",
+    "reports": "Reports"
   },
   "login": {
     "title": "Sign in",
@@ -472,7 +473,38 @@
       "to": "To",
       "queue": "No one — to the assignment queue",
       "move": "Move now"
-    }
+    },
+    "audit": {
+      "title": "Audit log",
+      "help": "Every important change in the company: who made it and when.",
+      "entity": "Item",
+      "user": "User",
+      "all": "All",
+      "apply": "Apply",
+      "when": "When",
+      "what": "Action",
+      "details": "Details",
+      "system": "System",
+      "empty": "No entries.",
+      "older": "Older →",
+      "entities": {
+        "contact": "Customer",
+        "work_item": "Request",
+        "work_item_type": "Request type",
+        "task": "Task",
+        "user": "User",
+        "message": "Message",
+        "company": "Company",
+        "automation_rule": "Automation rule",
+        "campaign": "Campaign",
+        "setting": "Settings",
+        "whatsapp_number": "WhatsApp number",
+        "message_template": "Template",
+        "form": "Form",
+        "contact_list": "Customer list"
+      }
+    },
+    "navAudit": "Audit log"
   },
   "contacts": {
     "title": "Customers",
@@ -1194,5 +1226,35 @@
     "err_empty": "No customers match",
     "err_number": "Campaigns send only from a promotion number",
     "err_generic": "Couldn't create the campaign"
+  },
+  "reports": {
+    "title": "Reports",
+    "help": "Figures for the chosen period. Open requests are counted as of now.",
+    "period": "Period",
+    "days": "Last {n} days",
+    "newCustomers": "New customers",
+    "inbound": "Messages in",
+    "outbound": "{n} sent",
+    "closed": "Requests closed",
+    "wonOf": "{won} won ({pct}%)",
+    "rating": "Average rating",
+    "ratingCount": "{n} ratings, {good} good",
+    "byType": "Requests by type",
+    "byEmployee": "By employee",
+    "type": "Type",
+    "created": "New",
+    "won": "Won",
+    "lost": "Lost",
+    "abandoned": "Abandoned",
+    "openNow": "Open now",
+    "employee": "Employee",
+    "customers": "Customers",
+    "reasons": "Close reasons",
+    "reason": "Reason",
+    "result": "Result",
+    "count": "Count",
+    "complaints": "Complaints by type",
+    "kind": "Complaint type",
+    "empty": "No data in this period."
   }
 }

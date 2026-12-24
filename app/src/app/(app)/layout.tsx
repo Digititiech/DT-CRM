@@ -25,6 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/assign", label: t("assign"), icon: "assign", show: a.can("assignment", "write") },
     { href: "/automations", label: t("automations"), icon: "automations", show: a.can("automations") && user.role !== "agent" },
     { href: "/campaigns", label: t("campaigns"), icon: "campaigns", show: a.can("campaigns") && user.role !== "agent" },
+    { href: "/reports", label: t("reports"), icon: "reports", show: a.can("reports") && user.role !== "agent" },
     { href: "/notifications", label: t("notifications"), icon: "bell", badge: unread, show: true },
   ];
   const items: RailItem[] = all.filter((i) => i.show).map((i) => ({ href: i.href, label: i.label, icon: i.icon, badge: i.badge }));

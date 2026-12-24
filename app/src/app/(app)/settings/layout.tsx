@@ -9,7 +9,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   if (u?.role !== "admin") redirect("/");
   const t = await getTranslations("settings");
   const groups = [
-    { title: t("groupCompany"), links: [{ href: "/settings", label: t("navGeneral") }, { href: "/settings/users", label: t("navUsers") }, { href: "/settings/numbers", label: t("navNumbers") }] },
+    { title: t("groupCompany"), links: [{ href: "/settings", label: t("navGeneral") }, { href: "/settings/users", label: t("navUsers") }, { href: "/settings/numbers", label: t("navNumbers") }, { href: "/settings/audit", label: t("navAudit") }] },
     { title: t("groupWork"), links: [{ href: "/settings/types", label: t("navTypes") }, { href: "/settings/fields", label: t("navFields") }, { href: "/settings/templates", label: t("navTemplates") }, { href: "/settings/forms", label: t("navForms") }] },
   ];
   return (
