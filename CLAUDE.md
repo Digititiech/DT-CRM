@@ -20,6 +20,12 @@ Roles: platform admin (everything) · platform staff (by platform permissions) �
 company admin (company-wide, above employee) · employee (by granted permissions).
 Separate permissions for: see all contacts vs own/followed only (a per-user
 switch, e.g. accounts staff), export, delete.
+Permissions UI (owner, 2026-12-24): a matrix listing EVERY feature of the app,
+each set to hidden / read / write per employee (role presets allowed); the
+company admin switches each on or off. New features must be added to this
+matrix. Platform admin/staff can switch into any company from inside the app
+(clearly bannered, every action audited). A per-company feature matrix
+(which features a company has) is built now for future plans.
 
 In scope: number ↔ several employees (routing by number is a built-in rule,
 shown and switchable on the automation page); three-pane inbox with reply,
