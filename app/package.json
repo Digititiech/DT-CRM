@@ -13,6 +13,7 @@
     "seed:admin": "tsx src/db/seed-admin.ts"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "better-auth": "^1.7.31",
     "bullmq": "^6.9.1",
     "drizzle-orm": "^0.45.4",
@@ -33,6 +34,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5",

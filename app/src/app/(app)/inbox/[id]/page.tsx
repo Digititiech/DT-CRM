@@ -1,12 +1,13 @@
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
+import { requireFeature } from "@/lib/guard";
 import { getThread } from "@/lib/inbox/service";
 import { Composer } from "./composer";
 
 export default async function Thread({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = (await requireUser());
+  const user = (await requireFeature("inbox"));
   const t = await getTranslations("inbox");
   const fmt = await getFormatter();
   const thread = await getThread(actorOf(user), id);

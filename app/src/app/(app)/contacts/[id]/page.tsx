@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
+import { requireFeature } from "@/lib/guard";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { CONTACT_FIELDS_KEY, type FieldDef } from "@/lib/work/defaults";
@@ -13,7 +14,7 @@ import { assignOwnerAction, newTicketAction, saveContactAction, setFollowersActi
 
 export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = (await requireUser());
+  const user = (await requireFeature("contacts"));
   const a = actorOf(user);
   const t = await getTranslations("contacts");
   const tw = await getTranslations("work");

@@ -1,15 +1,14 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { actorOf, getSessionUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
+import { assertExtra, assertFeature } from "@/lib/guard";
 import { mergeFiles, parseFieldForm } from "@/lib/work/form";
 import { getWorkItem, moveStage, reassignWorkItem, restoreArchived, setStatus, updateWorkItemData } from "@/lib/work/service";
 
 type Result = { ok: true } | { ok: false; error: string };
 const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "error" });
-async function actor() {
-  const u = await getSessionUser();
-  if (!u) throw new Error("unauthorized");
-  return actorOf(u);
+async function actor(extra?: "close" | "reassign") {
+  return actorOf(extra ? await assertExtra("work", extra) : await assertFeature("work", "write"));
 }
 
 export async function moveAction(id: string, stage: string): Promise<Result> {
@@ -43,7 +42,7 @@ export async function statusAction(id: string, f: FormData): Promise<Result> {
     const st = String(f.get("status"));
     const status = st === "won" || st === "lost" || st === "abandoned" ? st : "open";
     const reason = [String(f.get("reasonPick") ?? ""), String(f.get("reason") ?? "")].filter(Boolean).join(" — ");
-    await setStatus(await actor(), id, status, reason);
+    await setStatus(await actor("close"), id, status, reason);
     revalidatePath(`/work/item/${id}`);
     return { ok: true };
   } catch (e) {
@@ -53,7 +52,7 @@ export async function statusAction(id: string, f: FormData): Promise<Result> {
 
 export async function reassignAction(id: string, f: FormData): Promise<Result> {
   try {
-    await reassignWorkItem(await actor(), id, String(f.get("assignee") || "") || null);
+    await reassignWorkItem(await actor("reassign"), id, String(f.get("assignee") || "") || null);
     revalidatePath(`/work/item/${id}`);
     return { ok: true };
   } catch (e) {

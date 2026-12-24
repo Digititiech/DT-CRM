@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { actorOf, getSessionUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
+import { assertFeature } from "@/lib/guard";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { CONTACT_FIELDS_KEY, type FieldDef } from "@/lib/work/defaults";
@@ -11,10 +12,8 @@ import { assignOwner, createContact, createWorkItem, getContact, setFollowers, u
 
 type Result = { ok: true } | { ok: false; error: string };
 const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "error" });
-async function actor() {
-  const u = await getSessionUser();
-  if (!u) throw new Error("unauthorized");
-  return actorOf(u);
+async function actor(feature: "contacts" | "assignment" = "contacts") {
+  return actorOf(await assertFeature(feature, "write"));
 }
 
 export async function createContactAction(f: FormData): Promise<Result> {
@@ -48,7 +47,7 @@ export async function saveContactAction(id: string, f: FormData): Promise<Result
 
 export async function assignOwnerAction(id: string, f: FormData): Promise<Result> {
   try {
-    await assignOwner(await actor(), id, String(f.get("owner") || "") || null);
+    await assignOwner(await actor("assignment"), id, String(f.get("owner") || "") || null);
     revalidatePath(`/contacts/${id}`);
     revalidatePath("/assign");
     return { ok: true };
@@ -59,7 +58,7 @@ export async function assignOwnerAction(id: string, f: FormData): Promise<Result
 
 export async function setFollowersAction(id: string, f: FormData): Promise<Result> {
   try {
-    await setFollowers(await actor(), id, f.getAll("followers").map(String));
+    await setFollowers(await actor("assignment"), id, f.getAll("followers").map(String));
     revalidatePath(`/contacts/${id}`);
     return { ok: true };
   } catch (e) {

@@ -10,7 +10,10 @@
     "settings": "Settings",
     "signOut": "Sign out",
     "language": "العربية",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "home": "Home",
+    "account": "My account",
+    "tasks": "Tasks"
   },
   "login": {
     "title": "Sign in",

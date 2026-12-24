@@ -3,14 +3,17 @@
     "name": "DT-CRM"
   },
   "nav": {
-    "inbox": "المحادثات",
+    "inbox": "الرسائل",
     "contacts": "العملاء",
-    "work": "التذاكر",
+    "work": "مسارات العمل",
     "assign": "التعيين",
     "settings": "الإعدادات",
     "signOut": "تسجيل الخروج",
     "language": "English",
-    "notifications": "التنبيهات"
+    "notifications": "التنبيهات",
+    "home": "الرئيسية",
+    "account": "حسابي",
+    "tasks": "المهام"
   },
   "login": {
     "title": "تسجيل الدخول",

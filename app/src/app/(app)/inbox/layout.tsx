@@ -1,11 +1,12 @@
 import { getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
+import { requireFeature } from "@/lib/guard";
 import { listConversations } from "@/lib/inbox/service";
 import { LiveRefresh } from "@/components/live-refresh";
 import { ConversationList } from "./conversation-list";
 
 export default async function InboxLayout({ children }: { children: React.ReactNode }) {
-  const user = (await requireUser());
+  const user = (await requireFeature("inbox"));
   const t = await getTranslations("inbox");
   const conversations = await listConversations(actorOf(user));
   return (

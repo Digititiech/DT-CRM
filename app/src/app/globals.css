@@ -1,13 +1,32 @@
 @import "tailwindcss";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
 
+/* Design tokens from the approved design (canvas "DT-CRM screens redesign"). */
 :root {
-  --background: #f7f7f5;
+  --background: #f6f7f9;
   --surface: #ffffff;
-  --foreground: #1c1c1a;
-  --muted: #6b6b66;
-  --line: #e4e4df;
+  --foreground: #111827;
+  --muted: #4b5563;
+  --subtle: #6b7280;
+  --line: #e5e7eb;
+  --line-soft: #f3f4f6;
   --brand: #0f766e;
+  --brand-dark: #115e59;
+  --brand-soft: #f0fdfa;
+  --brand-tint: #ccfbf1;
   --brand-ink: #ffffff;
+  --rail: #0b2e2b;
+  --rail-active: #155e56;
+  --rail-ink: #99c9c3;
+  --chat: #efeae2;
+  --bubble-out: #d9fdd3;
+  --note: #fef9c3;
+  --danger: #b91c1c;
+  --warn: #b45309;
+  --ok: #166534;
 }
 
 @theme inline {
@@ -15,9 +34,23 @@
   --color-surface: var(--surface);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
   --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
   --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-tint: var(--brand-tint);
   --color-brand-ink: var(--brand-ink);
+  --color-rail: var(--rail);
+  --color-rail-active: var(--rail-active);
+  --color-rail-ink: var(--rail-ink);
+  --color-chat: var(--chat);
+  --color-bubble-out: var(--bubble-out);
+  --color-note: var(--note);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-ok: var(--ok);
   --font-sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
 }
 
@@ -25,10 +58,17 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-size: 14px;
 }
 
-/* Arabic reads better slightly larger and with more line height. */
-html[lang="ar"] body {
-  font-size: 15px;
-  line-height: 1.7;
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

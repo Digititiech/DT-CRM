@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { actorOf, getSessionUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
+import { assertFeature } from "@/lib/guard";
 import { sendInConversation } from "@/lib/inbox/service";
 import type { MediaKind } from "@/lib/messaging/types";
 
@@ -14,8 +15,12 @@ function kindOf(mime: string): MediaKind {
 }
 
 export async function sendAction(conversationId: string, form: FormData): Promise<{ ok: boolean; error?: string }> {
-  const user = await getSessionUser();
-  if (!user) return { ok: false, error: "unauthorized" };
+  let user;
+  try {
+    user = await assertFeature("inbox", "write");
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "forbidden" };
+  }
   const text = String(form.get("text") ?? "").trim();
   const asNote = form.get("note") === "on";
   const file = form.get("file");

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
+import { requireFeature } from "@/lib/guard";
 import { listContacts, userNames } from "@/lib/work/service";
 import { ActionForm, btnCls, inputCls } from "@/components/action-form";
 import { createContactAction } from "./actions";
 
 export default async function Contacts({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
   const { q = "", page = "1" } = await searchParams;
-  const user = (await requireUser());
+  const user = (await requireFeature("contacts"));
   const a = actorOf(user);
   const t = await getTranslations("contacts");
   const p = Math.max(1, Number(page) || 1);

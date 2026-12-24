@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
+import { requireFeature } from "@/lib/guard";
 import { board, listTypes, userNames } from "@/lib/work/service";
 import { fieldText } from "@/components/fields/field-inputs";
 import { Board, type Card } from "./board";
 
 export default async function Work({ searchParams }: { searchParams: Promise<{ type?: string; mine?: string }> }) {
   const sp = await searchParams;
-  const user = (await requireUser());
+  const user = (await requireFeature("work"));
   const a = actorOf(user);
   const t = await getTranslations("work");
   const locale = await getLocale();

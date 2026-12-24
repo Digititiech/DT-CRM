@@ -11,6 +11,12 @@ describe("permission matrix", () => {
     expect(keys.length).toBeGreaterThanOrEqual(21);
   });
 
+  it("an employee with no matrix yet starts from the Sales preset", () => {
+    expect(can(agent({}), {}, "inbox", "write")).toBe(true);
+    expect(can(agent({}), {}, "reports")).toBe(false);
+    expect(hasExtra(agent({}), {}, "work", "close")).toBe(true);
+  });
+
   it("an employee gets exactly what was granted: hidden by default", () => {
     const u = agent({ inbox: { level: "read" }, tasks: { level: "write" } });
     expect(levelOf(u, {}, "inbox")).toBe("read");

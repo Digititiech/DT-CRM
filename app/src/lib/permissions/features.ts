@@ -101,6 +101,11 @@ export const PRESETS: Record<string, Permissions> = {
   },
 };
 
+/** An employee whose matrix was never set starts from the Sales preset. */
+export const DEFAULT_PRESET = "sales";
+const permsOf = (subject: Subject): Permissions =>
+  subject.permissions && Object.keys(subject.permissions).length ? subject.permissions : PRESETS[DEFAULT_PRESET];
+
 export function companyHas(features: CompanyFeatures, key: string) {
   if (!byKey.has(key)) return false;
   return features[key] !== false;
@@ -116,7 +121,7 @@ export function levelOf(subject: Subject, company: CompanyFeatures, key: string)
   if (!def || !companyHas(company, key)) return "hidden";
   if (subject.platformRole === "admin" || subject.role === "admin") return "write";
   if (subject.role === "manager") return key === "users" || key === "company" || key === "api" ? "read" : "write";
-  const p = subject.permissions[key];
+  const p = permsOf(subject)[key];
   return p && rank[p.level] !== undefined ? p.level : "hidden";
 }
 
@@ -129,7 +134,7 @@ export function hasExtra(subject: Subject, company: CompanyFeatures, key: string
   if (!can(subject, company, key, "read")) return false;
   if (subject.platformRole === "admin" || subject.role === "admin") return true;
   if (subject.role === "manager") return true;
-  return subject.permissions[key]?.extras?.[extra] === true;
+  return permsOf(subject)[key]?.extras?.[extra] === true;
 }
 
 /** Cleans a matrix posted by an admin: unknown features and extras are dropped. */
