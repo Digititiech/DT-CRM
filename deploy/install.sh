@@ -44,6 +44,10 @@ netfilter-persistent save
 
 if [ -d "$DIR/.git" ]; then git -C "$DIR" pull --ff-only; else git clone "$REPO" "$DIR"; fi
 cd "$DIR"
+# The domain in deploy/site.env (in the repo) wins unless one was given explicitly.
+if [ "$APP_DOMAIN" = "crm.example.com" ] && [ -f deploy/site.env ]; then
+  APP_DOMAIN=$(sed -n 's/^APP_DOMAIN=//p' deploy/site.env)
+fi
 
 # Secrets are generated here, on the server, and never leave it.
 if [ ! -f .env ]; then
