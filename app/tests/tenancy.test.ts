@@ -5,7 +5,7 @@ import * as s from "../src/db/schema";
 import { withActor, withSystem } from "../src/db/client";
 import { companyOfNumber } from "../src/lib/tenancy";
 import { ingestEvent } from "../src/lib/inbox/ingest";
-import { createCompany, setCompanyFeatures, setUserPermissions, switchCompany } from "../src/lib/platform/companies";
+import { createCompany, deleteEmptyCompany, setCompanyFeatures, setUserPermissions, switchCompany } from "../src/lib/platform/companies";
 import { loadSessionUser, actorOf } from "../src/lib/session";
 
 const app = appDb();
@@ -132,5 +132,21 @@ describe("platform and permissions", () => {
     await setUserPermissions(adminA, "a-agent", { contacts: { level: "read", extras: { see_all: true } } }, app.db);
     const u = (await loadSessionUser("a-agent", null, owner.db))!;
     expect(actorOf(u).kind === "user" && actorOf(u)).toMatchObject({ seeAll: false });
+  });
+});
+
+describe("company creation is all-or-nothing", () => {
+  const admin = { id: "padmin2", platformRole: "admin" as const };
+  it("refuses an email that already has an account, and leaves no company behind", async () => {
+    await owner.pool.query(`INSERT INTO "user" (id, name, email, company_id) VALUES ('taken', 'T', 'taken@x.test', $1)`, [CO]);
+    const before = (await owner.pool.query(`SELECT count(*)::int n FROM company`)).rows[0].n;
+    await expect(createCompany(admin, { name: "Dup Co", owner: { name: "O", email: "Taken@X.test", password: "long-password-1" } }, app.db)).rejects.toThrow(/already has an account/);
+    expect((await owner.pool.query(`SELECT count(*)::int n FROM company`)).rows[0].n).toBe(before);
+  });
+  it("an empty company can be deleted, one with users cannot", async () => {
+    const [c] = (await owner.pool.query(`INSERT INTO company (name, slug) VALUES ('Empty', 'empty') RETURNING id`)).rows;
+    await expect(deleteEmptyCompany(admin, CO, app.db)).rejects.toThrow(/has users/);
+    await deleteEmptyCompany(admin, c.id, app.db);
+    expect((await owner.pool.query(`SELECT 1 FROM company WHERE id = $1`, [c.id])).rowCount).toBe(0);
   });
 });

@@ -257,7 +257,8 @@
     "banner": "You are inside “{company}” as platform staff. Everything you do is recorded in the audit log.",
     "exit": "Back to platform",
     "noCompanies": "No companies yet.",
-    "import": "Import"
+    "import": "Import",
+    "deleteEmpty": "Delete (no users)"
   },
   "tasks": {
     "title": "Tasks",

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSessionIds, getSessionUser } from "@/lib/auth";
 import { FEATURE_KEYS } from "@/lib/permissions/features";
-import { createCompany, setCompanyFeatures, switchCompany, type PlatformUser } from "@/lib/platform/companies";
+import { createCompany, deleteEmptyCompany, setCompanyFeatures, switchCompany, type PlatformUser } from "@/lib/platform/companies";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -38,8 +38,21 @@ export async function createCompanyAction(f: FormData): Promise<Result> {
     revalidatePath("/platform");
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "error" };
+    return { ok: false, error: readable(e) };
   }
+}
+
+/** Shows the database's own reason (e.g. a duplicate) instead of the raw failed query. */
+function readable(e: unknown) {
+  const cause = (e as { cause?: { message?: string } })?.cause?.message;
+  const msg = e instanceof Error ? e.message : "error";
+  return cause ? cause : msg.startsWith("Failed query") ? "database error" : msg;
+}
+
+export async function deleteCompanyAction(companyId: string) {
+  const p = await platformUser();
+  await deleteEmptyCompany(p, companyId);
+  revalidatePath("/platform");
 }
 
 export async function saveFeaturesAction(companyId: string, f: FormData): Promise<Result> {

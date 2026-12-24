@@ -3,7 +3,7 @@
  * not tenant rows; everything created *inside* a company goes through
  * withSystem(companyId) so RLS still applies.
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { getDb, withActor, withSystem, type Actor, type Db } from "@/db/client";
@@ -51,30 +51,55 @@ export async function createCompany(
   db: Db = getDb(),
 ) {
   requirePlatform(by, "admin");
+  if (!v.name.trim()) throw new Error("company name is required");
+  if (!v.owner.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.owner.email.trim())) throw new Error("owner name and a valid email are required");
   if (v.owner.password.length < 10) throw new Error("password must be at least 10 characters");
+  const email = v.owner.email.trim().toLowerCase();
   const slug = slugify(v.slug || v.name) || `co-${Date.now()}`;
+  const taken = await db.select({ id: s.user.id }).from(s.user).where(eq(s.user.email, email));
+  if (taken.length) throw new Error("this email already has an account");
+  const sameSlug = await db.select({ id: s.company.id }).from(s.company).where(eq(s.company.slug, slug));
+  if (sameSlug.length) throw new Error("this short link is already used by another company");
   const [c] = await db
     .insert(s.company)
     .values({ name: v.name.trim(), slug, features: sanitizeCompanyFeatures(v.features ?? {}), limits: v.limits ?? {} })
     .returning();
-  await seedCompany(c.id, db);
   const ownerId = randomUUID();
-  const hash = await hashPassword(v.owner.password);
-  await withSystem(
-    c.id,
-    async (tx) => {
-      await tx.insert(s.user).values({ id: ownerId, name: v.owner.name.trim(), email: v.owner.email.trim().toLowerCase(), role: "admin", emailVerified: true });
-      await tx.insert(s.account).values({ id: randomUUID(), accountId: ownerId, providerId: "credential", userId: ownerId, password: hash });
-      await tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: c.id, action: "platform.created", data: { name: c.name, owner: v.owner.email } });
-    },
-    db,
-  );
+  try {
+    await seedCompany(c.id, db);
+    const hash = await hashPassword(v.owner.password);
+    await withSystem(
+      c.id,
+      async (tx) => {
+        await tx.insert(s.user).values({ id: ownerId, name: v.owner.name.trim(), email, role: "admin", emailVerified: true });
+        await tx.insert(s.account).values({ id: randomUUID(), accountId: ownerId, providerId: "credential", userId: ownerId, password: hash });
+        await tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: c.id, action: "platform.created", data: { name: c.name, owner: email } });
+      },
+      db,
+    );
+  } catch (e) {
+    // Never leave a half-made company behind.
+    await db.delete(s.company).where(eq(s.company.id, c.id));
+    throw e;
+  }
   return { companyId: c.id, ownerId, slug };
 }
 
 export async function listCompanies(by: PlatformUser, db: Db = getDb()) {
   requirePlatform(by);
-  return db.select().from(s.company).orderBy(s.company.name);
+  const rows = await db.select().from(s.company).orderBy(s.company.name);
+  const counts = await db.execute<{ company_id: string; n: number }>(sql`SELECT company_id, count(*)::int AS n FROM "user" WHERE company_id IS NOT NULL GROUP BY company_id`);
+  const n = new Map(counts.rows.map((r) => [r.company_id, r.n]));
+  return rows.map((r) => ({ ...r, users: n.get(r.id) ?? 0 }));
+}
+
+/** Removes a company that has no users yet (e.g. a mistaken or test entry). Platform admin only. */
+export async function deleteEmptyCompany(by: PlatformUser, companyId: string, db: Db = getDb()) {
+  requirePlatform(by, "admin");
+  const users = await db.select({ id: s.user.id }).from(s.user).where(eq(s.user.companyId, companyId)).limit(1);
+  if (users.length) throw new Error("company has users; it cannot be deleted here");
+  const r = await db.delete(s.company).where(eq(s.company.id, companyId)).returning({ id: s.company.id });
+  if (!r.length) throw new Error("company not found");
 }
 
 /** Platform admin turns features on or off for a whole company. */

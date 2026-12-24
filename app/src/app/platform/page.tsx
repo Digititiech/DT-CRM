@@ -6,7 +6,7 @@ import { listCompanies } from "@/lib/platform/companies";
 import { FEATURES, companyHas, type CompanyFeatures } from "@/lib/permissions/features";
 import { ActionForm, btnCls, inputCls } from "@/components/action-form";
 import { SignOutButton } from "@/components/sign-out-button";
-import { createCompanyAction, enterCompanyAction, saveFeaturesAction } from "./actions";
+import { createCompanyAction, deleteCompanyAction, enterCompanyAction, saveFeaturesAction } from "./actions";
 
 /** Platform management: companies, entering a company, and each company's features. */
 export default async function Platform() {
@@ -36,6 +36,11 @@ export default async function Platform() {
                 <span className="flex-1 font-semibold">{c.name}</span>
                 <span className="text-sm text-muted" dir="ltr">{c.slug}</span>
                 <span className="rounded bg-background px-2 py-0.5 text-xs">{c.status}</span>
+                {u.platformRole === "admin" && c.users === 0 && (
+                  <form action={deleteCompanyAction.bind(null, c.id)}>
+                    <button className="rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50">{t("deleteEmpty")}</button>
+                  </form>
+                )}
                 {u.platformRole === "admin" && (
                   <Link href={`/platform/import/${c.id}`} className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-background">{t("import")}</Link>
                 )}
