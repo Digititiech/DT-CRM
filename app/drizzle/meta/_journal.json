@@ -36,6 +36,13 @@
       "when": 1798115771096,
       "tag": "0004_inbox_features",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798116301386,
+      "tag": "0005_tasks",
+      "breakpoints": true
     }
   ]
 }

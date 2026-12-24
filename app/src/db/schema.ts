@@ -401,3 +401,32 @@ export const importMap = pgTable(
   },
   (t) => [primaryKey({ columns: [t.companyId, t.source, t.kind, t.externalId] })],
 );
+
+export const taskStatusEnum = pgEnum("task_status", ["open", "done"]);
+
+/** A to-do for one person, optionally linked to a customer, a request or a conversation. */
+export const task = pgTable(
+  "task",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    remindMinutes: integer("remind_minutes"),
+    remindedAt: timestamp("reminded_at", { withTimezone: true }),
+    assigneeUserId: text("assignee_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    contactId: uuid("contact_id").references(() => contact.id, { onDelete: "set null" }),
+    workItemId: uuid("work_item_id").references(() => workItem.id, { onDelete: "set null" }),
+    conversationId: uuid("conversation_id").references(() => conversation.id, { onDelete: "set null" }),
+    /** manual | automation | mention | message */
+    source: text("source").notNull().default("manual"),
+    status: taskStatusEnum("status").notNull().default("open"),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("task_assignee_idx").on(t.assigneeUserId, t.status, t.dueAt), index("task_due_idx").on(t.status, t.dueAt)],
+);

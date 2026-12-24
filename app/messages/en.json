@@ -257,5 +257,57 @@
     "banner": "You are inside “{company}” as platform staff. Everything you do is recorded in the audit log.",
     "exit": "Back to platform",
     "noCompanies": "No companies yet."
+  },
+  "tasks": {
+    "title": "Tasks",
+    "search": "Search tasks",
+    "new": "New task",
+    "edit": "Edit task",
+    "views": {
+      "mine": "My tasks",
+      "created": "Created for others",
+      "team": "Whole team",
+      "done": "Done"
+    },
+    "groups": {
+      "late": "Overdue",
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "someday": "No date"
+    },
+    "sources": {
+      "manual": "Manual",
+      "automation": "From automation",
+      "mention": "From @ note",
+      "message": "From message"
+    },
+    "fields": {
+      "title": "Title",
+      "notes": "Details",
+      "due": "Due",
+      "assignee": "Assignee",
+      "contact": "Customer",
+      "request": "Request",
+      "remind": "Reminder"
+    },
+    "me": "Me",
+    "noContact": "No customer",
+    "pickContact": "Search customer by name",
+    "remindNone": "No reminder",
+    "remindBefore": "{n} minutes before",
+    "remindDay": "A day before",
+    "save": "Save task",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "markDone": "Done",
+    "reopen": "Reopen",
+    "empty": "No tasks here",
+    "emptyDone": "Nothing done yet",
+    "assignedTo": "for {name}",
+    "doneAt": "Done {when}",
+    "failed": "Could not save",
+    "confirmDelete": "Delete this task permanently?",
+    "linked": "Linked to",
+    "addFor": "Task for this customer"
   }
 }

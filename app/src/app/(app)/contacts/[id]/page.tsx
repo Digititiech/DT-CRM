@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
-import { requireFeature } from "@/lib/guard";
+import { abilities, requireFeature } from "@/lib/guard";
+import { TasksBox } from "@/components/tasks-box";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { CONTACT_FIELDS_KEY, type FieldDef } from "@/lib/work/defaults";
@@ -43,6 +44,8 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
             <bdi dir="ltr">+{contact.phone}</bdi> · {t("owner")}: {contact.ownerUserId ? name.get(contact.ownerUserId) : t("noOwner")}
           </div>
         </header>
+
+        {abilities(user).can("tasks") && <TasksBox actor={a} contactId={id} canWrite={abilities(user).can("tasks", "write")} />}
 
         <section className="rounded-lg border border-line bg-surface p-4">
           <h2 className="mb-3 font-semibold">{t("details")}</h2>

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
-import { requireFeature } from "@/lib/guard";
+import { abilities, requireFeature } from "@/lib/guard";
+import { TasksBox } from "@/components/tasks-box";
 import { getWorkItem, userNames } from "@/lib/work/service";
 import { ActionForm, btnCls, inputCls } from "@/components/action-form";
 import { FieldInputs } from "@/components/fields/field-inputs";
@@ -44,6 +45,8 @@ export default async function Item({ params }: { params: Promise<{ id: string }>
             </ActionForm>
           )}
         </header>
+
+        {abilities(user).can("tasks") && <TasksBox actor={a} workItemId={id} contactId={contact.id} canWrite={abilities(user).can("tasks", "write")} />}
 
         <section className="rounded-lg border border-line bg-surface p-4">
           <ActionForm action={saveItemAction.bind(null, id)} className="space-y-3">

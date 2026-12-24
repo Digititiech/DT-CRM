@@ -11,7 +11,7 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * RLS hides every other company's rows.
  */
 export type Actor =
-  | { kind: "user"; userId: string; role: "admin" | "manager" | "agent"; companyId: string; seeAll?: boolean }
+  | { kind: "user"; userId: string; role: "admin" | "manager" | "agent"; companyId: string; seeAll?: boolean; teamTasks?: boolean }
   | { kind: "system"; companyId: string };
 
 const globalForDb = globalThis as unknown as { __dtcrmPool?: Pool };
@@ -40,9 +40,10 @@ export async function withActor<T>(actor: Actor, fn: (tx: Tx) => Promise<T>, db:
     const role = actor.kind === "system" ? "system" : actor.role;
     const uid = actor.kind === "system" ? "" : actor.userId;
     const seeAll = actor.kind === "user" && actor.seeAll ? "1" : "";
+    const teamTasks = actor.kind === "user" && actor.teamTasks ? "1" : "";
     await tx.execute(
       sql`select set_config('app.role', ${role}, true), set_config('app.user_id', ${uid}, true),
-                 set_config('app.company_id', ${actor.companyId}, true), set_config('app.see_all', ${seeAll}, true)`,
+                 set_config('app.company_id', ${actor.companyId}, true), set_config('app.see_all', ${seeAll}, true), set_config('app.team_tasks', ${teamTasks}, true)`,
     );
     return fn(tx);
   });

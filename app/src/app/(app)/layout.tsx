@@ -4,6 +4,7 @@ import { abilities } from "@/lib/guard";
 import { exitCompanyAction } from "@/app/platform/actions";
 import { setLocale } from "@/lib/locale-actions";
 import { unreadCount } from "@/lib/work/service";
+import { myOpenCounts } from "@/lib/tasks/service";
 import { Rail, type RailItem } from "@/components/shell/rail";
 import { Icon } from "@/components/icons";
 
@@ -14,12 +15,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const tp = await getTranslations("platform");
   const locale = await getLocale();
   const a = abilities(user);
-  const unread = await unreadCount(actorOf(user));
+  const [unread, tasks] = await Promise.all([unreadCount(actorOf(user)), a.can("tasks") ? myOpenCounts(actorOf(user)) : null]);
   const all: (RailItem & { show: boolean })[] = [
     { href: "/", label: t("home"), icon: "home", show: true },
     { href: "/inbox", label: t("inbox"), icon: "inbox", show: a.can("inbox") },
     { href: "/work", label: t("work"), icon: "work", show: a.can("work") },
     { href: "/contacts", label: t("contacts"), icon: "contacts", show: a.can("contacts") },
+    { href: "/tasks", label: t("tasks"), icon: "tasks", badge: tasks?.late || undefined, show: a.can("tasks") },
     { href: "/assign", label: t("assign"), icon: "assign", show: a.can("assignment", "write") },
     { href: "/notifications", label: t("notifications"), icon: "bell", badge: unread, show: true },
   ];

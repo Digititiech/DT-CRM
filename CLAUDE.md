@@ -208,4 +208,9 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
 - [ ] Day 4: templates, forms; importer built (`app/src/import/ghl.ts`, users/contacts/opportunities/messages, idempotent, resumable) — not yet run on real data
 - [x] Multi-tenancy (2026-12-24): company table, company_id + RLS on every table (users too), per-company uniqueness, platform admin/staff, switch company (audited), company feature matrix, per-user permission matrix (lib/permissions/features.ts), importer scoped with --company. 66 tests.
 - [ ] Rebuild screens on the approved design (canvas "DT-CRM screens redesign")
+  - [x] App shell (rail, platform banner, permission-aware menu)
+  - [x] Inbox: three panes, reply, forward, star, scheduled send, team claim/transfer, notes with @mentions, typing warning
+  - [x] Tasks: task table + RLS (own/created; managers and the tasks.team permission see all), page with views and day groups, reminders in the worker, tasks box on customer and request pages. 87 tests.
+  - [ ] Contacts and work boards, ticket page
+  - [ ] Templates, forms, automation engine
 - [ ] v1 features

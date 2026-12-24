@@ -69,6 +69,7 @@ export function actorOf(u: SessionUser): Actor {
     role: u.role,
     companyId: u.companyId,
     seeAll: hasExtra(u, u.companyFeatures, "contacts", "see_all"),
+    teamTasks: hasExtra(u, u.companyFeatures, "tasks", "team"),
   };
 }
 
