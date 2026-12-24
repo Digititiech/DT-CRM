@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { appDb, ownerDb, resetData, CO } from "./helpers";
 import { withActor, withSystem } from "../src/db/client";
 import { ingestEvent, DEFAULT_ASSIGNEE_KEY } from "../src/lib/inbox/ingest";
+import { ROUTING_BY_NUMBER_KEY, ROUTING_FOLLOW_KEY } from "../src/lib/settings/keys";
 import type { InboundEvent } from "../src/lib/messaging/types";
 import * as s from "../src/db/schema";
 
@@ -71,6 +72,17 @@ describe("routing", () => {
     // the CS agent can now see the contact
     const seen = await withActor({ kind: "user", userId: "cs", role: "agent", companyId: CO }, (tx) => tx.select().from(s.contact), app.db);
     expect(seen.map((x) => x.id)).toEqual([c.id]);
+  });
+
+  it("routing switches: off sends sales-number customers to the default assignee and adds no followers", async () => {
+    await owner.db.insert(s.setting).values([{ key: ROUTING_BY_NUMBER_KEY, value: false }, { key: ROUTING_FOLLOW_KEY, value: false }]);
+    await ingest(msg());
+    const c = await contactBy("971509990001");
+    expect(c.ownerUserId).toBe("sara");
+    await ingest(msg({ devicePhone: "971500000009" }));
+    expect(await owner.db.select().from(s.contactFollower).where(eq(s.contactFollower.contactId, c.id))).toHaveLength(0);
+    const n = await owner.db.select().from(s.notification).where(eq(s.notification.userId, "sara"));
+    expect(n.map((x) => x.kind)).not.toContain("customer_on_other_number");
   });
 
   it("keeps one conversation per contact and number, and counts unread", async () => {

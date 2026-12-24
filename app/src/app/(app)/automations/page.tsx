@@ -6,6 +6,7 @@ import { abilities, requireFeature } from "@/lib/guard";
 import { listRules, recentJobs } from "@/lib/automation/rules";
 import { Icon } from "@/components/icons";
 import { RuleToggle } from "./rule-toggle";
+import { getRouting } from "@/lib/settings/company";
 
 const k = (x: string) => x.replace(/\./g, "_");
 
@@ -16,7 +17,7 @@ export default async function Automations() {
   const t = await getTranslations("automation");
   const fmt = await getFormatter();
   const canWrite = abilities(user).can("automations", "write") && user.role === "admin";
-  const [rules, jobs] = await Promise.all([listRules(actor), recentJobs(actor, 25)]);
+  const [rules, jobs, routing] = await Promise.all([listRules(actor), recentJobs(actor, 25), getRouting(actor)]);
   const ruleName = new Map(rules.map((r) => [r.id, r.name]));
   return (
     <div className="flex min-w-0 flex-col gap-5 px-4 py-6 md:px-8">
@@ -38,11 +39,16 @@ export default async function Automations() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-bold text-gray-700">{t("builtIn")}</h2>
-        <div className="flex items-center gap-3 rounded-[14px] border border-line bg-surface px-4 py-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-brand"><Icon name="assign" size={18} /></span>
-          <p className="flex-1 text-sm">{t("routing")}</p>
-          <span className="rounded-md bg-green-100 px-2 py-0.5 text-xs text-green-800">{t("alwaysOn")}</span>
-        </div>
+        {([["byNumber", routing.byNumber, "assign"], ["follow", routing.follow, "contacts"]] as const).map(([key, on, icon]) => (
+          <div key={key} className="flex items-center gap-3 rounded-[14px] border border-line bg-surface px-4 py-3">
+            <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${on ? "bg-teal-50 text-brand" : "bg-line-soft text-gray-400"}`}><Icon name={icon} size={18} /></span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="font-semibold">{t(`routing_${key}`)}</span>
+              <span className="text-sm text-muted">{t(`routing_${key}_help`)}</span>
+            </div>
+            <RuleToggle id={key} routing={key} active={on} disabled={!canWrite} label={t(`routing_${key}`)} />
+          </div>
+        ))}
       </section>
 
       <section className="flex flex-col gap-2">

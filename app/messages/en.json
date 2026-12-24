@@ -1071,7 +1071,11 @@
       "add_note": "Add note to request",
       "wait": "Wait"
     },
-    "starter": "Add the ready GoHighLevel processes"
+    "starter": "Add the ready GoHighLevel processes",
+    "routing_byNumber": "New customer belongs to the number's owner",
+    "routing_byNumber_help": "Someone writing for the first time to a sales number becomes that owner's customer. When off, they go to the default assignee.",
+    "routing_follow": "Follow when writing to another number",
+    "routing_follow_help": "When an owned customer writes to another employee's number (e.g. customer service), that employee is added as a follower and the owner is alerted."
   },
   "templates": {
     "title": "Message templates",

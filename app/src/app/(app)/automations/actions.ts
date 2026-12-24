@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { assertFeature } from "@/lib/guard";
+import { setRouting } from "@/lib/settings/company";
 import { deleteRule, saveRule, setRuleActive, type RuleInput } from "@/lib/automation/rules";
 
 type Result = { ok: true; id?: string } | { ok: false; error: string };
@@ -44,4 +45,14 @@ export async function installStarterAction(): Promise<void> {
   revalidatePath("/automations");
   revalidatePath("/settings/templates");
   revalidatePath("/settings/forms");
+}
+
+export async function setRoutingAction(which: "byNumber" | "follow", on: boolean): Promise<Result> {
+  try {
+    await setRouting(actorOf(await assertFeature("automations", "write")), which, on);
+    revalidatePath("/automations");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
 }

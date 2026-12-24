@@ -7,7 +7,7 @@ import { alertNewCustomer } from "@/lib/settings/company";
 import { applyOptOut } from "@/lib/campaigns/service";
 
 export { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
-import { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
+import { DEFAULT_ASSIGNEE_KEY, ROUTING_BY_NUMBER_KEY, ROUTING_FOLLOW_KEY } from "@/lib/settings/keys";
 
 export type IngestResult =
   | { kind: "message"; conversationId: string; contactId: string; messageId: string | null; isNewContact: boolean; duplicate: boolean }
@@ -118,8 +118,9 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
   let isNewContact = false;
   if (!contact) {
     isNewContact = true;
+    const byNumber = (await getSetting<boolean>(tx, ROUTING_BY_NUMBER_KEY)) !== false;
     const owner =
-      number.type === "sales" && number.ownerUserId
+      byNumber && number.type === "sales" && number.ownerUserId
         ? number.ownerUserId
         : ((await getSetting<string>(tx, DEFAULT_ASSIGNEE_KEY)) || null);
     [contact] = await tx
@@ -142,7 +143,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
         entity: "contact",
         entityId: contact.id,
         action: "owner_assigned",
-        data: { owner, reason: number.type === "sales" ? "sales_number" : "default_assignee", numberId: number.id },
+        data: { owner, reason: byNumber && number.type === "sales" && number.ownerUserId ? "sales_number" : "default_assignee", numberId: number.id },
       });
       await notify(tx, [owner], {
         kind: "contact_assigned",
@@ -156,7 +157,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
   }
 
   // Rule 3: an owned customer writes to someone else's number.
-  if (!history && !isNewContact && !ev.fromMe && contact.ownerUserId && !numberPeople.includes(contact.ownerUserId)) {
+  if (!history && !isNewContact && !ev.fromMe && contact.ownerUserId && !numberPeople.includes(contact.ownerUserId) && (await getSetting<boolean>(tx, ROUTING_FOLLOW_KEY)) !== false) {
     const newFollowers = numberPeople.filter((u) => u !== contact.ownerUserId);
     if (newFollowers.length) {
       const added = await tx

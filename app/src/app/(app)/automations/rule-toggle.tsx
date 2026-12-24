@@ -1,9 +1,10 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { toggleRuleAction } from "./actions";
+import { toggleRuleAction, setRoutingAction } from "./actions";
 
-export function RuleToggle({ id, active, disabled }: { id: string; active: boolean; disabled: boolean }) {
+/** On/off switch for a rule, or (routing) for one of the built-in routing switches. */
+export function RuleToggle({ id, active, disabled, routing, label }: { id: string; active: boolean; disabled: boolean; routing?: "byNumber" | "follow"; label?: string }) {
   const t = useTranslations("automation");
   const [on, setOn] = useState(active);
   const [pending, start] = useTransition();
@@ -11,12 +12,12 @@ export function RuleToggle({ id, active, disabled }: { id: string; active: boole
     <button
       role="switch"
       aria-checked={on}
-      aria-label={on ? t("on") : t("off")}
+      aria-label={label ? `${label}: ${on ? t("on") : t("off")}` : on ? t("on") : t("off")}
       disabled={disabled || pending}
       onClick={() =>
         start(async () => {
           setOn(!on);
-          const r = await toggleRuleAction(id, !on);
+          const r = routing ? await setRoutingAction(routing, !on) : await toggleRuleAction(id, !on);
           if (!r.ok) setOn(on);
         })
       }

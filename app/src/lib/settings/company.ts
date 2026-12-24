@@ -3,7 +3,7 @@ import { z } from "zod";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { seal } from "@/lib/crypto/seal";
-import { DEFAULT_ASSIGNEE_KEY, COMPLAINT_WATCHERS_KEY, DUPLICATE_RULE_KEY } from "./keys";
+import { DEFAULT_ASSIGNEE_KEY, COMPLAINT_WATCHERS_KEY, DUPLICATE_RULE_KEY, ROUTING_BY_NUMBER_KEY, ROUTING_FOLLOW_KEY } from "./keys";
 
 /**
  * Every company-wide value the office changes without a developer.
@@ -220,3 +220,21 @@ export function nextOpenAt(hours: Hours, tz: string, at: Date): Date {
   return at;
 }
 
+
+/** Built-in routing switches shown on the automations page (both on by default). */
+export async function getRouting(actor: Actor) {
+  return withActor(actor, async (tx) => {
+    const rows = await tx.select().from(s.setting).where(inArray(s.setting.key, [ROUTING_BY_NUMBER_KEY, ROUTING_FOLLOW_KEY]));
+    const v = (k: string) => rows.find((r) => r.key === k)?.value !== false;
+    return { byNumber: v(ROUTING_BY_NUMBER_KEY), follow: v(ROUTING_FOLLOW_KEY) };
+  });
+}
+
+export async function setRouting(actor: Actor, which: "byNumber" | "follow", on: boolean) {
+  if (actor.kind !== "system" && actor.role !== "admin") throw new Error("not allowed");
+  const key = which === "byNumber" ? ROUTING_BY_NUMBER_KEY : ROUTING_FOLLOW_KEY;
+  await withActor(actor, async (tx) => {
+    await put(tx, key, on);
+    await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "setting", entityId: key, action: "routing.updated", data: { on } });
+  });
+}
