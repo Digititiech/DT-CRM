@@ -248,7 +248,19 @@
     "historySync": "Sync chats from the phone",
     "historyPending": "Sync scheduled, starts within a minute…",
     "historyDone": "Chats last synced: {at}",
-    "historyFirst": "Chats are pulled from the phone automatically a few minutes after linking."
+    "historyFirst": "Chats are pulled from the phone automatically a few minutes after linking.",
+    "archiveNote": "This holds the old GoHighLevel chats and can't be linked to a phone. To link a number, add it below.",
+    "matrix": {
+      "all": "Select all (write)",
+      "readAll": "Read-only for all",
+      "none": "Clear all",
+      "copyFrom": "Copy from employee:",
+      "choose": "Choose an employee",
+      "copy": "Copy",
+      "applied": "Changed on screen — press Save to keep it."
+    },
+    "userName": "Name",
+    "userEmail": "Email"
   },
   "contacts": {
     "title": "Customers",

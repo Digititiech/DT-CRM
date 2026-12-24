@@ -34,6 +34,7 @@ export async function updateNumber(actor: Actor, id: string, v: { label: string;
 export async function startLinking(actor: Actor, id: string) {
   const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
   if (!n) throw new Error("not found");
+  if (n.status === "archive") throw new Error("the GoHighLevel history record can't be linked; add a number instead");
   if (!n.deviceId) {
     await messaging().createDevice(n.id, { url: webhookUrl(), secret: webhookSecret() });
     await withActor(actor, (tx) => tx.update(s.whatsappNumber).set({ deviceId: n.id, status: "connecting" }).where(eq(s.whatsappNumber.id, id)));

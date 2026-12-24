@@ -99,7 +99,13 @@ export async function updateUserAction(id: string, f: FormData): Promise<Result>
   try {
     const a = actorOf(await requireAdmin());
     const pw = String(f.get("password") ?? "");
-    await updateUser(a, id, { role: role(f.get("role")), active: f.get("active") === "on" || !!pw, phone: String(f.get("phone") ?? "") });
+    await updateUser(a, id, {
+      role: role(f.get("role")),
+      active: f.get("active") === "on" || !!pw,
+      phone: String(f.get("phone") ?? ""),
+      ...(f.has("name") ? { name: String(f.get("name")) } : {}),
+      ...(f.has("email") ? { email: String(f.get("email")) } : {}),
+    });
     if (pw) await resetPassword(a, id, pw);
     revalidatePath("/settings/users");
     return { ok: true };

@@ -180,11 +180,14 @@ export class GowaProvider implements MessagingProvider {
   async getStatus(deviceId: string): Promise<DeviceStatus> {
     const r = await this.call(`/devices/${encodeURIComponent(deviceId)}/status`, { method: "GET" });
     const results = (r.results ?? {}) as Json;
-    return {
-      connected: results.is_connected === true,
-      loggedIn: results.is_logged_in === true,
-      phone: phoneFromJid(str(results.jid)) ?? undefined,
-    };
+    const loggedIn = results.is_logged_in === true;
+    let phone = phoneFromJid(str(results.jid)) ?? undefined;
+    if (loggedIn && !phone) {
+      // Some GOWA versions give the phone only on the device-scoped app status.
+      const a = await this.call("/app/status", { method: "GET", deviceId }).catch(() => ({}) as Json);
+      phone = phoneFromJid(str(((a.results ?? {}) as Json).jid)) ?? undefined;
+    }
+    return { connected: results.is_connected === true, loggedIn, phone };
   }
 
   async listChats(deviceId: string, offset: number, limit: number) {

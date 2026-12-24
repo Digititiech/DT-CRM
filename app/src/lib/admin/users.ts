@@ -41,9 +41,30 @@ export async function inviteUser(actor: Actor, id: string) {
   if (r !== "sent") throw new Error(r === "skipped" ? "email is not set up yet" : "the email could not be sent");
 }
 
-export async function updateUser(actor: Actor, id: string, v: { role: "admin" | "manager" | "agent"; active: boolean; phone?: string }) {
+export async function updateUser(actor: Actor, id: string, v: { role: "admin" | "manager" | "agent"; active: boolean; phone?: string; name?: string; email?: string }) {
+  const email = v.email?.trim().toLowerCase();
+  if (email !== undefined) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("invalid email");
+    const [taken] = await getDb().select({ id: s.user.id }).from(s.user).where(eq(s.user.email, email));
+    if (taken && taken.id !== id) throw new Error("this email already has an account");
+  }
+  if (v.name !== undefined && !v.name.trim()) throw new Error("name required");
   return withActor(actor, async (tx) => {
-    await tx.update(s.user).set({ role: v.role, active: v.active, phone: v.phone?.replace(/\D/g, "") || null, updatedAt: new Date() }).where(eq(s.user.id, id));
+    const [before] = await tx.select({ email: s.user.email }).from(s.user).where(eq(s.user.id, id));
+    if (!before) throw new Error("user not found");
+    await tx
+      .update(s.user)
+      .set({
+        role: v.role,
+        active: v.active,
+        phone: v.phone?.replace(/\D/g, "") || null,
+        ...(v.name !== undefined ? { name: v.name.trim() } : {}),
+        ...(email !== undefined ? { email } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(s.user.id, id));
+    // A new sign-in email: old sessions end, so the employee signs in with it.
+    if (email !== undefined && email !== before.email) await tx.delete(s.session).where(eq(s.session.userId, id));
     if (!v.active) await tx.delete(s.session).where(eq(s.session.userId, id));
     await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "user", entityId: id, action: "updated", data: v });
   });

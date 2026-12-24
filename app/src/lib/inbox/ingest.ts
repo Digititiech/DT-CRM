@@ -82,6 +82,13 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
   }
 
   if (!number) return { kind: "ignored", reason: "unknown number" };
+  if (!number.phone && ev.devicePhone && ev.deviceId && number.deviceId === ev.deviceId) {
+    const [taken] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(eq(s.whatsappNumber.phone, ev.devicePhone));
+    if (!taken) {
+      await tx.update(s.whatsappNumber).set({ phone: ev.devicePhone }).where(eq(s.whatsappNumber.id, number.id));
+      number.phone = ev.devicePhone;
+    }
+  }
 
   // Resolve the customer's phone: learn LID ↔ phone pairs, and look up a LID we learned before.
   if (ev.contactPhone && ev.contactLid) {

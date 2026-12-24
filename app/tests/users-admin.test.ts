@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { appDb, ownerDb, resetData, CO, OTHER_CO } from "./helpers";
 import { getPool } from "../src/db/client";
-import { resetPassword } from "../src/lib/admin/users";
+import { resetPassword, updateUser } from "../src/lib/admin/users";
 
 const app = appDb();
 const owner = ownerDb();
@@ -35,5 +35,15 @@ describe("setting passwords", () => {
   it("cannot touch a user of another company", async () => {
     await expect(resetPassword(admin, "far", "a-long-password-1")).rejects.toThrow(/not found/);
     expect((await owner.pool.query(`SELECT count(*)::int n FROM account WHERE user_id = 'far'`)).rows[0].n).toBe(0);
+  });
+});
+
+describe("editing an employee", () => {
+  it("changes name, email and phone; refuses an email used anywhere else", async () => {
+    await owner.pool.query(`INSERT INTO session (id, user_id, token, expires_at, company_id) VALUES ('s1','imp','t1', now() + interval '1 day', $1)`, [CO]).catch(() => {});
+    await updateUser(admin, "imp", { role: "agent", active: true, name: " علياء ", email: "New@X.test", phone: "+971 50 111 2222" });
+    expect((await owner.pool.query(`SELECT name, email, phone FROM "user" WHERE id='imp'`)).rows[0]).toEqual({ name: "علياء", email: "new@x.test", phone: "971501112222" });
+    await expect(updateUser(admin, "imp", { role: "agent", active: true, email: "f@x.test" })).rejects.toThrow(/already/);
+    await expect(updateUser(admin, "imp", { role: "agent", active: true, email: "bad" })).rejects.toThrow(/invalid/);
   });
 });

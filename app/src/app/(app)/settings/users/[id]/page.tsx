@@ -9,6 +9,8 @@ import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { savePermissionsAction } from "../../permissions-actions";
 import { updateUserAction } from "../../actions";
+import { MatrixTools } from "./matrix-tools";
+import { asc, ne } from "drizzle-orm";
 
 /** The permission matrix: every feature, hidden / read / write, plus separate extras. */
 export default async function UserPermissions({ params }: { params: Promise<{ id: string }> }) {
@@ -18,6 +20,10 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
   const locale = await getLocale();
   const [u] = await withActor(actorOf(me), (tx) => tx.select().from(s.user).where(eq(s.user.id, id)));
   if (!u) notFound();
+  const others = await withActor(actorOf(me), (tx) =>
+    tx.select({ id: s.user.id, name: s.user.name, perms: s.user.permissions, role: s.user.role }).from(s.user).where(ne(s.user.id, id)).orderBy(asc(s.user.name)),
+  );
+  const sources = others.filter((o) => o.role === "agent").map((o) => ({ id: o.id, name: o.name, perms: (o.perms ?? {}) as Permissions }));
   const perms = (u.permissions ?? {}) as Permissions;
   const groups = ["communication", "contacts", "work", "admin"] as const;
   const L = (x: { labelAr: string; labelEn: string }) => (locale === "en" ? x.labelEn : x.labelAr);
@@ -34,7 +40,9 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
               <option key={r} value={r}>{t(`roles.${r}`)}</option>
             ))}
           </select>
-          <input name="phone" dir="ltr" defaultValue={u.phone ?? ""} placeholder={t("userPhone")} className={inputCls} />
+          <input name="name" required defaultValue={u.name} placeholder={t("userName")} aria-label={t("userName")} className={inputCls} />
+          <input name="email" type="email" required dir="ltr" defaultValue={u.email} placeholder={t("userEmail")} aria-label={t("userEmail")} className={inputCls} />
+          <input name="phone" dir="ltr" defaultValue={u.phone ?? ""} placeholder={t("userPhone")} aria-label={t("userPhone")} className={inputCls} />
           <input name="password" type="password" dir="ltr" autoComplete="new-password" placeholder={t("resetPassword")} className={inputCls} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="active" defaultChecked={u.active} disabled={u.id === me.id} /> {t("active")}
@@ -58,6 +66,10 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
             ))}
           </select>
         </label>
+        <MatrixTools
+          sources={sources}
+          text={{ all: t("matrix.all"), readAll: t("matrix.readAll"), none: t("matrix.none"), copyFrom: t("matrix.copyFrom"), choose: t("matrix.choose"), copy: t("matrix.copy"), applied: t("matrix.applied") }}
+        />
         {groups.map((g) => (
           <fieldset key={g} className="rounded-lg border border-line bg-surface">
             <legend className="px-3 text-sm font-semibold text-brand">{t(`groups.${g}`)}</legend>
@@ -86,7 +98,7 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
                         <div className="flex flex-wrap gap-3">
                           {(f.extras ?? []).map((e) => (
                             <label key={e.key} className="flex items-center gap-1">
-                              <input type="checkbox" name={`ex_${f.key}_${e.key}`} defaultChecked={perms[f.key]?.extras?.[e.key] === true} disabled={!on} />
+                              <input type="checkbox" name={`ex_${f.key}_${e.key}`} data-feature={f.key} data-extra={e.key} defaultChecked={perms[f.key]?.extras?.[e.key] === true} disabled={!on} />
                               {L(e)}
                             </label>
                           ))}

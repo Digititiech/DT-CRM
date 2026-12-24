@@ -64,7 +64,7 @@ export default async function Numbers() {
                 {t(`statuses.${(["connected", "connecting", "disconnected", "logged_out"].includes(n.status) ? n.status : "disconnected") as "connected"}`)}
               </span>
             </div>
-            <LinkPanel numberId={n.id} status={n.status} />
+            {n.status === "archive" ? <p className="text-sm text-muted">{t("archiveNote")}</p> : <LinkPanel numberId={n.id} status={n.status} />}
             {n.status === "connected" && (
               <form action={syncHistoryAction.bind(null, n.id)} className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
                 <span>
