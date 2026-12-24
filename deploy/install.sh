@@ -2,10 +2,14 @@
 # DT-CRM one-shot server install. Paste the whole file into Oracle Cloud's
 # "Cloud-init script" box when creating the instance (Ubuntu 24.04, arm64 or amd64),
 # or run it as root on any fresh Ubuntu server. Safe to run again.
+# Short form for the cloud-init box (values given before the command win):
+#   #!/bin/bash
+#   export APP_DOMAIN=crm.example.com SETUP_CODE=your-long-code
+#   curl -fsSL https://raw.githubusercontent.com/Digititiech/DT-CRM/main/deploy/install.sh | bash
 #
 # ======== Edit these two lines before pasting ========
-APP_DOMAIN="crm.example.com"          # the (sub)domain that will point at this server
-SETUP_CODE="CHANGE-ME-to-a-long-code" # any long code you choose; used once on https://APP_DOMAIN/setup
+APP_DOMAIN="${APP_DOMAIN:-crm.example.com}"   # the (sub)domain that will point at this server
+SETUP_CODE="${SETUP_CODE:-CHANGE-ME-to-a-long-code}" # any long code you choose; used once on https://APP_DOMAIN/setup
 # =====================================================
 
 set -euo pipefail
