@@ -459,7 +459,18 @@
       "hiddenTitle": "Fields imported from GoHighLevel, not shown yet",
       "hiddenHelp": "Their values are stored on customers but not shown. Click one to show it (number = customers), adjust its name and type, then save."
     },
-    "navFields": "Customer fields and tags"
+    "navFields": "Customer fields and tags",
+    "reassign": {
+      "title": "Hand over this employee's work",
+      "help": "When {name} leaves or changes role: move their customers, open requests and tasks to a colleague in one step. Each customer's history records the move.",
+      "contacts": "{n} customers they own",
+      "items": "{n} open requests",
+      "tasks": "{n} open tasks",
+      "numbers": "{n} WhatsApp numbers they own",
+      "to": "To",
+      "queue": "No one — to the assignment queue",
+      "move": "Move now"
+    }
   },
   "contacts": {
     "title": "Customers",

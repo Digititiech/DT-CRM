@@ -8,7 +8,8 @@ import { FEATURES, PRESETS, companyHas, LEVELS, type Permissions } from "@/lib/p
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { savePermissionsAction } from "../../permissions-actions";
-import { updateUserAction } from "../../actions";
+import { updateUserAction, reassignAllAction } from "../../actions";
+import { workloadOf } from "@/lib/admin/reassign";
 import { MatrixTools } from "./matrix-tools";
 import { asc, ne } from "drizzle-orm";
 
@@ -23,6 +24,8 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
   const others = await withActor(actorOf(me), (tx) =>
     tx.select({ id: s.user.id, name: s.user.name, perms: s.user.permissions, role: s.user.role }).from(s.user).where(ne(s.user.id, id)).orderBy(asc(s.user.name)),
   );
+  const load = await workloadOf(actorOf(me), id);
+  const tr = await getTranslations("settings.reassign");
   const sources = others.filter((o) => o.role === "agent").map((o) => ({ id: o.id, name: o.name, perms: (o.perms ?? {}) as Permissions }));
   const perms = (u.permissions ?? {}) as Permissions;
   const groups = ["communication", "contacts", "work", "admin"] as const;
@@ -51,6 +54,32 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
           <button className={`${btnCls} sm:col-span-2 sm:justify-self-start`}>{t("save")}</button>
         </ActionForm>
       </section>
+      {(load.contacts > 0 || load.items > 0 || load.tasks > 0 || load.numbers > 0) && (
+        <section className="space-y-3 rounded-[14px] border border-line bg-surface p-4">
+          <h2 className="text-lg font-semibold">{tr("title")}</h2>
+          <p className="text-sm text-muted">{tr("help", { name: u.name })}</p>
+          <ActionForm action={reassignAllAction.bind(null, u.id)} className="grid gap-3">
+            <div className="flex flex-wrap gap-4 text-sm">
+              {(["contacts", "items", "tasks", "numbers"] as const).map((k) =>
+                load[k] > 0 ? (
+                  <label key={k} className="flex items-center gap-1.5">
+                    <input type="checkbox" name={k} defaultChecked />
+                    {tr(k, { n: load[k] })}
+                  </label>
+                ) : null,
+              )}
+            </div>
+            <label className="grid max-w-sm gap-1 text-sm">
+              <span className="font-semibold">{tr("to")}</span>
+              <select name="to" defaultValue="" className={inputCls}>
+                <option value="">{tr("queue")}</option>
+                {others.filter((o) => o.id !== u.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </label>
+            <button className={`${btnCls} justify-self-start`}>{tr("move")}</button>
+          </ActionForm>
+        </section>
+      )}
       <div>
         <h2 className="text-lg font-semibold">
           {t("permissions")}: {u.name}

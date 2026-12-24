@@ -155,3 +155,21 @@ export async function syncHistoryAction(numberId: string): Promise<void> {
   await requestHistorySync(actorOf(u).companyId, numberId);
   revalidatePath("/settings/numbers");
 }
+
+/** Hand one employee's customers, requests, tasks and numbers to another. */
+export async function reassignAllAction(from: string, f: FormData): Promise<Result> {
+  try {
+    const { reassignAll } = await import("@/lib/admin/reassign");
+    const to = String(f.get("to") || "") || null;
+    await reassignAll(actorOf(await requireAdmin()), from, to, {
+      contacts: f.get("contacts") === "on",
+      items: f.get("items") === "on",
+      tasks: f.get("tasks") === "on",
+      numbers: f.get("numbers") === "on",
+    });
+    revalidatePath(`/settings/users/${from}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
