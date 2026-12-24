@@ -11,6 +11,7 @@ import {
   primaryKey,
   uniqueIndex,
   index,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -234,6 +235,22 @@ export const conversation = pgTable(
   (t) => [uniqueIndex("conversation_contact_number_uq").on(t.contactId, t.numberId)],
 );
 
+/** Per-user star on a conversation ("Starred" tab). */
+export const conversationStar = pgTable(
+  "conversation_star",
+  {
+    companyId: companyId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.conversationId] })],
+);
+
 export const directionEnum = pgEnum("direction", ["in", "out"]);
 
 export const message = pgTable(
@@ -252,10 +269,18 @@ export const message = pgTable(
     mediaMime: text("media_mime"),
     status: text("status").notNull().default("received"),
     sentByUserId: text("sent_by_user_id").references(() => user.id),
+    /** The message this one quotes (WhatsApp reply). */
+    replyToId: uuid("reply_to_id").references((): AnyPgColumn => message.id, { onDelete: "set null" }),
+    forwarded: boolean("forwarded").notNull().default(false),
+    /** Set for messages waiting to be sent later (status "scheduled"). */
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    /** User ids mentioned with @ in an internal note. */
+    mentions: jsonb("mentions").notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("message_conversation_idx").on(t.conversationId, t.createdAt),
+    index("message_scheduled_idx").on(t.status, t.scheduledAt),
     uniqueIndex("message_company_external_uq").on(t.companyId, t.externalId),
   ],
 );

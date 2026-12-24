@@ -20,6 +20,9 @@ export interface OutgoingMedia {
   caption?: string;
 }
 
+/** Reply to a WhatsApp message (its provider id) and/or mark as forwarded. */
+export type SendOptions = { replyToExternalId?: string | null; forwarded?: boolean };
+
 export interface MessagingProvider {
   createDevice(deviceId: string, webhook: { url: string; secret: string }): Promise<void>;
   deleteDevice(deviceId: string): Promise<void>;
@@ -27,7 +30,7 @@ export interface MessagingProvider {
   getLoginQr(deviceId: string): Promise<{ qrImage: Buffer; validForSeconds: number }>;
   getStatus(deviceId: string): Promise<DeviceStatus>;
   logout(deviceId: string): Promise<void>;
-  sendText(deviceId: string, toPhone: string, text: string): Promise<{ externalId: string | null }>;
+  sendText(deviceId: string, toPhone: string, text: string, opts?: SendOptions): Promise<{ externalId: string | null }>;
   sendMedia(deviceId: string, toPhone: string, media: OutgoingMedia): Promise<{ externalId: string | null }>;
   /** Fetch a media file referenced by an inbound event. */
   fetchMedia(ref: string): Promise<{ data: Buffer; mime: string }>;

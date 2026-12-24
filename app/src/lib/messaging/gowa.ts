@@ -5,6 +5,7 @@ import {
   type MediaKind,
   type MessagingProvider,
   type OutgoingMedia,
+  type SendOptions,
   WebhookSignatureError,
 } from "./types";
 
@@ -175,12 +176,17 @@ export class GowaProvider implements MessagingProvider {
     await this.call(`/devices/${encodeURIComponent(deviceId)}/logout`, { method: "POST" });
   }
 
-  async sendText(deviceId: string, toPhone: string, text: string) {
+  async sendText(deviceId: string, toPhone: string, text: string, opts: SendOptions = {}) {
     const r = await this.call("/send/message", {
       method: "POST",
       deviceId,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: this.jid(toPhone), message: text }),
+      body: JSON.stringify({
+        phone: this.jid(toPhone),
+        message: text,
+        ...(opts.replyToExternalId ? { reply_message_id: opts.replyToExternalId } : {}),
+        ...(opts.forwarded ? { is_forwarded: true } : {}),
+      }),
     });
     return { externalId: str(((r.results ?? {}) as Json).message_id) };
   }

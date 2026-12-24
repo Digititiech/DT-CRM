@@ -87,10 +87,12 @@ describe("contact visibility", () => {
 });
 
 describe("ownership changes", () => {
-  it("an agent cannot change a contact's owner", async () => {
+  it("an agent may hand their own customer to a colleague, but not clear the owner", async () => {
     await expect(
-      withActor(ali, (tx) => tx.update(s.contact).set({ ownerUserId: sara.userId }).where(eq(s.contact.id, aliContact)), app.db),
+      withActor(ali, (tx) => tx.update(s.contact).set({ ownerUserId: null }).where(eq(s.contact.id, aliContact)), app.db),
     ).rejects.toThrow();
+    await withActor(ali, (tx) => tx.update(s.contact).set({ ownerUserId: sara.userId }).where(eq(s.contact.id, aliContact)), app.db);
+    expect(await visibleIds(ali)).toEqual([]);
   });
 
   it("a manager can reassign a contact", async () => {

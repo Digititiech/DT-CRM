@@ -1,0 +1,148 @@
+import { describe, it, expect, afterAll, beforeEach, beforeAll } from "vitest";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { eq } from "drizzle-orm";
+import { appDb, ownerDb, resetData, CO } from "./helpers";
+import * as s from "../src/db/schema";
+import type { MessagingProvider, SendOptions } from "../src/lib/messaging/types";
+import { setMessagingForTests } from "../src/lib/messaging";
+import {
+  cancelScheduled,
+  claimConversation,
+  forwardMessage,
+  listConversations,
+  sendDueScheduled,
+  sendInConversation,
+  toggleStar,
+  transferConversation,
+} from "../src/lib/inbox/service";
+import { getPool, withActor } from "../src/db/client";
+
+const app = appDb();
+const owner = ownerDb();
+const sent: { to: string; text?: string; opts?: SendOptions; kind?: string }[] = [];
+const fake: MessagingProvider = {
+  createDevice: async () => {},
+  deleteDevice: async () => {},
+  getLoginQr: async () => ({ qrImage: Buffer.from(""), validForSeconds: 30 }),
+  getStatus: async () => ({ connected: true, loggedIn: true }),
+  logout: async () => {},
+  sendText: async (_d, to, text, opts) => {
+    sent.push({ to, text, opts });
+    return { externalId: `ext-${sent.length}` };
+  },
+  sendMedia: async (_d, to, media) => {
+    sent.push({ to, kind: media.kind });
+    return { externalId: `ext-${sent.length}` };
+  },
+  fetchMedia: async () => ({ data: Buffer.from(""), mime: "image/jpeg" }),
+};
+
+const ali = { kind: "user", userId: "ali", role: "agent", companyId: CO } as const;
+const sara = { kind: "user", userId: "sara", role: "agent", companyId: CO } as const;
+let aliConv: string, teamConv: string, aliContact: string, teamContact: string, inbound: string;
+
+beforeAll(() => {
+  process.env.DATABASE_URL = app.pool.options.connectionString;
+  process.env.FILES_DIR = mkdtempSync(path.join(tmpdir(), "dtcrm-files-"));
+  setMessagingForTests(fake);
+});
+
+beforeEach(async () => {
+  sent.length = 0;
+  await resetData(owner.pool);
+  const db = owner.db;
+  for (const id of ["ali", "sara"]) await db.insert(s.user).values({ id, name: id, email: `${id}@x.test` });
+  const [sales] = await db.insert(s.whatsappNumber).values({ phone: "971500000001", label: "Sales", type: "sales", ownerUserId: "ali", deviceId: "d1" }).returning();
+  const [cs] = await db.insert(s.whatsappNumber).values({ phone: "971500000002", label: "CS", type: "customer_service", deviceId: "d2" }).returning();
+  // ali and sara both answer the CS number (team inbox)
+  await db.insert(s.numberHandler).values([{ numberId: cs.id, userId: "ali" }, { numberId: cs.id, userId: "sara" }]);
+  [{ id: aliContact }] = await db.insert(s.contact).values({ phone: "971509990001", name: "A", ownerUserId: "ali" }).returning();
+  [{ id: teamContact }] = await db.insert(s.contact).values({ phone: "971509990002", name: "New" }).returning();
+  [{ id: aliConv }] = await db.insert(s.conversation).values({ contactId: aliContact, numberId: sales.id, lastMessageAt: new Date() }).returning();
+  [{ id: teamConv }] = await db.insert(s.conversation).values({ contactId: teamContact, numberId: cs.id, lastMessageAt: new Date(), unreadCount: 2 }).returning();
+  [{ id: inbound }] = await db.insert(s.message).values({ conversationId: aliConv, direction: "in", body: "hello", externalId: "wa-1" }).returning();
+});
+
+afterAll(async () => {
+  setMessagingForTests(null);
+  await getPool().end();
+  await app.pool.end();
+  await owner.pool.end();
+});
+
+describe("inbox features", () => {
+  it("a reply quotes the original WhatsApp message", async () => {
+    await sendInConversation(ali, aliConv, { kind: "text", text: "hi back" }, { replyToId: inbound });
+    expect(sent[0]).toMatchObject({ text: "hi back", opts: { replyToExternalId: "wa-1" } });
+    const [m] = await owner.db.select().from(s.message).where(eq(s.message.body, "hi back"));
+    expect(m.replyToId).toBe(inbound);
+  });
+
+  it("cannot reply to a message from another conversation", async () => {
+    await expect(sendInConversation(ali, teamConv, { kind: "text", text: "x" }, { replyToId: inbound })).rejects.toThrow("reply target not found");
+  });
+
+  it("forwards a message with the forwarded flag", async () => {
+    await forwardMessage(ali, inbound, teamConv);
+    expect(sent[0]).toMatchObject({ to: "971509990002", text: "hello", opts: { forwarded: true } });
+  });
+
+  it("schedules a message, the worker sends it when due, and it can be cancelled before", async () => {
+    const later = new Date(Date.now() + 60_000);
+    const m = await sendInConversation(ali, aliConv, { kind: "text", text: "later" }, { scheduleAt: later });
+    expect(m.status).toBe("scheduled");
+    expect(sent).toHaveLength(0);
+    expect(await sendDueScheduled(CO, new Date(), app.db)).toBe(0);
+    expect(await sendDueScheduled(CO, new Date(later.getTime() + 1000), app.db)).toBe(1);
+    expect(sent[0].text).toBe("later");
+    const [row] = await owner.db.select().from(s.message).where(eq(s.message.id, m.id));
+    expect(row.status).toBe("sent");
+
+    const m2 = await sendInConversation(ali, aliConv, { kind: "text", text: "never" }, { scheduleAt: later });
+    await expect(cancelScheduled(sara, m2.id)).rejects.toThrow();
+    await cancelScheduled(ali, m2.id);
+    expect(await owner.db.select().from(s.message).where(eq(s.message.id, m2.id))).toHaveLength(0);
+    await expect(sendInConversation(ali, aliConv, { kind: "text", text: "past" }, { scheduleAt: new Date(Date.now() - 1000) })).rejects.toThrow();
+  });
+
+  it("an @mention in a note notifies the colleague", async () => {
+    await sendInConversation(ali, teamConv, { kind: "note", text: "@sara please check" }, { mentions: ["sara", "nobody"] });
+    expect(sent).toHaveLength(0);
+    const n = await owner.db.select().from(s.notification).where(eq(s.notification.userId, "sara"));
+    expect(n[0]).toMatchObject({ kind: "mention", link: `/inbox/${teamConv}` });
+    const [msg] = await owner.db.select().from(s.message).where(eq(s.message.kind, "note"));
+    expect(msg.mentions).toEqual(["sara"]);
+  });
+
+  it("stars are per user", async () => {
+    expect(await toggleStar(ali, aliConv)).toBe(true);
+    expect((await listConversations(ali, "starred")).map((c) => c.id)).toEqual([aliConv]);
+    expect(await listConversations(sara, "starred")).toEqual([]);
+    expect(await toggleStar(ali, aliConv)).toBe(false);
+  });
+
+  it("team inbox: an unowned customer is claimed once, then handed over", async () => {
+    expect((await listConversations(sara, "unassigned")).map((c) => c.id)).toEqual([teamConv]);
+    await claimConversation(sara, teamConv);
+    await expect(claimConversation(ali, teamConv)).rejects.toThrow("already taken");
+    const [c] = await owner.db.select().from(s.contact).where(eq(s.contact.id, teamContact));
+    expect(c.ownerUserId).toBe("sara");
+    await transferConversation(sara, teamConv, "ali");
+    const [c2] = await owner.db.select().from(s.contact).where(eq(s.contact.id, teamContact));
+    expect(c2.ownerUserId).toBe("ali");
+    expect((await owner.db.select().from(s.notification).where(eq(s.notification.userId, "ali")))[0].kind).toBe("transfer");
+  });
+
+  it("an employee cannot take a customer owned by someone else", async () => {
+    await expect(
+      withActor(sara, (tx) => tx.update(s.contact).set({ ownerUserId: "sara" }).where(eq(s.contact.id, aliContact)).returning(), app.db),
+    ).resolves.toEqual([]); // not visible to sara at all
+    await expect(transferConversation(sara, aliConv, "sara")).rejects.toThrow("conversation not found");
+  });
+
+  it("unread filter", async () => {
+    expect((await listConversations(ali, "unread")).map((c) => c.id)).toEqual([teamConv]);
+  });
+});

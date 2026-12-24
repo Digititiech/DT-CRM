@@ -3,8 +3,9 @@ import { messaging } from "@/lib/messaging";
 import { checkConnections } from "@/lib/monitor/connections";
 import { archiveInactive } from "@/lib/work/service";
 import { activeCompanyIds } from "@/lib/tenancy";
+import { sendDueScheduled } from "@/lib/inbox/service";
 
-const EVERY_MS = 30_000;
+const EVERY_MS = 30_000; // connection checks and scheduled messages
 
 async function tick() {
   try {
@@ -12,6 +13,14 @@ async function tick() {
     for (const c of changes) console.log(`number ${c.id}: ${c.from} -> ${c.to}`);
   } catch (e) {
     console.error("connection check failed", e);
+  }
+  try {
+    for (const companyId of await activeCompanyIds()) {
+      const n = await sendDueScheduled(companyId);
+      if (n) console.log(`company ${companyId}: sent ${n} scheduled messages`);
+    }
+  } catch (e) {
+    console.error("scheduled send failed", e);
   }
 }
 
