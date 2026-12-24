@@ -1,65 +1,130 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
-import { requireFeature } from "@/lib/guard";
-import { getThread } from "@/lib/inbox/service";
-import { Composer } from "./composer";
+import { abilities, requireFeature } from "@/lib/guard";
+import { getThread, listConversations } from "@/lib/inbox/service";
+import { getContact, userNames } from "@/lib/work/service";
+import { avatarColors, initialOf } from "@/lib/ui/avatar";
+import { Icon } from "@/components/icons";
+import { Thread } from "./thread";
+import { ThreadHeaderActions } from "./header-actions";
 
-export default async function Thread({ params }: { params: Promise<{ id: string }> }) {
+/** Middle pane (conversation) and end pane (customer) from the approved design. */
+export default async function ThreadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = (await requireFeature("inbox"));
+  const user = await requireFeature("inbox");
+  const actor = actorOf(user);
+  const a = abilities(user);
   const t = await getTranslations("inbox");
-  const fmt = await getFormatter();
-  const thread = await getThread(actorOf(user), id);
+  const locale = await getLocale();
+  const thread = await getThread(actor, id);
   if (!thread) notFound();
   const { conv, messages } = thread;
+  const [people, contact, targets] = await Promise.all([userNames(actor), getContact(actor, conv.contactId), listConversations(actor, "all", undefined, 100)]);
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const team = people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));
+  const openItems = (contact?.items ?? []).filter((i) => i.status === "open" && !i.archivedAt);
+  const name = conv.contactName ?? `+${conv.contactPhone}`;
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between border-b border-line bg-surface px-5 py-3">
-        <div>
-          <div className="font-semibold">{conv.contactName ?? <bdi dir="ltr">+{conv.contactPhone}</bdi>}</div>
-          <div className="text-sm text-muted">
-            <bdi dir="ltr">+{conv.contactPhone}</bdi> · {t("on")} {conv.numberLabel}
+    <div className="fixed inset-0 z-50 flex bg-surface md:static md:z-auto md:flex-1">
+      <section aria-label={name} className="flex min-w-0 flex-1 flex-col bg-chat">
+        <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
+          <Link href="/inbox" aria-label={t("title")} className="rounded-lg p-2 text-brand md:hidden">
+            <Icon name="chevron" size={20} className="rotate-90 rtl:-rotate-90" />
+          </Link>
+          <span className="flex h-10 w-10 items-center justify-center rounded-full font-semibold" style={avatarColors(conv.contactPhone)}>
+            {initialOf(conv.contactName)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[15px] font-bold">{name}</div>
+            <div className="truncate text-xs text-subtle">
+              <bdi dir="ltr">+{conv.contactPhone}</bdi> · {conv.numberLabel}
+            </div>
           </div>
+          <ThreadHeaderActions
+            conversationId={conv.id}
+            starred={conv.starred}
+            unowned={!conv.ownerUserId}
+            canClaim={a.can("team_inbox", "write")}
+            canTransfer={a.can("inbox", "write") && (conv.ownerUserId === user.id || user.role !== "agent")}
+            team={team.filter((p) => p.id !== conv.ownerUserId)}
+          />
+        </header>
+        {!conv.ownerUserId && a.can("team_inbox", "write") && (
+          <div className="flex items-center gap-2 border-b border-orange-200 bg-orange-50 px-4 py-2 text-[13px] text-orange-900">
+            <Icon name="contacts" size={16} />
+            {t("claimHelp")}
+          </div>
+        )}
+        <Thread
+          conversationId={conv.id}
+          numberDown={conv.numberStatus !== "connected"}
+          messages={messages.map((m) => ({
+            id: m.id,
+            direction: m.direction,
+            kind: m.kind,
+            body: m.body,
+            hasMedia: !!m.mediaPath,
+            status: m.status,
+            at: m.createdAt.toISOString(),
+            scheduledAt: m.scheduledAt?.toISOString() ?? null,
+            replyToId: m.replyToId,
+            forwarded: m.forwarded,
+            mine: m.sentByUserId === user.id,
+            senderName: m.sentByUserId ? (nameOf.get(m.sentByUserId) ?? null) : null,
+          }))}
+          contactName={name}
+          team={team}
+          targets={targets.filter((c) => c.id !== conv.id).map((c) => ({ id: c.id, name: c.contactName ?? `+${c.contactPhone}`, number: c.numberLabel }))}
+          can={{
+            write: a.can("inbox", "write"),
+            notes: a.can("notes", "write"),
+            schedule: a.can("scheduled", "write"),
+            attach: a.extra("inbox", "attachments") || user.role !== "agent",
+            forward: a.extra("inbox", "forward") || user.role !== "agent",
+          }}
+        />
+      </section>
+
+      <aside aria-label={t("openContact")} className="hidden w-[300px] shrink-0 overflow-y-auto border-s border-line bg-surface xl:block">
+        <div className="flex flex-col items-center gap-2 border-b border-line-soft px-5 pb-4 pt-6">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full text-2xl font-bold" style={avatarColors(conv.contactPhone)}>
+            {initialOf(conv.contactName)}
+          </span>
+          <div className="text-base font-bold">{name}</div>
+          <div className="flex flex-wrap justify-center gap-1.5">
+            {(contact?.tags ?? []).map((tg) => (
+              <span key={tg.id} className="rounded-full bg-violet-100 px-2.5 py-0.5 text-xs text-violet-800">{tg.name}</span>
+            ))}
+          </div>
+          {a.can("contacts") && (
+            <Link href={`/contacts/${conv.contactId}`} className="text-sm text-brand underline">{t("openContact")}</Link>
+          )}
         </div>
-      </header>
-      <ol className="flex-1 space-y-2 overflow-y-auto p-5">
-        {messages.map((m) => {
-          const mine = m.direction === "out";
-          const note = m.kind === "note";
-          return (
-            <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[70%] rounded-lg px-3 py-2 shadow-sm ${
-                  note ? "border border-amber-300 bg-amber-50" : mine ? "bg-emerald-50" : "bg-surface"
-                }`}
-              >
-                {note && <div className="mb-1 text-xs font-medium text-amber-700">{t("noteBadge")}</div>}
-                {m.mediaPath && m.kind === "image" && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/api/media/${m.id}`} alt="" className="mb-1 max-h-72 rounded" />
-                )}
-                {m.mediaPath && m.kind === "audio" && <audio controls src={`/api/media/${m.id}`} className="mb-1" />}
-                {m.mediaPath && m.kind === "video" && <video controls src={`/api/media/${m.id}`} className="mb-1 max-h-72" />}
-                {m.mediaPath && m.kind === "document" && (
-                  <a href={`/api/media/${m.id}`} className="mb-1 block text-brand underline" target="_blank">
-                    {t("media.document")}
-                  </a>
-                )}
-                {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
-                <div className="mt-1 text-end text-[11px] text-muted">
-                  {fmt.dateTime(m.createdAt, { hour: "2-digit", minute: "2-digit" })}
-                  {mine && !note && ` · ${t((["sending", "sent", "delivered", "read", "failed"].includes(m.status) ? m.status : "sent") as "sent")}`}
-                </div>
+        <dl className="grid grid-cols-2 gap-3 border-b border-line-soft px-5 py-4 text-[13px]">
+          <div>
+            <dt className="mb-1 text-xs font-semibold text-subtle">{t("owner")}</dt>
+            <dd className="font-medium">{conv.ownerUserId ? (nameOf.get(conv.ownerUserId) ?? "—") : t("filters.unassigned")}</dd>
+          </div>
+          <div>
+            <dt className="mb-1 text-xs font-semibold text-subtle">{t("followers")}</dt>
+            <dd>{contact?.followers.length ? contact.followers.map((f) => nameOf.get(f) ?? "—").join("، ") : t("none")}</dd>
+          </div>
+        </dl>
+        <section className="space-y-2 px-5 py-4">
+          <h2 className="text-xs font-semibold text-subtle">{t("openRequests")}</h2>
+          {openItems.length === 0 && <p className="text-[13px] text-subtle">{t("none")}</p>}
+          {openItems.map((i) => (
+            <Link key={i.id} href={`/work/item/${i.id}`} className="block rounded-xl border border-line p-3 hover:bg-background">
+              <div className="flex justify-between gap-2 text-[13px] font-semibold">
+                <span>{locale === "en" ? i.typeNameEn : i.typeName}</span>
+                <span dir="ltr" className="text-subtle">#{i.ref}</span>
               </div>
-            </li>
-          );
-        })}
-      </ol>
-      {conv.numberStatus !== "connected" && conv.numberStatus !== "logged_in" && (
-        <div className="bg-amber-50 px-5 py-2 text-sm text-amber-800">{t("notLinked")}</div>
-      )}
-      <Composer conversationId={conv.id} />
+            </Link>
+          ))}
+        </section>
+      </aside>
     </div>
   );
 }

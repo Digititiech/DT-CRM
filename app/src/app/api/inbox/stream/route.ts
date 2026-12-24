@@ -26,12 +26,15 @@ export async function GET(req: Request) {
       send(": connected\n\n");
       client.on("notification", async (n) => {
         try {
-          const { conversationId } = JSON.parse(n.payload ?? "{}") as { conversationId?: string };
+          const { conversationId, typing } = JSON.parse(n.payload ?? "{}") as { conversationId?: string; typing?: { userId: string; name: string } };
           if (!conversationId) return;
+          if (typing && typing.userId === user.id) return;
           const visible = await withActor(actor, (tx) =>
             tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.id, conversationId)),
           );
-          if (visible.length) send(`event: change\ndata: ${conversationId}\n\n`);
+          if (!visible.length) return;
+          if (typing) send(`event: typing\ndata: ${JSON.stringify({ conversationId, name: typing.name })}\n\n`);
+          else send(`event: change\ndata: ${conversationId}\n\n`);
         } catch {
           /* ignore malformed notifications */
         }

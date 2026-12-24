@@ -1,0 +1,425 @@
+"use client";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useFormatter, useTranslations } from "next-intl";
+import { Icon } from "@/components/icons";
+import { cancelScheduledAction, forwardAction, sendAction, typingAction } from "../actions";
+
+export type Msg = {
+  id: string;
+  direction: "in" | "out";
+  kind: string;
+  body: string | null;
+  hasMedia: boolean;
+  status: string;
+  at: string;
+  scheduledAt: string | null;
+  replyToId: string | null;
+  forwarded: boolean;
+  mine: boolean;
+  senderName: string | null;
+};
+
+/** WhatsApp formatting: *bold* _italic_ ~strike~ */
+function Wa({ text }: { text: string }) {
+  const parts = text.split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g);
+  return (
+    <>
+      {parts.map((p, i) => {
+        if (/^\*[^*]+\*$/.test(p)) return <strong key={i}>{p.slice(1, -1)}</strong>;
+        if (/^_[^_]+_$/.test(p)) return <em key={i}>{p.slice(1, -1)}</em>;
+        if (/^~[^~]+~$/.test(p)) return <s key={i}>{p.slice(1, -1)}</s>;
+        return <Fragment key={i}>{p}</Fragment>;
+      })}
+    </>
+  );
+}
+
+function Ticks({ status }: { status: string }) {
+  const color = status === "read" ? "#53BDEB" : "#6B7280";
+  if (status === "failed") return <span className="text-danger">!</span>;
+  if (status === "sending") return <Icon name="clock" size={12} />;
+  const two = status === "delivered" || status === "read";
+  return (
+    <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" aria-hidden="true">
+      <path d={two ? "m1 6 3 3 6-7M6 9l1 1 7-8" : "m3 6 3 3 6-7"} />
+    </svg>
+  );
+}
+
+function Media({ m, label }: { m: Msg; label: string }) {
+  if (!m.hasMedia) return null;
+  const src = `/api/media/${m.id}`;
+  if (m.kind === "image")
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt={label} className="mb-1 max-h-72 rounded-lg" />;
+  if (m.kind === "audio") return <audio controls src={src} className="mb-1 w-64 max-w-full" />;
+  if (m.kind === "video") return <video controls src={src} className="mb-1 max-h-72 rounded-lg" />;
+  return (
+    <a href={src} target="_blank" className="mb-1 flex items-center gap-2 rounded-lg bg-black/5 p-2 text-[13px] font-semibold">
+      <span className="flex h-9 w-8 items-center justify-center rounded bg-red-600 text-[10px] font-bold text-white">PDF</span>
+      {label}
+    </a>
+  );
+}
+
+export function Thread({
+  conversationId,
+  messages,
+  contactName,
+  team,
+  targets,
+  numberDown,
+  can,
+}: {
+  conversationId: string;
+  messages: Msg[];
+  contactName: string;
+  team: { id: string; name: string }[];
+  targets: { id: string; name: string; number: string }[];
+  numberDown: boolean;
+  can: { write: boolean; notes: boolean; schedule: boolean; attach: boolean; forward: boolean };
+}) {
+  const t = useTranslations("inbox");
+  const fmt = useFormatter();
+  const [replyTo, setReplyTo] = useState<Msg | null>(null);
+  const [forwarding, setForwarding] = useState<Msg | null>(null);
+  const [typing, setTyping] = useState<string | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  const shown = messages.filter((m) => m.status !== "scheduled");
+  const scheduled = messages.filter((m) => m.status === "scheduled");
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages.length]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ conversationId: string; name: string }>).detail;
+      if (d.conversationId !== conversationId) return;
+      setTyping(d.name);
+      clearTimeout(timer);
+      timer = setTimeout(() => setTyping(null), 8000);
+    };
+    window.addEventListener("dtcrm:typing", on);
+    return () => {
+      window.removeEventListener("dtcrm:typing", on);
+      clearTimeout(timer);
+    };
+  }, [conversationId]);
+
+  const dayOf = (iso: string) => new Date(iso).toDateString();
+  return (
+    <>
+      <ol className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7">
+        {shown.map((m, i) => {
+          const out = m.direction === "out";
+          const note = m.kind === "note";
+          const quoted = m.replyToId ? byId.get(m.replyToId) : undefined;
+          const newDay = i === 0 || dayOf(shown[i - 1].at) !== dayOf(m.at);
+          return (
+            <Fragment key={m.id}>
+              {newDay && (
+                <li className="self-center rounded-lg bg-white/80 px-3 py-1 text-xs text-muted">
+                  {fmt.dateTime(new Date(m.at), { weekday: "long", day: "numeric", month: "long" })}
+                </li>
+              )}
+              <li className={`group flex items-start gap-2 ${note ? "justify-center" : out ? "flex-row-reverse" : ""}`}>
+                <div
+                  className={
+                    note
+                      ? "max-w-[80%] rounded-xl border border-dashed border-yellow-500 bg-note px-3.5 py-2 text-[13px] text-yellow-900"
+                      : `max-w-[75%] rounded-2xl px-3.5 py-2 shadow-[0_1px_1px_rgba(0,0,0,.06)] md:max-w-[62%] ${out ? "rounded-se-sm bg-bubble-out" : "rounded-ss-sm bg-surface"}`
+                  }
+                >
+                  {note && (
+                    <div className="mb-0.5 flex items-center gap-1 text-xs font-semibold">
+                      <Icon name="note" size={13} />
+                      {t("noteBadge")}
+                      {m.senderName ? ` · ${m.senderName}` : ""}
+                    </div>
+                  )}
+                  {m.forwarded && <div className="mb-0.5 flex items-center gap-1 text-[11px] italic text-subtle"><Icon name="forward" size={12} flip />{t("forwarded")}</div>}
+                  {quoted && (
+                    <div className="mb-1 rounded-lg border-s-4 border-brand bg-black/5 px-2.5 py-1.5 text-xs">
+                      <div className="font-semibold text-brand">{quoted.direction === "in" ? contactName : (quoted.senderName ?? "")}</div>
+                      <div className="line-clamp-2 text-muted">{quoted.body ?? t(`media.${quoted.kind}` as "media.image")}</div>
+                    </div>
+                  )}
+                  <Media m={m} label={m.body ?? t(`media.${m.kind}` as "media.image")} />
+                  {m.body && (
+                    <p className="whitespace-pre-wrap break-words leading-relaxed">
+                      <Wa text={m.body} />
+                    </p>
+                  )}
+                  <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-subtle">
+                    {fmt.dateTime(new Date(m.at), { hour: "2-digit", minute: "2-digit" })}
+                    {out && !note && m.senderName && ` · ${m.senderName}`}
+                    {out && !note && <Ticks status={m.status} />}
+                  </div>
+                </div>
+                {!note && can.write && (
+                  <div role="toolbar" aria-label={t("reply")} className="flex gap-0.5 rounded-xl border border-line bg-surface p-0.5 opacity-0 shadow transition group-focus-within:opacity-100 group-hover:opacity-100">
+                    <button onClick={() => setReplyTo(m)} aria-label={t("reply")} title={t("reply")} className="rounded-lg p-1.5 text-brand hover:bg-brand-soft">
+                      <Icon name="reply" size={16} flip />
+                    </button>
+                    {can.forward && (
+                      <button onClick={() => setForwarding(m)} aria-label={t("forward")} title={t("forward")} className="rounded-lg p-1.5 text-muted hover:bg-background">
+                        <Icon name="forward" size={16} flip />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            </Fragment>
+          );
+        })}
+        {scheduled.length > 0 && (
+          <li className="mt-2 flex flex-col items-end gap-1.5">
+            <span className="text-xs font-semibold text-muted">{t("scheduledList")}</span>
+            {scheduled.map((m) => (
+              <ScheduledChip key={m.id} m={m} conversationId={conversationId} />
+            ))}
+          </li>
+        )}
+        <div ref={end} />
+      </ol>
+      {typing && (
+        <div role="status" className="flex items-center gap-2 border-t border-amber-200 bg-amber-50 px-4 py-1.5 text-xs text-amber-900">
+          <span className="h-2 w-2 rounded-full bg-amber-500" />
+          {t("typing", { name: typing })}
+        </div>
+      )}
+      {numberDown && <div className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{t("notLinked")}</div>}
+      {can.write && (
+        <Composer conversationId={conversationId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} can={can} />
+      )}
+      {forwarding && <ForwardDialog msg={forwarding} targets={targets} onClose={() => setForwarding(null)} />}
+    </>
+  );
+}
+
+function ScheduledChip({ m, conversationId }: { m: Msg; conversationId: string }) {
+  const t = useTranslations("inbox");
+  const fmt = useFormatter();
+  const [pending, start] = useTransition();
+  return (
+    <div className="flex max-w-[75%] items-center gap-2 rounded-xl border border-dashed border-brand bg-brand-soft px-3 py-2 text-xs text-brand-dark">
+      <Icon name="clock" size={14} />
+      <span className="truncate">
+        {t("scheduledFor", { time: fmt.dateTime(new Date(m.scheduledAt!), { weekday: "short", hour: "2-digit", minute: "2-digit" }) })}: «{m.body}»
+      </span>
+      {m.mine && (
+        <button disabled={pending} onClick={() => start(() => void cancelScheduledAction(m.id, conversationId))} className="font-semibold underline">
+          {t("cancelSchedule")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ForwardDialog({ msg, targets, onClose }: { msg: Msg; targets: { id: string; name: string; number: string }[]; onClose: () => void }) {
+  const t = useTranslations("inbox");
+  const [q, setQ] = useState("");
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const list = targets.filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 30);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={t("forward")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="flex max-h-[80vh] w-full max-w-md flex-col gap-3 rounded-2xl bg-surface p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-lg font-bold">{t("forward")}</h2>
+        <p className="line-clamp-2 rounded-lg bg-line-soft px-3 py-2 text-[13px] text-muted">{msg.body ?? t(`media.${msg.kind}` as "media.image")}</p>
+        <p className="text-sm text-muted">{t("pickTarget")}</p>
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="h-10 rounded-xl border border-line px-3 outline-none focus:border-brand" />
+        {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+        <ul className="flex-1 overflow-y-auto">
+          {list.map((x) => (
+            <li key={x.id}>
+              <button
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    const r = await forwardAction(msg.id, x.id);
+                    if (r.ok) onClose();
+                    else setErr(r.error);
+                  })
+                }
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-start hover:bg-background"
+              >
+                <span className="font-medium">{x.name}</span>
+                <span className="text-xs text-subtle">{x.number}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button onClick={onClose} className="self-start rounded-xl border border-line px-4 py-2 text-sm">{t("cancel")}</button>
+      </div>
+    </div>
+  );
+}
+
+function Composer({
+  conversationId,
+  replyTo,
+  onClearReply,
+  contactName,
+  team,
+  can,
+}: {
+  conversationId: string;
+  replyTo: Msg | null;
+  onClearReply: () => void;
+  contactName: string;
+  team: { id: string; name: string }[];
+  can: { notes: boolean; schedule: boolean; attach: boolean };
+}) {
+  const t = useTranslations("inbox");
+  const form = useRef<HTMLFormElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const lastTyping = useRef(0);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState(false);
+  const [text, setText] = useState("");
+  const [showSchedule, setShowSchedule] = useState(false);
+  const [when, setWhen] = useState("");
+  const [mentions, setMentions] = useState<{ id: string; name: string }[]>([]);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const mentionQuery = note ? /@([^\s@]*)$/.exec(text)?.[1] : undefined;
+  const suggestions = mentionQuery !== undefined ? team.filter((p) => p.name.includes(mentionQuery)).slice(0, 6) : [];
+
+  useEffect(() => {
+    if (replyTo) box.current?.focus();
+  }, [replyTo]);
+
+  function wrap(mark: string) {
+    const el = box.current;
+    if (!el) return;
+    const a = el.selectionStart, b = el.selectionEnd;
+    const v = text.slice(0, a) + mark + text.slice(a, b) + mark + text.slice(b);
+    setText(v);
+    requestAnimationFrame(() => el.setSelectionRange(a + 1, b + 1));
+  }
+
+  function pickMention(p: { id: string; name: string }) {
+    setText(text.replace(/@([^\s@]*)$/, `@${p.name} `));
+    setMentions((m) => (m.some((x) => x.id === p.id) ? m : [...m, p]));
+    box.current?.focus();
+  }
+
+  function onType(v: string) {
+    setText(v);
+    const now = Date.now();
+    if (!note && now - lastTyping.current > 4000) {
+      lastTyping.current = now;
+      void typingAction(conversationId);
+    }
+  }
+
+  function submit(fd: FormData) {
+    setError(null);
+    fd.set("text", text);
+    if (replyTo) fd.set("replyTo", replyTo.id);
+    if (note) fd.set("note", "on");
+    if (when) fd.set("scheduleAt", new Date(when).toISOString());
+    fd.set("mentions", mentions.filter((m) => text.includes(`@${m.name}`)).map((m) => m.id).join(","));
+    start(async () => {
+      const r = await sendAction(conversationId, fd);
+      if (r.ok) {
+        form.current?.reset();
+        setText("");
+        setWhen("");
+        setShowSchedule(false);
+        setMentions([]);
+        setFileName(null);
+        onClearReply();
+      } else setError(r.error ?? t("failed"));
+    });
+  }
+
+  const iconBtn = "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:bg-background disabled:opacity-50";
+  return (
+    <form ref={form} action={submit} className={`flex shrink-0 flex-col gap-2 border-t border-line px-3 py-2.5 md:px-4 ${note ? "bg-amber-50" : "bg-[#F9FAFB]"}`}>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {replyTo && (
+        <div className="flex items-center gap-2 rounded-xl border-s-4 border-brand bg-surface px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-brand">
+              {t("replyingTo")} {replyTo.direction === "in" ? contactName : (replyTo.senderName ?? "")}
+            </div>
+            <div className="truncate text-xs text-muted">{replyTo.body ?? t(`media.${replyTo.kind}` as "media.image")}</div>
+          </div>
+          <button type="button" onClick={onClearReply} aria-label={t("cancel")} className="rounded-lg p-1.5 text-subtle hover:bg-background">
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-1 text-[13px]">
+        <span role="group" aria-label="format" className="flex gap-0.5">
+          <button type="button" onClick={() => wrap("*")} aria-label={t("bold")} className="h-8 w-8 rounded-lg font-bold hover:bg-background">B</button>
+          <button type="button" onClick={() => wrap("_")} aria-label={t("italic")} className="h-8 w-8 rounded-lg italic hover:bg-background">I</button>
+          <button type="button" onClick={() => wrap("~")} aria-label={t("strike")} className="h-8 w-8 rounded-lg line-through hover:bg-background">S</button>
+        </span>
+        {can.notes && (
+          <label className={`ms-1 flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 ${note ? "border-yellow-500 bg-note text-yellow-900" : "border-line bg-surface"}`}>
+            <input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} className="sr-only" />
+            <Icon name="note" size={14} />
+            {t("note")}
+          </label>
+        )}
+        {note && <span className="text-xs text-subtle">{t("mentionHint")}</span>}
+        {showSchedule && !note && (
+          <label className="ms-auto flex items-center gap-2 text-xs">
+            {t("scheduleAt")}
+            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="h-8 rounded-lg border border-line px-2" />
+          </label>
+        )}
+      </div>
+      <div className="relative flex items-end gap-2">
+        {suggestions.length > 0 && (
+          <ul role="listbox" aria-label={t("mention")} className="absolute bottom-full start-12 z-20 mb-1 w-56 rounded-xl border border-line bg-surface p-1 shadow-lg">
+            {suggestions.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => pickMention(p)} className="w-full rounded-lg px-3 py-1.5 text-start text-sm hover:bg-brand-soft">@{p.name}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {can.attach && !note && (
+          <label className={`${iconBtn} cursor-pointer`} title={t("attach")}>
+            <Icon name="clip" size={20} />
+            <span className="sr-only">{t("attach")}</span>
+            <input type="file" name="file" className="sr-only" onChange={(e) => setFileName(e.target.files?.[0]?.name ?? null)} />
+          </label>
+        )}
+        <label className="flex min-h-11 flex-1 flex-col justify-center rounded-xl border border-line bg-surface px-3 py-1.5 focus-within:border-brand">
+          <span className="sr-only">{t("write")}</span>
+          {fileName && <span className="truncate text-xs text-brand">📎 {fileName}</span>}
+          <textarea
+            ref={box}
+            name="text"
+            rows={1}
+            value={text}
+            onChange={(e) => onType(e.target.value)}
+            placeholder={note ? t("note") : t("write")}
+            className="max-h-40 min-h-7 resize-none bg-transparent leading-relaxed outline-none"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && suggestions.length === 0) {
+                e.preventDefault();
+                form.current?.requestSubmit();
+              }
+            }}
+          />
+        </label>
+        {can.schedule && !note && (
+          <button type="button" onClick={() => setShowSchedule((v) => !v)} aria-pressed={showSchedule} aria-label={t("schedule")} title={t("schedule")} className={`${iconBtn} ${showSchedule ? "border-brand text-brand" : ""}`}>
+            <Icon name="clock" size={20} />
+          </button>
+        )}
+        <button disabled={pending || (!text.trim() && !fileName)} aria-label={when ? t("schedule") : t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50">
+          {when ? <Icon name="clock" size={20} /> : <Icon name="send" size={20} flip />}
+        </button>
+      </div>
+    </form>
+  );
+}

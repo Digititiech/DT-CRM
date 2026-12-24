@@ -8,6 +8,11 @@ export function LiveRefresh() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const es = new EventSource("/api/inbox/stream");
+    es.addEventListener("typing", (e) => {
+      try {
+        window.dispatchEvent(new CustomEvent("dtcrm:typing", { detail: JSON.parse((e as MessageEvent).data) }));
+      } catch {}
+    });
     es.addEventListener("change", () => {
       clearTimeout(timer);
       timer = setTimeout(() => router.refresh(), 250);

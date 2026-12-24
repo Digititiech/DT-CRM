@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { assertFeature } from "@/lib/guard";
-import { sendInConversation } from "@/lib/inbox/service";
+import { cancelScheduled, claimConversation, forwardMessage, notifyTyping, sendInConversation, toggleStar, transferConversation } from "@/lib/inbox/service";
 import type { MediaKind } from "@/lib/messaging/types";
 
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -23,6 +23,17 @@ export async function sendAction(conversationId: string, form: FormData): Promis
   }
   const text = String(form.get("text") ?? "").trim();
   const asNote = form.get("note") === "on";
+  const replyToId = String(form.get("replyTo") ?? "") || null;
+  const when = String(form.get("scheduleAt") ?? "");
+  const scheduleAt = when ? new Date(when) : null;
+  const mentions = String(form.get("mentions") ?? "").split(",").filter(Boolean);
+  const opts = { replyToId, scheduleAt, mentions };
+  try {
+    if (scheduleAt) await assertFeature("scheduled", "write");
+    if (asNote) await assertFeature("notes", "write");
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "forbidden" };
+  }
   const file = form.get("file");
   try {
     if (file instanceof File && file.size > 0) {
@@ -33,9 +44,9 @@ export async function sendAction(conversationId: string, form: FormData): Promis
         filename: file.name,
         mime: file.type || "application/octet-stream",
         caption: text || undefined,
-      });
+      }, opts);
     } else if (text) {
-      await sendInConversation(actorOf(user), conversationId, { kind: asNote ? "note" : "text", text });
+      await sendInConversation(actorOf(user), conversationId, { kind: asNote ? "note" : "text", text }, opts);
     }
     revalidatePath(`/inbox/${conversationId}`);
     return { ok: true };
@@ -43,4 +54,37 @@ export async function sendAction(conversationId: string, form: FormData): Promis
     revalidatePath(`/inbox/${conversationId}`);
     return { ok: false, error: e instanceof Error ? e.message : "send failed" };
   }
+}
+
+type Result = { ok: true } | { ok: false; error: string };
+const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "error" });
+
+async function run(feature: string, fn: (a: ReturnType<typeof actorOf>, name: string) => Promise<unknown>, path?: string): Promise<Result> {
+  try {
+    const u = await assertFeature(feature, "write");
+    await fn(actorOf(u), u.name);
+    if (path) revalidatePath(path);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function forwardAction(messageId: string, toConversationId: string) {
+  return run("inbox", (a) => forwardMessage(a, messageId, toConversationId), `/inbox/${toConversationId}`);
+}
+export async function starAction(conversationId: string) {
+  return run("inbox", (a) => toggleStar(a, conversationId), "/inbox");
+}
+export async function claimAction(conversationId: string) {
+  return run("team_inbox", (a) => claimConversation(a, conversationId), `/inbox/${conversationId}`);
+}
+export async function transferAction(conversationId: string, toUserId: string) {
+  return run("inbox", (a) => transferConversation(a, conversationId, toUserId), `/inbox/${conversationId}`);
+}
+export async function cancelScheduledAction(messageId: string, conversationId: string) {
+  return run("scheduled", (a) => cancelScheduled(a, messageId), `/inbox/${conversationId}`);
+}
+export async function typingAction(conversationId: string) {
+  return run("inbox", (a, name) => notifyTyping(a, conversationId, name));
 }

@@ -1,8 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { Icon } from "@/components/icons";
+import { avatarColors, initialOf } from "@/lib/ui/avatar";
+import { starAction } from "./actions";
 
 export type ListItem = {
   id: string;
@@ -11,50 +14,136 @@ export type ListItem = {
   contactName: string | null;
   contactPhone: string;
   ownerUserId: string | null;
+  numberId: string;
   numberLabel: string;
+  numberStatus: string;
+  starred: boolean;
   lastBody: string | null;
   lastKind: string | null;
 };
 
-const filters = ["all", "mine", "unassigned"] as const;
+const tabs = ["unread", "all", "unassigned", "starred"] as const;
+type Tab = (typeof tabs)[number] | "mine";
 
-export function ConversationList({ items, userId }: { items: ListItem[]; userId: string }) {
+/** Conversation list from the design: search, tabs with counts, per-number filter, stars. */
+export function ConversationList({ items, userId, showTeam }: { items: ListItem[]; userId: string; showTeam: boolean }) {
   const t = useTranslations("inbox");
   const fmt = useFormatter();
   const params = useParams<{ id?: string }>();
-  const [f, setF] = useState<(typeof filters)[number]>("all");
-  const shown = items.filter((c) => f === "all" || (f === "mine" ? c.ownerUserId === userId : !c.ownerUserId));
+  const [tab, setTab] = useState<Tab>("all");
+  const [q, setQ] = useState("");
+  const [num, setNum] = useState<string | null>(null);
+  const [, start] = useTransition();
+  const numbers = useMemo(() => {
+    const m = new Map<string, { label: string; status: string }>();
+    for (const c of items) m.set(c.numberId, { label: c.numberLabel, status: c.numberStatus });
+    return [...m.entries()];
+  }, [items]);
+  const counts = {
+    unread: items.filter((c) => c.unread > 0).length,
+    unassigned: items.filter((c) => !c.ownerUserId).length,
+  };
+  const needle = q.trim().toLowerCase();
+  const shown = items.filter((c) => {
+    if (tab === "unread" && c.unread === 0) return false;
+    if (tab === "unassigned" && c.ownerUserId) return false;
+    if (tab === "starred" && !c.starred) return false;
+    if (tab === "mine" && c.ownerUserId !== userId) return false;
+    if (num && c.numberId !== num) return false;
+    if (needle && !(c.contactName ?? "").toLowerCase().includes(needle) && !c.contactPhone.includes(needle.replace(/\D/g, "") || "\u0000")) return false;
+    return true;
+  });
+  const down = numbers.filter(([, n]) => n.status !== "connected");
   return (
     <>
-      <div className="mt-2 flex gap-1 px-4 pb-3 text-sm">
-        {filters.map((k) => (
-          <button key={k} onClick={() => setF(k)} className={`rounded-md px-2 py-1 ${f === k ? "bg-brand text-brand-ink" : "hover:bg-background"}`}>
-            {t(`filters.${k}`)}
+      <div className="space-y-3 px-4 pt-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-bold">{t("title")}</h1>
+          <button onClick={() => setTab(tab === "mine" ? "all" : "mine")} aria-pressed={tab === "mine"} className={`rounded-lg border px-2.5 py-1 text-xs ${tab === "mine" ? "border-brand bg-brand-soft text-brand-dark" : "border-line"}`}>
+            {t("filters.mine")}
           </button>
-        ))}
+        </div>
+        <label className="flex h-10 items-center gap-2 rounded-xl bg-line-soft px-3 text-subtle">
+          <Icon name="search" size={16} />
+          <span className="sr-only">{t("search")}</span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="flex-1 bg-transparent text-foreground outline-none" />
+        </label>
       </div>
-      <ul className="flex-1 overflow-y-auto border-t border-line">
-        {shown.length === 0 && <li className="p-4 text-sm text-muted">{t("empty")}</li>}
-        {shown.map((c) => (
-          <li key={c.id}>
-            <Link
-              href={`/inbox/${c.id}`}
-              className={`block border-b border-line px-4 py-3 hover:bg-background ${params.id === c.id ? "bg-background" : ""}`}
+      <div role="tablist" className="mt-3 flex border-b border-line px-2">
+        {tabs
+          .filter((k) => k !== "unassigned" || showTeam)
+          .map((k) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+              className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-[13px] ${tab === k ? "border-brand font-semibold text-brand" : "border-transparent text-muted"}`}
             >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-medium">{c.contactName ?? <bdi dir="ltr">+{c.contactPhone}</bdi>}</span>
-                {c.lastMessageAt && <span className="shrink-0 text-xs text-muted">{fmt.relativeTime(new Date(c.lastMessageAt))}</span>}
-              </div>
-              <div className="flex items-center justify-between gap-2 text-sm text-muted">
-                <span className="truncate">{c.lastBody ?? (c.lastKind && c.lastKind !== "text" ? t(`media.${c.lastKind}` as "media.image") : "")}</span>
-                {c.unread > 0 && <span className="shrink-0 rounded-full bg-brand px-2 text-xs text-brand-ink">{c.unread}</span>}
-              </div>
-              <div className="text-xs text-muted">
-                {t("on")} {c.numberLabel}
-              </div>
-            </Link>
-          </li>
-        ))}
+              {t(`filters.${k}`)}
+              {k === "unread" && counts.unread > 0 && <span className="rounded-full bg-orange-700 px-1.5 text-[11px] font-bold text-white">{counts.unread}</span>}
+              {k === "unassigned" && counts.unassigned > 0 && <span className="rounded-full bg-orange-100 px-1.5 text-[11px] font-bold text-orange-800">{counts.unassigned}</span>}
+            </button>
+          ))}
+      </div>
+      {numbers.length > 1 && (
+        <div className="flex flex-wrap gap-1.5 px-4 py-2 text-xs">
+          <button onClick={() => setNum(null)} className={`rounded-lg px-2 py-1 ${num === null ? "bg-brand-soft text-brand-dark" : "bg-line-soft text-muted"}`}>
+            {t("filters.all")}
+          </button>
+          {numbers.map(([id, n]) => (
+            <button key={id} onClick={() => setNum(id)} className={`flex items-center gap-1 rounded-lg px-2 py-1 ${num === id ? "bg-brand-soft text-brand-dark" : "bg-line-soft text-muted"}`}>
+              <span className={`h-2 w-2 rounded-full ${n.status === "connected" ? "bg-green-600" : "bg-red-600"}`} />
+              {n.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {down.length > 0 && (
+        <p className="mx-4 mb-2 flex items-center gap-1.5 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-800">
+          <span className="h-2 w-2 rounded-full bg-red-600" />
+          {t("numberDown")}: {down.map(([, n]) => n.label).join("، ")}
+        </p>
+      )}
+      <ul className="flex-1 overflow-y-auto">
+        {shown.length === 0 && <li className="p-4 text-sm text-muted">{t("empty")}</li>}
+        {shown.map((c) => {
+          const active = params.id === c.id;
+          const name = c.contactName ?? `+${c.contactPhone}`;
+          return (
+            <li key={c.id} className="relative">
+              <Link href={`/inbox/${c.id}`} aria-current={active ? "page" : undefined} className={`flex gap-3 border-t border-line-soft px-4 py-3 ${active ? "bg-brand-soft" : "hover:bg-background"}`}>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold" style={avatarColors(c.contactPhone)}>
+                  {initialOf(c.contactName)}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex justify-between gap-2">
+                    <span className="truncate font-semibold">{c.contactName ?? <bdi dir="ltr">+{c.contactPhone}</bdi>}</span>
+                    {c.lastMessageAt && <span className={`shrink-0 text-xs ${c.unread ? "text-green-700" : "text-subtle"}`}>{fmt.relativeTime(new Date(c.lastMessageAt))}</span>}
+                  </span>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[13px] text-subtle">{c.lastBody ?? (c.lastKind && c.lastKind !== "text" ? t(`media.${c.lastKind}` as "media.image") : "")}</span>
+                    {c.unread > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-600 px-1.5 text-[11px] font-bold text-white">{c.unread}</span>}
+                  </span>
+                  <span className="flex items-center gap-1.5 pe-6 text-[11px]">
+                    <span className="rounded-md bg-line-soft px-2 py-0.5 text-muted">{c.numberLabel}</span>
+                    {!c.ownerUserId && <span className="rounded-md bg-orange-100 px-2 py-0.5 text-orange-800">{t("filters.unassigned")}</span>}
+                  </span>
+                </span>
+              </Link>
+              <button
+                aria-label={`${c.starred ? t("unstar") : t("star")}: ${name}`}
+                aria-pressed={c.starred}
+                onClick={() => start(() => void starAction(c.id))}
+                className={`absolute bottom-2.5 end-3 rounded p-1 ${c.starred ? "text-amber-500" : "text-gray-400 hover:text-gray-600"}`}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill={c.starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" aria-hidden="true">
+                  <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" />
+                </svg>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </>
   );
