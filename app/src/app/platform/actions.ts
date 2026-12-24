@@ -54,3 +54,21 @@ export async function saveFeaturesAction(companyId: string, f: FormData): Promis
     return { ok: false, error: e instanceof Error ? e.message : "error" };
   }
 }
+
+export async function startImportAction(companyId: string, f: FormData): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { startImport } = await import("@/lib/platform/imports");
+    await startImport(p, {
+      companyId,
+      locationId: String(f.get("locationId") ?? ""),
+      token: String(f.get("token") ?? ""),
+      steps: f.getAll("steps").map(String),
+      since: String(f.get("since") ?? "") || null,
+    });
+    revalidatePath(`/platform/import/${companyId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}

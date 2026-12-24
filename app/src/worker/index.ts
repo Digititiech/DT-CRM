@@ -5,6 +5,7 @@ import { archiveInactive } from "@/lib/work/service";
 import { activeCompanyIds } from "@/lib/tenancy";
 import { sendDueScheduled } from "@/lib/inbox/service";
 import { sendTaskReminders } from "@/lib/tasks/service";
+import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports";
 
 const EVERY_MS = 30_000; // connection checks and scheduled messages
 
@@ -38,7 +39,26 @@ async function nightly() {
   }
 }
 
+/** GoHighLevel imports: long jobs, one at a time, outside the 30-second tick. */
+async function imports() {
+  const back = await requeueInterruptedImports().catch((e) => (console.error("requeue failed", e), 0));
+  if (back) console.log(`requeued ${back} interrupted import(s)`);
+  for (;;) {
+    try {
+      const id = await runNextImport();
+      if (id) {
+        console.log(`import ${id} finished`);
+        continue;
+      }
+    } catch (e) {
+      console.error("import runner failed", e);
+    }
+    await new Promise((r) => setTimeout(r, 10_000));
+  }
+}
+
 console.log("worker started");
+void imports();
 void nightly();
 setInterval(nightly, 24 * 60 * 60 * 1000);
 void tick();

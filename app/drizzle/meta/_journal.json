@@ -43,6 +43,13 @@
       "when": 1798116301386,
       "tag": "0005_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798120950435,
+      "tag": "0006_import_jobs",
+      "breakpoints": true
     }
   ]
 }

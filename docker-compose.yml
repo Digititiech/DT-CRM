@@ -69,6 +69,7 @@ services:
       GOWA_URL: http://gowa:3000
       GOWA_BASIC_AUTH: ${GOWA_BASIC_AUTH}
       GOWA_WEBHOOK_SECRET: ${GOWA_WEBHOOK_SECRET}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       FILES_DIR: /data/files
     volumes:
       - files:/data/files

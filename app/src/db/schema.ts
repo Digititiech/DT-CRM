@@ -430,3 +430,33 @@ export const task = pgTable(
   },
   (t) => [index("task_assignee_idx").on(t.assigneeUserId, t.status, t.dueAt), index("task_due_idx").on(t.status, t.dueAt)],
 );
+
+export const importStatusEnum = pgEnum("import_status", ["queued", "running", "done", "failed"]);
+
+/**
+ * A GoHighLevel import started by a platform admin and run by the worker.
+ * Platform-level (no RLS, like `company`): only platform code reads it. The token
+ * is stored encrypted and wiped when the job ends.
+ */
+export const importJob = pgTable(
+  "import_job",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => company.id, { onDelete: "cascade" }),
+    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    status: importStatusEnum("status").notNull().default("queued"),
+    steps: jsonb("steps").$type<string[]>().notNull(),
+    since: text("since"),
+    locationId: text("location_id").notNull(),
+    tokenEnc: text("token_enc"),
+    log: text("log").notNull().default(""),
+    report: jsonb("report"),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("import_job_status_idx").on(t.status, t.createdAt)],
+);

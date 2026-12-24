@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
@@ -35,6 +36,9 @@ export default async function Platform() {
                 <span className="flex-1 font-semibold">{c.name}</span>
                 <span className="text-sm text-muted" dir="ltr">{c.slug}</span>
                 <span className="rounded bg-background px-2 py-0.5 text-xs">{c.status}</span>
+                {u.platformRole === "admin" && (
+                  <Link href={`/platform/import/${c.id}`} className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-background">{t("import")}</Link>
+                )}
                 <form action={enterCompanyAction.bind(null, c.id)}>
                   <button className={btnCls}>{t("enter")}</button>
                 </form>

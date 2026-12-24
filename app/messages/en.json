@@ -256,7 +256,8 @@
     "status": "Status",
     "banner": "You are inside “{company}” as platform staff. Everything you do is recorded in the audit log.",
     "exit": "Back to platform",
-    "noCompanies": "No companies yet."
+    "noCompanies": "No companies yet.",
+    "import": "Import"
   },
   "tasks": {
     "title": "Tasks",
@@ -329,6 +330,34 @@
       "name and a valid email are required": "Enter a name and a valid email.",
       "password must be at least 12 characters": "Password must be at least 12 characters.",
       "failed": "Setup failed."
+    }
+  },
+  "import": {
+    "back": "Platform",
+    "title": "GoHighLevel import into {company}",
+    "start": "Start an import",
+    "help": "Pulls data straight from GoHighLevel into this company on the server: users, contacts with custom fields and owner, opportunities and conversations. Running it again is safe: nothing is duplicated.",
+    "busy": "An import is running. This page refreshes itself.",
+    "locationId": "Location ID",
+    "token": "Private Integration Token",
+    "tokenHelp": "Stored encrypted and deleted when the import ends. Never paste it into a chat.",
+    "steps": "What to import",
+    "step": {
+      "users": "Users",
+      "contacts": "Contacts",
+      "opportunities": "Opportunities (requests)",
+      "messages": "Conversations"
+    },
+    "since": "Conversations since (optional)",
+    "sinceHelp": "Leave empty for all conversations.",
+    "run": "Start import",
+    "history": "Import history",
+    "none": "No import has run yet.",
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed"
     }
   }
 }
