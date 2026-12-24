@@ -9,6 +9,11 @@ import { getContact, userNames } from "@/lib/work/service";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { Icon } from "@/components/icons";
 import { Thread } from "./thread";
+import { listTemplates } from "@/lib/templates/service";
+import { render } from "@/lib/templates/render";
+import { getDb } from "@/db/client";
+import * as s from "@/db/schema";
+import { eq } from "drizzle-orm";
 import { ThreadHeaderActions } from "./header-actions";
 
 /** Middle pane (conversation) and end pane (customer) from the approved design. */
@@ -22,7 +27,15 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const thread = await getThread(actor, id);
   if (!thread) notFound();
   const { conv, messages } = thread;
-  const [people, contact, targets] = await Promise.all([userNames(actor), getContact(actor, conv.contactId), listConversations(actor, "all", undefined, 100)]);
+  const [people, contact, targets, templates, company] = await Promise.all([
+    userNames(actor),
+    getContact(actor, conv.contactId),
+    listConversations(actor, "all", undefined, 100),
+    a.can("templates") ? listTemplates(actor) : [],
+    getDb().select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(eq(s.company.id, user.companyId)).then((r) => r[0]),
+  ]);
+  const tctx = { contact: { id: conv.contactId, name: conv.contactName, phone: conv.contactPhone }, user: { name: user.name }, company, baseUrl: process.env.BETTER_AUTH_URL };
+  const quick = templates.map((tp) => ({ id: tp.id, name: tp.name, text: render((locale === "en" && tp.bodyEn) || tp.bodyAr || tp.bodyEn, tctx) }));
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
   const team = people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));
   const openItems = (contact?.items ?? []).filter((i) => i.status === "open" && !i.archivedAt);
@@ -76,6 +89,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
             senderName: m.sentByUserId ? (nameOf.get(m.sentByUserId) ?? null) : null,
           }))}
           contactName={name}
+          templates={quick}
           team={team}
           targets={targets.filter((c) => c.id !== conv.id).map((c) => ({ id: c.id, name: c.contactName ?? `+${c.contactPhone}`, number: c.numberLabel }))}
           can={{

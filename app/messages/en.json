@@ -133,7 +133,8 @@
     "today": "Today",
     "yesterday": "Yesterday",
     "numberDown": "Number disconnected",
-    "scheduledList": "Scheduled messages"
+    "scheduledList": "Scheduled messages",
+    "templates": "Templates"
   },
   "settings": {
     "title": "Settings",
@@ -239,7 +240,9 @@
       "edit": "Edit",
       "editTitle": "Sign-in and role",
       "none": "—"
-    }
+    },
+    "navTemplates": "Message templates",
+    "navForms": "Forms"
   },
   "contacts": {
     "title": "Customers",
@@ -770,6 +773,94 @@
       "move_stage": "Move request to stage",
       "add_note": "Add note to request",
       "wait": "Wait"
+    }
+  },
+  "templates": {
+    "title": "Message templates",
+    "new": "New template",
+    "help": "Ready messages the team uses in chats and automations use too. Variables are filled in when sent.",
+    "name": "Name",
+    "category": "Category",
+    "bodyAr": "Arabic text",
+    "bodyEn": "English text (optional)",
+    "save": "Save",
+    "delete": "Delete",
+    "none": "No templates yet",
+    "variables": "Variables:",
+    "preview": "Preview",
+    "uncategorised": "Uncategorised",
+    "cancel": "Cancel",
+    "edit": "Edit"
+  },
+  "forms": {
+    "title": "Forms",
+    "new": "New form",
+    "help": "Public forms customers fill from a link. Each submission attaches to the existing customer or creates one by the duplicate rule, and can open a request.",
+    "none": "No forms yet",
+    "submissions": "{n} submissions",
+    "last": "Last {when}",
+    "open": "Open link",
+    "copy": "Link",
+    "inactive": "Off",
+    "edit": "Edit",
+    "builder": {
+      "name": "Form name (internal)",
+      "slug": "Short link",
+      "titleAr": "Arabic title",
+      "titleEn": "English title",
+      "introAr": "Arabic intro",
+      "introEn": "English intro",
+      "createType": "Opens a request of type",
+      "noItem": "Doesn't open a request",
+      "tag": "Adds a tag to the customer",
+      "thanksAr": "Arabic thank-you message",
+      "thanksEn": "English thank-you message",
+      "active": "Form is on",
+      "fields": "Questions",
+      "addField": "+ Question",
+      "labelAr": "Arabic question",
+      "labelEn": "English question",
+      "type": "Type",
+      "required": "Required",
+      "mapsTo": "Saved to",
+      "options": "Choices (one per line)",
+      "remove": "Remove",
+      "save": "Save form",
+      "needPhone": "A phone question saved to “Customer phone” is required.",
+      "link": "Form link",
+      "up": "Up",
+      "down": "Down"
+    },
+    "types": {
+      "text": "Short text",
+      "longtext": "Long text",
+      "number": "Number",
+      "phone": "Phone",
+      "email": "Email",
+      "select": "Choice",
+      "date": "Date",
+      "file": "File",
+      "rating": "Rating 1–5"
+    },
+    "maps": {
+      "none": "Nothing (kept on the submission)",
+      "contact_name": "Customer name",
+      "contact_phone": "Customer phone",
+      "contact_email": "Customer email",
+      "item_title": "Request title",
+      "contactField": "Customer field",
+      "itemField": "Request field"
+    },
+    "public": {
+      "submit": "Send",
+      "required": "This field is required",
+      "invalidPhone": "The phone number isn't valid",
+      "invalidEmail": "The email isn't valid",
+      "tooLarge": "The file is larger than 16 MB",
+      "failed": "Couldn't send, please try again",
+      "notFound": "This form isn't available",
+      "lang": "العربية",
+      "choose": "Choose…"
     }
   }
 }

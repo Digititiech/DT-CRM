@@ -66,6 +66,7 @@ export function Thread({
   conversationId,
   messages,
   contactName,
+  templates,
   team,
   targets,
   numberDown,
@@ -74,6 +75,7 @@ export function Thread({
   conversationId: string;
   messages: Msg[];
   contactName: string;
+  templates: { id: string; name: string; text: string }[];
   team: { id: string; name: string }[];
   targets: { id: string; name: string; number: string }[];
   numberDown: boolean;
@@ -192,7 +194,7 @@ export function Thread({
       )}
       {numberDown && <div className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{t("notLinked")}</div>}
       {can.write && (
-        <Composer conversationId={conversationId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} can={can} />
+        <Composer conversationId={conversationId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} templates={templates} can={can} />
       )}
       {forwarding && <ForwardDialog msg={forwarding} targets={targets} onClose={() => setForwarding(null)} />}
     </>
@@ -264,6 +266,7 @@ function Composer({
   onClearReply,
   contactName,
   team,
+  templates,
   can,
 }: {
   conversationId: string;
@@ -271,6 +274,7 @@ function Composer({
   onClearReply: () => void;
   contactName: string;
   team: { id: string; name: string }[];
+  templates: { id: string; name: string; text: string }[];
   can: { notes: boolean; schedule: boolean; attach: boolean };
 }) {
   const t = useTranslations("inbox");
@@ -285,6 +289,8 @@ function Composer({
   const [when, setWhen] = useState("");
   const [mentions, setMentions] = useState<{ id: string; name: string }[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [tq, setTq] = useState("");
   const mentionQuery = note ? /@([^\s@]*)$/.exec(text)?.[1] : undefined;
   const suggestions = mentionQuery !== undefined ? team.filter((p) => p.name.includes(mentionQuery)).slice(0, 6) : [];
 
@@ -366,6 +372,37 @@ function Composer({
             <Icon name="note" size={14} />
             {t("note")}
           </label>
+        )}
+        {!note && templates.length > 0 && (
+          <span className="relative">
+            <button type="button" onClick={() => setPicking((v) => !v)} aria-expanded={picking} className="ms-1 flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1">
+              <Icon name="forms" size={14} />
+              {t("templates")}
+            </button>
+            {picking && (
+              <div className="absolute bottom-full start-0 z-30 mb-2 flex max-h-80 w-80 flex-col rounded-xl border border-line bg-surface p-2 shadow-xl">
+                <input autoFocus value={tq} onChange={(e) => setTq(e.target.value)} placeholder={t("search")} className="mb-1 h-9 rounded-lg border border-line px-2 text-sm outline-none" />
+                <ul className="overflow-y-auto">
+                  {templates.filter((x) => (x.name + x.text).toLowerCase().includes(tq.toLowerCase())).map((x) => (
+                    <li key={x.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setText(x.text);
+                          setPicking(false);
+                          box.current?.focus();
+                        }}
+                        className="w-full rounded-lg px-2.5 py-2 text-start hover:bg-brand-soft"
+                      >
+                        <div className="text-sm font-semibold">{x.name}</div>
+                        <div className="line-clamp-2 text-xs text-gray-500">{x.text}</div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </span>
         )}
         {note && <span className="text-xs text-subtle">{t("mentionHint")}</span>}
         {showSchedule && !note && (

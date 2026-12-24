@@ -10,6 +10,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   const t = await getTranslations("settings");
   const groups = [
     { title: t("groupCompany"), links: [{ href: "/settings", label: t("navGeneral") }, { href: "/settings/users", label: t("navUsers") }, { href: "/settings/numbers", label: t("navNumbers") }] },
+    { title: t("groupWork"), links: [{ href: "/settings/templates", label: t("navTemplates") }, { href: "/settings/forms", label: t("navForms") }] },
   ];
   return (
     <div className="flex min-h-screen min-w-0 flex-col md:flex-row">
