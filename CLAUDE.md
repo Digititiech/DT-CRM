@@ -212,12 +212,13 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
 - [x] Day 1: app, auth, RTL shell, RLS visibility, compose stack, CI
 - [x] Day 2: messaging abstraction + GOWA adapter, signed webhook ingest with routing rules 1–3, inbox (live), send text/media/notes, numbers by QR, users, default assignee, connection monitor
 - [x] Day 3: contacts list/page with custom fields, owner + followers, tickets (5 default types from GHL), Kanban boards, ticket page with required reasons, assignment queue, complaints to owner + category watchers, notifications, nightly archiving
-- [ ] Day 4: templates, forms; importer built (`app/src/import/ghl.ts`, users/contacts/opportunities/messages, idempotent, resumable) — not yet run on real data
+- [x] Day 4: templates, forms; importer built (`app/src/import/ghl.ts`, users/contacts/opportunities/messages, idempotent, resumable); running on production via Platform → Import (started 2026-12-24)
 - [x] Multi-tenancy (2026-12-24): company table, company_id + RLS on every table (users too), per-company uniqueness, platform admin/staff, switch company (audited), company feature matrix, per-user permission matrix (lib/permissions/features.ts), importer scoped with --company. 66 tests.
 - [ ] Rebuild screens on the approved design (canvas "DT-CRM screens redesign")
   - [x] App shell (rail, platform banner, permission-aware menu)
   - [x] Inbox: three panes, reply, forward, star, scheduled send, team claim/transfer, notes with @mentions, typing warning
   - [x] Tasks: task table + RLS (own/created; managers and the tasks.team permission see all), page with views and day groups, reminders in the worker, tasks box on customer and request pages. 87 tests.
-  - [ ] Contacts and work boards, ticket page
-  - [ ] Templates, forms, automation engine
+  - [x] Contacts list/profile (DND, archive, delete on request, export), boards, request page (notes, stages, required reasons), home, login, settings, users table
+  - [x] Templates (variables, signed personal form links), forms (builder, public page /f/<company>/<form>, duplicate rule), automation engine + editor, template picker in the inbox, starter pack of rebuilt GHL processes (installed off). 140 tests.
+  - [ ] Auto-reply menu tree, promotion campaigns, reports
 - [ ] v1 features

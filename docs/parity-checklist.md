@@ -37,9 +37,9 @@ Source: read-only GoHighLevel API, 2026-12-23. Staff names replaced by roles.
 | [ ] | Complain -updated-Pending | §6.4 status messages |
 | [ ] | Copy - Copy - Complain -updated-solved | §6.4 status messages |
 | [ ] | Trigger Link ->Employee Rating | §6.5 employee rating link |
-| [ ] | Opportunity Won -> Rating Request | §6.5 rating |
+| [x] | Opportunity Won -> Rating Request | §6.5 rating |
 | [ ] | Opportunity Won/Lost -> Review Link | §6.5 rating |
-| [ ] | Send Google Review | §6.5 rating → Google review |
+| [x] | Send Google Review | §6.5 rating → Google review |
 | [ ] | GOOGLE REVIEW VIA FORM | §6.5 review-request form |
 | [ ] | 0001-ترويج | §6.6 campaigns |
 | — | WorkflowBack to school | deferred: test campaign (owner, 2026-12-24) |
@@ -138,7 +138,7 @@ Fields that look unused (confirm before dropping): Dwelling Type, Preferred Cont
 | [ ] | Complaint Form | §6.4 |
 | — | Sales Form | deferred (owner, 2026-12-24) |
 | [ ] | REVIEW REQUEST FORM | §6.5 |
-| [ ] | Sales Rep Rating | §6.5 |
+| [x] | Sales Rep Rating | §6.5 |
 | — | Community Application | deferred (owner, 2026-12-24) |
 | [ ] | File Upload | §8 / §9 |
 
@@ -160,9 +160,9 @@ Plus 4 tags named after staff members (become owner/follower data, not tags).
 - [ ] Work-item types: fields, stages, statuses, required reasons (lost / abandoned)
 - [ ] Custom contact fields and tags
 - [ ] Auto-reply menu (tree, AR/EN texts, waits)
-- [ ] Message templates (AR/EN, variables, attachments)
-- [ ] Forms (fields, mapping, linked automation)
-- [ ] Automations (triggers, conditions, actions, waits, working hours)
+- [ ] Message templates (AR/EN, variables, attachments) — AR/EN + variables done; attachments not yet
+- [x] Forms (fields, mapping, linked automation)
+- [ ] Automations (triggers, conditions, actions, waits, working hours) — all but working hours done
 - [ ] Campaign limits: batch size, interval, daily cap, hours, opt-out keywords
 - [ ] Rating: link, "good rating" threshold, Google review link, alert recipients
 - [ ] Archiving: active window (90 days), automatic archiving on/off
