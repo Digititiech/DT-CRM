@@ -195,6 +195,8 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
 
 ## How we work
 
+- **Talk to the owner in Arabic** (owner, 2026-12-24), unless he asks otherwise. Code, commits and this file stay in English.
+
 - Plan before code: spec → plan → small tested tasks.
 - Write tests with each feature; run them before calling anything done.
 - Small, focused commits with clear messages.
