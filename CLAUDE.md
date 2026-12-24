@@ -30,7 +30,8 @@ delete, archive, import by template, export, history (archived tickets are
 reached from the contact's history); tasks + a tasks page (core); form
 builder with public links (submission attaches to existing contact or creates
 one, by the company's duplicate rule: phone / email / both / allow); simple
-automation rules (When → If → Then, not a visual canvas yet); pipelines with
+automation rules (Trigger → When: one or more conditions, all/any → Then:
+actions in order; not a visual canvas yet); pipelines with
 stages and required reasons on close; rating flow (send request → score →
 rating pipeline); message templates; reports; company settings (legal data,
 contacts, logo, SMTP); custom fields; API + outgoing webhooks; audit log;
