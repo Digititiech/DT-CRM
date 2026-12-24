@@ -1,0 +1,45 @@
+name: stack
+# Boots the production stack exactly as deploy/install.sh does, and checks it answers.
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write a throwaway .env
+        run: |
+          r() { openssl rand -hex 24; }
+          cat > .env <<ENV
+          APP_DOMAIN=localhost
+          SETUP_TOKEN=ci-setup-code-123456
+          POSTGRES_PASSWORD=$(r)
+          APP_DB_PASSWORD=$(r)
+          GOWA_DB_PASSWORD=$(r)
+          BETTER_AUTH_SECRET=$(r)$(r)
+          GOWA_BASIC_AUTH=dtcrm:$(r)
+          GOWA_WEBHOOK_SECRET=$(r)
+          GOWA_VERSION=latest
+          APP_VERSION=${GITHUB_SHA::7}
+          ENV
+      - run: docker compose up -d --build
+      - name: Health over HTTPS through Caddy
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsk https://localhost/api/health | tee /tmp/h.json | grep -q '"ok":true'; then cat /tmp/h.json; break; fi
+            sleep 5
+          done
+          grep -q '"ok":true' /tmp/h.json
+      - name: Fresh server sends visitors to setup
+        run: |
+          curl -sk -o /dev/null -w "%{http_code} %{redirect_url}\n" https://localhost/login | tee /tmp/r.txt
+          grep -q "/setup" /tmp/r.txt
+          curl -fsk https://localhost/setup | grep -q "DT-CRM"
+      - name: All services up
+        run: |
+          docker compose ps
+          test -z "$(docker compose ps --status exited --services | grep -v '^migrate$')"
+      - if: failure()
+        run: docker compose logs --tail 200

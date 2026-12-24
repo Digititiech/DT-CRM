@@ -53,6 +53,8 @@ services:
       GOWA_BASIC_AUTH: ${GOWA_BASIC_AUTH:?set GOWA_BASIC_AUTH}
       GOWA_WEBHOOK_SECRET: ${GOWA_WEBHOOK_SECRET:?set GOWA_WEBHOOK_SECRET}
       FILES_DIR: /data/files
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      APP_VERSION: ${APP_VERSION:-dev}
     volumes:
       - files:/data/files
 

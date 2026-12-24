@@ -309,5 +309,26 @@
     "confirmDelete": "Delete this task permanently?",
     "linked": "Linked to",
     "addFor": "Task for this customer"
+  },
+  "setup": {
+    "title": "Set up DT-CRM",
+    "intro": "Create the platform admin account. This page closes itself once it exists.",
+    "code": "Setup code",
+    "codeHelp": "The code you wrote in the server install script.",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHelp": "At least 12 characters. Share it with no one.",
+    "submit": "Create account",
+    "done": "Platform admin created.",
+    "toLogin": "Sign in",
+    "errors": {
+      "wrong code": "Wrong setup code.",
+      "already set up": "Already set up.",
+      "setup is off": "Setup is off on this server.",
+      "name and a valid email are required": "Enter a name and a valid email.",
+      "password must be at least 12 characters": "Password must be at least 12 characters.",
+      "failed": "Setup failed."
+    }
   }
 }
