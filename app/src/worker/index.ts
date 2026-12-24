@@ -9,6 +9,7 @@ import { processAutomations } from "@/lib/automation/engine";
 import { processCampaigns } from "@/lib/campaigns/service";
 import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports";
 import { withSystem } from "@/db/client";
+import { deliverPush } from "@/lib/push/service";
 import { getCompanySettings } from "@/lib/settings/company";
 import { numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
 
@@ -34,6 +35,21 @@ async function tick() {
     }
   } catch (e) {
     console.error("scheduled send failed", e);
+  }
+}
+
+/** Phone push: every few seconds so alerts arrive quickly. */
+async function pushLoop() {
+  for (;;) {
+    try {
+      for (const companyId of await activeCompanyIds()) {
+        const n = await deliverPush(companyId);
+        if (n) console.log(`company ${companyId}: ${n} push notifications`);
+      }
+    } catch (e) {
+      console.error("push failed", e);
+    }
+    await new Promise((r) => setTimeout(r, 5000));
   }
 }
 
@@ -102,6 +118,7 @@ void (async () => {
 })();
 void imports();
 void history();
+void pushLoop();
 void nightly();
 setInterval(nightly, 24 * 60 * 60 * 1000);
 void tick();

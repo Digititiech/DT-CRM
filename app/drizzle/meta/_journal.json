@@ -141,6 +141,13 @@
       "when": 1798148639114,
       "tag": "0019_starter_rule_names",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798149122795,
+      "tag": "0020_push_notifications",
+      "breakpoints": true
     }
   ]
 }

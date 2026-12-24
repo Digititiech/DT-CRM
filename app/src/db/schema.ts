@@ -389,6 +389,8 @@ export const notification = pgTable(
     body: text("body"),
     link: text("link"),
     readAt: timestamp("read_at", { withTimezone: true }),
+    /** Set when the worker has handled phone push for this row (sent or skipped). */
+    pushedAt: timestamp("pushed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("notification_user_idx").on(t.userId, t.readAt)],
@@ -739,3 +741,32 @@ export const contactList = pgTable(
   },
   (t) => [index("contact_list_user_idx").on(t.companyId, t.userId)],
 );
+
+/** A browser/phone that agreed to receive push notifications for one user. */
+export const pushSubscription = pgTable(
+  "push_subscription",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    device: text("device"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("push_subscription_user_idx").on(t.companyId, t.userId)],
+);
+
+/** Per-user notification preferences: which kinds are pushed to the phone. */
+export const notificationPref = pgTable("notification_pref", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  companyId: companyId(),
+  /** "all" | "important" (assignments, mentions, complaints, disconnections) | "off" */
+  push: text("push").notNull().default("all"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

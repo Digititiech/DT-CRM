@@ -772,7 +772,22 @@
   "notifications": {
     "title": "Notifications",
     "empty": "No notifications",
-    "markRead": "Mark all read"
+    "markRead": "Mark all read",
+    "push": {
+      "title": "Phone notifications",
+      "state_off": "Off on this device.",
+      "state_on": "On for this device.",
+      "state_denied": "The browser blocks notifications for this site. Allow them in the browser settings and try again.",
+      "state_unsupported": "This browser does not support notifications.",
+      "state_ios-install": "On iPhone: open the site in Safari, tap Share then “Add to Home Screen”, and open the app from the Home Screen to turn notifications on.",
+      "devices": "{n} device(s) registered",
+      "turnOn": "Turn on for this device",
+      "turnOff": "Turn off on this device",
+      "which": "What I receive:",
+      "pref_all": "All notifications",
+      "pref_important": "Important only (assignments, mentions, transfers, alerts)",
+      "pref_off": "Nothing"
+    }
   },
   "platform": {
     "title": "Platform",
