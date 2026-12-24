@@ -31,6 +31,7 @@ const fake: MessagingProvider = {
   },
   fetchMedia: async () => ({ data: Buffer.from(""), mime: "image/jpeg" }),
   listChats: async () => ({ chats: [], total: 0 }),
+  listDevices: async () => [],
   listChatMessages: async () => ({ messages: [], total: 0 }),
 };
 

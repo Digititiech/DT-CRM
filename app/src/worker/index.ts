@@ -78,6 +78,22 @@ async function history() {
 }
 
 console.log("worker started");
+// State of each number (no personal data), to check links after a deploy.
+void (async () => {
+  try {
+    const { withSystem } = await import("@/db/client");
+    const s = await import("@/db/schema");
+    for (const companyId of await activeCompanyIds()) {
+      const rows = await withSystem(companyId, (tx) => tx.select().from(s.whatsappNumber));
+      for (const n of rows)
+        console.log(`number ${n.id} "${n.label}": status=${n.status} device=${n.deviceId ? "yes" : "no"} phone=${n.phone ? (n.phone === "000000000000" ? "archive" : "yes") : "no"} history=${n.historySyncedAt ? n.historySyncedAt.toISOString() : "never"}`);
+    }
+    const devices = await messaging().listDevices();
+    console.log(`provider devices: ${devices.map((d) => `${d.deviceId}(phone=${d.phone ? "yes" : "no"})`).join(", ") || "none"}`);
+  } catch (e) {
+    console.error("startup report failed", e);
+  }
+})();
 void imports();
 void history();
 void nightly();

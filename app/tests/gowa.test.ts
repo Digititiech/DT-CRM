@@ -95,3 +95,16 @@ describe("GOWA client", () => {
     await expect(g.fetchMedia("http://evil.example/statics/x")).resolves.toBeDefined(); // re-pointed to the internal host
   });
 });
+
+describe("GOWA device list", () => {
+  it("maps devices to their signed-in phone, whatever the field is called", async () => {
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify({ results: [{ device_id: "d1", jid: "971500000001:12@s.whatsapp.net" }, { id: "d2", user: "971500000002@s.whatsapp.net" }, { device_id: "d3" }] }))) as typeof fetch;
+    const p = new GowaProvider("http://gowa", "u:p", fetchImpl);
+    expect(await p.listDevices()).toEqual([
+      { deviceId: "d1", phone: "971500000001" },
+      { deviceId: "d2", phone: "971500000002" },
+      { deviceId: "d3", phone: null },
+    ]);
+  });
+});

@@ -183,11 +183,26 @@ export class GowaProvider implements MessagingProvider {
     const loggedIn = results.is_logged_in === true;
     let phone = phoneFromJid(str(results.jid)) ?? undefined;
     if (loggedIn && !phone) {
-      // Some GOWA versions give the phone only on the device-scoped app status.
+      // Some GOWA versions give the phone only on the device-scoped app status, or the device list.
       const a = await this.call("/app/status", { method: "GET", deviceId }).catch(() => ({}) as Json);
       phone = phoneFromJid(str(((a.results ?? {}) as Json).jid)) ?? undefined;
+      if (!phone) phone = (await this.listDevices().catch(() => [])).find((d) => d.deviceId === deviceId)?.phone ?? undefined;
     }
     return { connected: results.is_connected === true, loggedIn, phone };
+  }
+
+  async listDevices() {
+    const r = await this.call("/devices", { method: "GET" });
+    const res = r.results as unknown;
+    const list = (Array.isArray(res) ? res : Array.isArray((res as Json | undefined)?.devices) ? (res as Json).devices : Array.isArray((res as Json | undefined)?.data) ? (res as Json).data : []) as Json[];
+    return list
+      .map((d) => {
+        const id = str(d.device_id) ?? str(d.id) ?? str(d.session_id);
+        // the signed-in JID may sit under different names across versions
+        const jid = str(d.jid) ?? str(d.phone_jid) ?? str(d.user_jid) ?? Object.values(d).map((v) => str(v)).find((v) => v?.endsWith("@s.whatsapp.net")) ?? null;
+        return id ? { deviceId: id, phone: phoneFromJid(jid) } : null;
+      })
+      .filter((x): x is { deviceId: string; phone: string | null } => !!x);
   }
 
   async listChats(deviceId: string, offset: number, limit: number) {
