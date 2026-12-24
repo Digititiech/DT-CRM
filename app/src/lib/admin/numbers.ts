@@ -9,11 +9,11 @@ export function normalisePhone(input: string): string {
   return d;
 }
 
-export async function createNumber(actor: Actor, v: { phone: string; label: string; type: "sales" | "customer_service" | "promotion"; ownerUserId: string | null; handlers: string[] }) {
+export async function createNumber(actor: Actor, v: { phone?: string | null; label: string; type: "sales" | "customer_service" | "promotion"; ownerUserId: string | null; handlers: string[] }) {
   return withActor(actor, async (tx) => {
     const [n] = await tx
       .insert(s.whatsappNumber)
-      .values({ phone: normalisePhone(v.phone), label: v.label.trim(), type: v.type, ownerUserId: v.ownerUserId })
+      .values({ phone: v.phone?.trim() ? normalisePhone(v.phone) : null, label: v.label.trim(), type: v.type, ownerUserId: v.ownerUserId })
       .returning();
     if (v.handlers.length) await tx.insert(s.numberHandler).values(v.handlers.map((userId) => ({ numberId: n.id, userId })));
     await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "whatsapp_number", entityId: n.id, action: "created", data: v });
@@ -41,6 +41,20 @@ export async function startLinking(actor: Actor, id: string) {
   return messaging().getLoginQr(n.deviceId ?? n.id);
 }
 
+/**
+ * Stores the phone WhatsApp reports for a linked number, so nobody types it.
+ * Refused (and logged) if another number already holds that phone.
+ */
+export async function recordLinkedPhone(tx: Parameters<Parameters<typeof withActor>[1]>[0], numberId: string, phone: string) {
+  const [other] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(eq(s.whatsappNumber.phone, phone));
+  if (other && other.id !== numberId) {
+    console.warn("linked phone already used by another number", numberId);
+    return false;
+  }
+  await tx.update(s.whatsappNumber).set({ phone }).where(eq(s.whatsappNumber.id, numberId));
+  return true;
+}
+
 /** Reads the provider status and records it. */
 export async function refreshStatus(actor: Actor, id: string) {
   const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
@@ -48,6 +62,7 @@ export async function refreshStatus(actor: Actor, id: string) {
   const st = await messaging().getStatus(n.deviceId);
   const status = st.loggedIn ? "connected" : st.connected ? "connecting" : "disconnected";
   await withActor(actor, (tx) => tx.update(s.whatsappNumber).set({ status, lastStatusAt: new Date() }).where(eq(s.whatsappNumber.id, id)));
+  if (st.loggedIn && st.phone && st.phone !== n.phone) await withActor(actor, (tx) => recordLinkedPhone(tx, n.id, st.phone!));
   return status;
 }
 

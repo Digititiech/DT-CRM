@@ -18,7 +18,7 @@ export async function createNumberAction(f: FormData): Promise<Result> {
   try {
     const a = actorOf(await requireAdmin());
     await createNumber(a, {
-      phone: String(f.get("phone")),
+      phone: null,
       label: String(f.get("label")),
       type: numberType(f.get("type")),
       ownerUserId: String(f.get("owner") || "") || null,
@@ -132,4 +132,12 @@ export async function saveGeneralAction(f: FormData): Promise<Result> {
   } catch (e) {
     return fail(e);
   }
+}
+
+/** Pull this number's chat history from the phone again (next worker pass, within a minute). */
+export async function syncHistoryAction(numberId: string): Promise<void> {
+  const u = await requireAdmin();
+  const { requestHistorySync } = await import("@/lib/inbox/history");
+  await requestHistorySync(actorOf(u).companyId, numberId);
+  revalidatePath("/settings/numbers");
 }

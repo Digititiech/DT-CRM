@@ -3,6 +3,7 @@ import { withSystem, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import type { MessagingProvider } from "@/lib/messaging/types";
 import { activeCompanyIds } from "@/lib/tenancy";
+import { recordLinkedPhone } from "@/lib/admin/numbers";
 
 /**
  * Checks every linked number. When one stops being connected, admins get an
@@ -23,12 +24,15 @@ async function checkCompany(companyId: string, provider: MessagingProvider, db?:
   const changes: { id: string; from: string; to: string }[] = [];
   for (const n of numbers) {
     let to: string;
+    let phone: string | undefined;
     try {
       const st = await provider.getStatus(n.deviceId!);
       to = st.loggedIn ? "connected" : st.connected ? "connecting" : "disconnected";
+      if (st.loggedIn) phone = st.phone;
     } catch {
       to = "disconnected";
     }
+    if (phone && phone !== n.phone) await withSystem(companyId, (tx) => recordLinkedPhone(tx, n.id, phone!), db);
     if (to === n.status) continue;
     changes.push({ id: n.id, from: n.status, to });
     await withSystem(companyId, async (tx) => {

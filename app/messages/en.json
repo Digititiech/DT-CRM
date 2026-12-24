@@ -242,7 +242,13 @@
       "none": "—"
     },
     "navTemplates": "Message templates",
-    "navForms": "Forms"
+    "navForms": "Forms",
+    "phoneAfterLink": "Phone appears after linking",
+    "phoneAuto": "After adding, scan the QR from the number's phone; its phone number is recorded automatically.",
+    "historySync": "Sync chats from the phone",
+    "historyPending": "Sync scheduled, starts within a minute…",
+    "historyDone": "Chats last synced: {at}",
+    "historyFirst": "Chats are pulled from the phone automatically a few minutes after linking."
   },
   "contacts": {
     "title": "Customers",

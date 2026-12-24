@@ -30,6 +30,8 @@ const fake: MessagingProvider = {
     return { externalId: `ext-${sent.length}` };
   },
   fetchMedia: async () => ({ data: Buffer.from(""), mime: "image/jpeg" }),
+  listChats: async () => ({ chats: [], total: 0 }),
+  listChatMessages: async () => ({ messages: [], total: 0 }),
 };
 
 const ali = { kind: "user", userId: "ali", role: "agent", companyId: CO } as const;

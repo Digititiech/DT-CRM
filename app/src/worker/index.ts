@@ -7,6 +7,7 @@ import { sendDueScheduled } from "@/lib/inbox/service";
 import { sendTaskReminders } from "@/lib/tasks/service";
 import { processAutomations } from "@/lib/automation/engine";
 import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports";
+import { numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
 
 const EVERY_MS = 30_000; // connection checks and scheduled messages
 
@@ -60,8 +61,25 @@ async function imports() {
   }
 }
 
+/** Chat history from linked phones: one number at a time, outside the tick. */
+async function history() {
+  for (;;) {
+    try {
+      for (const companyId of await activeCompanyIds())
+        for (const n of await numbersNeedingHistory(companyId)) {
+          const c = await syncNumberHistory(companyId, n.id, messaging(), undefined, (m) => console.log(m));
+          console.log(`history ${n.id}: ${c.chats} chats, ${c.stored} new of ${c.messages} messages, ${c.skippedChats} chats skipped`);
+        }
+    } catch (e) {
+      console.error("history sync failed", e);
+    }
+    await new Promise((r) => setTimeout(r, 60_000));
+  }
+}
+
 console.log("worker started");
 void imports();
+void history();
 void nightly();
 setInterval(nightly, 24 * 60 * 60 * 1000);
 void tick();

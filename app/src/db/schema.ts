@@ -128,15 +128,30 @@ export const numberTypeEnum = pgEnum("number_type", ["sales", "customer_service"
 export const whatsappNumber = pgTable("whatsapp_number", {
   id: uuid("id").primaryKey().defaultRandom(),
   companyId: companyId(),
-  phone: text("phone").notNull().unique(), // E.164 without +; one company per number
+  phone: text("phone").unique(), // E.164 without +; one company per number. Filled from WhatsApp when linked.
   label: text("label").notNull(),
   type: numberTypeEnum("type").notNull(),
   ownerUserId: text("owner_user_id").references(() => user.id),
   deviceId: text("device_id").unique(), // GOWA device id
   status: text("status").notNull().default("disconnected"),
   lastStatusAt: timestamp("last_status_at", { withTimezone: true }),
+  /** Chat history pulled from the provider: null = not yet, set when the last pass finished. */
+  historySyncedAt: timestamp("history_synced_at", { withTimezone: true }),
+  historyRequestedAt: timestamp("history_requested_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** WhatsApp private ids (…@lid) learned from events, so chats sent by LID reach the right customer. */
+export const whatsappLid = pgTable(
+  "whatsapp_lid",
+  {
+    companyId: companyId(),
+    lid: text("lid").notNull(),
+    phone: text("phone").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.lid] })],
+);
 
 /** Users who answer conversations on a number (e.g. customer-service agents). */
 export const numberHandler = pgTable(

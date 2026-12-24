@@ -43,7 +43,12 @@ async function notify(tx: Tx, userIds: string[], n: { kind: string; title: strin
  *  3. existing customer with an owner writes to a number that is not the
  *     owner's -> that number's people become followers; the owner is notified
  */
-export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResult> {
+/**
+ * Stores one inbound event. With `history`, the message is an old one pulled
+ * from the phone: no unread count, no alerts, no automations, no live push.
+ */
+export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: boolean; numberId?: string } = {}): Promise<IngestResult> {
+  const history = !!opts.history;
   if (ev.type === "ignored") return { kind: "ignored", reason: ev.reason };
 
   if (ev.type === "ack") {
@@ -55,7 +60,9 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
     return { kind: "ack", updated: rows.length };
   }
 
-  const number = await findNumber(tx, ev.deviceId, ev.devicePhone);
+  const number = opts.numberId
+    ? (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, opts.numberId)))[0]
+    : await findNumber(tx, ev.deviceId, ev.devicePhone);
 
   if (ev.type === "logged_out") {
     if (number) {
@@ -75,7 +82,21 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
   }
 
   if (!number) return { kind: "ignored", reason: "unknown number" };
+
+  // Resolve the customer's phone: learn LID ↔ phone pairs, and look up a LID we learned before.
+  if (ev.contactPhone && ev.contactLid) {
+    await tx
+      .insert(s.whatsappLid)
+      .values({ lid: ev.contactLid, phone: ev.contactPhone })
+      .onConflictDoUpdate({ target: [s.whatsappLid.companyId, s.whatsappLid.lid], set: { phone: ev.contactPhone, updatedAt: new Date() } });
+  }
+  if (!ev.contactPhone && ev.contactLid) {
+    const [m] = await tx.select({ phone: s.whatsappLid.phone }).from(s.whatsappLid).where(eq(s.whatsappLid.lid, ev.contactLid));
+    if (m) ev = { ...ev, contactPhone: m.phone };
+  }
+  if (!ev.contactPhone) return { kind: "ignored", reason: "private id without a known phone" };
   if (ev.contactPhone === number.phone) return { kind: "ignored", reason: "message to self" };
+  const contactPhone = ev.contactPhone;
 
   const handlers = (
     await tx.select({ userId: s.numberHandler.userId }).from(s.numberHandler).where(eq(s.numberHandler.numberId, number.id))
@@ -83,7 +104,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
   const numberPeople = [...new Set([...(number.ownerUserId ? [number.ownerUserId] : []), ...handlers])];
 
   // Contact: find or create, applying routing rules 1 and 2.
-  let [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, ev.contactPhone));
+  let [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, contactPhone));
   let isNewContact = false;
   if (!contact) {
     isNewContact = true;
@@ -94,7 +115,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
     [contact] = await tx
       .insert(s.contact)
       .values({
-        phone: ev.contactPhone,
+        phone: contactPhone,
         name: ev.fromMe ? null : ev.contactName,
         source: "whatsapp",
         ownerUserId: owner,
@@ -102,8 +123,10 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
       .onConflictDoNothing({ target: [s.contact.companyId, s.contact.phone] })
       .returning();
     if (!contact) {
-      [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, ev.contactPhone));
+      [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, contactPhone));
       isNewContact = false;
+    } else if (owner && history) {
+      await tx.insert(s.auditLog).values({ entity: "contact", entityId: contact.id, action: "owner_assigned", data: { owner, reason: "history_sync", numberId: number.id } });
     } else if (owner) {
       await tx.insert(s.auditLog).values({
         entity: "contact",
@@ -114,7 +137,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
       await notify(tx, [owner], {
         kind: "contact_assigned",
         title: "عميل جديد مسند لك",
-        body: ev.contactName ?? `+${ev.contactPhone}`,
+        body: ev.contactName ?? `+${contactPhone}`,
         link: `/contacts/${contact.id}`,
       });
     }
@@ -123,7 +146,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
   }
 
   // Rule 3: an owned customer writes to someone else's number.
-  if (!isNewContact && !ev.fromMe && contact.ownerUserId && !numberPeople.includes(contact.ownerUserId)) {
+  if (!history && !isNewContact && !ev.fromMe && contact.ownerUserId && !numberPeople.includes(contact.ownerUserId)) {
     const newFollowers = numberPeople.filter((u) => u !== contact.ownerUserId);
     if (newFollowers.length) {
       const added = await tx
@@ -174,16 +197,16 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent): Promise<IngestResul
     .returning({ id: s.message.id });
 
   const duplicate = inserted.length === 0;
-  if (!duplicate && !ev.fromMe) {
+  if (!duplicate && !ev.fromMe && !history) {
     await tx
       .update(s.conversation)
       .set({ unreadCount: sql`${s.conversation.unreadCount} + 1` })
       .where(eq(s.conversation.id, conv.id));
   }
-  if (!duplicate) {
+  if (!duplicate && !history) {
     await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: conv.id, contactId: contact.id })})`);
   }
-  if (!duplicate && !ev.fromMe) {
+  if (!duplicate && !ev.fromMe && !history) {
     if (isNewContact) await emit(tx, "contact.created", { contactId: contact.id, source: "whatsapp", numberId: number.id });
     await emit(tx, "message.received", { contactId: contact.id, conversationId: conv.id, messageId: inserted[0].id, numberId: number.id, text: ev.body ?? "", firstMessage: isNewContact });
   }

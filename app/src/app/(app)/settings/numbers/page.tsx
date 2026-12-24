@@ -5,7 +5,7 @@ import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
-import { createNumberAction, updateNumberAction } from "../actions";
+import { createNumberAction, syncHistoryAction, updateNumberAction } from "../actions";
 import { LinkPanel } from "./link-panel";
 
 export default async function Numbers() {
@@ -57,7 +57,7 @@ export default async function Numbers() {
               <div>
                 <div className="font-semibold">{n.label}</div>
                 <div className="text-sm text-muted">
-                  <bdi dir="ltr">+{n.phone}</bdi> · {t(`types.${n.type}`)}
+                  {n.phone ? <bdi dir="ltr">+{n.phone}</bdi> : <span>{t("phoneAfterLink")}</span>} · {t(`types.${n.type}`)}
                 </div>
               </div>
               <span className={`rounded-full px-3 py-1 text-sm ${n.status === "connected" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
@@ -65,6 +65,18 @@ export default async function Numbers() {
               </span>
             </div>
             <LinkPanel numberId={n.id} status={n.status} />
+            {n.status === "connected" && (
+              <form action={syncHistoryAction.bind(null, n.id)} className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
+                <span>
+                  {n.historyRequestedAt && (!n.historySyncedAt || n.historyRequestedAt > n.historySyncedAt)
+                    ? t("historyPending")
+                    : n.historySyncedAt
+                      ? t("historyDone", { at: n.historySyncedAt.toLocaleString("ar-AE", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) })
+                      : t("historyFirst")}
+                </span>
+                <button className="rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink">{t("historySync")}</button>
+              </form>
+            )}
             <details className="mt-3">
               <summary className="cursor-pointer text-sm text-brand">{t("edit")}</summary>
               <ActionForm action={updateNumberAction.bind(null, n.id)} className="mt-3 grid max-w-xl gap-2">
@@ -78,7 +90,7 @@ export default async function Numbers() {
       <section className="max-w-xl rounded-lg border border-line bg-surface p-4">
         <h2 className="mb-3 font-semibold">{t("addNumber")}</h2>
         <ActionForm action={createNumberAction} resetOnSuccess className="grid gap-2">
-          <input name="phone" required dir="ltr" placeholder="+971 50 000 0000" className={inputCls} />
+          <p className="text-sm text-muted">{t("phoneAuto")}</p>
           {fields()}
           <button className={btnCls}>{t("addNumber")}</button>
         </ActionForm>

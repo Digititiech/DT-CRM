@@ -19,8 +19,16 @@ export async function POST(req: Request) {
   const deviceId = "deviceId" in ev ? ev.deviceId : null;
   const devicePhone = "devicePhone" in ev ? ev.devicePhone : null;
   const companyId = await companyOfNumber(deviceId ?? null, devicePhone ?? null);
-  if (!companyId) return Response.json({ ok: true, result: "unknown_number" });
+  if (ev.type === "ignored") {
+    if (!ev.reason.startsWith("event ")) console.warn("webhook ignored:", ev.reason);
+    return Response.json({ ok: true, result: "ignored" });
+  }
+  if (!companyId) {
+    console.warn("webhook for an unknown number:", deviceId ? "device id not linked" : "no device id", devicePhone ? "phone not registered" : "no phone");
+    return Response.json({ ok: true, result: "unknown_number" });
+  }
   const result = await withSystem(companyId, (tx) => ingestEvent(tx, ev));
+  if (result.kind === "ignored") console.warn("webhook message not stored:", result.reason);
   if (result.kind === "message" && result.messageId && ev.type === "message" && ev.media) {
     const { ref, filename } = ev.media;
     const id = result.messageId;

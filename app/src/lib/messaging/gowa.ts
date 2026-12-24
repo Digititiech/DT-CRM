@@ -18,6 +18,15 @@ export function phoneFromJid(jid: string | undefined | null): string | null {
   return digits.length >= 7 ? digits : null;
 }
 
+/** Digits of a private WhatsApp id (…@lid), or null. */
+export function lidFromJid(jid: string | undefined | null): string | null {
+  if (!jid) return null;
+  const [user, server] = jid.split("@");
+  if (server !== "lid") return null;
+  const d = (user ?? "").split(":")[0].replace(/\D/g, "");
+  return d.length ? d : null;
+}
+
 export function verifySignature(rawBody: string | Buffer, header: string | null, secret: string): boolean {
   if (!header || !header.startsWith("sha256=")) return false;
   const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
@@ -60,9 +69,14 @@ export function parseGowaWebhook(rawBody: string, signature: string | null, secr
   const p = (env.payload ?? {}) as Json;
 
   if (event === "message") {
-    const chat = str(p.chat_id);
-    const contactPhone = phoneFromJid(chat);
-    if (!contactPhone) return { type: "ignored", reason: "not a one-to-one chat" };
+    const chat = str(p.chat_id) ?? "";
+    if (chat.endsWith("@g.us") || chat.endsWith("@newsletter") || chat.endsWith("@broadcast")) return { type: "ignored", reason: "not a one-to-one chat" };
+    const fromMe = p.is_from_me === true;
+    // WhatsApp may address a chat by phone (…@s.whatsapp.net) or by private id (…@lid).
+    // For a message from the customer, the sender fields often carry the other form.
+    const contactPhone = phoneFromJid(chat) ?? (fromMe ? null : phoneFromJid(str(p.from)));
+    const contactLid = lidFromJid(chat) ?? (fromMe ? null : lidFromJid(str(p.from_lid)) ?? lidFromJid(str(p.from)));
+    if (!contactPhone && !contactLid) return { type: "ignored", reason: `unreadable chat id (${chat.split("@")[1] ?? "none"})` };
     const id = str(p.id);
     if (!id) return { type: "ignored", reason: "no message id" };
     const ts = str(p.timestamp);
@@ -72,8 +86,9 @@ export function parseGowaWebhook(rawBody: string, signature: string | null, secr
       devicePhone,
       externalId: id,
       contactPhone,
+      contactLid,
       contactName: str(p.from_name) ?? str(p.sender_display_name),
-      fromMe: p.is_from_me === true,
+      fromMe,
       at: ts ? new Date(ts) : new Date(),
       body: str(p.body),
       media: mediaOf(p),
@@ -169,6 +184,44 @@ export class GowaProvider implements MessagingProvider {
       connected: results.is_connected === true,
       loggedIn: results.is_logged_in === true,
       phone: phoneFromJid(str(results.jid)) ?? undefined,
+    };
+  }
+
+  async listChats(deviceId: string, offset: number, limit: number) {
+    const r = await this.call(`/chats?limit=${limit}&offset=${offset}`, { method: "GET", deviceId });
+    const res = (r.results ?? {}) as Json;
+    const data = Array.isArray(res.data) ? (res.data as Json[]) : [];
+    const total = Number((res.pagination as Json | undefined)?.total ?? data.length);
+    return {
+      total,
+      chats: data
+        .map((c) => ({ jid: str(c.jid) ?? "", name: str(c.name), lastMessageAt: str(c.last_message_time) ? new Date(str(c.last_message_time)!) : null }))
+        .filter((c) => c.jid),
+    };
+  }
+
+  async listChatMessages(deviceId: string, chatJid: string, offset: number, limit: number) {
+    const r = await this.call(`/chat/${encodeURIComponent(chatJid)}/messages?limit=${limit}&offset=${offset}`, { method: "GET", deviceId });
+    const res = (r.results ?? {}) as Json;
+    const data = Array.isArray(res.data) ? (res.data as Json[]) : [];
+    const total = Number((res.pagination as Json | undefined)?.total ?? data.length);
+    const kinds: Record<string, MediaKind> = { image: "image", video: "video", audio: "audio", ptt: "audio", document: "document", sticker: "image" };
+    return {
+      total,
+      messages: data
+        .filter((m) => str(m.id))
+        .map((m) => {
+          const mt = str(m.media_type);
+          const url = str(m.url);
+          return {
+            id: str(m.id)!,
+            senderJid: str(m.sender_jid),
+            fromMe: m.is_from_me === true,
+            at: str(m.timestamp) ? new Date(str(m.timestamp)!) : new Date(),
+            body: str(m.content),
+            media: mt && url ? { kind: kinds[mt] ?? "document", ref: url, filename: str(m.filename) ?? undefined } : null,
+          };
+        }),
     };
   }
 

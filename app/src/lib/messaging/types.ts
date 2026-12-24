@@ -32,9 +32,16 @@ export interface MessagingProvider {
   logout(deviceId: string): Promise<void>;
   sendText(deviceId: string, toPhone: string, text: string, opts?: SendOptions): Promise<{ externalId: string | null }>;
   sendMedia(deviceId: string, toPhone: string, media: OutgoingMedia): Promise<{ externalId: string | null }>;
+  /** Chats the provider has stored for this number (newest first), for history sync. */
+  listChats(deviceId: string, offset: number, limit: number): Promise<{ chats: StoredChat[]; total: number }>;
+  /** Stored messages of one chat. */
+  listChatMessages(deviceId: string, chatJid: string, offset: number, limit: number): Promise<{ messages: StoredMessage[]; total: number }>;
   /** Fetch a media file referenced by an inbound event. */
   fetchMedia(ref: string): Promise<{ data: Buffer; mime: string }>;
 }
+
+export type StoredChat = { jid: string; name: string | null; lastMessageAt: Date | null };
+export type StoredMessage = { id: string; senderJid: string | null; fromMe: boolean; at: Date; body: string | null; media: { kind: MediaKind; ref: string; filename?: string } | null };
 
 /** Normalised inbound events. */
 export type InboundEvent =
@@ -43,7 +50,8 @@ export type InboundEvent =
       deviceId: string | null; // our device slot id when the provider reports it
       devicePhone: string | null; // the receiving number
       externalId: string;
-      contactPhone: string; // the other party
+      contactPhone: string | null; // the other party; null when WhatsApp only gave a private id (LID)
+      contactLid?: string | null; // the other party's LID (digits before @lid), when known
       contactName: string | null;
       fromMe: boolean; // sent from the phone itself
       at: Date;
