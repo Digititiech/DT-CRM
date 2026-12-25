@@ -38,6 +38,7 @@ export default async function FormPage({ params }: { params: Promise<{ id: strin
           { key: "phone", labelAr: "رقم الهاتف (واتساب)", labelEn: "Phone (WhatsApp)", type: "phone", required: true, mapsTo: "contact.phone" },
         ],
         createTypeKey: form?.createTypeKey ?? null,
+        cardTitleTemplate: form?.cardTitleTemplate ?? "",
         tag: form?.tag ?? null,
         thanksAr: form?.thanksAr ?? "شكراً لك، وصلنا طلبك وسنتواصل معك قريباً.",
         thanksEn: form?.thanksEn ?? "Thank you, we received your request and will contact you soon.",

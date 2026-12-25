@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import type { FormFieldDef } from "@/db/schema";
 import { Icon } from "@/components/icons";
 import { saveFormAction, type FormInput } from "../actions";
+import { buildTitle } from "@/lib/work/title";
 
 const TYPES: FormFieldDef["type"][] = ["text", "longtext", "number", "phone", "email", "select", "date", "file", "rating"];
 const inp = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
@@ -79,6 +80,51 @@ export function FormBuilder({
             <option value="">{t("builder.noItem")}</option>
             {types.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
           </select>,
+        )}
+        {f.createTypeKey && (
+          <div className="flex flex-col gap-1.5 md:col-span-2">
+            <span className="text-sm font-semibold">{t("builder.cardTitle")}</span>
+            <span className="text-xs text-muted">{t("builder.cardTitleHelp")}</span>
+            <input dir="ltr" value={f.cardTitleTemplate ?? ""} placeholder="{phone} | {created}" onChange={(e) => set({ cardTitleTemplate: e.target.value })} className={inp} />
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                ...(["phone", "name", "created", "date", "ref"] as const).map((k) => ({ token: `{${k}}`, label: t(`builder.token_${k}`) })),
+                ...f.fields.filter((q) => q.key && q.type !== "file" && q.mapsTo !== "contact.phone" && q.mapsTo !== "contact.name").map((q) => ({ token: `{answer.${q.key}}`, label: q.labelAr || q.key })),
+              ].map((x) => (
+                <button
+                  key={x.token}
+                  type="button"
+                  onClick={() => {
+                    const cur = (f.cardTitleTemplate ?? "").trim();
+                    set({ cardTitleTemplate: cur ? `${cur} | ${x.token}` : x.token });
+                  }}
+                  className="rounded-full border border-line px-2.5 py-1 text-xs hover:border-brand hover:text-brand"
+                >
+                  + {x.label}
+                </button>
+              ))}
+              {f.cardTitleTemplate && <button type="button" onClick={() => set({ cardTitleTemplate: "" })} className="px-2 text-xs text-muted underline">{t("builder.clear")}</button>}
+            </div>
+            {f.cardTitleTemplate && (
+              <span className="text-sm">
+                {t("builder.example")}:{" "}
+                <bdi className="font-semibold">
+                  {buildTitle({
+                    template: f.cardTitleTemplate,
+                    contact: { phone: "971501551570", name: "مريم أحمد", email: null, custom: {} },
+                    data: {},
+                    fields: [],
+                    ref: 4182,
+                    typeName: type?.name ?? "",
+                    stageName: "",
+                    createdAt: new Date(),
+                    answers: Object.fromEntries(f.fields.map((q) => [q.key, q.options?.[0]?.value ?? (q.type === "rating" ? "5" : q.labelEn || q.labelAr)])),
+                    answerFields: f.fields,
+                  })}
+                </bdi>
+              </span>
+            )}
+          </div>
         )}
         {label(t("builder.tag"), <input value={f.tag ?? ""} onChange={(e) => set({ tag: e.target.value || null })} className={inp} />)}
         {label(t("builder.thanksAr"), <input value={f.thanksAr} onChange={(e) => set({ thanksAr: e.target.value })} className={inp} />)}

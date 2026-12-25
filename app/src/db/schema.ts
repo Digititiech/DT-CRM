@@ -606,6 +606,8 @@ export const form = pgTable(
     fields: jsonb("fields").$type<FormFieldDef[]>().notNull().default([]),
     /** Request type to open on submit (work_item_type.key), or null for contact-only forms. */
     createTypeKey: text("create_type_key"),
+    /** This form's own card title, e.g. "{phone} | {answer.priority} | {created}"; empty = the workflow's template. */
+    cardTitleTemplate: text("card_title_template"),
     tag: text("tag"),
     thanksAr: text("thanks_ar").notNull().default("شكراً لك، وصلنا طلبك وسنتواصل معك قريباً."),
     thanksEn: text("thanks_en").notNull().default("Thank you, we received your request and will contact you soon."),

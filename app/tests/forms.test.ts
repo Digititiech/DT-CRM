@@ -76,6 +76,16 @@ describe("public forms", () => {
     expect(ev[2].score).toBe("5");
   });
 
+  it("each form can build its own card title from its answers; empty falls back to the workflow's", async () => {
+    await owner.pool.query(`UPDATE work_item_type SET rules = rules || '{"titleTemplate":"{name} | {date}"}' WHERE key='vip_request'`);
+    await submitForm(slug, "vip", fd({ q_name: "مريم", q_phone: "050 111 2222", q_score: "4" }), app.db);
+    expect((await owner.pool.query(`SELECT title FROM work_item`)).rows[0].title).toMatch(/^مريم \| \d\d\/\d\d\/\d{4}$/);
+    await owner.pool.query(`UPDATE form SET card_title_template = '{phone} | {answer.score}' WHERE slug='vip'`);
+    await submitForm(slug, "vip", fd({ q_name: "سارة", q_phone: "050 333 4444", q_score: "5" }), app.db);
+    const titles = (await owner.pool.query(`SELECT title FROM work_item ORDER BY created_at`)).rows.map((r) => r.title);
+    expect(titles[1]).toBe("0503334444 | 5");
+  });
+
   it("the same phone attaches to the existing customer and keeps their name and owner", async () => {
     await owner.pool.query(`INSERT INTO contact (company_id, phone, name, owner_user_id) VALUES ($1,'971501112222','Old Name','mgr')`, [CO]);
     const r = await submitForm(slug, "vip", fd({ q_name: "New Name", q_phone: "+971501112222" }), app.db);

@@ -47,7 +47,7 @@ function cleanFields(fields: FormFieldDef[]) {
 export async function saveForm(
   actor: Actor,
   id: string | null,
-  v: { name: string; slug?: string; titleAr: string; titleEn: string; introAr?: string; introEn?: string; fields: FormFieldDef[]; createTypeKey?: string | null; tag?: string | null; thanksAr?: string; thanksEn?: string; active?: boolean },
+  v: { name: string; slug?: string; titleAr: string; titleEn: string; introAr?: string; introEn?: string; fields: FormFieldDef[]; createTypeKey?: string | null; cardTitleTemplate?: string | null; tag?: string | null; thanksAr?: string; thanksEn?: string; active?: boolean },
 ) {
   const name = v.name.trim();
   if (!name) throw new Error("name required");
@@ -64,6 +64,7 @@ export async function saveForm(
       introEn: v.introEn ?? "",
       fields,
       createTypeKey: v.createTypeKey || null,
+      cardTitleTemplate: v.cardTitleTemplate?.trim().slice(0, 200) || null,
       tag: v.tag?.trim() || null,
       thanksAr: v.thanksAr || "شكراً لك، وصلنا طلبك وسنتواصل معك قريباً.",
       thanksEn: v.thanksEn || "Thank you, we received your request and will contact you soon.",
@@ -202,7 +203,7 @@ export async function submitForm(companySlug: string, formSlug: string, data: Fo
             .values({ typeId: type.id, contactId: c.id, stage: stages[0]?.key ?? "new", title, data: itemData, assigneeUserId: c.ownerUserId, lastActivityAt: new Date() })
             .returning({ id: s.workItem.id });
           workItemId = w.id;
-          await applyTitleTemplate(tx, w.id);
+          await applyTitleTemplate(tx, w.id, { template: form.cardTitleTemplate, answers, answerFields: fields });
           await emit(tx, "item.created", { workItemId, contactId: c.id, typeKey: type.key, source: "form" });
         }
       }

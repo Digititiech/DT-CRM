@@ -20,6 +20,9 @@ export type TitleInput = {
   stageName: string;
   createdAt: Date;
   timeZone?: string;
+  /** Form answers for {answer.<question key>} (form title templates). */
+  answers?: Record<string, unknown>;
+  answerFields?: { key: string; options?: { value: string; labelAr: string; labelEn: string }[] }[];
 };
 
 /** UAE numbers in local form (971501551570 → 0501551570); others with +. */
@@ -57,6 +60,7 @@ export function buildTitle(i: TitleInput): string {
         case "date": return when(i.createdAt, tz, false);
         case "field": return sub ? fieldText(i.fields.find((f) => f.key === sub), i.data[sub]) : "";
         case "contact": return sub ? String(i.contact.custom?.[sub] ?? "") : "";
+        case "answer": return sub ? fieldText(i.answerFields?.find((f) => f.key === sub) as FieldDef | undefined, i.answers?.[sub]) : "";
         default: return "";
       }
     }).trim();
@@ -65,7 +69,7 @@ export function buildTitle(i: TitleInput): string {
 }
 
 /** After a card is created: fill its title from the template when it has none. */
-export async function applyTitleTemplate(tx: Tx, itemId: string, opts: { force?: boolean } = {}) {
+export async function applyTitleTemplate(tx: Tx, itemId: string, opts: { force?: boolean; template?: string | null; answers?: Record<string, unknown>; answerFields?: TitleInput["answerFields"] } = {}) {
   const [row] = await tx
     .select({ item: s.workItem, type: s.workItemType, contact: s.contact })
     .from(s.workItem)
@@ -73,7 +77,7 @@ export async function applyTitleTemplate(tx: Tx, itemId: string, opts: { force?:
     .innerJoin(s.contact, eq(s.contact.id, s.workItem.contactId))
     .where(eq(s.workItem.id, itemId));
   if (!row) return null;
-  const template = (row.type.rules as { titleTemplate?: string }).titleTemplate;
+  const template = opts.template?.trim() || (row.type.rules as { titleTemplate?: string }).titleTemplate;
   if (!template || (row.item.title && !opts.force)) return null;
   const stage = (row.type.stages as StageDef[]).find((x) => x.key === row.item.stage);
   const title = buildTitle({
@@ -85,6 +89,8 @@ export async function applyTitleTemplate(tx: Tx, itemId: string, opts: { force?:
     typeName: row.type.nameAr,
     stageName: stage?.nameAr ?? row.item.stage,
     createdAt: row.item.createdAt,
+    answers: opts.answers,
+    answerFields: opts.answerFields,
   });
   if (!title) return null;
   await tx.update(s.workItem).set({ title }).where(eq(s.workItem.id, itemId));

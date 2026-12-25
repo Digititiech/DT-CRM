@@ -1416,7 +1416,16 @@
       "needPhone": "A phone question saved to “Customer phone” is required.",
       "link": "Form link",
       "up": "Up",
-      "down": "Down"
+      "down": "Down",
+      "cardTitle": "Card title from this form",
+      "cardTitleHelp": "Choose what appears in the title of cards this form opens. Leave empty to use the workflow's title.",
+      "token_phone": "Phone",
+      "token_name": "Name",
+      "token_created": "Sent date & time",
+      "token_date": "Sent date",
+      "token_ref": "Card number",
+      "clear": "Clear",
+      "example": "Example"
     },
     "types": {
       "text": "Short text",

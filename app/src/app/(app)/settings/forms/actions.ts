@@ -13,6 +13,7 @@ export type FormInput = {
   introEn: string;
   fields: FormFieldDef[];
   createTypeKey: string | null;
+  cardTitleTemplate?: string | null;
   tag: string | null;
   thanksAr: string;
   thanksEn: string;

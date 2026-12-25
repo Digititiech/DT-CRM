@@ -1,0 +1,1 @@
+ALTER TABLE "form" ADD COLUMN "card_title_template" text;
