@@ -46,22 +46,28 @@ export function PhoneInput({
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
       <div dir="ltr" className={`flex h-10 overflow-hidden rounded-[10px] border bg-surface focus-within:border-brand ${bad ? "border-danger" : "border-line"}`}>
-        <select
-          aria-label={t("country")}
-          value={dial}
-          onChange={(e) => {
-            setDial(e.target.value);
-            const p = typed.trim() ? normalizePhone(typed, e.target.value) : null;
-            onValue?.(p?.digits ?? null);
-          }}
-          className="max-w-[7.5rem] shrink-0 border-e border-line bg-line-soft px-2 text-sm outline-none"
-        >
-          {COUNTRIES.map((c) => (
-            <option key={c.iso} value={c.dial}>
-              {flag(c.iso)} +{c.dial} {locale === "en" ? c.en : c.ar}
-            </option>
-          ))}
-        </select>
+        <span className="relative flex shrink-0 items-center gap-1 border-e border-line bg-line-soft px-2.5 text-sm">
+          <span aria-hidden>{flag(COUNTRIES.find((c) => c.dial === dial)?.iso ?? "AE")}</span>
+          <span aria-hidden>+{dial}</span>
+          <span aria-hidden className="text-[10px] text-muted">▾</span>
+          {/* The real picker sits on top, invisible, so the closed state shows only flag + code. */}
+          <select
+            aria-label={t("country")}
+            value={dial}
+            onChange={(e) => {
+              setDial(e.target.value);
+              const p = typed.trim() ? normalizePhone(typed, e.target.value) : null;
+              onValue?.(p?.digits ?? null);
+            }}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          >
+            {COUNTRIES.map((c) => (
+              <option key={c.iso} value={c.dial}>
+                {flag(c.iso)} {locale === "en" ? c.en : c.ar} +{c.dial}
+              </option>
+            ))}
+          </select>
+        </span>
         <input
           type="tel"
           inputMode="tel"

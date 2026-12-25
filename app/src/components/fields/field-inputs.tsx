@@ -22,9 +22,10 @@ export function FieldInputs({
       {fields.map((f) => {
         const v = values[f.key];
         const name = `f_${f.key}`;
-        const wide = f.type === "longtext" || f.type === "multiselect" || f.type === "file";
+        const Tag = f.type === "phone" ? "div" : "label";
+        const wide = f.type === "longtext" || f.type === "multiselect" || f.type === "file" || f.type === "phone";
         return (
-          <label key={f.key} className={`block space-y-1 ${wide ? "sm:col-span-2" : ""}`}>
+          <Tag key={f.key} className={`block space-y-1 ${wide ? "sm:col-span-2" : ""}`}>
             <span className="text-sm text-muted">
               {label(f)}
               {f.required && " *"}
@@ -69,7 +70,7 @@ export function FieldInputs({
                 <input type="file" name={name} multiple className="text-sm" />
               </span>
             )}
-          </label>
+          </Tag>
         );
       })}
     </div>

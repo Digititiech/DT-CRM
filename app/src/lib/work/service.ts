@@ -68,7 +68,7 @@ export async function getContact(actor: Actor, id: string) {
       .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
       .where(eq(s.conversation.contactId, id));
     const items = await tx
-      .select({ id: s.workItem.id, ref: s.workItem.ref, typeKey: s.workItemType.key, typeName: s.workItemType.nameAr, typeNameEn: s.workItemType.nameEn, stage: s.workItem.stage, status: s.workItem.status, archivedAt: s.workItem.archivedAt, createdAt: s.workItem.createdAt })
+      .select({ id: s.workItem.id, ref: s.workItem.ref, typeKey: s.workItemType.key, typeName: s.workItemType.nameAr, typeNameEn: s.workItemType.nameEn, title: s.workItem.title, assigneeUserId: s.workItem.assigneeUserId, stage: s.workItem.stage, status: s.workItem.status, archivedAt: s.workItem.archivedAt, createdAt: s.workItem.createdAt })
       .from(s.workItem)
       .innerJoin(s.workItemType, eq(s.workItemType.id, s.workItem.typeId))
       .where(eq(s.workItem.contactId, id))
@@ -80,13 +80,40 @@ export async function getContact(actor: Actor, id: string) {
   });
 }
 
-export async function updateContact(actor: Actor, id: string, v: { name?: string | null; email?: string | null; custom?: Record<string, unknown> }) {
+export class PhoneTakenError extends Error {
+  constructor(public otherId: string) {
+    super("phone belongs to another customer");
+  }
+}
+
+export async function updateContact(actor: Actor, id: string, v: { name?: string | null; email?: string | null; phone?: string | null; custom?: Record<string, unknown> }) {
   return withActor(actor, async (tx) => {
     const [c] = await tx.select().from(s.contact).where(eq(s.contact.id, id));
     if (!c) throw new RuleError("not found");
     const custom = v.custom ? { ...(c.custom as object), ...v.custom } : c.custom;
-    await tx.update(s.contact).set({ name: v.name ?? c.name, email: v.email ?? c.email, custom, updatedAt: new Date() }).where(eq(s.contact.id, id));
-    await audit(tx, actor, "contact", id, "updated", { fields: Object.keys(v.custom ?? {}), name: v.name !== undefined });
+    let phone = c.phone;
+    if (v.phone && v.phone !== c.phone) {
+      if (!/^\d{8,15}$/.test(v.phone)) throw new RuleError("invalid phone");
+      const [other] = await tx.select({ id: s.contact.id }).from(s.contact).where(eq(s.contact.phone, v.phone));
+      if (other) throw new PhoneTakenError(other.id);
+      phone = v.phone;
+    }
+    await tx.update(s.contact).set({ name: v.name ?? c.name, email: v.email ?? c.email, phone, custom, updatedAt: new Date() }).where(eq(s.contact.id, id));
+    await audit(tx, actor, "contact", id, "updated", { fields: Object.keys(v.custom ?? {}), name: v.name !== undefined, ...(phone !== c.phone ? { phone: { from: c.phone, to: phone } } : {}) });
+  });
+}
+
+/** Replaces a customer's tags by name; new names become tags. */
+export async function setContactTags(actor: Actor, id: string, names: string[]) {
+  const clean = [...new Set(names.map((n) => n.trim()).filter(Boolean))].slice(0, 30);
+  return withActor(actor, async (tx) => {
+    const [c] = await tx.select({ id: s.contact.id }).from(s.contact).where(eq(s.contact.id, id));
+    if (!c) throw new RuleError("not found");
+    if (clean.length) await tx.insert(s.tag).values(clean.map((name) => ({ name }))).onConflictDoNothing();
+    const tags = clean.length ? await tx.select({ id: s.tag.id }).from(s.tag).where(inArray(s.tag.name, clean)) : [];
+    await tx.delete(s.contactTag).where(eq(s.contactTag.contactId, id));
+    if (tags.length) await tx.insert(s.contactTag).values(tags.map((t) => ({ contactId: id, tagId: t.id })));
+    await audit(tx, actor, "contact", id, "tags", { tags: clean });
   });
 }
 

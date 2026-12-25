@@ -22,6 +22,7 @@ export function ContactFields({ initial, usage, hidden }: { initial: EditField[]
       className="grid gap-3"
     >
       <FieldsEditor
+        pinnable
         fields={fields}
         usage={usage}
         onChange={(f) => {

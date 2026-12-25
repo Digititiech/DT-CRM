@@ -76,6 +76,7 @@ export function cleanFields(input: TypeInput["fields"], existingFields: FieldDef
     fieldKeys.add(key);
     const out: FieldDef = { key, labelAr: f.labelAr.trim(), labelEn: (f.labelEn || f.labelAr).trim(), type: f.type };
     if (f.required) out.required = true;
+    if (f.pinned) out.pinned = true;
     if (f.type === "select" || f.type === "multiselect") {
       const opts = (f.options ?? []).filter((o) => o.labelAr?.trim());
       if (!opts.length) throw new TypeError_("fields", "a list field needs options");

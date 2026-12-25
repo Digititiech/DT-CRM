@@ -34,7 +34,7 @@ export function readFieldOptions(data: FormData, fields: EditField[]): EditField
 }
 
 /** Add, rename, retype, reorder and remove fields (request types and customer fields). */
-export function FieldsEditor({ fields, onChange, usage }: { fields: EditField[]; onChange: (f: EditField[]) => void; usage?: Record<string, number> }) {
+export function FieldsEditor({ fields, onChange, usage, pinnable = false }: { fields: EditField[]; onChange: (f: EditField[]) => void; usage?: Record<string, number>; pinnable?: boolean }) {
   const t = useTranslations("settings.workTypes");
   const setField = (i: number, patch: Partial<EditField>) => onChange(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   return (
@@ -52,6 +52,12 @@ export function FieldsEditor({ fields, onChange, usage }: { fields: EditField[];
                   <input type="checkbox" checked={!!f.required} onChange={(e) => setField(i, { required: e.target.checked })} />
                   {t("required")}
                 </label>
+                {pinnable && (
+                  <label className="flex items-center gap-1 text-sm">
+                    <input type="checkbox" checked={!!f.pinned} onChange={(e) => setField(i, { pinned: e.target.checked })} />
+                    {t("pinned")}
+                  </label>
+                )}
                 {f.key && usage && <span className="text-xs text-subtle">{t("usedBy", { n: usage[f.key] ?? 0 })}</span>}
                 <span className="flex gap-1">
                   <button type="button" aria-label={t("moveUp")} onClick={() => onChange(moveItem(fields, i, -1))} disabled={i === 0} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-30">▲</button>

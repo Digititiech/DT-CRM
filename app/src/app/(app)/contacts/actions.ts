@@ -12,7 +12,7 @@ import { assignOwner, createContact, createWorkItem, getContact, setFollowers, u
 
 type Result = { ok: true } | { ok: false; error: string };
 const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : "error" });
-async function actor(feature: "contacts" | "assignment" = "contacts") {
+async function actor(feature: "contacts" | "assignment" | "tags" = "contacts") {
   return actorOf(await assertFeature(feature, "write"));
 }
 
@@ -33,11 +33,57 @@ export async function saveContactAction(id: string, f: FormData): Promise<Result
     const fields = await withActor(a, async (tx) => ((await tx.select().from(s.setting).where(eq(s.setting.key, CONTACT_FIELDS_KEY)))[0]?.value ?? []) as FieldDef[]);
     const current = await getContact(a, id);
     const parsed = await parseFieldForm(fields, f);
+    const phoneIn = String(f.get("phone") ?? "").trim();
+    const { normalizePhone } = await import("@/lib/phone/countries");
+    const phone = phoneIn ? normalizePhone(phoneIn)?.digits : undefined;
+    if (phoneIn && !phone) {
+      const { getTranslations } = await import("next-intl/server");
+      return { ok: false, error: (await getTranslations("phone"))("invalid") };
+    }
     await updateContact(a, id, {
       name: String(f.get("name") ?? "") || null,
       email: String(f.get("email") ?? "") || null,
+      phone,
       custom: mergeFiles((current?.contact.custom ?? {}) as Record<string, unknown>, parsed),
     });
+    revalidatePath(`/contacts/${id}`);
+    return { ok: true };
+  } catch (e) {
+    const { PhoneTakenError } = await import("@/lib/work/service");
+    if (e instanceof PhoneTakenError) {
+      const { getTranslations } = await import("next-intl/server");
+      return { ok: false, error: (await getTranslations("contacts.profile"))("phoneTaken") };
+    }
+    return fail(e);
+  }
+}
+
+/** Owner picker in the profile header: saves on change. */
+export async function setOwnerAction(id: string, owner: string | null): Promise<Result> {
+  try {
+    await assignOwner(await actor("assignment"), id, owner || null);
+    revalidatePath(`/contacts/${id}`);
+    revalidatePath("/assign");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function setFollowerIdsAction(id: string, ids: string[]): Promise<Result> {
+  try {
+    await setFollowers(await actor("assignment"), id, ids);
+    revalidatePath(`/contacts/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function setTagsAction(id: string, names: string[]): Promise<Result> {
+  try {
+    const { setContactTags } = await import("@/lib/work/service");
+    await setContactTags(await actor("tags"), id, names);
     revalidatePath(`/contacts/${id}`);
     return { ok: true };
   } catch (e) {

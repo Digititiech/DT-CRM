@@ -468,7 +468,8 @@
       "token_type": "Workflow",
       "token_stage": "Stage",
       "token_created": "Created date & time",
-      "token_date": "Created date"
+      "token_date": "Created date",
+      "pinned": "Key field (top of the profile)"
     },
     "fieldsPage": {
       "title": "Fields & tags",
@@ -622,7 +623,7 @@
       "dndLabel": "Do not disturb (no bulk or automated messages)",
       "consent": "Consent: {source} · {date}",
       "noConsent": "No consent recorded",
-      "fields": "Fields",
+      "fields": "Details",
       "requests": "Requests",
       "noRequests": "No requests",
       "filterAll": "All",
@@ -660,7 +661,19 @@
       "mergeAsk": "Type the duplicate customer's phone to merge it into this one. Its chats, requests and tags move here; then the duplicate is deleted.",
       "mergeNotFound": "No customer with that phone",
       "deleteTitle": "Delete customer {name}",
-      "deleteBody": "Their data, conversations, cards and tasks are removed from DT-CRM for good (delete on request). This can't be undone. To only hide them, archive instead."
+      "deleteBody": "Their data, conversations, cards and tasks are removed from DT-CRM for good (delete on request). This can't be undone. To only hide them, archive instead.",
+      "editData": "Edit details",
+      "tags": "Tags",
+      "change": "Change",
+      "done": "Done",
+      "newTag": "New tag…",
+      "phoneHelp": "Changing the number links future WhatsApp messages from the new number to this customer.",
+      "noFields": "No details yet. Press Edit to add them.",
+      "moreFields": "More ({n} fields)",
+      "lessFields": "Less",
+      "sections": "Customer profile sections",
+      "tasks": "Tasks",
+      "phoneTaken": "This number belongs to another customer. If they are the same person, use Merge."
     },
     "cancel": "Cancel",
     "import": {

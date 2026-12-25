@@ -11,6 +11,8 @@ export type FieldDef = {
   type: "text" | "longtext" | "number" | "money" | "date" | "select" | "multiselect" | "file" | "phone";
   options?: { value: string; labelAr: string; labelEn: string }[];
   required?: boolean;
+  /** Customer fields: shown at the top of the profile; the rest sit under «More». */
+  pinned?: boolean;
 };
 
 export type StageDef = { key: string; nameAr: string; nameEn: string };
