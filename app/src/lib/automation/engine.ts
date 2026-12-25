@@ -13,6 +13,8 @@ import { render, type RenderContext } from "@/lib/templates/render";
 import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
 import { emit, type Trigger } from "./emit";
 import { applyTitleTemplate } from "@/lib/work/title";
+import { contactFieldDefs } from "@/lib/contacts/fields-admin";
+import type { FieldDef } from "@/lib/work/defaults";
 
 type Payload = Record<string, unknown> & { contactId?: string; workItemId?: string; conversationId?: string; depth?: number };
 type Ctx = {
@@ -21,6 +23,7 @@ type Ctx = {
   item: (typeof s.workItem.$inferSelect & { typeKey: string; typeName: string }) | null;
   company: { name: string; slug: string };
   settings: CompanySettings;
+  fields?: FieldDef[];
 };
 export type RunOptions = { random?: () => number; now?: () => Date; baseUrl?: string };
 
@@ -48,7 +51,7 @@ async function loadCtx(tx: Tx, companyId: string, payload: Payload): Promise<Ctx
     }
   }
   const settings = await getCompanySettings(tx);
-  return { payload, contact, item, company, settings };
+  return { payload, contact, item, company, settings, fields: await contactFieldDefs(tx) };
 }
 
 /** Reads a condition's left side from the context. */
@@ -136,7 +139,8 @@ async function nextSlot(tx: Tx, conversationId: string, now: Date, random: () =>
 
 function renderCtx(ctx: Ctx, baseUrl?: string): RenderContext {
   return {
-    contact: ctx.contact ? { id: ctx.contact.id, name: ctx.contact.name, phone: ctx.contact.phone } : undefined,
+    contact: ctx.contact ? { id: ctx.contact.id, name: ctx.contact.name, phone: ctx.contact.phone, custom: ctx.contact.custom as Record<string, unknown> } : undefined,
+    fields: ctx.fields,
     user: ctx.contact?.ownerName ? { name: ctx.contact.ownerName } : undefined,
     request: ctx.item ? { ref: ctx.item.ref, type: ctx.item.typeName, stage: ctx.item.stage } : undefined,
     company: {

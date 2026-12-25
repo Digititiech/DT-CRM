@@ -713,6 +713,12 @@ export const campaign = pgTable(
     companyId: companyId(),
     name: text("name").notNull(),
     templateId: uuid("template_id").references(() => messageTemplate.id, { onDelete: "set null" }),
+    /** The campaign's own message, frozen when it is created (older campaigns read their template). */
+    bodyAr: text("body_ar"),
+    bodyEn: text("body_en"),
+    attachmentPath: text("attachment_path"),
+    attachmentMime: text("attachment_mime"),
+    attachmentName: text("attachment_name"),
     numberId: uuid("number_id").references(() => whatsappNumber.id, { onDelete: "set null" }),
     audience: jsonb("audience").$type<CampaignAudience>().notNull().default({}),
     status: text("status").notNull().default("draft"), // draft | running | paused | done | cancelled

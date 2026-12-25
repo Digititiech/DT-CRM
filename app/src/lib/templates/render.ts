@@ -2,7 +2,9 @@ import { VARIABLE_KEYS } from "./variables";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type RenderContext = {
-  contact?: { id?: string; name?: string | null; phone?: string | null };
+  contact?: { id?: string; name?: string | null; phone?: string | null; custom?: Record<string, unknown> | null };
+  /** Customer field definitions, so {{field.x}} shows a choice's label rather than its stored value. */
+  fields?: { key: string; labelAr: string; labelEn: string; type: string; options?: { value: string; labelAr: string; labelEn: string }[] }[];
   user?: { name?: string | null };
   request?: { ref?: number | string | null; type?: string | null; stage?: string | null };
   company?: { name?: string | null; slug?: string | null; legalName?: string | null; phone?: string | null; email?: string | null; website?: string | null; reviewLink?: string | null };
@@ -36,7 +38,7 @@ export function readContactToken(token: string | null | undefined) {
 /**
  * Fills {{variables}}. Unknown variables are left as they are, so a typo is
  * visible instead of silently empty. {{form:slug}} becomes the customer's
- * personal link to that form.
+ * personal link to that form. {{field.key}} is the customer's own field value.
  */
 export function render(body: string, ctx: RenderContext) {
   const name = ctx.contact?.name?.trim() || "";
@@ -55,7 +57,8 @@ export function render(body: string, ctx: RenderContext) {
     "company.website": ctx.company?.website ?? "",
     "company.review_link": ctx.company?.reviewLink ?? "",
   };
-  return body.replace(/\{\{\s*([a-z_.]+|form:[a-z0-9-]+)\s*\}\}/gi, (all, key: string) => {
+  return body.replace(/\{\{\s*(field\.[\p{L}\p{N}_:\- ]+?|[a-z_.]+|form:[a-z0-9-]+)\s*\}\}/giu, (all, key: string) => {
+    if (key.startsWith("field.")) return fieldValue(ctx, key.slice(6).trim());
     if (key.startsWith("form:")) {
       if (!ctx.baseUrl || !ctx.company?.slug) return all;
       const slug = key.slice(5);
@@ -64,4 +67,18 @@ export function render(body: string, ctx: RenderContext) {
     }
     return key in values ? values[key] : all;
   });
+}
+
+/** A customer field as text: choices by their label, lists joined, empty when unset. */
+function fieldValue(ctx: RenderContext, key: string): string {
+  const v = ctx.contact?.custom?.[key];
+  if (v == null || v === "") return "";
+  const def = ctx.fields?.find((f) => f.key === key);
+  const label = (x: unknown) => {
+    const o = def?.options?.find((op) => op.value === String(x));
+    return o ? o.labelAr || o.labelEn : String(x);
+  };
+  if (Array.isArray(v)) return def?.type === "file" ? "" : v.map(label).join("، ");
+  if (typeof v === "object") return "";
+  return label(v);
 }

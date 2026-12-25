@@ -94,3 +94,8 @@ export async function deleteTag(actor: Actor, id: string) {
     if (r.length) await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "tag", entityId: id, action: "tag.deleted", data: { name: r[0].name } });
   });
 }
+
+/** The company's customer field definitions (any signed-in user; row security scopes the company). */
+export async function contactFieldDefs(tx: Parameters<Parameters<typeof withActor>[1]>[0]): Promise<FieldDef[]> {
+  return ((await tx.select().from(s.setting).where(eq(s.setting.key, CONTACT_FIELDS_KEY)))[0]?.value ?? []) as FieldDef[];
+}

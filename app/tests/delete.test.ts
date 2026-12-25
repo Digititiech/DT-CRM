@@ -70,6 +70,15 @@ describe("deleting", () => {
     expect((await q(`SELECT count(*)::int n FROM message WHERE conversation_id=$1`, [liveConv]))[0].n).toBe(2);
   });
 
+  it("the card's chat button opens the customer's chat, or starts one on the owner's number", async () => {
+    const { chatForContact } = await import("../src/lib/inbox/start");
+    expect(await chatForContact(agent, contact)).toBe(conv);
+    const [{ id: other }] = await q(`INSERT INTO contact (company_id, phone, name, owner_user_id) VALUES ($1,'971501110002','سارة','ali') RETURNING id`, [CO]);
+    const made = await chatForContact(agent, other);
+    expect((await q(`SELECT number_id FROM conversation WHERE id=$1`, [made]))[0].number_id).toBe(num);
+    expect(await chatForContact(agent, other)).toBe(made);
+  });
+
   it("a workflow with cards and an employee with records cannot be deleted", async () => {
     await expect(del.deleteWorkType(admin, "complaint", "حذف")).rejects.toThrow(/1 cards/);
     await expect(del.deleteEmployee(admin, "ali", "حذف")).rejects.toThrow(/records/);

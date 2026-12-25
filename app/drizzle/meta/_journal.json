@@ -204,6 +204,13 @@
       "when": 1798226184842,
       "tag": "0028_keep_past_numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798226185842,
+      "tag": "0029_campaign_message",
+      "breakpoints": true
     }
   ]
 }

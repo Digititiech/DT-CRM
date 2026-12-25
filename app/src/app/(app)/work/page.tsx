@@ -62,6 +62,9 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       ago: fmt.relativeTime(new Date(lastMs)),
       tasks: i.openTasks,
       files: i.files,
+      chatId: i.chat?.id ?? null,
+      unread: i.chat?.unread ?? 0,
+      contactId: i.contactId,
       fresh: i.createdAt >= fresh.since,
     };
   });
@@ -143,7 +146,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       </form>
 
       {!list ? (
-        <Board highlight={highlight} columns={columns} cards={cards.map((c) => ({ ...c, href: cardHref(c.id) }))} canMove={ab.can("work", "write")} canReassign={user.role === "admin" || ab.extra("work", "reassign")} people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))} />
+        <Board highlight={highlight} columns={columns} cards={cards.map((c) => ({ ...c, href: cardHref(c.id) }))} canMove={ab.can("work", "write")} canChat={ab.can("inbox")} canReassign={user.role === "admin" || ab.extra("work", "reassign")} people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))} />
       ) : (
         <div className="px-4 pb-6 md:px-7">
           <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">

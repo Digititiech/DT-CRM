@@ -58,6 +58,8 @@ export async function boardView(actor: Actor, v: BoardQuery) {
         contactName: s.contact.name,
         contactPhone: s.contact.phone,
         openTasks: sql<number>`(SELECT count(*)::int FROM task t WHERE t.work_item_id = ${WID} AND t.status = 'open')`,
+        // The customer's newest chat (row security applies), for the chat button on the card.
+        chat: sql<{ id: string; unread: number } | null>`(SELECT json_build_object('id', cv.id, 'unread', cv.unread_count) FROM conversation cv WHERE cv.contact_id = "contact"."id" ORDER BY cv.last_message_at DESC NULLS LAST LIMIT 1)`,
       })
       .from(s.workItem)
       .innerJoin(s.contact, eq(s.contact.id, s.workItem.contactId))

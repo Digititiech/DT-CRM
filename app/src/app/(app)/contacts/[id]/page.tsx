@@ -52,7 +52,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const fmt = await getFormatter();
   const data = await getContact(a, id);
   if (!data) notFound();
-  const { contact, followers, tags, conversations, items } = data;
+  const { contact, followers, tags, items } = data;
   const tab: Tab = sp.tab === "tasks" || sp.tab === "history" ? sp.tab : "cards";
   const filter = (["all", "request", "message", "archived"].includes(sp.h ?? "") ? sp.h : "all") as "all" | "request" | "message" | "archived";
   const [users, types, fields, timeline, allTags] = await Promise.all([
@@ -78,7 +78,6 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const moreFields = fields.filter((f) => !keyFields.includes(f) && has(f));
   const editing = sp.edit === "1";
   const consent = contact.consent as { source?: string; at?: string } | null;
-  const newestChat = [...conversations].sort((x, y) => (y.lastMessageAt?.getTime() ?? 0) - (x.lastMessageAt?.getTime() ?? 0))[0];
   const country = countryOf(contact.phone);
   const openItems = items.filter((w) => w.status === "open" && !w.archivedAt);
   const stageName = (typeKey: string, stage: string) => {
@@ -144,11 +143,11 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {newestChat && ab.can("inbox") && (
-              <Link href={`/inbox/${newestChat.id}`} className="flex h-10 items-center gap-1.5 rounded-[10px] bg-brand px-3.5 font-semibold text-brand-ink">
+            {ab.can("inbox") && (
+              <a href={`/inbox/start/${id}`} className="flex h-10 items-center gap-1.5 rounded-[10px] bg-brand px-3.5 font-semibold text-brand-ink">
                 <Icon name="inbox" size={16} />
                 {tp("chat")}
-              </Link>
+              </a>
             )}
             {canWrite && !editing && (
               <Link href={`/contacts/${id}?edit=1`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line px-3 text-[13px] font-semibold hover:bg-background">

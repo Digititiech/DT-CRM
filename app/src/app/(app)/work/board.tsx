@@ -21,13 +21,17 @@ export type Card = {
   files: number;
   /** Opens the card's side panel on the board. */
   href?: string;
+  /** The customer's newest chat, opened straight from the card. */
+  chatId?: string | null;
+  unread?: number;
+  contactId?: string;
   /** Created today. */
   fresh?: boolean;
 };
 export type Column = { key: string; name: string; dot: string; total: string | null };
 
 /** Kanban from the design. Native drag and drop (mouse) plus a stage menu on each card (keyboard/touch). */
-export function Board({ columns, cards, canMove, canReassign = false, people = [], highlight = false }: { columns: Column[]; cards: Card[]; canMove: boolean; canReassign?: boolean; people?: { id: string; name: string }[]; highlight?: boolean }) {
+export function Board({ columns, cards, canMove, canReassign = false, canChat = true, people = [], highlight = false }: { columns: Column[]; cards: Card[]; canMove: boolean; canReassign?: boolean; canChat?: boolean; people?: { id: string; name: string }[]; highlight?: boolean }) {
   const t = useTranslations("work.board");
   const [, start] = useTransition();
   const [over, setOver] = useState<string | null>(null);
@@ -100,14 +104,30 @@ export function Board({ columns, cards, canMove, canReassign = false, people = [
                         <span dir="ltr">#{c.ref}</span>
                         {c.fresh && <span className="rounded-md bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-900">{t("newChip")}</span>}
                       </span>
-                      {c.lateDays >= 3 ? (
-                        <span className="flex items-center gap-1 font-semibold text-amber-700">
-                          <Icon name="clock" size={13} />
-                          {t("late", { n: c.lateDays })}
-                        </span>
-                      ) : (
-                        <span>{c.ago}</span>
-                      )}
+                      <span className="flex items-center gap-2">
+                        {c.lateDays >= 3 ? (
+                          <span className="flex items-center gap-1 font-semibold text-amber-700">
+                            <Icon name="clock" size={13} />
+                            {t("late", { n: c.lateDays })}
+                          </span>
+                        ) : (
+                          <span>{c.ago}</span>
+                        )}
+                        {canChat && c.contactId && (
+                          // A plain link: the route opens (or starts) the customer's chat, so it must not be prefetched.
+                          <a
+                            href={`/inbox/start/${c.contactId}`}
+                            draggable={false}
+                            onClick={(e) => e.stopPropagation()}
+                            title={t("openChat")}
+                            aria-label={`${t("openChat")}: ${c.title}`}
+                            className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm hover:bg-[#1DA851] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                          >
+                            <Icon name="chat" size={16} />
+                            {(c.unread ?? 0) > 0 && <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white ring-2 ring-surface">{c.unread}</span>}
+                          </a>
+                        )}
+                      </span>
                     </div>
                     <Link href={c.href ?? `/work/item/${c.id}`} scroll={false} className="mt-1 block text-[15px] font-semibold text-foreground hover:text-brand">{c.title}</Link>
                     {c.chips.length > 0 && (

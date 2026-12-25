@@ -4,6 +4,7 @@ import * as s from "@/db/schema";
 import type { CampaignAudience } from "@/db/schema";
 import { getCompanySettings, isOpenAt, nextOpenAt } from "@/lib/settings/company";
 import { render } from "@/lib/templates/render";
+import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 
 /**
  * Promotion campaigns (spec §6.6, approved improvement (a)): only from a
@@ -31,6 +32,51 @@ export async function previewAudience(actor: Actor, a: CampaignAudience) {
   return withActor(actor, async (tx) => (await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(audienceWhere(a)))[0].n);
 }
 
+export type CampaignMessage = { bodyAr?: string | null; bodyEn?: string | null; attachment?: { path: string; mime: string; name: string } | null };
+
+/** The media kind WhatsApp sends a file as. */
+export function mediaKindOf(mime: string) {
+  return mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : "document";
+}
+
+/** What fills a campaign's variables for one customer. */
+async function renderContext(tx: Tx, baseUrl?: string) {
+  const st = await getCompanySettings(tx);
+  const [company] = await tx.select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(sql`${s.company.id} = app.cid()`);
+  const fields = await contactFieldDefs(tx);
+  return (contact: { id: string; name: string | null; phone: string; custom: unknown }) => ({
+    contact: { id: contact.id, name: contact.name, phone: contact.phone, custom: contact.custom as Record<string, unknown> },
+    fields,
+    company: { ...company, legalName: st.company.legalNameAr, phone: st.company.phone, email: st.company.email, website: st.company.website, reviewLink: st.rating.reviewLink },
+    baseUrl: baseUrl ?? process.env.BETTER_AUTH_URL,
+  });
+}
+
+/**
+ * Live preview for the campaign builder: how many customers match, and the
+ * message filled in for the first of them (or a sample customer when none match).
+ */
+export async function previewCampaign(actor: Actor, v: { audience: CampaignAudience; bodyAr: string; bodyEn: string }) {
+  if (!privileged(actor)) throw new CampaignError("not allowed");
+  return withActor(actor, async (tx) => {
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(audienceWhere(v.audience));
+    const [first] = await tx
+      .select({ id: s.contact.id, name: s.contact.name, phone: s.contact.phone, custom: s.contact.custom })
+      .from(s.contact)
+      .where(audienceWhere(v.audience))
+      .orderBy(sql`${s.contact.lastActivityAt} DESC NULLS LAST`)
+      .limit(1);
+    const who = first ?? { id: "00000000-0000-0000-0000-000000000000", name: "محمد أحمد", phone: "971501234567", custom: {} };
+    const ctx = (await renderContext(tx))(who);
+    return {
+      count: n,
+      sample: { name: who.name, phone: who.phone, real: !!first },
+      ar: render(v.bodyAr, ctx).trim(),
+      en: render(v.bodyEn || v.bodyAr, ctx).trim(),
+    };
+  });
+}
+
 export async function listCampaigns(actor: Actor) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   return withActor(actor, (tx) =>
@@ -44,17 +90,24 @@ export async function listCampaigns(actor: Actor) {
 }
 
 /** Creates a campaign and freezes its audience (who matches now). Starts it unless `draft`. */
-export async function createCampaign(actor: Actor, v: { name: string; templateId: string; numberId: string; audience: CampaignAudience; startAt?: Date | null; draft?: boolean }) {
+export async function createCampaign(actor: Actor, v: { name: string; templateId?: string | null; numberId: string; audience: CampaignAudience; startAt?: Date | null; draft?: boolean; keepTemplateMedia?: boolean } & CampaignMessage) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   if (!v.name.trim()) throw new CampaignError("name required");
   return withActor(actor, async (tx) => {
     const [n] = await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, v.numberId));
     if (!n || n.type !== "promotion") throw new CampaignError("campaigns send only from a promotion number");
-    const [tpl] = await tx.select({ id: s.messageTemplate.id }).from(s.messageTemplate).where(eq(s.messageTemplate.id, v.templateId));
-    if (!tpl) throw new CampaignError("choose a template");
+    // The message is frozen into the campaign: editing the template later does not change it.
+    let msg = { bodyAr: v.bodyAr?.trim() || null, bodyEn: v.bodyEn?.trim() || null, attachmentPath: v.attachment?.path ?? null, attachmentMime: v.attachment?.mime ?? null, attachmentName: v.attachment?.name ?? null };
+    if (v.templateId) {
+      const [tpl] = await tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, v.templateId));
+      if (!tpl) throw new CampaignError("template not found");
+      if (!msg.bodyAr && !msg.bodyEn && !msg.attachmentPath) msg = { bodyAr: tpl.bodyAr || null, bodyEn: tpl.bodyEn || null, attachmentPath: tpl.attachmentPath, attachmentMime: tpl.attachmentMime, attachmentName: tpl.attachmentName };
+      else if (v.keepTemplateMedia && !msg.attachmentPath && tpl.attachmentPath) msg = { ...msg, attachmentPath: tpl.attachmentPath, attachmentMime: tpl.attachmentMime, attachmentName: tpl.attachmentName };
+    }
+    if (!msg.bodyAr && !msg.bodyEn && !msg.attachmentPath) throw new CampaignError("write the message");
     const [c] = await tx
       .insert(s.campaign)
-      .values({ name: v.name.trim(), templateId: v.templateId, numberId: v.numberId, audience: v.audience, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
+      .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, numberId: v.numberId, audience: v.audience, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
       .returning();
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
       SELECT company_id, ${c.id}, id FROM contact WHERE ${audienceWhere(v.audience)} ON CONFLICT DO NOTHING`);
@@ -129,7 +182,11 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
           continue;
         }
         const [num] = c.numberId ? await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, c.numberId)) : [];
-        const [tpl] = c.templateId ? await tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, c.templateId)) : [];
+        const own = c.bodyAr || c.bodyEn || c.attachmentPath;
+        const [old] = !own && c.templateId ? await tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, c.templateId)) : [];
+        const tpl = own
+          ? { bodyAr: c.bodyAr ?? "", bodyEn: c.bodyEn ?? "", attachmentPath: c.attachmentPath, attachmentMime: c.attachmentMime }
+          : old;
         if (!num || num.type !== "promotion" || !tpl) {
           await tx.update(s.campaign).set({ status: "paused" }).where(eq(s.campaign.id, c.id));
           continue;
@@ -151,6 +208,7 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
           .where(and(eq(s.campaignRecipient.campaignId, c.id), eq(s.campaignRecipient.status, "pending")))
           .limit(room)
           .for("update", { of: s.campaignRecipient, skipLocked: true });
+        const fieldDefs = await contactFieldDefs(tx);
         let at = now.getTime();
         let sent = 0, skipped = 0;
         for (const { contact } of batch) {
@@ -162,7 +220,8 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             continue;
           }
           const body = render((contact.locale === "en" && tpl.bodyEn) || tpl.bodyAr || tpl.bodyEn, {
-            contact: { id: contact.id, name: contact.name, phone: contact.phone },
+            contact: { id: contact.id, name: contact.name, phone: contact.phone, custom: contact.custom as Record<string, unknown> },
+            fields: fieldDefs,
             company: { ...company, legalName: st.company.legalNameAr, phone: st.company.phone, email: st.company.email, website: st.company.website, reviewLink: st.rating.reviewLink },
             baseUrl: opts.baseUrl ?? process.env.BETTER_AUTH_URL,
           }).trim();
@@ -179,7 +238,7 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             .values({
               conversationId: conv,
               direction: "out",
-              kind: tpl.attachmentPath ? (mime.startsWith("image/") ? "image" : "document") : "text",
+              kind: tpl.attachmentPath ? mediaKindOf(mime) : "text",
               body: body || null,
               mediaPath: tpl.attachmentPath ? `file:${tpl.attachmentPath}` : null,
               mediaMime: tpl.attachmentPath ? mime : null,

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getTranslations, getFormatter } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
@@ -7,19 +8,18 @@ import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { listCampaigns } from "@/lib/campaigns/service";
 import { getCompanySettings } from "@/lib/settings/company";
-import { NewCampaign } from "./new-campaign";
 import { campaignStatusAction } from "./actions";
 
 const BADGE: Record<string, string> = { running: "bg-emerald-100 text-emerald-800", paused: "bg-amber-100 text-amber-800", done: "bg-line-soft text-gray-700", cancelled: "bg-red-50 text-red-800", draft: "bg-line-soft text-gray-700" };
 
 /** Promotion campaigns: list, progress, pause/resume/cancel, and a new campaign. */
 export default async function Campaigns({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  if ((await searchParams).new) redirect("/campaigns/new");
   const user = await requireFeature("campaigns");
   const a = actorOf(user);
   const t = await getTranslations("campaigns");
   const fmt = await getFormatter();
   const canWrite = abilities(user).can("campaigns", "write") && user.role !== "agent";
-  const sp = await searchParams;
   const [rows, data] = await Promise.all([
     user.role === "agent" ? [] : listCampaigns(a),
     withActor(a, async (tx) => ({
@@ -37,11 +37,10 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
           <h1 className="text-[22px] font-bold">{t("title")}</h1>
           <p className="text-sm text-muted">{t("help", { n: data.limits.batchSize, a: data.limits.intervalMin, b: data.limits.intervalMax, cap: data.limits.dailyCap })}</p>
         </div>
-        {canWrite && !sp.new && <Link href="/campaigns?new=1" className="flex h-10 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink">+ {t("new")}</Link>}
+        {canWrite && <Link href="/campaigns/new" className="flex h-10 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink">+ {t("new")}</Link>}
       </div>
-      {canWrite && sp.new && <NewCampaign templates={data.templates} numbers={data.numbers} tags={data.tags} people={data.people} />}
       {data.numbers.length === 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("noPromotionNumber")} <Link href="/settings/numbers" className="underline">{t("addNumber")}</Link></p>}
-      {rows.length === 0 && !sp.new && <p className="rounded-[14px] border border-dashed border-line p-8 text-center text-sm text-muted">{t("none")}</p>}
+      {rows.length === 0 && <p className="rounded-[14px] border border-dashed border-line p-8 text-center text-sm text-muted">{t("none")}</p>}
       <ul className="flex flex-col gap-3">
         {rows.map(({ c, template, number }) => {
           const pct = c.total ? Math.round(((c.sent + c.skipped) / c.total) * 100) : 0;
@@ -55,7 +54,13 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
                 {canWrite && (c.status === "paused" || c.status === "draft") && <form action={campaignStatusAction.bind(null, c.id, "running")}><button className="text-sm text-brand underline">{t("resume")}</button></form>}
                 {canWrite && ["running", "paused", "draft"].includes(c.status) && <form action={campaignStatusAction.bind(null, c.id, "cancelled")}><button className="text-sm text-danger underline">{t("cancel")}</button></form>}
               </div>
-              <div className="mt-1 text-xs text-subtle">{t("meta", { template: template ?? "—", number: number ?? "—", date: fmt.dateTime(c.createdAt, { dateStyle: "medium", timeStyle: "short" }) })}</div>
+              {(c.bodyAr || c.attachmentName) && (
+                <p className="mt-1.5 line-clamp-2 text-sm text-gray-700" dir="auto">
+                  {c.attachmentMime && <span className="me-1.5 rounded bg-line-soft px-1.5 py-0.5 text-[11px] text-muted">{t(`builder.kind_${c.attachmentMime.startsWith("image/") ? "image" : c.attachmentMime.startsWith("video/") ? "video" : "document"}`)}</span>}
+                  {c.bodyAr}
+                </p>
+              )}
+              <div className="mt-1 text-xs text-subtle">{t("meta", { template: template ?? t("ownMessage"), number: number ?? "—", date: fmt.dateTime(c.createdAt, { dateStyle: "medium", timeStyle: "short" }) })}</div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-line-soft" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("progress")}>
                 <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
               </div>

@@ -2,7 +2,7 @@
 import { formatPhone } from "@/lib/ui/phone";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
@@ -54,6 +54,12 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
     if (needle && !(c.contactName ?? "").toLowerCase().includes(needle) && !c.contactPhone.includes(needle.replace(/\D/g, "") || "\u0000")) return false;
     return true;
   });
+  // Grey the others only when the open chat is in the list, so there is always one clear row.
+  const activeShown = !!params.id && shown.some((c) => c.id === params.id);
+  const activeRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    activeRow.current?.scrollIntoView({ block: "nearest" });
+  }, [params.id]);
   const down = numbers.filter(([, n]) => n.status !== "connected" && n.status !== "archive");
   return (
     <>
@@ -110,16 +116,19 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
         {shown.length === 0 && <li className="p-4 text-sm text-muted">{t("empty")}</li>}
         {shown.map((c) => {
           const active = params.id === c.id;
+          // With a chat open, the others step back (grey) so the agent sees at a glance which customer they are writing to.
+          const dim = activeShown && !active;
           const name = c.contactName ?? `+${c.contactPhone}`;
           return (
-            <li key={c.id} className="relative">
-              <Link href={`/inbox/${c.id}`} aria-current={active ? "page" : undefined} className={`flex gap-3 border-t border-line-soft px-4 py-3 ${active ? "bg-brand-soft" : "hover:bg-background"}`}>
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold" style={avatarColors(c.contactPhone)}>
+            <li key={c.id} ref={active ? activeRow : undefined} className="relative">
+              <Link href={`/inbox/${c.id}`} aria-current={active ? "page" : undefined} className={`relative flex gap-3 border-t border-line-soft px-4 py-3 transition-colors ${active ? "bg-brand-soft shadow-[inset_0_0_0_1px_var(--brand-tint)]" : dim ? "bg-[#F3F4F6] text-gray-500 hover:bg-[#ECEEF1] hover:text-foreground focus-visible:text-foreground" : "hover:bg-background"}`}>
+                {active && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-1 bg-brand" />}
+                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold ${dim ? "opacity-60 grayscale" : ""} ${active ? "ring-2 ring-brand ring-offset-2 ring-offset-brand-soft" : ""}`} style={avatarColors(c.contactPhone)}>
                   {initialOf(c.contactName)}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex justify-between gap-2">
-                    <span className="truncate font-semibold">{c.contactName ?? <bdi dir="ltr">{formatPhone(c.contactPhone)}</bdi>}</span>
+                    <span className={`truncate ${active ? "font-bold text-brand" : dim ? "font-medium" : "font-semibold"}`}>{c.contactName ?? <bdi dir="ltr">{formatPhone(c.contactPhone)}</bdi>}</span>
                     {c.lastMessageAt && <span className={`shrink-0 text-xs ${c.unread ? "text-green-700" : "text-subtle"}`}>{fmt.relativeTime(new Date(c.lastMessageAt))}</span>}
                   </span>
                   <span className="flex items-center justify-between gap-2">

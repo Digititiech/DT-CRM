@@ -1,0 +1,442 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { Icon } from "@/components/icons";
+import { createCampaignAction, previewMessageAction } from "../actions";
+
+type Template = { id: string; name: string; bodyAr: string; bodyEn: string; attachmentName: string | null; attachmentMime: string | null };
+type Media = { file: File | null; url: string; mime: string; name: string; templateId?: string };
+type Preview = Awaited<ReturnType<typeof previewMessageAction>>;
+
+const input = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
+const ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/3gpp,application/pdf";
+const LIMIT_MB: Record<string, number> = { image: 5, video: 16, document: 20 };
+const kindOf = (mime: string) => (mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : "document");
+
+/** WhatsApp's own formatting (*bold*, _italic_, ~strike~), shown the way the customer will see it. */
+function waText(text: string): ReactNode[] {
+  return text.split("\n").map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && <br />}
+      {line.split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g).map((part, k) => {
+        if (/^\*[^*]+\*$/.test(part)) return <strong key={k}>{part.slice(1, -1)}</strong>;
+        if (/^_[^_]+_$/.test(part)) return <em key={k}>{part.slice(1, -1)}</em>;
+        if (/^~[^~]+~$/.test(part)) return <s key={k}>{part.slice(1, -1)}</s>;
+        return <Fragment key={k}>{part}</Fragment>;
+      })}
+    </Fragment>
+  ));
+}
+
+/**
+ * The campaign builder: write the message (with customer and company fields),
+ * add a photo, video or PDF, choose who gets it and when, and see the exact
+ * message a real customer from the audience will receive.
+ */
+export function CampaignBuilder({
+  templates,
+  numbers,
+  tags,
+  people,
+  fields,
+  limits,
+  company,
+}: {
+  templates: Template[];
+  numbers: { id: string; label: string; status: string }[];
+  tags: string[];
+  people: { id: string; name: string }[];
+  fields: { key: string; label: string }[];
+  limits: { batchSize: number; intervalMin: number; intervalMax: number; dailyCap: number };
+  company: string;
+}) {
+  const t = useTranslations("campaigns");
+  const b = useTranslations("campaigns.builder");
+  const v = useTranslations("variables");
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [templateId, setTemplateId] = useState("");
+  const [lang, setLang] = useState<"ar" | "en">("ar");
+  const [bodyAr, setBodyAr] = useState("");
+  const [bodyEn, setBodyEn] = useState("");
+  const [media, setMedia] = useState<Media | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [owner, setOwner] = useState("");
+  const [days, setDays] = useState("");
+  const [numberId, setNumber] = useState(numbers[0]?.id ?? "");
+  const [when, setWhen] = useState<"now" | "later">("now");
+  const [startAt, setStartAt] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const box = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const body = lang === "ar" ? bodyAr : bodyEn;
+  const setBody = lang === "ar" ? setBodyAr : setBodyEn;
+  const audience = useMemo(() => ({ tags: picked, ownerUserId: owner || null, activeDays: days ? Number(days) : null }), [picked, owner, days]);
+
+  // The preview and the count follow every change, a moment after typing stops.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      previewMessageAction({ audience, bodyAr, bodyEn }).then(setPreview).catch(() => undefined);
+    }, 350);
+    return () => clearTimeout(id);
+  }, [audience, bodyAr, bodyEn]);
+
+  useEffect(() => () => { if (media?.file) URL.revokeObjectURL(media.url); }, [media]);
+
+  const insert = (token: string) => {
+    const el = box.current;
+    const at = el ? el.selectionStart : body.length;
+    const end = el ? el.selectionEnd : body.length;
+    setBody(body.slice(0, at) + token + body.slice(end));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(at + token.length, at + token.length);
+    });
+  };
+  const wrap = (mark: string) => {
+    const el = box.current;
+    if (!el) return;
+    const at = el.selectionStart, end = el.selectionEnd;
+    const inner = body.slice(at, end) || b("styleSample");
+    setBody(body.slice(0, at) + mark + inner + mark + body.slice(end));
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(at + 1, at + 1 + inner.length);
+    });
+  };
+
+  const pickFile = (file: File | undefined) => {
+    setMediaError(null);
+    if (!file) return;
+    if (!ACCEPT.split(",").includes(file.type)) return setMediaError(b("mediaType"));
+    const max = LIMIT_MB[kindOf(file.type)];
+    if (file.size > max * 1024 * 1024) return setMediaError(b("mediaSize", { n: max }));
+    setMedia({ file, url: URL.createObjectURL(file), mime: file.type, name: file.name });
+  };
+
+  const applyTemplate = (id: string) => {
+    setTemplateId(id);
+    const tpl = templates.find((x) => x.id === id);
+    if (!tpl) return;
+    if ((bodyAr || bodyEn) && !confirm(b("replaceText"))) return;
+    setBodyAr(tpl.bodyAr);
+    setBodyEn(tpl.bodyEn);
+    setMedia(tpl.attachmentMime ? { file: null, url: `/api/templates/${tpl.id}/attachment`, mime: tpl.attachmentMime, name: tpl.attachmentName ?? "" , templateId: tpl.id } : null);
+  };
+
+  const submit = (draft: boolean) => {
+    setError(null);
+    if (!name.trim()) return setError(b("needName"));
+    if (!bodyAr.trim() && !bodyEn.trim() && !media) return setError(b("needMessage"));
+    if (!numberId) return setError(t("err_number"));
+    if (when === "later" && !startAt) return setError(b("needTime"));
+    const f = new FormData();
+    // A template's own file stays on the server: the campaign takes it from the template.
+    const keepTemplateMedia = !!media && !media.file && media.templateId === templateId;
+    f.set(
+      "data",
+      JSON.stringify({
+        name,
+        templateId: templateId || null,
+        keepTemplateMedia,
+        numberId,
+        audience,
+        bodyAr,
+        bodyEn,
+        startAt: when === "later" && startAt ? new Date(startAt).toISOString() : null,
+        draft,
+      }),
+    );
+    if (media?.file) f.set("media", media.file);
+    start(async () => {
+      const r = await createCampaignAction(f);
+      if (r.ok) router.replace("/campaigns");
+      else
+        setError(
+          r.error === "no customers match" ? t("err_empty")
+          : r.error.includes("promotion") ? t("err_number")
+          : r.error === "media type" ? b("mediaType")
+          : r.error.startsWith("media size") ? b("mediaSize", { n: r.error.split(" ")[2] })
+          : t("err_generic"),
+        );
+    });
+  };
+
+  const count = preview?.count ?? null;
+  const daysNeeded = count ? Math.ceil(count / Math.max(1, limits.dailyCap)) : 0;
+  const shownText = lang === "ar" ? preview?.ar : preview?.en;
+  const unknown = /\{\{[^}]+\}\}/.test(shownText ?? "");
+  const kind = media ? kindOf(media.mime) : null;
+  const time = new Intl.DateTimeFormat("ar-AE", { hour: "numeric", minute: "2-digit" }).format(new Date());
+
+  const groups: { title: string; chips: { token: string; label: string }[] }[] = [
+    {
+      title: b("customer"),
+      chips: [
+        { token: "{{contact.first_name}}", label: v("contact_first_name") },
+        { token: "{{contact.name}}", label: v("contact_name") },
+        { token: "{{contact.phone}}", label: v("contact_phone") },
+        ...fields.map((f) => ({ token: `{{field.${f.key}}}`, label: f.label })),
+      ],
+    },
+    {
+      title: b("company"),
+      chips: (["company_name", "company_phone", "company_website", "company_review_link"] as const).map((k) => ({ token: `{{${k.replace("_", ".")}}}`, label: v(k) })),
+    },
+  ];
+
+  const step = (n: number, title: string, children: ReactNode, help?: string) => (
+    <section className="rounded-[14px] border border-line bg-surface p-5">
+      <header className="mb-4 flex items-start gap-3">
+        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-brand-ink">{n}</span>
+        <div>
+          <h2 className="text-base font-bold">{title}</h2>
+          {help && <p className="text-xs text-muted">{help}</p>}
+        </div>
+      </header>
+      {children}
+    </section>
+  );
+
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-4">
+        {step(
+          1,
+          b("message"),
+          <div className="grid gap-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm">
+                <span className="font-semibold">{t("name")}</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("namePlaceholder")} className={input} />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className="font-semibold">{b("fromTemplate")}</span>
+                <select value={templateId} onChange={(e) => applyTemplate(e.target.value)} className={input}>
+                  <option value="">{b("blank")}</option>
+                  {templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </label>
+            </div>
+
+            <div className="rounded-xl border border-line">
+              <div role="tablist" aria-label={b("language")} className="flex items-center gap-1 border-b border-line-soft px-2 pt-2">
+                {(["ar", "en"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={lang === k}
+                    onClick={() => setLang(k)}
+                    className={`rounded-t-lg px-3 py-1.5 text-sm ${lang === k ? "border-b-2 border-brand font-semibold text-brand" : "text-muted hover:text-foreground"}`}
+                  >
+                    {k === "ar" ? b("arabic") : b("english")}
+                  </button>
+                ))}
+                <span className="ms-auto flex items-center gap-1 pb-1">
+                  {([["*", "B", "bold"], ["_", "I", "italic"], ["~", "S", "strike"]] as const).map(([m, l, k]) => (
+                    <button key={k} type="button" onClick={() => wrap(m)} title={b(k)} aria-label={b(k)} className={`h-7 w-7 rounded-md text-sm hover:bg-background ${k === "bold" ? "font-bold" : k === "italic" ? "italic" : "line-through"}`}>{l}</button>
+                  ))}
+                </span>
+              </div>
+              <textarea
+                ref={box}
+                rows={7}
+                dir={lang === "en" ? "ltr" : "rtl"}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                aria-label={b("messageText")}
+                placeholder={lang === "ar" ? b("placeholderAr") : b("placeholderEn")}
+                className="block w-full resize-y bg-transparent px-3 py-2.5 text-sm leading-relaxed outline-none"
+              />
+              <div className="flex justify-between border-t border-line-soft px-3 py-1.5 text-xs text-subtle">
+                <span>{lang === "en" ? b("englishHelp") : b("arabicHelp")}</span>
+                <span dir="ltr">{body.length}</span>
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <span className="text-sm font-semibold">{b("insertField")}</span>
+              {groups.map((g) => (
+                <div key={g.title} role="group" aria-label={g.title} className="flex flex-wrap items-center gap-1.5">
+                  <span className="w-24 shrink-0 text-xs text-subtle">{g.title}</span>
+                  {g.chips.map((c) => (
+                    <button key={c.token} type="button" title={c.token} onClick={() => insert(c.token)} className="rounded-full border border-line bg-background px-2.5 py-1 text-xs hover:border-brand hover:text-brand">
+                      + {c.label}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+
+            <div className="grid gap-1.5">
+              <span className="text-sm font-semibold">{b("media")}</span>
+              {media ? (
+                <div className="flex items-center gap-3 rounded-xl border border-line p-2.5">
+                  {kind === "image" ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={media.url} alt="" className="h-16 w-16 rounded-lg object-cover" />
+                  ) : kind === "video" ? (
+                    <video src={media.url} muted className="h-16 w-16 rounded-lg bg-black object-cover" />
+                  ) : (
+                    <span className="flex h-16 w-16 items-center justify-center rounded-lg bg-red-50 text-xs font-bold text-red-700">PDF</span>
+                  )}
+                  <div className="min-w-0 flex-1 text-sm">
+                    <div className="truncate font-semibold" dir="auto">{media.name || b("templateFile")}</div>
+                    <div className="text-xs text-muted">{b(`kind_${kind}`)}{media.file ? ` · ${media.file.size < 1024 * 1024 ? `${Math.max(1, Math.round(media.file.size / 1024))} KB` : `${(media.file.size / 1024 / 1024).toFixed(1)} MB`}` : ""}</div>
+                  </div>
+                  <button type="button" onClick={() => fileInput.current?.click()} className="h-9 rounded-[10px] border border-line px-3 text-sm font-semibold hover:bg-background">{b("replace")}</button>
+                  <button type="button" onClick={() => setMedia(null)} aria-label={b("removeMedia")} className="flex h-9 w-9 items-center justify-center rounded-[10px] text-subtle hover:bg-red-50 hover:text-red-700"><Icon name="close" size={16} /></button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files[0]); }}
+                  className={`flex flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-6 text-sm transition-colors ${dragging ? "border-brand bg-brand-soft text-brand" : "border-line text-muted hover:border-brand hover:text-brand"}`}
+                >
+                  <Icon name="clip" size={20} />
+                  <span className="font-semibold">{b("addMedia")}</span>
+                  <span className="text-xs">{b("mediaHelp")}</span>
+                </button>
+              )}
+              <input ref={fileInput} type="file" accept={ACCEPT} className="hidden" onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+              {mediaError && <span role="alert" className="text-xs text-danger">{mediaError}</span>}
+            </div>
+          </div>,
+        )}
+
+        {step(
+          2,
+          t("audience"),
+          <div className="grid gap-4">
+            {tags.length > 0 && (
+              <div className="grid gap-1.5 text-sm">
+                <span className="text-xs text-muted">{t("tagsHelp")}</span>
+                <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
+                  {tags.map((x) => {
+                    const on = picked.includes(x);
+                    return (
+                      <button key={x} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((y) => y !== x) : [...picked, x])} className={`rounded-full border px-3 py-1 text-xs ${on ? "border-brand bg-brand text-brand-ink" : "border-line hover:border-brand"}`}>
+                        {x}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm">
+                <span>{t("owner")}</span>
+                <select value={owner} onChange={(e) => setOwner(e.target.value)} className={input}>
+                  <option value="">{t("anyone")}</option>
+                  <option value="none">{t("noOwner")}</option>
+                  {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span>{t("active")}</span>
+                <select value={days} onChange={(e) => setDays(e.target.value)} className={input}>
+                  <option value="">{t("anytime")}</option>
+                  {[30, 90, 180, 365].map((d) => <option key={d} value={d}>{t("lastDays", { n: d })}</option>)}
+                </select>
+              </label>
+            </div>
+            <p role="status" className="flex flex-wrap items-baseline gap-2 rounded-xl bg-background px-3 py-2.5 text-sm">
+              <span className="text-2xl font-bold text-brand">{count ?? "…"}</span>
+              <span>{b("customersWillGet")}</span>
+              <span className="text-xs text-muted">{t("dndNote")}</span>
+            </p>
+          </div>,
+        )}
+
+        {step(
+          3,
+          b("sending"),
+          <div className="grid gap-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm">
+                <span className="font-semibold">{t("number")}</span>
+                <select value={numberId} onChange={(e) => setNumber(e.target.value)} className={input}>
+                  {numbers.map((x) => <option key={x.id} value={x.id}>{x.label}{x.status !== "connected" ? ` (${t("notConnected")})` : ""}</option>)}
+                </select>
+              </label>
+              <fieldset className="grid gap-1 text-sm">
+                <legend className="mb-1 font-semibold">{t("when")}</legend>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-1.5"><input type="radio" checked={when === "now"} onChange={() => setWhen("now")} />{t("startNow")}</label>
+                  <label className="flex items-center gap-1.5"><input type="radio" checked={when === "later"} onChange={() => setWhen("later")} />{t("startLater")}</label>
+                </div>
+                {when === "later" && <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} aria-label={t("startLater")} className={input} />}
+              </fieldset>
+            </div>
+            {!!count && <p className="text-sm text-gray-700">{b("pace", { n: limits.batchSize, a: limits.intervalMin, b: limits.intervalMax, cap: limits.dailyCap, days: daysNeeded })}</p>}
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{t("risk")}</p>
+          </div>,
+        )}
+
+        <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface/95 px-4 py-3 backdrop-blur">
+          <button type="button" disabled={pending || !numbers.length} onClick={() => submit(false)} className="flex h-10 items-center gap-2 rounded-[10px] bg-brand px-5 text-sm font-semibold text-brand-ink disabled:opacity-60">
+            <Icon name="send" size={16} />
+            {count ? b("launch", { n: count }) : b("launchPlain")}
+          </button>
+          <button type="button" disabled={pending} onClick={() => submit(true)} className="h-10 rounded-[10px] border border-line px-4 text-sm font-semibold hover:bg-background">{b("saveDraft")}</button>
+          <Link href="/campaigns" className="text-sm text-muted">{t("back")}</Link>
+          {error && <span role="alert" className="text-sm text-danger">{error}</span>}
+        </div>
+      </div>
+
+      {/* The customer's phone: exactly what one real customer of this audience will receive. */}
+      <aside aria-label={b("previewTitle")} className="lg:sticky lg:top-4">
+        <div className="mx-auto w-[320px] overflow-hidden rounded-[34px] border-[10px] border-[#1F2937] bg-[#1F2937] shadow-xl">
+          <div className="flex items-center gap-2.5 bg-[#075E54] px-3 py-2.5 text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-sm font-bold">{company.slice(0, 1)}</span>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold">{company}</div>
+              <div className="text-[11px] opacity-80">{b("online")}</div>
+            </div>
+          </div>
+          <div className="min-h-[420px] bg-[#EFEAE2] p-3" dir={lang === "en" ? "ltr" : "rtl"}>
+            {!shownText && !media ? (
+              <p className="mt-32 text-center text-xs text-gray-500">{b("previewEmpty")}</p>
+            ) : (
+              <div className="max-w-[88%] overflow-hidden rounded-lg rounded-ss-none bg-[#D9FDD3] p-1 text-[13.5px] leading-[1.45] text-[#111B21] shadow-[0_1px_0.5px_rgba(0,0,0,.13)]">
+                {media && kind === "image" && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={media.url} alt="" className="mb-1 max-h-64 w-full rounded-md object-cover" />
+                )}
+                {media && kind === "video" && <video src={media.url} controls muted className="mb-1 max-h-64 w-full rounded-md bg-black" />}
+                {media && kind === "document" && (
+                  <div className="mb-1 flex items-center gap-2 rounded-md bg-black/5 p-2.5">
+                    <span className="flex h-9 w-8 items-center justify-center rounded bg-red-600 text-[10px] font-bold text-white">PDF</span>
+                    <span className="truncate text-xs" dir="auto">{media.name}</span>
+                  </div>
+                )}
+                {shownText && <div className="whitespace-pre-wrap break-words px-1.5 pt-0.5" dir="auto">{waText(shownText)}</div>}
+                <div className="px-1.5 pb-0.5 text-end text-[10.5px] text-[#667781]" dir="ltr">{time} ✓✓</div>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="mx-auto mt-3 w-[320px] space-y-1.5 text-xs text-muted">
+          {preview && (
+            <p>
+              {preview.sample.real ? b("previewFor", { name: preview.sample.name ?? `+${preview.sample.phone}` }) : b("previewSample")}
+            </p>
+          )}
+          {lang === "en" && !bodyEn && bodyAr && <p>{b("enFallback")}</p>}
+          {unknown && <p className="text-danger">{b("unknownVar")}</p>}
+        </div>
+      </aside>
+    </div>
+  );
+}

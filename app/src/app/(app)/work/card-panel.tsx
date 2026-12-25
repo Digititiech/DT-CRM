@@ -1,10 +1,7 @@
 import Link from "next/link";
-import { and, desc, eq } from "drizzle-orm";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf, type SessionUser } from "@/lib/auth";
 import { abilities } from "@/lib/guard";
-import { withActor } from "@/db/client";
-import * as s from "@/db/schema";
 import { getWorkItem, userNames } from "@/lib/work/service";
 import { listNotes } from "@/lib/work/notes";
 import type { FieldDef } from "@/lib/work/defaults";
@@ -33,13 +30,7 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
   const data = await getWorkItem(a, id);
   if (!data) return null;
   const { item, type, contact, history } = data;
-  const [users, notes, conv] = await Promise.all([
-    userNames(a),
-    listNotes(a, id),
-    withActor(a, (tx) =>
-      tx.select({ id: s.conversation.id }).from(s.conversation).where(and(eq(s.conversation.contactId, contact.id))).orderBy(desc(s.conversation.lastMessageAt)).limit(1),
-    ),
-  ]);
+  const [users, notes] = await Promise.all([userNames(a), listNotes(a, id)]);
   const name = new Map(users.map((u) => [u.id, u.name]));
   const label = (ar: string, en: string) => (locale === "en" ? en : ar);
   const privileged = user.role !== "agent";
@@ -81,11 +72,11 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
             <Link href={`/contacts/${contact.id}`} className="block truncate font-semibold text-foreground hover:text-brand">{contact.name ?? formatPhone(contact.phone)}</Link>
             <bdi dir="ltr" className="text-xs text-gray-500">{formatPhone(contact.phone)}</bdi>
           </div>
-          {conv[0] && ab.can("inbox") && (
-            <Link href={`/inbox/${conv[0].id}`} className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-ink">
+          {ab.can("inbox") && (
+            <a href={`/inbox/start/${contact.id}`} className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-ink">
               <Icon name="inbox" size={15} />
               {tp("chat")}
-            </Link>
+            </a>
           )}
         </div>
       </header>

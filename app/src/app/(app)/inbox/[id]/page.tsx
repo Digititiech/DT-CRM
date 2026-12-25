@@ -17,6 +17,7 @@ import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { ThreadHeaderActions } from "./header-actions";
+import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 
 /** Middle pane (conversation) and end pane (customer) from the approved design. */
 export default async function ThreadPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,7 +39,8 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   ]);
   const cs = await withActor(actor, (tx) => getCompanySettings(tx));
   const tctx = {
-    contact: { id: conv.contactId, name: conv.contactName, phone: conv.contactPhone },
+    contact: { id: conv.contactId, name: conv.contactName, phone: conv.contactPhone, custom: (contact?.contact.custom ?? {}) as Record<string, unknown> },
+    fields: await withActor(actor, (tx) => contactFieldDefs(tx)),
     user: { name: user.name },
     company: { ...company, legalName: cs.company.legalNameAr, phone: cs.company.phone, email: cs.company.email, website: cs.company.website, reviewLink: cs.rating.reviewLink },
     baseUrl: process.env.BETTER_AUTH_URL,

@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   // A new id per build: a tab left open from before a deploy reloads itself
   // instead of failing with "Failed to find Server Action".
   deploymentId: process.env.NEXT_DEPLOYMENT_ID || `b${Date.now().toString(36)}`,
+  // Campaign videos (WhatsApp takes up to 16 MB) and template files go through server actions.
+  experimental: { serverActions: { bodySizeLimit: "24mb" } },
   turbopack: {
     rules: {
       "*.css": {

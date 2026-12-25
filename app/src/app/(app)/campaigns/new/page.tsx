@@ -1,0 +1,53 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { asc, eq, sql } from "drizzle-orm";
+import { getLocale, getTranslations } from "next-intl/server";
+import { actorOf } from "@/lib/auth";
+import { abilities, requireFeature } from "@/lib/guard";
+import { withActor } from "@/db/client";
+import * as s from "@/db/schema";
+import { getCompanySettings } from "@/lib/settings/company";
+import { contactFieldDefs } from "@/lib/contacts/fields-admin";
+import { CampaignBuilder } from "./builder";
+
+/** The campaign builder page. */
+export default async function NewCampaignPage() {
+  const user = await requireFeature("campaigns");
+  if (!abilities(user).can("campaigns", "write") || user.role === "agent") redirect("/campaigns");
+  const t = await getTranslations("campaigns");
+  const locale = await getLocale();
+  const d = await withActor(actorOf(user), async (tx) => ({
+    templates: await tx
+      .select({ id: s.messageTemplate.id, name: s.messageTemplate.name, bodyAr: s.messageTemplate.bodyAr, bodyEn: s.messageTemplate.bodyEn, attachmentName: s.messageTemplate.attachmentName, attachmentMime: s.messageTemplate.attachmentMime })
+      .from(s.messageTemplate)
+      .orderBy(asc(s.messageTemplate.name)),
+    numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status }).from(s.whatsappNumber).where(eq(s.whatsappNumber.type, "promotion")),
+    tags: (await tx.select({ name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name))).map((x) => x.name),
+    people: await tx.select({ id: s.user.id, name: s.user.name }).from(s.user).where(eq(s.user.active, true)).orderBy(asc(s.user.name)),
+    fields: (await contactFieldDefs(tx)).filter((f) => f.type !== "file"),
+    limits: (await getCompanySettings(tx)).campaigns,
+    company: (await tx.select({ name: s.company.name }).from(s.company).where(sql`${s.company.id} = app.cid()`))[0]?.name ?? "",
+  }));
+  return (
+    <div className="flex max-w-6xl flex-col gap-5 px-4 py-6 md:px-8">
+      <div>
+        <Link href="/campaigns" className="text-sm text-muted hover:text-brand">{t("title")}</Link>
+        <h1 className="text-[22px] font-bold">{t("new")}</h1>
+      </div>
+      {d.numbers.length === 0 && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          {t("noPromotionNumber")} <Link href="/settings/numbers" className="underline">{t("addNumber")}</Link>
+        </p>
+      )}
+      <CampaignBuilder
+        templates={d.templates}
+        numbers={d.numbers}
+        tags={d.tags}
+        people={d.people}
+        fields={d.fields.map((f) => ({ key: f.key, label: locale === "en" ? f.labelEn || f.labelAr : f.labelAr }))}
+        limits={d.limits}
+        company={d.company}
+      />
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { appDb, ownerDb, resetData, CO } from "./helpers";
 import { withSystem } from "../src/db/client";
-import { createCampaign, previewAudience, processCampaigns, setCampaignStatus, applyOptOut } from "../src/lib/campaigns/service";
+import { createCampaign, previewAudience, previewCampaign, processCampaigns, setCampaignStatus, applyOptOut } from "../src/lib/campaigns/service";
 import { saveSection, DEFAULTS } from "../src/lib/settings/company";
 
 const app = appDb();
@@ -62,6 +62,27 @@ describe("campaigns", () => {
     const [{ next_batch_at }] = (await owner.pool.query(`SELECT next_batch_at FROM campaign`)).rows;
     expect(new Date(next_batch_at).toISOString()).toBe("2026-12-28T04:00:00.000Z"); // Monday 08:00 Dubai
     expect(await run(new Date("2026-12-27T19:00:00Z"))).toBe(0); // 23:00, closed anyway
+  });
+
+  it("its own message with a customer field and a video, frozen; live preview for a real customer", async () => {
+    await owner.pool.query(`INSERT INTO setting (company_id, key, value) VALUES ($1,'contact_fields',$2) ON CONFLICT (company_id, key) DO UPDATE SET value = excluded.value`, [CO, JSON.stringify([{ key: "city", labelAr: "المدينة", labelEn: "City", type: "text" }])]);
+    await owner.pool.query(`UPDATE contact SET custom = '{"city":"العين"}', last_activity_at = now() + interval '1 hour' WHERE name = 'عميل 3'`);
+    const p = await previewCampaign(admin, { audience: { tags: ["vip"] }, bodyAr: "يا {{contact.first_name}} من {{field.city}}", bodyEn: "" });
+    expect(p).toMatchObject({ count: 21, sample: { name: "عميل 3", real: true }, ar: "يا عميل من العين", en: "يا عميل من العين" });
+    await expect(createCampaign(admin, { name: "x", numberId: promo, audience: {} })).rejects.toThrow(/write the message/);
+    const c = await createCampaign(admin, { name: "فيديو", numberId: promo, audience: { tags: ["vip"] }, bodyAr: "عرض {{field.city}}", attachment: { path: "2026-12-26/v.mp4", mime: "video/mp4", name: "v.mp4" } });
+    await owner.pool.query(`UPDATE message_template SET body_ar = 'changed'`);
+    await run(SUN_NOON);
+    const rows = (await owner.pool.query(`SELECT m.kind, m.body, m.media_path FROM message m JOIN campaign_recipient r ON r.message_id = m.id WHERE r.campaign_id = $1`, [c.id])).rows;
+    expect(rows).toHaveLength(10);
+    expect(rows.every((r) => r.kind === "video" && r.media_path === "file:2026-12-26/v.mp4")).toBe(true);
+    expect(rows.some((r) => r.body === "عرض العين")).toBe(true);
+  });
+
+  it("a template's file is kept when its text is edited", async () => {
+    await owner.pool.query(`UPDATE message_template SET attachment_path='t.jpg', attachment_mime='image/jpeg', attachment_name='t.jpg'`);
+    const c = await createCampaign(admin, { name: "t", templateId: tpl, keepTemplateMedia: true, numberId: promo, audience: {}, bodyAr: "نص جديد" });
+    expect((await owner.pool.query(`SELECT body_ar, attachment_path FROM campaign WHERE id=$1`, [c.id])).rows[0]).toEqual({ body_ar: "نص جديد", attachment_path: "t.jpg" });
   });
 
   it("pausing stops it; cancelling withdraws queued messages", async () => {
