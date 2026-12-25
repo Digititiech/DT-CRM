@@ -44,8 +44,8 @@ export const FEATURES: FeatureDef[] = [
   { key: "tasks", group: "work", labelAr: "المهام", labelEn: "Tasks", extras: [
     { key: "team", labelAr: "مهام الفريق", labelEn: "Team tasks" },
   ] },
-  { key: "work", group: "work", labelAr: "مسارات العمل والطلبات", labelEn: "Pipelines & requests", extras: [
-    { key: "close", labelAr: "إغلاق الطلبات", labelEn: "Close requests" },
+  { key: "work", group: "work", labelAr: "سير العمل والبطاقات", labelEn: "Workflows & cards", extras: [
+    { key: "close", labelAr: "إغلاق البطاقات", labelEn: "Close cards" },
     { key: "reassign", labelAr: "إعادة التعيين", labelEn: "Reassign" },
   ] },
   { key: "amounts", group: "work", labelAr: "المبالغ والاسترجاع", labelEn: "Amounts & refunds", extras: [
@@ -61,7 +61,7 @@ export const FEATURES: FeatureDef[] = [
   { key: "numbers", group: "admin", labelAr: "أرقام الواتساب", labelEn: "WhatsApp numbers" },
   { key: "users", group: "admin", labelAr: "الموظفون والصلاحيات", labelEn: "Staff & permissions" },
   { key: "company", group: "admin", labelAr: "بيانات الشركة", labelEn: "Company settings" },
-  { key: "pipelines_setup", group: "admin", labelAr: "مسارات العمل والحقول", labelEn: "Pipelines & fields setup" },
+  { key: "pipelines_setup", group: "admin", labelAr: "إعداد سير العمل والحقول", labelEn: "Workflow & fields setup" },
   { key: "api", group: "admin", labelAr: "API و Webhooks", labelEn: "API & webhooks" },
   { key: "audit", group: "admin", labelAr: "سجل التدقيق والأمان", labelEn: "Audit log & security" },
 ];

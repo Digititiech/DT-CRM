@@ -12,6 +12,7 @@ import type { RuleAction, RuleCondition } from "@/db/schema";
 import { render, type RenderContext } from "@/lib/templates/render";
 import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
 import { emit, type Trigger } from "./emit";
+import { applyTitleTemplate } from "@/lib/work/title";
 
 type Payload = Record<string, unknown> & { contactId?: string; workItemId?: string; conversationId?: string; depth?: number };
 type Ctx = {
@@ -254,6 +255,7 @@ async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: number,
           .insert(s.workItem)
           .values({ typeId: type.id, contactId: c.id, stage: stages[0]?.key ?? "new", title: a.title ? render(a.title, renderCtx(ctx, opts.baseUrl)) : null, assigneeUserId: c.ownerUserId, lastActivityAt: new Date() })
           .returning({ id: s.workItem.id, ref: s.workItem.ref });
+        await applyTitleTemplate(tx, w.id);
         if ((ctx.payload.depth ?? 0) < MAX_DEPTH) await emit(tx, "item.created", { workItemId: w.id, contactId: c.id, typeKey: type.key, depth: (ctx.payload.depth ?? 0) + 1 });
         log.push(`create_item: #${w.ref}`);
         break;

@@ -77,7 +77,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
             </span>
           )}
           {canClose && type.rules.statuses.length > 1 && (
-            <CloseButtons id={id} statuses={type.rules.statuses} abandonedReasons={type.rules.abandonedReasons ?? []} lostNeedsReason={!!type.rules.lostNeedsReason} status={item.status} />
+            <CloseButtons id={id} statuses={type.rules.statuses} abandonedReasons={type.rules.abandonedReasons ?? []} lostReasons={type.rules.lostReasons ?? []} lostNeedsReason={!!type.rules.lostNeedsReason} status={item.status} />
           )}
           {user.role === "admin" && <ConfirmDelete variant="icon" action={deleteWorkItemConfirmed.bind(null, id)} title={t("deleteTitle", { title })} body={t("deleteBody")} redirectTo={`/work?type=${type.key}`} />}
         </div>

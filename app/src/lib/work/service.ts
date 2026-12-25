@@ -3,6 +3,7 @@ import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { emit } from "@/lib/automation/emit";
 import { COMPLAINT_WATCHERS_KEY, type FieldDef, type StageDef, type TypeDef } from "./defaults";
+import { applyTitleTemplate } from "@/lib/work/title";
 
 export class RuleError extends Error {}
 
@@ -169,8 +170,10 @@ export async function createWorkItem(actor: Actor, v: { typeKey: string; contact
     const assignee = v.assigneeUserId !== undefined && privileged(actor) ? v.assigneeUserId : (c.ownerUserId ?? actorId(actor));
     const [item] = await tx
       .insert(s.workItem)
-      .values({ typeId: type.id, contactId: c.id, title: v.title ?? null, stage: type.stages[0].key, data, assigneeUserId: assignee })
+      .values({ typeId: type.id, contactId: c.id, title: v.title?.trim() || null, stage: type.stages[0].key, data, assigneeUserId: assignee })
       .returning();
+    const autoTitle = await applyTitleTemplate(tx, item.id);
+    if (autoTitle) item.title = autoTitle;
     let watchers: string[] = [];
     if (type.key === "complaint") {
       const [w] = await tx.select().from(s.setting).where(eq(s.setting.key, COMPLAINT_WATCHERS_KEY));
@@ -231,6 +234,7 @@ export async function setStatus(actor: Actor, id: string, status: "open" | "won"
     if (!type.rules.statuses.includes(status)) throw new RuleError("status not allowed for this type");
     const r = reason?.trim() || null;
     if (status === "lost" && type.rules.lostNeedsReason && !r) throw new RuleError("a lost reason is required");
+    if (status === "lost" && r && type.rules.lostReasons?.length && type.rules.lostNeedsReason && !type.rules.lostReasons.some((x) => r.startsWith(x))) throw new RuleError("pick a lost reason");
     if (status === "abandoned" && (!r || !(type.rules.abandonedReasons ?? []).some((x) => r.startsWith(x)))) throw new RuleError("pick an abandoned reason");
     await tx
       .update(s.workItem)

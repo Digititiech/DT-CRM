@@ -21,7 +21,7 @@ export type TypeDef = {
   nameEn: string;
   stages: StageDef[];
   fields: FieldDef[];
-  rules: { statuses: ("open" | "won" | "lost" | "abandoned")[]; abandonedReasons?: string[]; lostNeedsReason?: boolean };
+  rules: { statuses: ("open" | "won" | "lost" | "abandoned")[]; abandonedReasons?: string[]; lostReasons?: string[]; lostNeedsReason?: boolean; titleTemplate?: string };
   position: number;
 };
 

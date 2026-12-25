@@ -11,6 +11,7 @@ import { toInternational } from "./phone";
 
 export { DUPLICATE_RULE_KEY } from "@/lib/settings/keys";
 import { DUPLICATE_RULE_KEY } from "@/lib/settings/keys";
+import { applyTitleTemplate } from "@/lib/work/title";
 export type DuplicateRule = "phone" | "email" | "both" | "allow";
 const MAX_FILE = 16 * 1024 * 1024;
 
@@ -201,6 +202,7 @@ export async function submitForm(companySlug: string, formSlug: string, data: Fo
             .values({ typeId: type.id, contactId: c.id, stage: stages[0]?.key ?? "new", title, data: itemData, assigneeUserId: c.ownerUserId, lastActivityAt: new Date() })
             .returning({ id: s.workItem.id });
           workItemId = w.id;
+          await applyTitleTemplate(tx, w.id);
           await emit(tx, "item.created", { workItemId, contactId: c.id, typeKey: type.key, source: "form" });
         }
       }

@@ -43,12 +43,14 @@ export function CloseButtons({
   id,
   statuses,
   abandonedReasons,
+  lostReasons = [],
   lostNeedsReason,
   status,
 }: {
   id: string;
   statuses: string[];
   abandonedReasons: string[];
+  lostReasons?: string[];
   lostNeedsReason: boolean;
   status: string;
 }) {
@@ -89,10 +91,10 @@ export function CloseButtons({
           <div className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <h2 id="close-title" className="text-lg font-bold">{t("closeTitle", { status: t(`close.${open}`) })}</h2>
             <p className="text-sm text-muted">{needReason ? t("reasonRequired") : t("reasonOptional")}</p>
-            {open === "abandoned" && abandonedReasons.length > 0 && (
+            {(open === "abandoned" ? abandonedReasons : lostReasons).length > 0 && (
               <fieldset className="space-y-2">
                 <legend className="mb-1 text-sm font-semibold">{t("reason")} <span className="text-danger">*</span></legend>
-                {abandonedReasons.map((r) => (
+                {(open === "abandoned" ? abandonedReasons : lostReasons).map((r) => (
                   <label key={r} className="flex items-center gap-2 text-sm">
                     <input type="radio" name="reason" value={r} checked={pick === r} onChange={() => setPick(r)} />
                     {r}
@@ -101,13 +103,13 @@ export function CloseButtons({
               </fieldset>
             )}
             <label className="block space-y-1.5 text-sm">
-              <span className="font-semibold">{open === "lost" ? t("reason") : t("details")}{open === "lost" && lostNeedsReason && <span className="text-danger"> *</span>}</span>
+              <span className="font-semibold">{open === "lost" && !lostReasons.length ? t("reason") : t("details")}{open === "lost" && lostNeedsReason && !lostReasons.length && <span className="text-danger"> *</span>}</span>
               <textarea value={details} onChange={(e) => setDetails(e.target.value)} rows={3} className="w-full rounded-xl border border-line px-3 py-2 outline-none focus:border-brand" />
             </label>
             {err && <p role="alert" className="text-sm text-danger">{err}</p>}
             <div className="flex gap-2">
               <button
-                disabled={pending || (open === "abandoned" && !pick) || (open === "lost" && lostNeedsReason && !details.trim())}
+                disabled={pending || (open === "abandoned" && !pick) || (open === "lost" && lostNeedsReason && (lostReasons.length ? !pick : !details.trim()))}
                 onClick={() => run(open, reason)}
                 className="h-11 flex-1 rounded-xl bg-brand font-semibold text-brand-ink disabled:opacity-50"
               >

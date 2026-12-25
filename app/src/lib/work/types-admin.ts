@@ -102,6 +102,8 @@ function validate(v: TypeInput, existing: { stages: StageDef[]; fields: FieldDef
     statuses,
     lostNeedsReason: statuses.includes("lost") && !!v.rules?.lostNeedsReason,
     abandonedReasons: statuses.includes("abandoned") ? (v.rules?.abandonedReasons ?? []).map((r) => r.trim()).filter(Boolean).slice(0, 30) : [],
+    lostReasons: statuses.includes("lost") ? [...new Set((v.rules?.lostReasons ?? []).map((r) => r.trim()).filter(Boolean))].slice(0, 30) : [],
+    titleTemplate: (v.rules?.titleTemplate ?? "").trim().slice(0, 200) || undefined,
   };
   return { nameAr: v.nameAr.trim(), nameEn: (v.nameEn || v.nameAr).trim(), stages, fields, rules };
 }

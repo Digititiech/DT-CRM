@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import type { TypeInput } from "@/lib/work/types-admin";
 import { saveTypeAction } from "../actions";
+import { buildTitle, TITLE_TOKENS } from "@/lib/work/title";
 import { FieldsEditor, readFieldOptions, moveItem as move } from "@/components/fields-editor";
 
 type Stage = TypeInput["stages"][number];
@@ -32,9 +33,11 @@ export function TypeEditor({ typeKey, initial, counts }: { typeKey: string | nul
     // Lists typed in textareas are read here, so the last keystroke is never lost.
     const data = new FormData(form);
     const fields = readFieldOptions(data, v.fields);
-    const abandoned = data.has("abandoned") ? String(data.get("abandoned")).split("\n").map((x) => x.trim()).filter(Boolean) : v.rules.abandonedReasons;
+    const lines = (k: string) => String(data.get(k)).split("\n").map((x) => x.trim()).filter(Boolean);
+    const abandoned = data.has("abandoned") ? lines("abandoned") : v.rules.abandonedReasons;
+    const lost = data.has("lostReasons") ? lines("lostReasons") : v.rules.lostReasons;
     start(async () => {
-      const r = await saveTypeAction(typeKey, { ...v, fields, rules: { ...v.rules, abandonedReasons: abandoned }, moveTo });
+      const r = await saveTypeAction(typeKey, { ...v, fields, rules: { ...v.rules, abandonedReasons: abandoned, lostReasons: lost }, moveTo });
       if (r.ok) {
         setMsg({ ok: true, text: t("saved") });
         if (!typeKey) router.replace(`/settings/types/${r.key}`);
@@ -107,13 +110,45 @@ export function TypeEditor({ typeKey, initial, counts }: { typeKey: string | nul
         )}
       </section>
 
-      <section className={card}>
+      <section id="fields" className={`${card} scroll-mt-16`}>
         <h2 className="text-lg font-semibold">{t("fields")}</h2>
         <p className="mb-3 text-sm text-muted">{t("fieldsHelp")}</p>
         <FieldsEditor fields={v.fields} onChange={(fields) => set({ fields })} />
       </section>
 
       <section className={card}>
+        <h2 className="text-lg font-semibold">{t("titleTemplate")}</h2>
+        <p className="mb-3 text-sm text-muted">{t("titleTemplateHelp")}</p>
+        <input
+          dir="ltr"
+          value={v.rules.titleTemplate ?? ""}
+          placeholder="{phone} | {field.priority} | {created}"
+          onChange={(e) => set({ rules: { ...v.rules, titleTemplate: e.target.value } })}
+          className={input}
+        />
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {[...TITLE_TOKENS.map((k) => ({ token: `{${k}}`, label: t(`token_${k}`) })), ...v.fields.filter((f) => f.key).map((f) => ({ token: `{field.${f.key}}`, label: f.labelAr }))].map((x) => (
+            <button
+              key={x.token}
+              type="button"
+              onClick={() => {
+                const cur = (v.rules.titleTemplate ?? "").trim();
+                set({ rules: { ...v.rules, titleTemplate: cur ? `${cur} | ${x.token}` : x.token } });
+              }}
+              className="rounded-full border border-line px-2.5 py-1 text-xs hover:border-brand hover:text-brand"
+            >
+              + {x.label}
+            </button>
+          ))}
+        </div>
+        {v.rules.titleTemplate && (
+          <p className="mt-2 text-sm">
+            {t("titlePreview")}: <bdi className="font-semibold">{buildTitle({ template: v.rules.titleTemplate, contact: { phone: "971501551570", name: "مريم أحمد", email: "maryam@example.com", custom: {} }, data: Object.fromEntries(v.fields.filter((f) => f.key).map((f) => [f.key!, f.options?.[0]?.value ?? f.labelEn])), fields: v.fields as never, ref: 4182, typeName: v.nameAr, stageName: v.stages[0]?.nameAr ?? "", createdAt: new Date() })}</bdi>
+          </p>
+        )}
+      </section>
+
+      <section id="closing" className={`${card} scroll-mt-16`}>
         <h2 className="text-lg font-semibold">{t("closing")}</h2>
         <p className="mb-3 text-sm text-muted">{t("closingHelp")}</p>
         <div className="flex flex-wrap gap-4 text-sm">
@@ -125,10 +160,17 @@ export function TypeEditor({ typeKey, initial, counts }: { typeKey: string | nul
           ))}
         </div>
         {statuses.includes("lost") && (
-          <label className="mt-3 flex items-center gap-1.5 text-sm">
-            <input type="checkbox" checked={!!v.rules.lostNeedsReason} onChange={(e) => set({ rules: { ...v.rules, lostNeedsReason: e.target.checked } })} />
-            {t("lostNeedsReason")}
-          </label>
+          <>
+            <label className="mt-3 flex items-center gap-1.5 text-sm">
+              <input type="checkbox" checked={!!v.rules.lostNeedsReason} onChange={(e) => set({ rules: { ...v.rules, lostNeedsReason: e.target.checked } })} />
+              {t("lostNeedsReason")}
+            </label>
+            <label className="mt-3 grid gap-1 text-sm">
+              <span className="font-semibold">{t("lostReasons")}</span>
+              <textarea name="lostReasons" rows={4} defaultValue={(v.rules.lostReasons ?? []).join("\n")} className="rounded-[10px] border border-line px-3 py-2 text-sm outline-none focus:border-brand" />
+              <span className="text-xs text-muted">{t("lostReasonsHelp")}</span>
+            </label>
+          </>
         )}
         {statuses.includes("abandoned") && (
           <label className="mt-3 grid gap-1 text-sm">
