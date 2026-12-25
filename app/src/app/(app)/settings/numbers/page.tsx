@@ -50,8 +50,10 @@ export default async function Numbers() {
     );
   };
 
+  const liveCount = numbers.filter((n) => n.status !== "archive").length;
   return (
     <div className="space-y-8">
+      {liveCount === 0 && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t("noLiveNumbers")}</p>}
       <ul className="space-y-4">
         {numbers.map((n) => (
           <li key={n.id} className="rounded-lg border border-line bg-surface p-4">
@@ -76,11 +78,11 @@ export default async function Numbers() {
                   variant="icon"
                   action={deleteNumberConfirmed.bind(null, n.id)}
                   title={n.status === "archive" ? t("deleteArchiveTitle", { name: n.label }) : t("deleteTitle", { name: n.label })}
-                  body={n.status === "archive" ? t("deleteArchiveBody") : t("deleteBody")}
+                  body={n.status === "archive" ? t("deleteArchiveBody") : liveCount === 1 ? t("deleteLastBody") : t("deleteBody")}
                 />}
               </div>
             </div>
-            {n.status === "archive" ? <p className="text-sm text-muted">{t("archiveNote")}</p> : <LinkPanel numberId={n.id} status={n.status} />}
+            {n.status === "archive" ? <p className="text-sm text-muted">{n.formerPhone ? t("pastNote", { phone: `+${n.formerPhone}` }) : t("archiveNote")}</p> : <LinkPanel numberId={n.id} status={n.status} />}
             {n.status === "connected" && (
               <form action={syncHistoryAction.bind(null, n.id)} className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
                 <span>

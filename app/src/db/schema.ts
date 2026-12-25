@@ -146,6 +146,8 @@ export const whatsappNumber = pgTable("whatsapp_number", {
   ownerUserId: text("owner_user_id").references(() => user.id),
   deviceId: text("device_id").unique(), // GOWA device id
   status: text("status").notNull().default("disconnected"),
+  /** Phone of a removed number: linking that phone again brings its chats back. */
+  formerPhone: text("former_phone"),
   /** Set when a past-number record is being deleted for good; the worker removes it in batches. */
   deletingAt: timestamp("deleting_at", { withTimezone: true }),
   lastStatusAt: timestamp("last_status_at", { withTimezone: true }),

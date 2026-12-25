@@ -8,6 +8,7 @@ import { applyOptOut } from "@/lib/campaigns/service";
 
 export { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
 import { DEFAULT_ASSIGNEE_KEY, ROUTING_BY_NUMBER_KEY, ROUTING_FOLLOW_KEY } from "@/lib/settings/keys";
+import { reviveFormerChats } from "@/lib/admin/numbers";
 
 export type IngestResult =
   | { kind: "message"; conversationId: string; contactId: string; messageId: string | null; isNewContact: boolean; duplicate: boolean }
@@ -89,6 +90,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
     const [taken] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(eq(s.whatsappNumber.phone, ev.devicePhone));
     if (!taken) {
       await tx.update(s.whatsappNumber).set({ phone: ev.devicePhone }).where(eq(s.whatsappNumber.id, number.id));
+      await reviveFormerChats(tx, number.id, ev.devicePhone);
       number.phone = ev.devicePhone;
     }
   }

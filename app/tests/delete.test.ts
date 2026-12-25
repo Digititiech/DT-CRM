@@ -60,6 +60,20 @@ describe("deleting", () => {
     expect(await q(`SELECT id FROM whatsapp_number`)).toHaveLength(0);
   });
 
+  it("linking a removed number's phone again brings its chats back, merged per customer", async () => {
+    await del.deleteNumber(admin, num, "حذف");
+    expect((await q(`SELECT former_phone FROM whatsapp_number`))[0].former_phone).toBe("971500000001");
+    const [{ id: fresh }] = await q(`INSERT INTO whatsapp_number (company_id, label, type, device_id, status) VALUES ($1,'جديد','sales','dev2','connected') RETURNING id`, [CO]);
+    const [{ id: liveConv }] = await q(`INSERT INTO conversation (company_id, contact_id, number_id, unread_count) VALUES ($1,$2,$3,2) RETURNING id`, [CO, contact, fresh]);
+    await q(`INSERT INTO message (company_id, conversation_id, direction, kind, body, status) VALUES ($1,$2,'in','text','again','received')`, [CO, liveConv]);
+    const { recordLinkedPhone } = await import("../src/lib/admin/numbers");
+    const { withSystem } = await import("../src/db/client");
+    expect(await withSystem(CO, (tx) => recordLinkedPhone(tx, fresh, "971500000001"), app.db)).toBe(true);
+    expect(await q(`SELECT id FROM whatsapp_number`)).toEqual([{ id: fresh }]);
+    expect(await q(`SELECT id FROM conversation`)).toEqual([{ id: liveConv }]);
+    expect((await q(`SELECT count(*)::int n FROM message WHERE conversation_id=$1`, [liveConv]))[0].n).toBe(2);
+  });
+
   it("a workflow with cards and an employee with records cannot be deleted", async () => {
     await expect(del.deleteWorkType(admin, "complaint", "حذف")).rejects.toThrow(/1 cards/);
     await expect(del.deleteEmployee(admin, "ali", "حذف")).rejects.toThrow(/records/);

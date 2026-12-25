@@ -547,9 +547,12 @@
     },
     "navAudit": "Audit log",
     "deleteTitle": "Delete number “{name}”",
-    "deleteBody": "The device is signed out and the number is freed to add again. Its conversations stay readable as a past-number record, which you can delete later.",
+    "deleteBody": "The device is signed out and the number is freed to add again. Its conversations stay readable as a past-number record, and linking the same phone again brings them back. DT-CRM keeps working without numbers.",
     "deleteArchiveTitle": "Delete record “{name}” for good",
-    "deleteArchiveBody": "All conversations and messages of this record are removed in the background, in batches; large records take a few minutes. Customers stay. This can't be undone."
+    "deleteArchiveBody": "All conversations and messages of this record are removed in the background, in batches; large records take a few minutes. Customers stay. This can't be undone.",
+    "deleteLastBody": "This is the last linked number. After it goes, WhatsApp messages neither arrive nor send until you add a number and scan its QR; the rest of DT-CRM works as usual. Its conversations stay as a past-number record and come back if the same phone is linked again.",
+    "pastNote": "Removed number ({phone}). Its conversations stay readable and come back automatically when you add a number and link the same phone.",
+    "noLiveNumbers": "No WhatsApp number is linked right now: DT-CRM works, but WhatsApp messages neither arrive nor send. Add a number below and scan its QR."
   },
   "contacts": {
     "title": "Customers",

@@ -63,7 +63,7 @@ export async function deleteNumber(actor: Actor, id: string, word: string) {
       await tx.delete(s.numberHandler).where(eq(s.numberHandler.numberId, id));
       await tx
         .update(s.whatsappNumber)
-        .set({ status: "archive", deviceId: null, phone: null, ownerUserId: null, label: `${n.label} (${n.phone ?? "—"})`, lastStatusAt: new Date() })
+        .set({ status: "archive", deviceId: null, phone: null, formerPhone: n.phone, ownerUserId: null, label: `${n.label} (${n.phone ?? "—"})`, lastStatusAt: new Date() })
         .where(eq(s.whatsappNumber.id, id));
       await log(tx, actor, "whatsapp_number", id, { label: n.label, phone: n.phone, kept: "conversations" });
     });
