@@ -8,6 +8,7 @@ import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { formatPhone } from "@/lib/ui/phone";
 import { nowMs } from "@/lib/ui/time";
 import { Icon } from "@/components/icons";
+import { freshHref, newTodayByType } from "@/lib/work/fresh";
 
 /** Home from the approved design: what needs attention today. */
 export default async function Home() {
@@ -17,7 +18,7 @@ export default async function Home() {
   const t = await getTranslations("home");
   const fmt = await getFormatter();
   const now = new Date(nowMs());
-  const [d, people] = await Promise.all([homeData(actor, now), userNames(actor)]);
+  const [d, people, fresh] = await Promise.all([homeData(actor, now), userNames(actor), newTodayByType(actor, now)]);
   const name = new Map(people.map((p) => [p.id, p.name]));
   const dubaiHour = (now.getUTCHours() + 4) % 24;
   const first = user.name.split(" ")[0];
@@ -30,7 +31,7 @@ export default async function Home() {
   const stats = [
     { label: t("stats.unread"), value: d.stats.unread, note: t("stats.unreadNote", { n: d.stats.unreadOld }), warn: d.stats.unreadOld > 0, href: "/inbox", show: ab.can("inbox") },
     { label: t("stats.mine"), value: d.stats.mine, note: t("stats.mineNote", { n: d.stats.mineLate }), warn: d.stats.mineLate > 0, href: "/work?assignee=me", show: ab.can("work") },
-    { label: t("stats.today"), value: d.stats.today, note: t("stats.todayNote", { n: d.stats.yesterday }), good: d.stats.today > d.stats.yesterday, href: "/work?sort=created", show: ab.can("work") },
+    { label: t("stats.today"), value: d.stats.today, note: t("stats.todayNote", { n: d.stats.yesterday }), good: d.stats.today > d.stats.yesterday, href: freshHref(fresh.rows), show: ab.can("work") },
     { label: t("stats.complaints"), value: d.stats.complaints, note: t("stats.complaintsNote"), href: "/work?type=complaint", show: ab.can("work") },
   ].filter((x) => x.show);
 

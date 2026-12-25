@@ -56,6 +56,10 @@ describe("starter pack", () => {
     await run(new Date(T0.getTime() + 122 * 60_000));
     const notes = (await owner.pool.query(`SELECT user_id FROM notification ORDER BY user_id`)).rows.map((r) => r.user_id);
     expect(notes).toEqual(["boss", "mgr"]);
+    // Both ratings are cards in the ratings workflow, filed under good and low.
+    const cards = (await owner.pool.query(`SELECT w.stage, w.data->>'score' AS score, w.title FROM work_item w JOIN work_item_type t ON t.id = w.type_id WHERE t.key = 'rating' ORDER BY w.created_at`)).rows;
+    expect(cards.map((c) => [c.stage, c.score])).toEqual([["good", "5"], ["bad", "2"]]);
+    expect(cards[1].title).toMatch(/ \| 2\/5 \| \d\d\/\d\d\/\d{4}$/);
   });
 
   it("owner assignment greets the customer with the owner's name", async () => {

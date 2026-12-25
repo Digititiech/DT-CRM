@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
@@ -21,17 +21,23 @@ export type Card = {
   files: number;
   /** Opens the card's side panel on the board. */
   href?: string;
+  /** Created today. */
+  fresh?: boolean;
 };
 export type Column = { key: string; name: string; dot: string; total: string | null };
 
 /** Kanban from the design. Native drag and drop (mouse) plus a stage menu on each card (keyboard/touch). */
-export function Board({ columns, cards, canMove, canReassign = false, people = [] }: { columns: Column[]; cards: Card[]; canMove: boolean; canReassign?: boolean; people?: { id: string; name: string }[] }) {
+export function Board({ columns, cards, canMove, canReassign = false, people = [], highlight = false }: { columns: Column[]; cards: Card[]; canMove: boolean; canReassign?: boolean; people?: { id: string; name: string }[]; highlight?: boolean }) {
   const t = useTranslations("work.board");
   const [, start] = useTransition();
   const [over, setOver] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [view, move] = useOptimistic(cards, (state, m: { id: string; stage?: string; assigneeId?: string | null; assignee?: string }) => state.map((c) => (c.id === m.id ? { ...c, ...m } : c)));
   const [picking, setPicking] = useState<string | null>(null);
+  // Arriving from home's "new today": bring the first new card into view.
+  useEffect(() => {
+    if (highlight) document.querySelector("[data-fresh='1']")?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+  }, [highlight]);
   const [pq, setPq] = useState("");
   const doReassign = (id: string, userId: string | null) =>
     start(async () => {
@@ -85,11 +91,15 @@ export function Board({ columns, cards, canMove, canReassign = false, people = [
                   <li
                     key={c.id}
                     draggable={canMove}
+                    data-fresh={c.fresh ? "1" : undefined}
                     onDragStart={(e) => e.dataTransfer.setData("text/plain", c.id)}
-                    className={`group rounded-xl border bg-surface p-3 shadow-[0_1px_2px_rgba(0,0,0,.04)] ${canMove ? "cursor-grab active:cursor-grabbing" : ""} ${c.lateDays >= 3 ? "border-amber-300" : "border-line"}`}
+                    className={`group rounded-xl border bg-surface p-3 shadow-[0_1px_2px_rgba(0,0,0,.04)] ${canMove ? "cursor-grab active:cursor-grabbing" : ""} ${c.lateDays >= 3 ? "border-amber-300" : "border-line"} ${highlight && c.fresh ? "fresh-card" : ""}`}
                   >
                     <div className="flex items-center justify-between text-xs text-gray-500">
-                      <span dir="ltr">#{c.ref}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span dir="ltr">#{c.ref}</span>
+                        {c.fresh && <span className="rounded-md bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-900">{t("newChip")}</span>}
+                      </span>
                       {c.lateDays >= 3 ? (
                         <span className="flex items-center gap-1 font-semibold text-amber-700">
                           <Icon name="clock" size={13} />

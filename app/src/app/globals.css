@@ -72,3 +72,23 @@ body {
     transition: none !important;
   }
 }
+
+/* "New today" on the board: a soft amber glow on the new cards and on the count by each workflow's name. */
+.fresh-card {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35), 0 0 14px rgba(245, 158, 11, 0.45);
+}
+.fresh-badge {
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fresh-card,
+  .fresh-badge {
+    animation: fresh-glow 1.6s ease-in-out 4;
+  }
+}
+@keyframes fresh-glow {
+  50% {
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.55), 0 0 22px rgba(245, 158, 11, 0.7);
+  }
+}

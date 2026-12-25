@@ -169,6 +169,13 @@
       "when": 1798172433075,
       "tag": "0023_form_card_title",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798172434075,
+      "tag": "0024_rating_workflow",
+      "breakpoints": true
     }
   ]
 }

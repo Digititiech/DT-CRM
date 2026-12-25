@@ -211,6 +211,25 @@ export const defaultTypes: TypeDef[] = [
     ],
     rules: { statuses: ["open"] },
   },
+  {
+    // Customer ratings of the employee who served them (GoHighLevel's rating pipeline).
+    key: "rating",
+    nameAr: "تقييمات العملاء",
+    nameEn: "Customer ratings",
+    position: 6,
+    stages: [
+      { key: "new", nameAr: "تقييم جديد", nameEn: "New rating" },
+      { key: "good", nameAr: "تقييم جيد", nameEn: "Good rating" },
+      { key: "bad", nameAr: "تقييم منخفض", nameEn: "Low rating" },
+      { key: "followed_up", nameAr: "تمت المتابعة", nameEn: "Followed up" },
+    ],
+    fields: [
+      { key: "score", labelAr: "التقييم (من 5)", labelEn: "Score (of 5)", type: "number" },
+      { key: "comment", labelAr: "ملاحظات العميل", labelEn: "Customer comments", type: "longtext" },
+      notes,
+    ],
+    rules: { statuses: ["open", "won"], titleTemplate: "{name} | {field.score}/5 | {date}" },
+  },
 ];
 
 /** Contact custom fields (the ones used on the customer, migrated from GoHighLevel). */

@@ -771,7 +771,10 @@
       "searchPeople": "ابحث عن موظف",
       "unassign": "بدون موظف",
       "reassigned": "صار المسؤول: {name}",
-      "reassignFailed": "تعذّر تغيير الموظف"
+      "reassignFailed": "تعذّر تغيير الموظف",
+      "newToday": "{n} جديد",
+      "newTodayTitle": "بطاقات أُنشئت اليوم",
+      "newChip": "جديد"
     },
     "item": {
       "close": {

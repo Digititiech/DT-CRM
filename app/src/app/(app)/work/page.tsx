@@ -11,6 +11,7 @@ import { formatPhone } from "@/lib/ui/phone";
 import { nowMs } from "@/lib/ui/time";
 import { Board, type Card, type Column } from "./board";
 import { CardPanel } from "./card-panel";
+import { newTodayByType } from "@/lib/work/fresh";
 
 const DOTS = ["#3B82F6", "#14B8A6", "#F59E0B", "#8B5CF6", "#EC4899", "#10B981", "#6366F1", "#EF4444"];
 
@@ -38,7 +39,8 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
     sort: sp.sort === "created" ? "created" : "activity",
   };
   const list = sp.view === "list";
-  const [{ type, money, items, totals }, counts, users] = await Promise.all([boardView(a, q), openCountsByType(a), userNames(a)]);
+  const [{ type, money, items, totals }, counts, users, fresh] = await Promise.all([boardView(a, q), openCountsByType(a), userNames(a), newTodayByType(a)]);
+  const highlight = sp.fresh === "1";
   const name = new Map(users.map((u) => [u.id, u.name]));
   const label = (ar: string, en: string) => (locale === "en" ? en : ar);
   const aed = (n: number) => `${fmt.number(n, { maximumFractionDigits: 0 })} ${locale === "en" ? "AED" : "د.إ"}`;
@@ -60,12 +62,13 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       ago: fmt.relativeTime(new Date(lastMs)),
       tasks: i.openTasks,
       files: i.files,
+      fresh: i.createdAt >= fresh.since,
     };
   });
   const columns: Column[] = type.stages.map((st, n) => ({ key: st.key, name: label(st.nameAr, st.nameEn), dot: DOTS[n % DOTS.length], total: money ? aed(totals.get(st.key) ?? 0) : null }));
   const params = (over: Record<string, string | null>) => {
     const p = new URLSearchParams();
-    const cur: Record<string, string | null | undefined> = { type: typeKey, assignee: q.assignee, status: q.status === "all" ? "all" : null, q: q.q, sort: q.sort === "created" ? "created" : null, view: list ? "list" : null, ...over };
+    const cur: Record<string, string | null | undefined> = { fresh: highlight ? "1" : null, type: typeKey, assignee: q.assignee, status: q.status === "all" ? "all" : null, q: q.q, sort: q.sort === "created" ? "created" : null, view: list ? "list" : null, ...over };
     for (const [k, v] of Object.entries(cur)) if (v) p.set(k, v);
     return `/work?${p.toString()}`;
   };
@@ -97,6 +100,11 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
               <Link key={ty.key} href={params({ type: ty.key, q: null })} aria-current={on ? "page" : undefined} className={`flex h-[42px] items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-sm ${on ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600 hover:text-foreground"}`}>
                 {label(ty.nameAr, ty.nameEn)}
                 <span className={`rounded-[10px] px-2 text-xs ${on ? "bg-teal-100 text-brand-dark" : "bg-line-soft text-gray-600"}`}>{fmt.number(counts.get(ty.id) ?? 0)}</span>
+                {(fresh.byTypeId.get(ty.id) ?? 0) > 0 && (
+                  <span title={t("newTodayTitle")} className="fresh-badge rounded-[10px] bg-amber-400 px-2 text-xs font-bold text-amber-950">
+                    {t("newToday", { n: fresh.byTypeId.get(ty.id)! })}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -135,7 +143,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       </form>
 
       {!list ? (
-        <Board columns={columns} cards={cards.map((c) => ({ ...c, href: cardHref(c.id) }))} canMove={ab.can("work", "write")} canReassign={user.role === "admin" || ab.extra("work", "reassign")} people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))} />
+        <Board highlight={highlight} columns={columns} cards={cards.map((c) => ({ ...c, href: cardHref(c.id) }))} canMove={ab.can("work", "write")} canReassign={user.role === "admin" || ab.extra("work", "reassign")} people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))} />
       ) : (
         <div className="px-4 pb-6 md:px-7">
           <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">

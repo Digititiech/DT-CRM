@@ -771,7 +771,10 @@
       "searchPeople": "Search employees",
       "unassign": "No one",
       "reassigned": "Now with: {name}",
-      "reassignFailed": "Couldn't change the employee"
+      "reassignFailed": "Couldn't change the employee",
+      "newToday": "{n} new",
+      "newTodayTitle": "Cards created today",
+      "newChip": "New"
     },
     "item": {
       "close": {
