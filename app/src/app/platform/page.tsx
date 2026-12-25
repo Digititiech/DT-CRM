@@ -1,85 +1,108 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
-import { listCompanies } from "@/lib/platform/companies";
-import { FEATURES, companyHas, type CompanyFeatures } from "@/lib/permissions/features";
-import { ActionForm } from "@/components/action-form";
-import { btnCls, inputCls } from "@/components/ui-classes";
-import { SignOutButton } from "@/components/sign-out-button";
-import { createCompanyAction, archiveCompanyAction, enterCompanyAction, saveFeaturesAction } from "./actions";
-import { ConfirmDelete } from "@/components/confirm-delete";
+import { companiesWithStats } from "@/lib/platform/stats";
+import { getPlans, serviceNotice, PLAN_KEYS } from "@/lib/platform/plans";
 
-/** Platform management: companies, entering a company, and each company's features. */
-export default async function Platform() {
-  const u = await getSessionUser();
-  if (!u) redirect("/login");
-  if (!u.platformRole) redirect("/");
-  const t = await getTranslations("platform");
-  const tn = await getTranslations("nav");
-  const locale = await getLocale();
-  const companies = await listCompanies({ id: u.id, platformRole: u.platformRole });
-  const label = (f: (typeof FEATURES)[number]) => (locale === "en" ? f.labelEn : f.labelAr);
+/** What needs the platform team today: companies by state, numbers down, renewals due. */
+export default async function PlatformHome() {
+  const u = (await getSessionUser())!;
+  const t = await getTranslations("platform.home");
+  const tc = await getTranslations("platform.companiesPage");
+  const fmt = await getFormatter();
+  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  const [list, plans] = await Promise.all([companiesWithStats(me), getPlans()]);
+  const live = list.filter((c) => c.status !== "archived");
+  const by = (st: string) => live.filter((c) => c.status === st).length;
+  const due = live
+    .map((c) => ({ c, n: serviceNotice(c) }))
+    .filter((x) => x.n)
+    .sort((a, b) => a.n!.days - b.n!.days);
+  const down = live.filter((c) => (c.stats?.numbers_down ?? 0) > 0);
+  const quietBefore = new Date(new Date().setDate(new Date().getDate() - 14));
+  const quiet = live.filter((c) => c.status === "active" && (!c.stats?.last_login || new Date(c.stats.last_login) < quietBefore));
+  const sum = (k: "users" | "contacts" | "messages_30d" | "numbers_connected" | "numbers") => live.reduce((a, c) => a + (c.stats?.[k] ?? 0), 0);
+  const tile = "rounded-[14px] border border-line bg-surface p-4";
+
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center gap-3 bg-gray-900 px-6 py-3 text-white">
-        <span className="rounded-md bg-teal-500 px-2 py-1 text-sm font-bold text-teal-950">DT</span>
-        <h1 className="flex-1 font-semibold">{t("title")}</h1>
-        {u.platformRole === "admin" && <Link href="/platform/settings" className="text-sm text-gray-300 hover:text-white">{t("mail")}</Link>}
-        <span className="text-sm text-gray-300">{u.name}</span>
-        <div className="w-28"><SignOutButton label={tn("signOut")} /></div>
-      </header>
-      <main className="mx-auto grid max-w-6xl gap-6 p-6 lg:grid-cols-[2fr_1fr]">
-        <section className="space-y-4">
-          <h2 className="text-lg font-semibold">{t("companies")}</h2>
-          {companies.length === 0 && <p className="text-muted">{t("noCompanies")}</p>}
-          {companies.map((c) => (
-            <details key={c.id} className="rounded-lg border border-line bg-surface">
-              <summary className="flex cursor-pointer items-center gap-3 p-4">
-                <span className="flex-1 font-semibold">{c.name}</span>
-                <span className="text-sm text-muted" dir="ltr">{c.slug}</span>
-                <span className="rounded bg-background px-2 py-0.5 text-xs">{c.status}</span>
-                {u.platformRole === "admin" && (
-                  <ConfirmDelete label={t("archive")} action={archiveCompanyAction.bind(null, c.id)} title={t("archiveTitle", { name: c.name })} body={t("archiveBody")} />
-                )}
-                {u.platformRole === "admin" && (
-                  <Link href={`/platform/import/${c.id}`} className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-background">{t("import")}</Link>
-                )}
-                <form action={enterCompanyAction.bind(null, c.id)}>
-                  <button className={btnCls}>{t("enter")}</button>
-                </form>
-              </summary>
-              <ActionForm action={saveFeaturesAction.bind(null, c.id)} className="space-y-3 border-t border-line p-4">
-                <p className="text-sm text-muted">{t("featuresHelp")}</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {FEATURES.map((f) => (
-                    <label key={f.key} className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" name={`f_${f.key}`} defaultChecked={companyHas(c.features as CompanyFeatures, f.key)} />
-                      {label(f)}
-                    </label>
-                  ))}
-                </div>
-                <button className={btnCls}>{t("save")}</button>
-              </ActionForm>
-            </details>
-          ))}
+    <div className="flex max-w-6xl flex-col gap-5 px-4 py-6 md:px-8">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex-1">
+          <h1 className="text-[22px] font-bold">{t("title")}</h1>
+          <p className="text-sm text-muted">{t("help")}</p>
+        </div>
+        <Link href="/platform/companies?new=1" className="flex h-10 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink">+ {tc("new")}</Link>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className={tile}>
+          <div className="text-sm text-muted">{t("companies")}</div>
+          <div className="mt-1 text-[26px] font-bold tabular-nums">{fmt.number(live.length)}</div>
+          <div className="text-xs text-muted">{t("byStatus", { active: by("active"), trial: by("trial"), suspended: by("suspended") })}</div>
+        </div>
+        <div className={tile}>
+          <div className="text-sm text-muted">{t("numbers")}</div>
+          <div className="mt-1 text-[26px] font-bold tabular-nums">{fmt.number(sum("numbers_connected"))} / {fmt.number(sum("numbers"))}</div>
+          <div className={`text-xs ${down.length ? "font-semibold text-danger" : "text-muted"}`}>{down.length ? t("numbersDown", { n: down.length }) : t("allConnected")}</div>
+        </div>
+        <div className={tile}>
+          <div className="text-sm text-muted">{t("users")}</div>
+          <div className="mt-1 text-[26px] font-bold tabular-nums">{fmt.number(sum("users"))}</div>
+          <div className="text-xs text-muted">{t("contacts", { n: fmt.number(sum("contacts")) })}</div>
+        </div>
+        <div className={tile}>
+          <div className="text-sm text-muted">{t("messages")}</div>
+          <div className="mt-1 text-[26px] font-bold tabular-nums">{fmt.number(sum("messages_30d"))}</div>
+          <div className="text-xs text-muted">{t("last30")}</div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className={tile}>
+          <h2 className="mb-2 font-bold">{t("needsYou")}</h2>
+          {due.length === 0 && down.length === 0 && quiet.length === 0 && <p className="text-sm text-muted">{t("allGood")}</p>}
+          <ul className="flex flex-col divide-y divide-line-soft">
+            {down.map((c) => (
+              <li key={`d${c.id}`} className="flex items-center gap-2 py-2 text-sm">
+                <span className="h-2 w-2 rounded-full bg-danger" />
+                <Link href={`/platform/companies/${c.id}`} className="flex-1 font-semibold text-foreground">{c.name}</Link>
+                <span className="text-danger">{t("downShort", { n: c.stats!.numbers_down })}</span>
+              </li>
+            ))}
+            {due.map(({ c, n }) => (
+              <li key={`r${c.id}`} className="flex items-center gap-2 py-2 text-sm">
+                <span className={`h-2 w-2 rounded-full ${n!.kind === "grace" ? "bg-danger" : "bg-amber-500"}`} />
+                <Link href={`/platform/companies/${c.id}`} className="flex-1 font-semibold text-foreground">{c.name}</Link>
+                <span className="text-gray-600">{t(`notice_${n!.kind}`, { n: n!.days, date: fmt.dateTime(n!.date, { dateStyle: "medium" }) })}</span>
+              </li>
+            ))}
+            {quiet.map((c) => (
+              <li key={`q${c.id}`} className="flex items-center gap-2 py-2 text-sm">
+                <span className="h-2 w-2 rounded-full bg-gray-400" />
+                <Link href={`/platform/companies/${c.id}`} className="flex-1 font-semibold text-foreground">{c.name}</Link>
+                <span className="text-gray-600">{c.stats?.last_login ? t("quiet", { date: fmt.dateTime(new Date(c.stats.last_login), { dateStyle: "medium" }) }) : t("neverSignedIn")}</span>
+              </li>
+            ))}
+          </ul>
         </section>
-        <section className="h-fit rounded-lg border border-line bg-surface p-4">
-          <h2 className="mb-3 font-semibold">{t("createCompany")}</h2>
-          <ActionForm action={createCompanyAction} resetOnSuccess className="grid gap-2">
-            <input name="name" required placeholder={t("companyName")} className={inputCls} />
-            <input name="slug" dir="ltr" placeholder={t("slug")} className={inputCls} />
-            <input name="ownerName" required placeholder={t("ownerName")} className={inputCls} />
-            <input name="ownerEmail" type="email" required dir="ltr" placeholder={t("ownerEmail")} className={inputCls} />
-            <input name="ownerPassword" type="password" minLength={10} dir="ltr" autoComplete="new-password" placeholder={t("ownerPassword")} className={inputCls} />
-            <div className="grid grid-cols-2 gap-2">
-              <input name="maxUsers" type="number" min={0} placeholder={t("maxUsers")} className={inputCls} />
-              <input name="maxNumbers" type="number" min={0} placeholder={t("maxNumbers")} className={inputCls} />
-            </div>
-            <button className={btnCls}>{t("createCompany")}</button>
-          </ActionForm>
+        <section className={tile}>
+          <h2 className="mb-2 font-bold">{t("byPlan")}</h2>
+          <ul className="flex flex-col gap-2">
+            {PLAN_KEYS.map((k) => {
+              const n = live.filter((c) => c.plan === k).length;
+              return (
+                <li key={k} className="flex items-center gap-3 text-sm">
+                  <span className="w-24 font-semibold">{plans[k].nameAr}</span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-line-soft">
+                    <span className="block h-full rounded-full bg-brand" style={{ width: `${live.length ? (n * 100) / live.length : 0}%` }} />
+                  </span>
+                  <span className="w-8 text-end tabular-nums">{n}</span>
+                </li>
+              );
+            })}
+          </ul>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

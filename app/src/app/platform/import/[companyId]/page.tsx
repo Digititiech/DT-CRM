@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
@@ -31,12 +30,8 @@ export default async function ImportPage({ params }: { params: Promise<{ company
     failed: "bg-red-100 text-red-800",
   };
   return (
-    <div className="min-h-screen bg-background">
+    <div>
       <Refresher active={active} />
-      <header className="flex items-center gap-3 bg-gray-900 px-6 py-3 text-white">
-        <Link href="/platform" className="text-sm text-gray-300 hover:text-white">← {t("back")}</Link>
-        <h1 className="flex-1 font-semibold">{t("title", { company: company.name })}</h1>
-      </header>
       <main className="mx-auto grid max-w-6xl gap-6 p-6 lg:grid-cols-[1fr_2fr]">
         <section className="h-fit space-y-3 rounded-lg border border-line bg-surface p-4">
           <h2 className="font-semibold">{t("start")}</h2>

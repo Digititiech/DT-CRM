@@ -29,13 +29,17 @@ export async function exitCompanyAction() {
 export async function createCompanyAction(f: FormData): Promise<Result> {
   try {
     const p = await platformUser();
-    await createCompany(p, {
+    const c = await createCompany(p, {
       name: String(f.get("name") ?? ""),
       slug: String(f.get("slug") ?? ""),
       owner: { name: String(f.get("ownerName") ?? ""), email: String(f.get("ownerEmail") ?? ""), password: String(f.get("ownerPassword") ?? "") },
-      limits: { users: Number(f.get("maxUsers") || 0) || 0, numbers: Number(f.get("maxNumbers") || 0) || 0 },
     });
-    revalidatePath("/platform");
+    const { setCompanyPlan, setCompanyService, PLAN_KEYS } = await import("@/lib/platform/plans");
+    const plan = String(f.get("plan") ?? "full");
+    if ((PLAN_KEYS as readonly string[]).includes(plan)) await setCompanyPlan(p, c.companyId, plan as "full");
+    const trialDays = Number(f.get("trialDays") || 0);
+    if (trialDays > 0) await setCompanyService(p, c.companyId, { status: "trial", trialEndsAt: new Date(Date.now() + trialDays * 86_400_000) });
+    revalidatePath("/platform", "layout");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: readable(e) };
@@ -55,7 +59,7 @@ export async function archiveCompanyAction(companyId: string, word: string): Pro
     const p = await platformUser();
     const { archiveCompany } = await import("@/lib/delete/service");
     await archiveCompany(p, companyId, word);
-    revalidatePath("/platform");
+    revalidatePath("/platform", "layout");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "error" };
@@ -67,7 +71,7 @@ export async function restoreCompanyAction(companyId: string): Promise<Result> {
     const p = await platformUser();
     const { restoreCompany } = await import("@/lib/delete/service");
     await restoreCompany(p, companyId);
-    revalidatePath("/platform");
+    revalidatePath("/platform", "layout");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "error" };
@@ -80,7 +84,7 @@ export async function saveFeaturesAction(companyId: string, f: FormData): Promis
     const features: Record<string, boolean> = {};
     for (const k of FEATURE_KEYS) features[k] = f.get(`f_${k}`) === "on";
     await setCompanyFeatures(p, companyId, features);
-    revalidatePath("/platform");
+    revalidatePath("/platform", "layout");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "error" };
@@ -141,5 +145,95 @@ export async function testSmtpAction(f: FormData): Promise<Result> {
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+const day = (v: FormDataEntryValue | null) => (v ? new Date(`${v}T23:59:59+04:00`) : null);
+
+export async function setPlanAction(companyId: string, f: FormData): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { setCompanyPlan } = await import("@/lib/platform/plans");
+    await setCompanyPlan(p, companyId, String(f.get("plan")) as "full");
+    revalidatePath(`/platform/companies/${companyId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}
+
+export async function saveServiceAction(companyId: string, f: FormData): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { setCompanyService } = await import("@/lib/platform/plans");
+    const status = String(f.get("status"));
+    await setCompanyService(p, companyId, {
+      status: status === "trial" || status === "suspended" ? status : "active",
+      trialEndsAt: day(f.get("trialEndsAt")),
+      subscriptionEndsAt: day(f.get("subscriptionEndsAt")),
+      notes: String(f.get("notes") ?? ""),
+    });
+    revalidatePath(`/platform/companies/${companyId}`);
+    revalidatePath("/platform/companies");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}
+
+export async function savePlansAction(f: FormData): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { savePlans, PLAN_KEYS } = await import("@/lib/platform/plans");
+    const { FEATURE_KEYS } = await import("@/lib/permissions/features");
+    const plans = Object.fromEntries(
+      PLAN_KEYS.map((k) => [
+        k,
+        {
+          nameAr: String(f.get(`${k}_nameAr`) ?? ""),
+          nameEn: String(f.get(`${k}_nameEn`) ?? ""),
+          features: FEATURE_KEYS.filter((x) => f.get(`${k}_f_${x}`) === "on"),
+          limits: { users: f.get(`${k}_users`), numbers: f.get(`${k}_numbers`), storageGb: f.get(`${k}_storage`) },
+        },
+      ]),
+    );
+    await savePlans(p, plans);
+    revalidatePath("/platform/plans");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}
+
+export async function inviteStaffAction(f: FormData): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { inviteStaff, PLATFORM_PERMS } = await import("@/lib/platform/staff");
+    await inviteStaff(p, {
+      name: String(f.get("name") ?? ""),
+      email: String(f.get("email") ?? ""),
+      role: f.get("role") === "admin" ? "admin" : "staff",
+      perms: Object.fromEntries(PLATFORM_PERMS.map((k) => [k, f.get(`p_${k}`) === "on"])),
+    });
+    revalidatePath("/platform/staff");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}
+
+export async function updateStaffAction(userId: string, f: FormData): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { updateStaff, PLATFORM_PERMS } = await import("@/lib/platform/staff");
+    await updateStaff(p, userId, {
+      role: f.get("role") === "admin" ? "admin" : "staff",
+      perms: Object.fromEntries(PLATFORM_PERMS.map((k) => [k, f.get(`p_${k}`) === "on"])),
+      active: f.get("active") === "on",
+    });
+    revalidatePath("/platform/staff");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
   }
 }

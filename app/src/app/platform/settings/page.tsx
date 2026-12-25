@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc } from "drizzle-orm";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -25,11 +24,7 @@ export default async function PlatformSettings() {
   const v = smtp ?? { provider: "gmail" as const, host: "smtp.gmail.com", port: 465, secure: true, user: "", fromName: "DT-CRM", fromEmail: "", hasPassword: false };
   const color: Record<string, string> = { sent: "text-green-700", failed: "text-red-700", skipped: "text-gray-500" };
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center gap-3 bg-gray-900 px-6 py-3 text-white">
-        <Link href="/platform" className="text-sm text-gray-300 hover:text-white">← {t("back")}</Link>
-        <h1 className="flex-1 font-semibold">{t("title")}</h1>
-      </header>
+    <div>
       <main className="mx-auto grid max-w-5xl gap-6 p-6 lg:grid-cols-2">
         <section className="space-y-3 rounded-lg border border-line bg-surface p-4">
           <h2 className="font-semibold">{t("server")}</h2>

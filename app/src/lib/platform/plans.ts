@@ -121,7 +121,7 @@ export function serviceNotice(c: { status: string; trialEndsAt: Date | null; sub
 export async function assertWithinLimit(tx: Tx, companyId: string, what: "users" | "numbers") {
   const [c] = await tx.select({ limits: s.company.limits }).from(s.company).where(eq(s.company.id, companyId));
   const max = (c?.limits as Partial<Limits> | undefined)?.[what];
-  if (max === null || max === undefined) return;
+  if (!max) return; // null / missing / 0 = no limit (older companies were saved with 0)
   const [{ n }] =
     what === "users"
       ? await tx.select({ n: count() }).from(s.user).where(and(eq(s.user.companyId, companyId), eq(s.user.active, true)))

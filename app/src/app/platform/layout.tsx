@@ -1,0 +1,43 @@
+import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { getSessionUser } from "@/lib/auth";
+import { canPlatform, type PlatformPerm } from "@/lib/platform/staff";
+import { SignOutButton } from "@/components/sign-out-button";
+import { PlatformNav } from "./platform-nav";
+
+/** The platform console: its own dark side bar, so it is never mistaken for a company's app. */
+export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
+  const u = await getSessionUser();
+  if (!u) redirect("/login");
+  if (!u.platformRole) redirect("/");
+  const t = await getTranslations("platform.nav");
+  const tn = await getTranslations("nav");
+  const items: { href: string; label: string; perm: PlatformPerm }[] = [
+    { href: "/platform", label: t("home"), perm: "companies.view" },
+    { href: "/platform/companies", label: t("companies"), perm: "companies.view" },
+    { href: "/platform/plans", label: t("plans"), perm: "plans" },
+    { href: "/platform/staff", label: t("staff"), perm: "staff" },
+    { href: "/platform/reports", label: t("reports"), perm: "reports" },
+    { href: "/platform/audit", label: t("audit"), perm: "audit" },
+    { href: "/platform/bin", label: t("bin"), perm: "companies.edit" },
+    { href: "/platform/settings", label: t("mail"), perm: "mail" },
+  ];
+  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  return (
+    <div className="flex min-h-screen flex-col bg-background md:flex-row">
+      <aside className="flex shrink-0 flex-col gap-1 bg-gray-900 text-gray-200 md:sticky md:top-0 md:h-screen md:w-56">
+        <div className="flex items-center gap-2 px-4 py-4">
+          <span className="rounded-md bg-teal-400 px-2 py-1 text-sm font-bold text-teal-950">DT</span>
+          <span className="font-semibold text-white">{t("title")}</span>
+        </div>
+        <PlatformNav items={items.filter((i) => canPlatform(me, i.perm)).map(({ href, label }) => ({ href, label }))} />
+        <div className="mt-auto hidden flex-col gap-2 border-t border-gray-800 px-4 py-4 text-sm md:flex">
+          <span className="truncate text-gray-400">{u.name}</span>
+          <span className="text-xs text-gray-500">{u.platformRole === "admin" ? t("roleAdmin") : t("roleStaff")}</span>
+          <div className="w-full"><SignOutButton label={tn("signOut")} /></div>
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1">{children}</main>
+    </div>
+  );
+}

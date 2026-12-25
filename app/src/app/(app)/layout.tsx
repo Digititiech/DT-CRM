@@ -30,6 +30,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ];
   const items: RailItem[] = all.filter((i) => i.show).map((i) => ({ href: i.href, label: i.label, icon: i.icon, badge: i.badge }));
   const settings: RailItem | undefined = user.role === "admin" ? { href: "/settings", label: t("settings"), icon: "settings" } : undefined;
+  // Company admins see when the trial ends, renewal is due, or the grace period runs.
+  const ts = await getTranslations("service");
+  const notice =
+    user.role === "admin" && user.companyId && !user.actingAsPlatform
+      ? await (async () => {
+          const { getDb } = await import("@/db/client");
+          const s = await import("@/db/schema");
+          const { eq } = await import("drizzle-orm");
+          const { serviceNotice } = await import("@/lib/platform/plans");
+          const [c] = await getDb().select({ status: s.company.status, trialEndsAt: s.company.trialEndsAt, subscriptionEndsAt: s.company.subscriptionEndsAt }).from(s.company).where(eq(s.company.id, user.companyId!));
+          return c ? serviceNotice(c) : null;
+        })()
+      : null;
   return (
     <>
       {user.actingAsPlatform && (
@@ -54,7 +67,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           }
         />
-        <main className="min-w-0 flex-1 pb-16 md:pb-0">{children}</main>
+        <main className="min-w-0 flex-1 pb-16 md:pb-0">
+          {notice && (
+            <p role="status" className={`px-4 py-2 text-center text-sm ${notice.kind === "grace" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
+              {ts(`notice_${notice.kind}`, { n: notice.days, date: notice.date.toLocaleDateString(locale === "en" ? "en-GB" : "ar-AE", { dateStyle: "medium", timeZone: "Asia/Dubai" }) })}
+            </p>
+          )}
+          {children}
+        </main>
       </div>
     </>
   );
