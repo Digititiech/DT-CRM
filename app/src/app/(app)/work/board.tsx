@@ -19,6 +19,8 @@ export type Card = {
   ago: string;
   tasks: number;
   files: number;
+  /** Opens the card's side panel on the board. */
+  href?: string;
 };
 export type Column = { key: string; name: string; dot: string; total: string | null };
 
@@ -97,7 +99,7 @@ export function Board({ columns, cards, canMove, canReassign = false, people = [
                         <span>{c.ago}</span>
                       )}
                     </div>
-                    <Link href={`/work/item/${c.id}`} className="mt-1 block text-[15px] font-semibold text-foreground hover:text-brand">{c.title}</Link>
+                    <Link href={c.href ?? `/work/item/${c.id}`} scroll={false} className="mt-1 block text-[15px] font-semibold text-foreground hover:text-brand">{c.title}</Link>
                     {c.chips.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {c.chips.map((x) => (

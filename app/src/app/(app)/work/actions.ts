@@ -31,6 +31,7 @@ export async function saveItemAction(id: string, f: FormData): Promise<Result> {
     const stage = String(f.get("stage") ?? "");
     if (stage && stage !== cur.item.stage) await moveStage(a, id, stage);
     revalidatePath(`/work/item/${id}`);
+    revalidatePath("/work");
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -44,6 +45,7 @@ export async function statusAction(id: string, f: FormData): Promise<Result> {
     const reason = [String(f.get("reasonPick") ?? ""), String(f.get("reason") ?? "")].filter(Boolean).join(" — ");
     await setStatus(await actor("close"), id, status, reason);
     revalidatePath(`/work/item/${id}`);
+    revalidatePath("/work");
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -65,6 +67,7 @@ export async function restoreAction(id: string): Promise<Result> {
   try {
     await restoreArchived(await actor(), id);
     revalidatePath(`/work/item/${id}`);
+    revalidatePath("/work");
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -76,6 +79,7 @@ export async function noteAction(id: string, f: FormData): Promise<Result> {
     const { addNote } = await import("@/lib/work/notes");
     await addNote(await actor(), id, String(f.get("body") ?? ""));
     revalidatePath(`/work/item/${id}`);
+    revalidatePath("/work");
     return { ok: true };
   } catch (e) {
     return fail(e);

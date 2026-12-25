@@ -10,6 +10,7 @@ import { Icon } from "@/components/icons";
 import { formatPhone } from "@/lib/ui/phone";
 import { nowMs } from "@/lib/ui/time";
 import { Board, type Card, type Column } from "./board";
+import { CardPanel } from "./card-panel";
 
 const DOTS = ["#3B82F6", "#14B8A6", "#F59E0B", "#8B5CF6", "#EC4899", "#10B981", "#6366F1", "#EF4444"];
 
@@ -24,6 +25,9 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
   const locale = await getLocale();
   const fmt = await getFormatter();
   const types = await listTypes(a);
+  const keep = new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "card" && v) as [string, string][]);
+  const cardHref = (cid: string) => `/work?${new URLSearchParams([...keep, ["card", cid]])}`;
+  const closeHref = `/work${keep.size ? `?${keep}` : ""}`;
   const typeKey = sp.type && types.some((x) => x.key === sp.type) ? sp.type : types[0]?.key;
   if (!typeKey) return <div className="p-8 text-muted">{t("noItems")}</div>;
   const q: BoardQuery = {
@@ -131,7 +135,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       </form>
 
       {!list ? (
-        <Board columns={columns} cards={cards} canMove={ab.can("work", "write")} canReassign={user.role === "admin" || ab.extra("work", "reassign")} people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))} />
+        <Board columns={columns} cards={cards.map((c) => ({ ...c, href: cardHref(c.id) }))} canMove={ab.can("work", "write")} canReassign={user.role === "admin" || ab.extra("work", "reassign")} people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))} />
       ) : (
         <div className="px-4 pb-6 md:px-7">
           <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
@@ -149,8 +153,8 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
                 )}
                 {cards.map((c, i) => (
                   <tr key={c.id} className="border-t border-line-soft hover:bg-background">
-                    <td className="px-3 py-2.5" dir="ltr"><Link href={`/work/item/${c.id}`}>#{c.ref}</Link></td>
-                    <td className="px-3 py-2.5 font-medium"><Link href={`/work/item/${c.id}`} className="text-foreground">{c.title}</Link></td>
+                    <td className="px-3 py-2.5" dir="ltr"><Link href={cardHref(c.id)} scroll={false}>#{c.ref}</Link></td>
+                    <td className="px-3 py-2.5 font-medium"><Link href={cardHref(c.id)} scroll={false} className="text-foreground">{c.title}</Link></td>
                     <td className="px-3 py-2.5">{columns.find((x) => x.key === c.stage)?.name ?? c.stage}</td>
                     <td className="px-3 py-2.5">{c.assignee || <span className="text-orange-700">{t("nobody")}</span>}</td>
                     {money && <td className="px-3 py-2.5">{c.amount ?? "—"}</td>}
@@ -163,6 +167,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
           </div>
         </div>
       )}
+      {sp.card && <CardPanel id={sp.card} user={user} closeHref={closeHref} />}
     </div>
   );
 }

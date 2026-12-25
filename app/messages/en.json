@@ -732,7 +732,7 @@
     "history": "History",
     "noItems": "No tickets",
     "board": {
-      "title": "Work",
+      "title": "Workflows",
       "openCount": "{n} open",
       "new": "New request",
       "boardView": "Board",
@@ -820,6 +820,14 @@
       },
       "deleteTitle": "Delete card “{title}”",
       "deleteBody": "The card and its notes are removed for good. The customer and their conversations stay. To only close it, use the close buttons."
+    },
+    "panel": {
+      "label": "Card {title}",
+      "fullPage": "Full page",
+      "close": "Close",
+      "chat": "Chat",
+      "editFields": "Edit fields and files",
+      "allActivity": "All activity"
     }
   },
   "assign": {
