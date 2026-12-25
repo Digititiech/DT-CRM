@@ -1,0 +1,1 @@
+ALTER TABLE "whatsapp_number" ADD COLUMN "deleting_at" timestamp with time zone;

@@ -11,6 +11,14 @@ import { seedAllCompanies } from "./seed-defaults";
 export async function runMigrations(url: string, appPassword?: string) {
   const pool = new Pool({ connectionString: url, max: 1 });
   try {
+    // A statement from the app running for over 30 minutes is stuck (it would also block
+    // this migration's index builds). Cancelling rolls it back; nothing half-done is kept.
+    const stuck = await pool.query(
+      `SELECT pid, now() - query_start AS running_for, left(regexp_replace(query, '\\s+', ' ', 'g'), 160) AS query, pg_cancel_backend(pid) AS cancelled
+       FROM pg_stat_activity WHERE usename = 'dtcrm_app' AND state = 'active' AND query_start < now() - interval '30 minutes'`,
+    );
+    for (const r of stuck.rows) console.log(`cancelled stuck query: pid=${r.pid} for=${JSON.stringify(r.running_for)} ok=${r.cancelled} ${r.query}`);
+    if (stuck.rows.length) await new Promise((r) => setTimeout(r, 5000));
     await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") });
     await seedAllCompanies(pool);
     // Diagnostics in the deploy log: anything that has been running for over a minute.

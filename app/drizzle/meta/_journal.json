@@ -176,6 +176,20 @@
       "when": 1798172434075,
       "tag": "0024_rating_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798172435075,
+      "tag": "0025_fk_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798226182842,
+      "tag": "0026_number_deleting",
+      "breakpoints": true
     }
   ]
 }

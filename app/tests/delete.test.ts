@@ -52,8 +52,12 @@ describe("deleting", () => {
     expect(await del.deleteNumber(admin, num, "حذف")).toBe("archived");
     expect((await q(`SELECT status, phone, device_id, label FROM whatsapp_number`))[0]).toEqual({ status: "archive", phone: null, device_id: null, label: "مبيعات (971500000001)" });
     expect(await q(`SELECT id FROM conversation`)).toHaveLength(1);
-    expect(await del.deleteNumber(admin, num, "حذف")).toBe("deleted");
+    expect(await del.deleteNumber(admin, num, "حذف")).toBe("deleting");
+    expect(await q(`SELECT id FROM conversation`)).toHaveLength(1);
+    expect(await del.purgeDeletingNumbers(CO, app.db)).toBe(1);
     expect(await q(`SELECT id FROM conversation`)).toHaveLength(0);
+    expect(await del.purgeDeletingNumbers(CO, app.db)).toBe(0);
+    expect(await q(`SELECT id FROM whatsapp_number`)).toHaveLength(0);
   });
 
   it("a workflow with cards and an employee with records cannot be deleted", async () => {

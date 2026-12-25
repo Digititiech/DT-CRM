@@ -290,7 +290,8 @@
       "connecting": "Linking",
       "disconnected": "Disconnected",
       "logged_out": "Logged out",
-      "archive": "Past record"
+      "archive": "Past record",
+      "deleting": "Deleting…"
     },
     "addNumber": "Add number",
     "link": "Link by QR",
@@ -548,7 +549,7 @@
     "deleteTitle": "Delete number “{name}”",
     "deleteBody": "The device is signed out and the number is freed to add again. Its conversations stay readable as a past-number record, which you can delete later.",
     "deleteArchiveTitle": "Delete record “{name}” for good",
-    "deleteArchiveBody": "All conversations and messages of this record are removed. Customers stay. This can't be undone."
+    "deleteArchiveBody": "All conversations and messages of this record are removed in the background, in batches; large records take a few minutes. Customers stay. This can't be undone."
   },
   "contacts": {
     "title": "Customers",

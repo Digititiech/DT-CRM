@@ -63,19 +63,21 @@ export default async function Numbers() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {n.status === "archive" ? (
+                {n.deletingAt ? (
+                  <span className="rounded-full bg-red-50 px-3 py-1 text-sm text-red-800">{t("statuses.deleting")}</span>
+                ) : n.status === "archive" ? (
                   <span className="rounded-full bg-line-soft px-3 py-1 text-sm text-muted">{t("statuses.archive")}</span>
                 ) : (
                   <span className={`rounded-full px-3 py-1 text-sm ${n.status === "connected" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
                     {t(`statuses.${(["connected", "connecting", "disconnected", "logged_out"].includes(n.status) ? n.status : "disconnected") as "connected"}`)}
                   </span>
                 )}
-                <ConfirmDelete
+                {!n.deletingAt && <ConfirmDelete
                   variant="icon"
                   action={deleteNumberConfirmed.bind(null, n.id)}
                   title={n.status === "archive" ? t("deleteArchiveTitle", { name: n.label }) : t("deleteTitle", { name: n.label })}
                   body={n.status === "archive" ? t("deleteArchiveBody") : t("deleteBody")}
-                />
+                />}
               </div>
             </div>
             {n.status === "archive" ? <p className="text-sm text-muted">{t("archiveNote")}</p> : <LinkPanel numberId={n.id} status={n.status} />}

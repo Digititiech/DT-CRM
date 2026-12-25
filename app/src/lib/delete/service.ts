@@ -1,4 +1,4 @@
-import { and, count, eq, isNotNull, lte, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { getDb, withActor, withSystem, type Actor, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import { messaging } from "@/lib/messaging";
@@ -56,6 +56,7 @@ export async function deleteNumber(actor: Actor, id: string, word: string) {
   admin(actor);
   const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
   if (!n) throw new Error("not found");
+  if (n.deletingAt) return "deleting" as const;
   if (n.status !== "archive") {
     if (n.deviceId) await messaging().deleteDevice(n.deviceId).catch(() => undefined);
     await withActor(actor, async (tx) => {
@@ -68,12 +69,31 @@ export async function deleteNumber(actor: Actor, id: string, word: string) {
     });
     return "archived" as const;
   }
+  // A past-number record can hold tens of thousands of chats: the worker deletes it in batches.
   await withActor(actor, async (tx) => {
-    await tx.delete(s.conversation).where(eq(s.conversation.numberId, id));
-    await tx.delete(s.whatsappNumber).where(eq(s.whatsappNumber.id, id));
-    await log(tx, actor, "whatsapp_number", id, { label: n.label, removed: "record and conversations" });
+    await tx.update(s.whatsappNumber).set({ deletingAt: new Date() }).where(eq(s.whatsappNumber.id, id));
+    await log(tx, actor, "whatsapp_number", id, { label: n.label, removed: "record and conversations (in the background)" });
   });
-  return "deleted" as const;
+  return "deleting" as const;
+}
+
+/** Worker step: removes past-number records marked for deletion, a batch of conversations at a time. */
+export async function purgeDeletingNumbers(companyId: string, db?: Db, batch = 200) {
+  return withSystem(
+    companyId,
+    async (tx) => {
+      const [n] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(isNotNull(s.whatsappNumber.deletingAt)).limit(1);
+      if (!n) return 0;
+      const ids = (await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.numberId, n.id)).limit(batch)).map((r) => r.id);
+      if (ids.length) {
+        await tx.delete(s.conversation).where(inArray(s.conversation.id, ids));
+        return ids.length;
+      }
+      await tx.delete(s.whatsappNumber).where(eq(s.whatsappNumber.id, n.id));
+      return 0;
+    },
+    db,
+  );
 }
 
 /** A public form; its submissions go with it (the customers and cards they made stay). */
