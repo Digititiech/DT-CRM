@@ -5,6 +5,9 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // A new id per build: a tab left open from before a deploy reloads itself
+  // instead of failing with "Failed to find Server Action".
+  deploymentId: process.env.NEXT_DEPLOYMENT_ID || `b${Date.now().toString(36)}`,
   turbopack: {
     rules: {
       "*.css": {
