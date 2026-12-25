@@ -11,6 +11,7 @@ import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports
 import { withSystem } from "@/db/client";
 import { deliverPush } from "@/lib/push/service";
 import { purgeArchivedCompanies } from "@/lib/delete/service";
+import { sweepSubscriptions } from "@/lib/platform/plans";
 import { getCompanySettings } from "@/lib/settings/company";
 import { numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
 
@@ -25,6 +26,8 @@ async function tick() {
   }
   try {
     await purgeArchivedCompanies();
+    const sus = await sweepSubscriptions();
+    if (sus) console.log(`${sus} companies suspended (trial ended or unpaid past grace)`);
     for (const companyId of await activeCompanyIds()) {
       const n = await sendDueScheduled(companyId);
       if (n) console.log(`company ${companyId}: sent ${n} scheduled messages`);

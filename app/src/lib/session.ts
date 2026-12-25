@@ -16,6 +16,7 @@ export type SessionUser = {
   /** True when a platform user is working inside a company that is not theirs (show the banner). */
   actingAsPlatform: boolean;
   platformRole: "admin" | "staff" | null;
+  platformPermissions: Record<string, boolean>;
   permissions: Permissions;
   companyFeatures: CompanyFeatures;
 };
@@ -55,6 +56,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
     companyName,
     actingAsPlatform: acting,
     platformRole,
+    platformPermissions: (u.platformPermissions ?? {}) as Record<string, boolean>,
     permissions: (u.permissions ?? {}) as Permissions,
     companyFeatures,
   };

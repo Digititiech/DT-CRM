@@ -13,6 +13,7 @@ import * as s from "@/db/schema";
 import { GhlClient } from "@/import/ghl-client";
 import { importContacts, importMessages, importOpportunities, importUsers, loadFieldNames } from "@/import/ghl-import";
 import type { PlatformUser } from "./companies";
+import { canPlatform } from "./staff";
 
 export const IMPORT_STEPS = ["users", "contacts", "opportunities", "messages"] as const;
 export type ImportStep = (typeof IMPORT_STEPS)[number];
@@ -27,7 +28,7 @@ export async function startImport(
   v: { companyId: string; locationId: string; token: string; steps: string[]; since?: string | null },
   db: Db = getDb(),
 ) {
-  if (by.platformRole !== "admin") throw new Error("forbidden");
+  if (!canPlatform(by, "import")) throw new Error("forbidden");
   const token = v.token.trim();
   const locationId = v.locationId.trim();
   if (token.length < 20) throw new Error("token looks wrong");

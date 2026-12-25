@@ -12,11 +12,13 @@ import { getDb, withActor, withSystem, type Actor, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import { CONTACT_FIELDS_KEY, defaultContactFields, defaultTypes } from "@/lib/work/defaults";
 import { sanitizeCompanyFeatures, sanitizePermissions, type CompanyFeatures, type Permissions } from "@/lib/permissions/features";
+import { canPlatform, type PlatformPerm } from "./staff";
 
-export type PlatformUser = { id: string; platformRole: "admin" | "staff" | null };
+export type PlatformUser = { id: string; platformRole: "admin" | "staff" | null; platformPermissions?: Record<string, boolean> };
 
-function requirePlatform(u: PlatformUser, need: "admin" | "staff" = "staff") {
-  if (!u.platformRole || (need === "admin" && u.platformRole !== "admin")) throw new Error("forbidden");
+/** "admin" = platform admins only; otherwise the named platform permission. */
+function requirePlatform(u: PlatformUser, need: "admin" | PlatformPerm = "companies.view") {
+  if (need === "admin" ? u.platformRole !== "admin" : !canPlatform(u, need)) throw new Error("forbidden");
 }
 
 export const slugify = (v: string) =>
@@ -52,7 +54,7 @@ export async function createCompany(
   v: { name: string; slug?: string; owner: { name: string; email: string; password: string }; features?: CompanyFeatures; limits?: Record<string, number> },
   db: Db = getDb(),
 ) {
-  requirePlatform(by, "admin");
+  requirePlatform(by, "companies.edit");
   if (!v.name.trim()) throw new Error("company name is required");
   if (!v.owner.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.owner.email.trim())) throw new Error("owner name and a valid email are required");
   const invite = !v.owner.password;
@@ -110,7 +112,7 @@ export async function deleteEmptyCompany(by: PlatformUser, companyId: string, db
 
 /** Platform admin turns features on or off for a whole company. */
 export async function setCompanyFeatures(by: PlatformUser, companyId: string, features: unknown, db: Db = getDb()) {
-  requirePlatform(by, "admin");
+  requirePlatform(by, "companies.edit");
   const clean = sanitizeCompanyFeatures(features);
   await db.update(s.company).set({ features: clean }).where(eq(s.company.id, companyId));
   await withSystem(companyId, (tx) => tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: companyId, action: "platform.features", data: clean }), db);
@@ -122,7 +124,7 @@ export async function setCompanyFeatures(by: PlatformUser, companyId: string, fe
  * platform). Recorded in the target company's audit log.
  */
 export async function switchCompany(by: PlatformUser, sessionId: string, companyId: string | null, db: Db = getDb()) {
-  requirePlatform(by);
+  requirePlatform(by, companyId ? "companies.enter" : "companies.view");
   if (companyId) {
     const [c] = await db.select({ id: s.company.id }).from(s.company).where(eq(s.company.id, companyId));
     if (!c) throw new Error("company not found");

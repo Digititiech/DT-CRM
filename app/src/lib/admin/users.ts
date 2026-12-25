@@ -5,6 +5,7 @@ import { getDb, withActor, type Actor } from "@/db/client";
 import { mailReady } from "@/lib/mail/mailer";
 import { notifyPasswordChangedByAdmin, sendInvite } from "@/lib/mail/password-links";
 import * as s from "@/db/schema";
+import { assertWithinLimit } from "@/lib/platform/plans";
 
 /**
  * Adds an employee. With a password they can sign in at once; without one they
@@ -15,6 +16,7 @@ export async function createUser(actor: Actor, v: { name: string; email: string;
   const invite = !v.password;
   if (!invite && v.password!.length < 10) throw new Error("password must be at least 10 characters");
   if (invite && !(await mailReady())) throw new Error("set a password, or ask the platform admin to set up email so an invite can be sent");
+  await withActor(actor, (tx) => assertWithinLimit(tx, actor.companyId, "users"));
   const email = v.email.trim().toLowerCase();
   const [taken] = await getDb().select({ id: s.user.id }).from(s.user).where(eq(s.user.email, email));
   if (taken) throw new Error("this email already has an account");

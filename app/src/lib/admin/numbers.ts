@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
 import { messaging, webhookSecret, webhookUrl } from "@/lib/messaging";
+import { assertWithinLimit } from "@/lib/platform/plans";
 
 export function normalisePhone(input: string): string {
   const d = input.replace(/\D/g, "").replace(/^00/, "");
@@ -11,6 +12,7 @@ export function normalisePhone(input: string): string {
 
 export async function createNumber(actor: Actor, v: { phone?: string | null; label: string; type: "sales" | "customer_service" | "promotion"; ownerUserId: string | null; handlers: string[] }) {
   return withActor(actor, async (tx) => {
+    await assertWithinLimit(tx, actor.companyId, "numbers");
     const [n] = await tx
       .insert(s.whatsappNumber)
       .values({ phone: v.phone?.trim() ? normalisePhone(v.phone) : null, label: v.label.trim(), type: v.type, ownerUserId: v.ownerUserId })

@@ -26,6 +26,13 @@ export const company = pgTable("company", {
   /** Archived companies are deleted for good at purge_at (48 h), restorable until then. */
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   purgeAt: timestamp("purge_at", { withTimezone: true }),
+  /** Package: basic | pro | full (see lib/platform/plans.ts). */
+  plan: text("plan").notNull().default("full"),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  /** Paid until; after a 7-day grace the company is suspended automatically. */
+  subscriptionEndsAt: timestamp("subscription_ends_at", { withTimezone: true }),
+  /** Platform team's own notes about the company (never shown to it). */
+  notes: text("notes"),
   /** Feature key -> enabled. Missing key = enabled (see lib/permissions/features.ts). */
   features: jsonb("features").notNull().default({}),
   /** e.g. { users: 10, numbers: 6 } */
@@ -62,6 +69,8 @@ export const user = pgTable("user", {
   platformRole: text("platform_role"),
   /** Feature key -> "hidden" | "read" | "write", plus extras (see lib/permissions). */
   permissions: jsonb("permissions").notNull().default({}),
+  /** Platform staff: which platform areas they may use (see lib/platform/staff.ts). */
+  platformPermissions: jsonb("platform_permissions").notNull().default({}),
   locale: text("locale").notNull().default("ar"),
   phone: text("phone"), // the user's own WhatsApp number, for alerts
   active: boolean("active").notNull().default(true),

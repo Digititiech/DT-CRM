@@ -11,7 +11,7 @@ async function platformUser(): Promise<PlatformUser & { sessionId: string }> {
   const ids = await getSessionIds();
   const u = await getSessionUser();
   if (!ids || !u?.platformRole) throw new Error("forbidden");
-  return { id: u.id, platformRole: u.platformRole, sessionId: ids.sessionId };
+  return { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions, sessionId: ids.sessionId };
 }
 
 export async function enterCompanyAction(companyId: string) {
