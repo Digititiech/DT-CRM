@@ -706,6 +706,27 @@ export const automationJob = pgTable(
  * cap; customers who opted out (DND) are always skipped.
  */
 export type CampaignAudience = { tags?: string[]; ownerUserId?: string | null; activeDays?: number | null; numberIds?: string[] };
+/**
+ * How a campaign sends. "now" and "scheduled" send to everyone as one steady
+ * stream (a message every gapMin–gapMax seconds); "drip" sends batches of
+ * batchSize with waitMin–waitMax minutes between them. Sending happens only on
+ * the chosen days between from and to (or in the company's working hours),
+ * stops at endAt, and never passes dailyCap messages a day.
+ */
+export type CampaignSchedule = {
+  mode: "now" | "scheduled" | "drip";
+  endAt?: string | null;
+  companyHours?: boolean;
+  days?: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
+  from?: string;
+  to?: string;
+  batchSize?: number;
+  waitMin?: number;
+  waitMax?: number;
+  gapMin?: number;
+  gapMax?: number;
+  dailyCap?: number;
+};
 export const campaign = pgTable(
   "campaign",
   {
@@ -721,6 +742,8 @@ export const campaign = pgTable(
     attachmentName: text("attachment_name"),
     numberId: uuid("number_id").references(() => whatsappNumber.id, { onDelete: "set null" }),
     audience: jsonb("audience").$type<CampaignAudience>().notNull().default({}),
+    schedule: jsonb("schedule").$type<CampaignSchedule>(),
+    endAt: timestamp("end_at", { withTimezone: true }),
     status: text("status").notNull().default("draft"), // draft | running | paused | done | cancelled
     startAt: timestamp("start_at", { withTimezone: true }),
     nextBatchAt: timestamp("next_batch_at", { withTimezone: true }),

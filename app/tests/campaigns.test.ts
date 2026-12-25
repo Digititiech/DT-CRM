@@ -35,7 +35,8 @@ afterAll(async () => {
 describe("campaigns", () => {
   it("only from a promotion number, audience frozen without opted-out customers", async () => {
     expect(await previewAudience(admin, { tags: ["vip"] })).toBe(21); // 22 tagged, one opted out
-    await expect(createCampaign(admin, { name: "x", templateId: tpl, numberId: sales, audience: {} })).rejects.toThrow(/promotion number/);
+    await owner.pool.query(`UPDATE whatsapp_number SET status='archive' WHERE id=$1`, [sales]);
+    await expect(createCampaign(admin, { name: "x", templateId: tpl, numberId: sales, audience: {} })).rejects.toThrow(/linked number/);
     const c = await createCampaign(admin, { name: "عيد", templateId: tpl, numberId: promo, audience: { tags: ["vip"] } });
     expect(c.total).toBe(21);
   });
@@ -83,6 +84,36 @@ describe("campaigns", () => {
     await owner.pool.query(`UPDATE message_template SET attachment_path='t.jpg', attachment_mime='image/jpeg', attachment_name='t.jpg'`);
     const c = await createCampaign(admin, { name: "t", templateId: tpl, keepTemplateMedia: true, numberId: promo, audience: {}, bodyAr: "نص جديد" });
     expect((await owner.pool.query(`SELECT body_ar, attachment_path FROM campaign WHERE id=$1`, [c.id])).rows[0]).toEqual({ body_ar: "نص جديد", attachment_path: "t.jpg" });
+  });
+
+  it("any linked number; a stream sends everyone with the chosen gap, only on chosen days and hours, and stops at its end", async () => {
+    // Sunday 12:00 Dubai is outside Mon 09:00–11:00: it waits for Monday 09:00.
+    const c = await createCampaign(admin, {
+      name: "stream", templateId: tpl, numberId: sales, audience: { tags: ["vip"] },
+      schedule: { mode: "now", companyHours: false, days: ["mon"], from: "09:00", to: "11:00", gapMin: 30, gapMax: 30, endAt: "2026-12-28T06:00:30Z" },
+    });
+    expect(await run(SUN_NOON)).toBe(0);
+    const [{ next_batch_at }] = (await owner.pool.query(`SELECT next_batch_at FROM campaign WHERE id=$1`, [c.id])).rows;
+    expect(new Date(next_batch_at).toISOString()).toBe("2026-12-28T05:00:00.000Z");
+    const MON_9 = new Date("2026-12-28T05:00:00Z");
+    expect(await run(MON_9)).toBe(21); // all at once, one every 30 s
+    const times = (await owner.pool.query(`SELECT scheduled_at FROM message ORDER BY scheduled_at`)).rows.map((r) => new Date(r.scheduled_at).getTime());
+    expect(times[1] - times[0]).toBe(30_000);
+    expect((await owner.pool.query(`SELECT status FROM campaign WHERE id=$1`, [c.id])).rows[0].status).toBe("done");
+  });
+
+  it("a drip campaign uses its own batch size and waits; past its end the rest is left out", async () => {
+    const c = await createCampaign(admin, {
+      name: "drip", templateId: tpl, numberId: promo, audience: { tags: ["vip"] },
+      schedule: { mode: "drip", batchSize: 4, waitMin: 30, waitMax: 30, endAt: "2026-12-27T09:00:00Z" },
+    });
+    expect(await run(SUN_NOON)).toBe(4);
+    const [{ next_batch_at }] = (await owner.pool.query(`SELECT next_batch_at FROM campaign WHERE id=$1`, [c.id])).rows;
+    expect(new Date(next_batch_at).getTime()).toBe(SUN_NOON.getTime() + 4 * 20_000 + 30 * 60_000);
+    expect(await run(new Date(next_batch_at))).toBe(4);
+    expect(await run(new Date("2026-12-27T09:00:00Z"))).toBe(0);
+    expect((await owner.pool.query(`SELECT status, sent, skipped FROM campaign WHERE id=$1`, [c.id])).rows[0]).toEqual({ status: "done", sent: 8, skipped: 13 });
+    await expect(createCampaign(admin, { name: "bad", templateId: tpl, numberId: promo, audience: {}, startAt: new Date("2026-12-28T00:00:00Z"), schedule: { mode: "scheduled", endAt: "2026-12-27T00:00:00Z" } })).rejects.toThrow(/end must be after start/);
   });
 
   it("pausing stops it; cancelling withdraws queued messages", async () => {

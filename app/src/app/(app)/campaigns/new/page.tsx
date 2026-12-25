@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, ne, sql } from "drizzle-orm";
 import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { abilities, requireFeature } from "@/lib/guard";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
-import { getCompanySettings } from "@/lib/settings/company";
+import { DAYS, getCompanySettings } from "@/lib/settings/company";
 import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 import { CampaignBuilder } from "./builder";
 
@@ -21,7 +21,13 @@ export default async function NewCampaignPage() {
       .select({ id: s.messageTemplate.id, name: s.messageTemplate.name, bodyAr: s.messageTemplate.bodyAr, bodyEn: s.messageTemplate.bodyEn, attachmentName: s.messageTemplate.attachmentName, attachmentMime: s.messageTemplate.attachmentMime })
       .from(s.messageTemplate)
       .orderBy(asc(s.messageTemplate.name)),
-    numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status }).from(s.whatsappNumber).where(eq(s.whatsappNumber.type, "promotion")),
+    // Any linked number can send a campaign; promotion numbers come first.
+    numbers: await tx
+      .select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status, type: s.whatsappNumber.type })
+      .from(s.whatsappNumber)
+      .where(ne(s.whatsappNumber.status, "archive"))
+      .orderBy(sql`${s.whatsappNumber.type} <> 'promotion'`, asc(s.whatsappNumber.label)),
+    hours: (await getCompanySettings(tx)).region.workingHours,
     tags: (await tx.select({ name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name))).map((x) => x.name),
     people: await tx.select({ id: s.user.id, name: s.user.name }).from(s.user).where(eq(s.user.active, true)).orderBy(asc(s.user.name)),
     fields: (await contactFieldDefs(tx)).filter((f) => f.type !== "file"),
@@ -36,7 +42,7 @@ export default async function NewCampaignPage() {
       </div>
       {d.numbers.length === 0 && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          {t("noPromotionNumber")} <Link href="/settings/numbers" className="underline">{t("addNumber")}</Link>
+          {t("noNumber")} <Link href="/settings/numbers" className="underline">{t("addNumber")}</Link>
         </p>
       )}
       <CampaignBuilder
@@ -47,6 +53,12 @@ export default async function NewCampaignPage() {
         fields={d.fields.map((f) => ({ key: f.key, label: locale === "en" ? f.labelEn || f.labelAr : f.labelAr }))}
         limits={d.limits}
         company={d.company}
+        openMinutes={DAYS.map((day) => {
+          const h = d.hours[day];
+          if (!h?.open) return 0;
+          const m = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+          return Math.max(0, m(h.to) - m(h.from));
+        })}
       />
     </div>
   );

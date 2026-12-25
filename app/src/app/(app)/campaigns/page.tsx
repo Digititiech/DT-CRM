@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, ne } from "drizzle-orm";
 import { getTranslations, getFormatter } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature, abilities } from "@/lib/guard";
@@ -24,7 +24,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
     user.role === "agent" ? [] : listCampaigns(a),
     withActor(a, async (tx) => ({
       templates: await tx.select({ id: s.messageTemplate.id, name: s.messageTemplate.name }).from(s.messageTemplate).orderBy(asc(s.messageTemplate.name)),
-      numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status }).from(s.whatsappNumber).where(eq(s.whatsappNumber.type, "promotion")),
+      numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status }).from(s.whatsappNumber).where(ne(s.whatsappNumber.status, "archive")),
       tags: (await tx.select({ name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name))).map((x) => x.name),
       people: await tx.select({ id: s.user.id, name: s.user.name }).from(s.user).where(eq(s.user.active, true)).orderBy(asc(s.user.name)),
       limits: (await getCompanySettings(tx)).campaigns,
@@ -39,7 +39,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
         </div>
         {canWrite && <Link href="/campaigns/new" className="flex h-10 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink">+ {t("new")}</Link>}
       </div>
-      {data.numbers.length === 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("noPromotionNumber")} <Link href="/settings/numbers" className="underline">{t("addNumber")}</Link></p>}
+      {data.numbers.length === 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("noNumber")} <Link href="/settings/numbers" className="underline">{t("addNumber")}</Link></p>}
       {rows.length === 0 && <p className="rounded-[14px] border border-dashed border-line p-8 text-center text-sm text-muted">{t("none")}</p>}
       <ul className="flex flex-col gap-3">
         {rows.map(({ c, template, number }) => {
@@ -60,7 +60,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
                   {c.bodyAr}
                 </p>
               )}
-              <div className="mt-1 text-xs text-subtle">{t("meta", { template: template ?? t("ownMessage"), number: number ?? "—", date: fmt.dateTime(c.createdAt, { dateStyle: "medium", timeStyle: "short" }) })}</div>
+              <div className="mt-1 text-xs text-subtle">{c.schedule?.mode && <span className="me-1.5">{t(`builder.mode_${c.schedule.mode}`)}{c.endAt ? ` · ${t("until", { at: fmt.dateTime(c.endAt, { dateStyle: "short", timeStyle: "short" }) })}` : ""} ·</span>}{t("meta", { template: template ?? t("ownMessage"), number: number ?? "—", date: fmt.dateTime(c.createdAt, { dateStyle: "medium", timeStyle: "short" }) })}</div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-line-soft" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("progress")}>
                 <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
               </div>

@@ -6,7 +6,9 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { assertFeature } from "@/lib/guard";
-import { cancelScheduled, claimConversation, forwardMessage, notifyTyping, sendInConversation, toggleStar, transferConversation } from "@/lib/inbox/service";
+import { cancelScheduled, claimConversation, forwardMessage, notifyTyping, searchCustomers, sendInConversation, setRead, toggleStar, transferConversation } from "@/lib/inbox/service";
+import { createContact } from "@/lib/work/service";
+import { redirect } from "next/navigation";
 import type { MediaKind } from "@/lib/messaging/types";
 
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -88,6 +90,24 @@ async function run(feature: string, fn: (a: ReturnType<typeof actorOf>, name: st
 
 export async function forwardAction(messageId: string, toConversationId: string) {
   return run("inbox", (a) => forwardMessage(a, messageId, toConversationId), `/inbox/${toConversationId}`);
+}
+export async function readAction(ids: string[] | "all", read: boolean) {
+  return run("inbox", (a) => setRead(a, ids, read), "/inbox");
+}
+export async function searchCustomersAction(q: string) {
+  const u = await assertFeature("inbox", "read");
+  return searchCustomers(actorOf(u), q);
+}
+/** "Not found → add customer" in the inbox: creates the customer and opens a chat with them. */
+export async function addCustomerAction(f: FormData): Promise<Result> {
+  let id: string;
+  try {
+    const u = await assertFeature("contacts", "write");
+    id = (await createContact(actorOf(u), { phone: String(f.get("phone") ?? ""), name: String(f.get("name") ?? "") })).id;
+  } catch (e) {
+    return fail(e);
+  }
+  redirect(`/inbox/start/${id}`);
 }
 export async function starAction(conversationId: string) {
   return run("inbox", (a) => toggleStar(a, conversationId), "/inbox");

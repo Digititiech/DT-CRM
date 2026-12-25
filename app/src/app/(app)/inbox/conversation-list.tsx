@@ -1,12 +1,14 @@
 "use client";
 import { formatPhone } from "@/lib/ui/phone";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
-import { starAction } from "./actions";
+import { addCustomerAction, readAction, searchCustomersAction, starAction } from "./actions";
+import { ActionForm, inputCls } from "@/components/action-form";
+import { PhoneInput } from "@/components/phone-input";
 
 export type ListItem = {
   id: string;
@@ -35,6 +37,8 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
   const [q, setQ] = useState("");
   const [num, setNum] = useState<string | null>(null);
   const [, start] = useTransition();
+  const router = useRouter();
+  const [found, setFound] = useState<{ q: string; rows: Awaited<ReturnType<typeof searchCustomersAction>> } | null>(null);
   const numbers = useMemo(() => {
     const m = new Map<string, { label: string; status: string }>();
     for (const c of items) m.set(c.numberId, { label: c.numberLabel, status: c.numberStatus });
@@ -60,6 +64,25 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
   useEffect(() => {
     activeRow.current?.scrollIntoView({ block: "nearest" });
   }, [params.id]);
+  // Typing searches every customer on the server too (the list holds only recent chats).
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return;
+    const id = setTimeout(() => {
+      searchCustomersAction(term).then((rows) => setFound({ q: term, rows })).catch(() => undefined);
+    }, 300);
+    return () => clearTimeout(id);
+  }, [q]);
+  const searching = needle.length >= 2;
+  const listed = new Set(shown.map((c) => c.id));
+  const others = searching && found?.q === q.trim() ? found.rows.filter((r) => !r.chatId || !listed.has(r.chatId)) : [];
+  const nothing = searching && found?.q === q.trim() && shown.length === 0 && others.length === 0;
+  const qDigits = q.replace(/\D/g, "");
+  const markRead = (id: string, read: boolean) =>
+    start(async () => {
+      await readAction([id], read);
+      if (!read && params.id === id) router.push("/inbox");
+    });
   const down = numbers.filter(([, n]) => n.status !== "connected" && n.status !== "archive");
   return (
     <>
@@ -112,8 +135,16 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
           {t("numberDown")}: {down.map(([, n]) => n.label).join("، ")}
         </p>
       )}
+      {tab === "unread" && counts.unread > 0 && (
+        <div className="flex justify-end px-4 py-1.5">
+          <button onClick={() => start(() => void readAction("all", true))} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-soft">
+            <Icon name="check" size={14} />
+            {t("markAllRead")}
+          </button>
+        </div>
+      )}
       <ul className="flex-1 overflow-y-auto">
-        {shown.length === 0 && <li className="p-4 text-sm text-muted">{t("empty")}</li>}
+        {shown.length === 0 && !searching && <li className="p-4 text-sm text-muted">{t("empty")}</li>}
         {shown.map((c) => {
           const active = params.id === c.id;
           // With a chat open, the others step back (grey) so the agent sees at a glance which customer they are writing to.
@@ -142,6 +173,18 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
                 </span>
               </Link>
               <button
+                aria-label={`${c.unread > 0 ? t("markRead") : t("markUnread")}: ${name}`}
+                title={c.unread > 0 ? t("markRead") : t("markUnread")}
+                onClick={() => markRead(c.id, c.unread > 0 ? true : false)}
+                className="absolute bottom-2.5 end-10 rounded p-1 text-gray-400 hover:text-brand"
+              >
+                {c.unread > 0 ? (
+                  <Icon name="check" size={16} />
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor" /></svg>
+                )}
+              </button>
+              <button
                 aria-label={`${c.starred ? t("unstar") : t("star")}: ${name}`}
                 aria-pressed={c.starred}
                 onClick={() => start(() => void starAction(c.id))}
@@ -154,6 +197,35 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
             </li>
           );
         })}
+        {others.length > 0 && (
+          <>
+            <li className="border-t border-line-soft bg-background px-4 py-1.5 text-xs font-semibold text-muted">{t("otherCustomers")}</li>
+            {others.map((r) => (
+              <li key={r.id}>
+                {/* A plain link: the start route may open a new chat, so it is not prefetched. */}
+                <a href={r.chatId ? `/inbox/${r.chatId}` : `/inbox/start/${r.id}`} className="flex items-center gap-3 border-t border-line-soft px-4 py-2.5 hover:bg-background">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold" style={avatarColors(r.phone)}>{initialOf(r.name)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{r.name ?? <bdi dir="ltr">{formatPhone(r.phone)}</bdi>}</span>
+                    <bdi dir="ltr" className="text-xs text-subtle">{formatPhone(r.phone)}</bdi>
+                  </span>
+                  <span className="text-xs text-brand">{r.chatId ? t("openChat") : t("startChat")}</span>
+                </a>
+              </li>
+            ))}
+          </>
+        )}
+        {nothing && (
+          <li className="border-t border-line-soft p-4">
+            <p className="mb-3 text-sm text-muted">{t("notFound", { q: q.trim() })}</p>
+            <ActionForm action={addCustomerAction} key={q} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-xl border border-line p-3">
+              <span className="text-sm font-semibold">{t("addCustomer")}</span>
+              <PhoneInput name="phone" required label={t("addPhone")} defaultValue={qDigits.length >= 6 ? qDigits : undefined} />
+              <input name="name" defaultValue={qDigits.length >= 6 ? "" : q.trim()} placeholder={t("addName")} aria-label={t("addName")} className={inputCls} />
+              <button className="h-10 rounded-[10px] bg-brand text-sm font-semibold text-brand-ink">{t("addAndChat")}</button>
+            </ActionForm>
+          </li>
+        )}
       </ul>
     </>
   );

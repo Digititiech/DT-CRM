@@ -211,6 +211,13 @@
       "when": 1798226185842,
       "tag": "0029_campaign_message",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798226186842,
+      "tag": "0030_campaign_schedule",
+      "breakpoints": true
     }
   ]
 }

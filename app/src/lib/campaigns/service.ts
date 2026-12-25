@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, exists, gte, isNull, sql, type SQL } from "drizzle-orm";
 import { withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
-import type { CampaignAudience } from "@/db/schema";
-import { getCompanySettings, isOpenAt, nextOpenAt } from "@/lib/settings/company";
+import type { CampaignAudience, CampaignSchedule } from "@/db/schema";
+import { DAYS, getCompanySettings, isOpenAt, nextOpenAt, type CompanySettings } from "@/lib/settings/company";
 import { render } from "@/lib/templates/render";
 import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 
@@ -30,6 +30,32 @@ function audienceWhere(a: CampaignAudience): SQL | undefined {
 export async function previewAudience(actor: Actor, a: CampaignAudience) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   return withActor(actor, async (tx) => (await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(audienceWhere(a)))[0].n);
+}
+
+/** A campaign's schedule with every gap filled from the company's campaign settings. */
+export function resolveSchedule(sc: CampaignSchedule | null | undefined, st: Pick<CompanySettings, "campaigns" | "region">) {
+  const d = st.campaigns;
+  const v = sc ?? { mode: "drip" as const };
+  const clamp = (n: number | undefined, lo: number, hi: number, dflt: number) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n!))) : dflt);
+  const waitMin = clamp(v.waitMin, 1, 1440, d.intervalMin);
+  const gapMin = clamp(v.gapMin, 10, 600, 20);
+  const r = {
+    mode: v.mode,
+    batchSize: clamp(v.batchSize, 1, 200, d.batchSize),
+    waitMin,
+    waitMax: Math.max(waitMin, clamp(v.waitMax, 1, 1440, d.intervalMax)),
+    gapMin,
+    gapMax: Math.max(gapMin, clamp(v.gapMax, 10, 600, 60)),
+    dailyCap: clamp(v.dailyCap, 1, 5000, d.dailyCap),
+    endAt: v.endAt ? new Date(v.endAt) : null,
+    hours: st.region.workingHours,
+  };
+  if (v.companyHours === false && v.days?.length) {
+    const from = /^\d\d:\d\d$/.test(v.from ?? "") ? v.from! : "08:00";
+    const to = /^\d\d:\d\d$/.test(v.to ?? "") ? v.to! : "20:00";
+    r.hours = Object.fromEntries(DAYS.map((day) => [day, { open: v.days!.includes(day), from, to }])) as typeof r.hours;
+  }
+  return r;
 }
 
 export type CampaignMessage = { bodyAr?: string | null; bodyEn?: string | null; attachment?: { path: string; mime: string; name: string } | null };
@@ -90,12 +116,15 @@ export async function listCampaigns(actor: Actor) {
 }
 
 /** Creates a campaign and freezes its audience (who matches now). Starts it unless `draft`. */
-export async function createCampaign(actor: Actor, v: { name: string; templateId?: string | null; numberId: string; audience: CampaignAudience; startAt?: Date | null; draft?: boolean; keepTemplateMedia?: boolean } & CampaignMessage) {
+export async function createCampaign(actor: Actor, v: { name: string; templateId?: string | null; numberId: string; audience: CampaignAudience; startAt?: Date | null; draft?: boolean; keepTemplateMedia?: boolean; schedule?: CampaignSchedule | null } & CampaignMessage) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   if (!v.name.trim()) throw new CampaignError("name required");
   return withActor(actor, async (tx) => {
     const [n] = await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, v.numberId));
-    if (!n || n.type !== "promotion") throw new CampaignError("campaigns send only from a promotion number");
+    // Any linked number may send (owner, 2026-12-26); the builder warns when it is not a promotion number.
+    if (!n || n.status === "archive") throw new CampaignError("choose a linked number");
+    const endAt = v.schedule?.endAt ? new Date(v.schedule.endAt) : null;
+    if (endAt && endAt <= (v.startAt ?? new Date())) throw new CampaignError("end must be after start");
     // The message is frozen into the campaign: editing the template later does not change it.
     let msg = { bodyAr: v.bodyAr?.trim() || null, bodyEn: v.bodyEn?.trim() || null, attachmentPath: v.attachment?.path ?? null, attachmentMime: v.attachment?.mime ?? null, attachmentName: v.attachment?.name ?? null };
     if (v.templateId) {
@@ -107,7 +136,7 @@ export async function createCampaign(actor: Actor, v: { name: string; templateId
     if (!msg.bodyAr && !msg.bodyEn && !msg.attachmentPath) throw new CampaignError("write the message");
     const [c] = await tx
       .insert(s.campaign)
-      .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, numberId: v.numberId, audience: v.audience, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
+      .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, numberId: v.numberId, audience: v.audience, schedule: v.schedule ?? null, endAt, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
       .returning();
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
       SELECT company_id, ${c.id}, id FROM contact WHERE ${audienceWhere(v.audience)} ON CONFLICT DO NOTHING`);
@@ -168,17 +197,27 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
       const due = await tx
         .select()
         .from(s.campaign)
-        .where(and(eq(s.campaign.status, "running"), sql`coalesce(${s.campaign.startAt}, now()) <= ${now}`, sql`(${s.campaign.nextBatchAt} IS NULL OR ${s.campaign.nextBatchAt} <= ${now})`))
+        .where(and(eq(s.campaign.status, "running"), sql`coalesce(${s.campaign.startAt}, now()) <= ${now}`, sql`(${s.campaign.nextBatchAt} IS NULL OR ${s.campaign.nextBatchAt} <= ${now} OR ${s.campaign.endAt} <= ${now})`))
         .orderBy(asc(s.campaign.createdAt));
       if (!due.length) return 0;
       const st = await getCompanySettings(tx);
-      const { timeZone: tz, workingHours } = st.region;
-      const lim = st.campaigns;
+      const tz = st.region.timeZone;
       const [company] = await tx.select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(eq(s.company.id, companyId));
       let queued = 0;
       for (const c of due) {
-        if (!isOpenAt(workingHours, tz, now)) {
-          await tx.update(s.campaign).set({ nextBatchAt: nextOpenAt(workingHours, tz, now) }).where(eq(s.campaign.id, c.id));
+        const sc = resolveSchedule(c.schedule, st);
+        if (sc.endAt && now >= sc.endAt) {
+          // Past its end: whoever has not been reached is left out.
+          const left = await tx
+            .update(s.campaignRecipient)
+            .set({ status: "skipped", reason: "campaign ended" })
+            .where(and(eq(s.campaignRecipient.campaignId, c.id), eq(s.campaignRecipient.status, "pending")))
+            .returning({ id: s.campaignRecipient.contactId });
+          await tx.update(s.campaign).set({ status: "done", finishedAt: now, nextBatchAt: null, skipped: sql`${s.campaign.skipped} + ${left.length}` }).where(eq(s.campaign.id, c.id));
+          continue;
+        }
+        if (!isOpenAt(sc.hours, tz, now)) {
+          await tx.update(s.campaign).set({ nextBatchAt: nextOpenAt(sc.hours, tz, now) }).where(eq(s.campaign.id, c.id));
           continue;
         }
         const [num] = c.numberId ? await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, c.numberId)) : [];
@@ -187,18 +226,21 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
         const tpl = own
           ? { bodyAr: c.bodyAr ?? "", bodyEn: c.bodyEn ?? "", attachmentPath: c.attachmentPath, attachmentMime: c.attachmentMime }
           : old;
-        if (!num || num.type !== "promotion" || !tpl) {
+        if (!num || num.status === "archive" || !tpl) {
           await tx.update(s.campaign).set({ status: "paused" }).where(eq(s.campaign.id, c.id));
           continue;
         }
+        // The daily cap counts everything campaigns queued today on this number.
         const [{ today }] = await tx
           .select({ today: sql<number>`count(*)::int` })
           .from(s.campaignRecipient)
-          .where(and(eq(s.campaignRecipient.status, "queued"), gte(s.campaignRecipient.queuedAt, localDayStart(now, tz))));
-        const room = Math.min(lim.batchSize, lim.dailyCap - today);
+          .innerJoin(s.campaign, eq(s.campaign.id, s.campaignRecipient.campaignId))
+          .where(and(eq(s.campaign.numberId, num.id), eq(s.campaignRecipient.status, "queued"), gte(s.campaignRecipient.queuedAt, localDayStart(now, tz))));
+        // A stream ("now"/"scheduled") queues up to 50 a pass and continues after the last one; a drip sends one batch.
+        const room = Math.min(sc.mode === "drip" ? sc.batchSize : 50, sc.dailyCap - today);
         if (room <= 0) {
           const tomorrow = new Date(localDayStart(now, tz).getTime() + 864e5);
-          await tx.update(s.campaign).set({ nextBatchAt: nextOpenAt(workingHours, tz, tomorrow) }).where(eq(s.campaign.id, c.id));
+          await tx.update(s.campaign).set({ nextBatchAt: nextOpenAt(sc.hours, tz, tomorrow) }).where(eq(s.campaign.id, c.id));
           continue;
         }
         const batch = await tx
@@ -230,7 +272,8 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             skipped++;
             continue;
           }
-          at += (20 + Math.floor(random() * 41)) * 1000;
+          at += (sc.gapMin + Math.floor(random() * (sc.gapMax - sc.gapMin + 1))) * 1000;
+          if (sc.endAt && at >= sc.endAt.getTime()) break;
           const conv = await conversationOn(tx, contact.id, num.id);
           const mime = tpl.attachmentMime ?? "application/octet-stream";
           const [m] = await tx
@@ -251,7 +294,7 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
         }
         queued += sent;
         const [{ left }] = await tx.select({ left: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(and(eq(s.campaignRecipient.campaignId, c.id), eq(s.campaignRecipient.status, "pending")));
-        const waitMin = lim.intervalMin + Math.floor(random() * (lim.intervalMax - lim.intervalMin + 1));
+        const waitMin = sc.mode === "drip" ? sc.waitMin + Math.floor(random() * (sc.waitMax - sc.waitMin + 1)) : 0;
         await tx
           .update(s.campaign)
           .set({

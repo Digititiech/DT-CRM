@@ -1,5 +1,5 @@
 import { agentContactScope } from "@/lib/visibility";
-import { and, asc, desc, eq, exists, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { messaging } from "@/lib/messaging";
@@ -227,6 +227,41 @@ export async function cancelScheduled(actor: Actor, messageId: string) {
 }
 
 /** Star / unstar a conversation for the actor only. */
+/** Marks chats read (unread count 0) or unread again (at least 1). Visible chats only (row security). */
+export async function setRead(actor: Actor, conversationIds: string[] | "all", read: boolean) {
+  return withActor(actor, async (tx) => {
+    if (read) {
+      const where = conversationIds === "all" ? sql`${s.conversation.unreadCount} > 0` : and(inArray(s.conversation.id, conversationIds), sql`${s.conversation.unreadCount} > 0`);
+      return (await tx.update(s.conversation).set({ unreadCount: 0 }).where(where).returning({ id: s.conversation.id })).length;
+    }
+    if (conversationIds === "all" || !conversationIds.length) return 0;
+    return (await tx.update(s.conversation).set({ unreadCount: sql`greatest(${s.conversation.unreadCount}, 1)` }).where(inArray(s.conversation.id, conversationIds)).returning({ id: s.conversation.id })).length;
+  });
+}
+
+/**
+ * Search behind the inbox box: every customer the user can see (not only the
+ * loaded chats), by name or phone digits, with their newest chat if they have one.
+ */
+export async function searchCustomers(actor: Actor, q: string, limit = 20) {
+  const term = q.trim();
+  const digits = term.replace(/\D/g, "");
+  if (term.length < 2) return [];
+  return withActor(actor, (tx) =>
+    tx
+      .select({
+        id: s.contact.id,
+        name: s.contact.name,
+        phone: s.contact.phone,
+        chatId: sql<string | null>`(SELECT cv.id FROM conversation cv WHERE cv.contact_id = "contact"."id" ORDER BY cv.last_message_at DESC NULLS LAST LIMIT 1)`,
+      })
+      .from(s.contact)
+      .where(or(ilike(s.contact.name, `%${term}%`), digits.length >= 3 ? ilike(s.contact.phone, `%${digits}%`) : undefined))
+      .orderBy(sql`${s.contact.lastActivityAt} DESC NULLS LAST`)
+      .limit(limit),
+  );
+}
+
 export async function toggleStar(actor: Actor, conversationId: string) {
   return withActor(actor, async (tx) => {
     const uid = uidOf(actor);

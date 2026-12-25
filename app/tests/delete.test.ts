@@ -79,6 +79,18 @@ describe("deleting", () => {
     expect(await chatForContact(agent, other)).toBe(made);
   });
 
+  it("chats can be marked read and unread; search finds customers beyond the loaded chats", async () => {
+    const { setRead, searchCustomers } = await import("../src/lib/inbox/service");
+    await q(`UPDATE conversation SET unread_count = 3`);
+    expect(await setRead(agent, "all", true)).toBe(1);
+    expect((await q(`SELECT unread_count FROM conversation`))[0].unread_count).toBe(0);
+    await setRead(agent, [conv], false);
+    expect((await q(`SELECT unread_count FROM conversation`))[0].unread_count).toBe(1);
+    expect((await searchCustomers(agent, "مريم")).map((r) => r.chatId)).toEqual([conv]);
+    expect(await searchCustomers(agent, "50111")).toHaveLength(1);
+    expect(await searchCustomers(agent, "غير موجود")).toHaveLength(0);
+  });
+
   it("a workflow with cards and an employee with records cannot be deleted", async () => {
     await expect(del.deleteWorkType(admin, "complaint", "حذف")).rejects.toThrow(/1 cards/);
     await expect(del.deleteEmployee(admin, "ali", "حذف")).rejects.toThrow(/records/);

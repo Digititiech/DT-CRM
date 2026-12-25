@@ -43,14 +43,17 @@ export function CampaignBuilder({
   fields,
   limits,
   company,
+  openMinutes,
 }: {
   templates: Template[];
-  numbers: { id: string; label: string; status: string }[];
+  numbers: { id: string; label: string; status: string; type: string }[];
   tags: string[];
   people: { id: string; name: string }[];
   fields: { key: string; label: string }[];
   limits: { batchSize: number; intervalMin: number; intervalMax: number; dailyCap: number };
   company: string;
+  /** Minutes the company is open on each weekday (sun…sat), for the time estimate. */
+  openMinutes: number[];
 }) {
   const t = useTranslations("campaigns");
   const b = useTranslations("campaigns.builder");
@@ -66,10 +69,21 @@ export function CampaignBuilder({
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [owner, setOwner] = useState("");
-  const [days, setDays] = useState("");
-  const [numberId, setNumber] = useState(numbers[0]?.id ?? "");
-  const [when, setWhen] = useState<"now" | "later">("now");
+  const [activeDays, setActiveDays] = useState("");
+  const [numberId, setNumber] = useState((numbers.find((n) => n.type === "promotion") ?? numbers[0])?.id ?? "");
+  const [mode, setMode] = useState<"now" | "scheduled" | "drip">("drip");
   const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
+  const [companyHours, setCompanyHours] = useState(true);
+  const [days, setDaysOfWeek] = useState<string[]>(["sun", "mon", "tue", "wed", "thu", "sat"]);
+  const [from, setFrom] = useState("09:00");
+  const [to, setTo] = useState("21:00");
+  const [batchSize, setBatchSize] = useState(limits.batchSize);
+  const [waitMin, setWaitMin] = useState(limits.intervalMin);
+  const [waitMax, setWaitMax] = useState(limits.intervalMax);
+  const [gapMin, setGapMin] = useState(20);
+  const [gapMax, setGapMax] = useState(60);
+  const [dailyCap, setDailyCap] = useState(limits.dailyCap);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -78,7 +92,7 @@ export function CampaignBuilder({
 
   const body = lang === "ar" ? bodyAr : bodyEn;
   const setBody = lang === "ar" ? setBodyAr : setBodyEn;
-  const audience = useMemo(() => ({ tags: picked, ownerUserId: owner || null, activeDays: days ? Number(days) : null }), [picked, owner, days]);
+  const audience = useMemo(() => ({ tags: picked, ownerUserId: owner || null, activeDays: activeDays ? Number(activeDays) : null }), [picked, owner, activeDays]);
 
   // The preview and the count follow every change, a moment after typing stops.
   useEffect(() => {
@@ -136,7 +150,9 @@ export function CampaignBuilder({
     if (!name.trim()) return setError(b("needName"));
     if (!bodyAr.trim() && !bodyEn.trim() && !media) return setError(b("needMessage"));
     if (!numberId) return setError(t("err_number"));
-    if (when === "later" && !startAt) return setError(b("needTime"));
+    if (mode === "scheduled" && !startAt) return setError(b("needTime"));
+    if (!companyHours && (!days.length || from >= to)) return setError(b("needHours"));
+    if (endAt && new Date(endAt) <= (startAt ? new Date(startAt) : new Date())) return setError(b("endBeforeStart"));
     const f = new FormData();
     // A template's own file stays on the server: the campaign takes it from the template.
     const keepTemplateMedia = !!media && !media.file && media.templateId === templateId;
@@ -150,7 +166,21 @@ export function CampaignBuilder({
         audience,
         bodyAr,
         bodyEn,
-        startAt: when === "later" && startAt ? new Date(startAt).toISOString() : null,
+        startAt: mode !== "now" && startAt ? new Date(startAt).toISOString() : null,
+        schedule: {
+          mode,
+          endAt: endAt ? new Date(endAt).toISOString() : null,
+          companyHours,
+          days,
+          from,
+          to,
+          batchSize,
+          waitMin,
+          waitMax: Math.max(waitMin, waitMax),
+          gapMin,
+          gapMax: Math.max(gapMin, gapMax),
+          dailyCap,
+        },
         draft,
       }),
     );
@@ -161,7 +191,8 @@ export function CampaignBuilder({
       else
         setError(
           r.error === "no customers match" ? t("err_empty")
-          : r.error.includes("promotion") ? t("err_number")
+          : r.error.includes("linked number") ? t("err_number")
+          : r.error.includes("end must be") ? b("endBeforeStart")
           : r.error === "media type" ? b("mediaType")
           : r.error.startsWith("media size") ? b("mediaSize", { n: r.error.split(" ")[2] })
           : t("err_generic"),
@@ -170,28 +201,32 @@ export function CampaignBuilder({
   };
 
   const count = preview?.count ?? null;
-  const daysNeeded = count ? Math.ceil(count / Math.max(1, limits.dailyCap)) : 0;
+  // Rough time to reach everyone: messages per open day, limited by the daily cap.
+  const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  const own = (to.split(":").map(Number).reduce((h, m) => h * 60 + m) - from.split(":").map(Number).reduce((h, m) => h * 60 + m));
+  const openPerWeek = DAY_KEYS.map((d, i) => (companyHours ? openMinutes[i] : days.includes(d) ? Math.max(0, own) : 0));
+  const openDays = openPerWeek.filter((m) => m > 0);
+  const avgOpen = openDays.length ? openDays.reduce((a, m) => a + m, 0) / openDays.length : 0;
+  const avgGap = (gapMin + Math.max(gapMin, gapMax)) / 2 / 60;
+  const perDayByTime = mode === "drip"
+    ? (avgOpen / ((waitMin + Math.max(waitMin, waitMax)) / 2 + batchSize * avgGap)) * batchSize
+    : avgOpen / avgGap;
+  const perDay = Math.max(1, Math.floor(Math.min(dailyCap, perDayByTime)));
+  const daysNeeded = count ? Math.ceil(count / perDay) : 0;
+  const calendarDays = !openDays.length ? 0 : daysNeeded <= openDays.length ? daysNeeded : Math.ceil(daysNeeded * (7 / openDays.length));
+  const pickedNumber = numbers.find((n) => n.id === numberId);
   const shownText = lang === "ar" ? preview?.ar : preview?.en;
   const unknown = /\{\{[^}]+\}\}/.test(shownText ?? "");
   const kind = media ? kindOf(media.mime) : null;
   const time = new Intl.DateTimeFormat("ar-AE", { hour: "numeric", minute: "2-digit" }).format(new Date());
 
-  const groups: { title: string; chips: { token: string; label: string }[] }[] = [
-    {
-      title: b("customer"),
-      chips: [
-        { token: "{{contact.first_name}}", label: v("contact_first_name") },
-        { token: "{{contact.name}}", label: v("contact_name") },
-        { token: "{{contact.phone}}", label: v("contact_phone") },
-        ...fields.map((f) => ({ token: `{{field.${f.key}}}`, label: f.label })),
-      ],
-    },
-    {
-      title: b("company"),
-      chips: (["company_name", "company_phone", "company_website", "company_review_link"] as const).map((k) => ({ token: `{{${k.replace("_", ".")}}}`, label: v(k) })),
-    },
+  // The everyday fields as buttons; every other customer or company field from one list.
+  const baseChips = [
+    { token: "{{contact.first_name}}", label: v("contact_first_name") },
+    { token: "{{contact.name}}", label: v("contact_name") },
+    { token: "{{contact.phone}}", label: v("contact_phone") },
   ];
-
+  const companyChips = (["company_name", "company_phone", "company_website", "company_review_link"] as const).map((k) => ({ token: `{{${k.replace("_", ".")}}}`, label: v(k) }));
   const step = (n: number, title: string, children: ReactNode, help?: string) => (
     <section className="rounded-[14px] border border-line bg-surface p-5">
       <header className="mb-4 flex items-start gap-3">
@@ -264,16 +299,31 @@ export function CampaignBuilder({
 
             <div className="grid gap-2">
               <span className="text-sm font-semibold">{b("insertField")}</span>
-              {groups.map((g) => (
-                <div key={g.title} role="group" aria-label={g.title} className="flex flex-wrap items-center gap-1.5">
-                  <span className="w-24 shrink-0 text-xs text-subtle">{g.title}</span>
-                  {g.chips.map((c) => (
-                    <button key={c.token} type="button" title={c.token} onClick={() => insert(c.token)} className="rounded-full border border-line bg-background px-2.5 py-1 text-xs hover:border-brand hover:text-brand">
-                      + {c.label}
-                    </button>
-                  ))}
-                </div>
-              ))}
+              <div role="group" aria-label={b("insertField")} className="flex flex-wrap items-center gap-1.5">
+                {baseChips.map((c) => (
+                  <button key={c.token} type="button" title={c.token} onClick={() => insert(c.token)} className="h-8 rounded-full border border-line bg-background px-3 text-xs hover:border-brand hover:text-brand">
+                    + {c.label}
+                  </button>
+                ))}
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) insert(e.target.value);
+                  }}
+                  aria-label={b("anyField")}
+                  className="h-8 rounded-full border border-line bg-background px-3 text-xs hover:border-brand"
+                >
+                  <option value="">+ {b("anyField")}</option>
+                  {fields.length > 0 && (
+                    <optgroup label={b("customer")}>
+                      {fields.map((f) => <option key={f.key} value={`{{field.${f.key}}}`}>{f.label}</option>)}
+                    </optgroup>
+                  )}
+                  <optgroup label={b("company")}>
+                    {companyChips.map((c) => <option key={c.token} value={c.token}>{c.label}</option>)}
+                  </optgroup>
+                </select>
+              </div>
             </div>
 
             <div className="grid gap-1.5">
@@ -345,7 +395,7 @@ export function CampaignBuilder({
               </label>
               <label className="grid gap-1 text-sm">
                 <span>{t("active")}</span>
-                <select value={days} onChange={(e) => setDays(e.target.value)} className={input}>
+                <select value={activeDays} onChange={(e) => setActiveDays(e.target.value)} className={input}>
                   <option value="">{t("anytime")}</option>
                   {[30, 90, 180, 365].map((d) => <option key={d} value={d}>{t("lastDays", { n: d })}</option>)}
                 </select>
@@ -362,24 +412,124 @@ export function CampaignBuilder({
         {step(
           3,
           b("sending"),
-          <div className="grid gap-4">
+          <div className="grid gap-5">
+            <label className="grid gap-1 text-sm sm:max-w-sm">
+              <span className="font-semibold">{b("sendFrom")}</span>
+              <select value={numberId} onChange={(e) => setNumber(e.target.value)} className={input}>
+                {numbers.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label} · {b(`type_${x.type as "sales"}`)}{x.status !== "connected" ? ` (${t("notConnected")})` : ""}
+                  </option>
+                ))}
+              </select>
+              {pickedNumber && pickedNumber.type !== "promotion" && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{b("notPromotion")}</span>}
+            </label>
+
+            <fieldset className="grid gap-2">
+              <legend className="mb-1 text-sm font-semibold">{b("howToSend")}</legend>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {(["now", "scheduled", "drip"] as const).map((k) => (
+                  <label key={k} className={`flex cursor-pointer flex-col gap-1 rounded-xl border p-3 text-sm ${mode === k ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-line hover:border-brand"}`}>
+                    <span className="flex items-center gap-2 font-semibold">
+                      <input type="radio" name="mode" checked={mode === k} onChange={() => setMode(k)} />
+                      {b(`mode_${k}`)}
+                    </span>
+                    <span className="text-xs text-muted">{b(`mode_${k}_help`)}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
             <div className="grid gap-3 sm:grid-cols-2">
+              {mode !== "now" && (
+                <label className="grid gap-1 text-sm">
+                  <span className="font-semibold">{mode === "scheduled" ? b("startAt") : b("startAtOptional")}</span>
+                  <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} className={input} />
+                </label>
+              )}
               <label className="grid gap-1 text-sm">
-                <span className="font-semibold">{t("number")}</span>
-                <select value={numberId} onChange={(e) => setNumber(e.target.value)} className={input}>
-                  {numbers.map((x) => <option key={x.id} value={x.id}>{x.label}{x.status !== "connected" ? ` (${t("notConnected")})` : ""}</option>)}
-                </select>
+                <span className="font-semibold">{b("endAt")}</span>
+                <input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} className={input} />
+                <span className="text-xs text-muted">{b("endAtHelp")}</span>
               </label>
-              <fieldset className="grid gap-1 text-sm">
-                <legend className="mb-1 font-semibold">{t("when")}</legend>
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="flex items-center gap-1.5"><input type="radio" checked={when === "now"} onChange={() => setWhen("now")} />{t("startNow")}</label>
-                  <label className="flex items-center gap-1.5"><input type="radio" checked={when === "later"} onChange={() => setWhen("later")} />{t("startLater")}</label>
-                </div>
-                {when === "later" && <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} aria-label={t("startLater")} className={input} />}
-              </fieldset>
             </div>
-            {!!count && <p className="text-sm text-gray-700">{b("pace", { n: limits.batchSize, a: limits.intervalMin, b: limits.intervalMax, cap: limits.dailyCap, days: daysNeeded })}</p>}
+
+            {mode === "drip" ? (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="grid gap-1 text-sm">
+                  <span className="font-semibold">{b("batchSize")}</span>
+                  <input type="number" min={1} max={200} value={batchSize} onChange={(e) => setBatchSize(Number(e.target.value))} className={input} />
+                </label>
+                <label className="grid gap-1 text-sm sm:col-span-2">
+                  <span className="font-semibold">{b("waitBetween")}</span>
+                  <span className="flex items-center gap-2">
+                    <input type="number" min={1} max={1440} value={waitMin} onChange={(e) => setWaitMin(Number(e.target.value))} aria-label={b("from")} className={input} />
+                    <span className="text-muted">–</span>
+                    <input type="number" min={1} max={1440} value={waitMax} onChange={(e) => setWaitMax(Number(e.target.value))} aria-label={b("to")} className={input} />
+                    <span className="shrink-0 text-sm text-muted">{b("minutes")}</span>
+                  </span>
+                </label>
+              </div>
+            ) : null}
+
+            <details className="group rounded-xl border border-line">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm font-semibold">
+                {b("whenAllowed")}
+                <span className="text-xs font-normal text-muted">{companyHours ? b("companyHours") : b("customHours", { n: days.length, from, to })}</span>
+              </summary>
+              <div className="grid gap-4 border-t border-line-soft p-3">
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={companyHours} onChange={(e) => setCompanyHours(e.target.checked)} />
+                  {b("useCompanyHours")}
+                </label>
+                {!companyHours && (
+                  <>
+                    <div role="group" aria-label={b("days")} className="flex flex-wrap gap-1.5">
+                      {DAY_KEYS.map((d) => {
+                        const on = days.includes(d);
+                        return (
+                          <button key={d} type="button" aria-pressed={on} onClick={() => setDaysOfWeek(on ? days.filter((x) => x !== d) : [...days, d])} className={`h-9 min-w-14 rounded-lg border px-2 text-sm ${on ? "border-brand bg-brand text-brand-ink" : "border-line hover:border-brand"}`}>
+                            {b(`day_${d}`)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span>{b("between")}</span>
+                      <input type="time" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={b("from")} className="h-10 w-32 rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand" />
+                      <span>{b("and")}</span>
+                      <input type="time" value={to} onChange={(e) => setTo(e.target.value)} aria-label={b("to")} className="h-10 w-32 rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand" />
+                    </div>
+                  </>
+                )}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1 text-sm">
+                    <span className="font-semibold">{b("dailyCap")}</span>
+                    <input type="number" min={1} max={5000} value={dailyCap} onChange={(e) => setDailyCap(Number(e.target.value))} className={input} />
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    <span className="font-semibold">{b("gap")}</span>
+                    <span className="flex items-center gap-2">
+                      <input type="number" min={10} max={600} value={gapMin} onChange={(e) => setGapMin(Number(e.target.value))} aria-label={b("from")} className={input} />
+                      <span className="text-muted">–</span>
+                      <input type="number" min={10} max={600} value={gapMax} onChange={(e) => setGapMax(Number(e.target.value))} aria-label={b("to")} className={input} />
+                      <span className="shrink-0 text-sm text-muted">{b("seconds")}</span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </details>
+
+            {!!count && (
+              <div className="rounded-xl bg-background px-3 py-2.5 text-sm">
+                <p className="font-semibold">{b("estimate", { perDay, days: calendarDays })}</p>
+                {endAt && startAt !== undefined && (() => {
+                  const start = mode !== "now" && startAt ? new Date(startAt) : new Date();
+                  const span = (new Date(endAt).getTime() - start.getTime()) / 864e5;
+                  return span > 0 && span < calendarDays ? <p className="mt-1 text-xs text-amber-800">{b("endCuts")}</p> : null;
+                })()}
+              </div>
+            )}
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{t("risk")}</p>
           </div>,
         )}
