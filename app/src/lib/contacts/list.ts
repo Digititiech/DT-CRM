@@ -21,6 +21,17 @@ const uid = (a: Actor) => (a.kind === "user" ? a.userId : "");
 const CID = sql.raw(`"contact"."id"`);
 
 /** Builds the WHERE for a view and filters. What a user may see at all is decided by RLS. */
+export function contactWhere(actor: Actor, v: ContactQuery): SQL | undefined {
+  return where(actor, v);
+}
+
+/** The customers page's query string as a filter (the same keys the page reads). */
+export function contactQueryFrom(qs: string): ContactQuery {
+  const p = new URLSearchParams(qs);
+  const view = (["all", "mine", "unowned", "following", "archived"].includes(p.get("view") ?? "") ? p.get("view") : "all") as ContactView;
+  return { view, q: p.get("q") ?? "", tag: p.get("tag") || null, owner: p.get("owner") || null, number: p.get("number") || null, activeDays: Number(p.get("days")) || null };
+}
+
 function where(actor: Actor, v: ContactQuery): SQL | undefined {
   const c: (SQL | undefined)[] = [];
   const view = v.view ?? "all";

@@ -714,7 +714,17 @@
       "cancel": "Cancel",
       "delete": "Delete list {name}",
       "deleteBody": "Only the saved list is removed; the customers stay."
-    }
+    },
+    "pick": {
+      "all": "Pick every customer on this page",
+      "one": "Pick {name}",
+      "picked": "{n} picked",
+      "campaignPicked": "Campaign for the picked customers",
+      "clear": "Clear",
+      "campaignAll": "Campaign for all results ({n})"
+    },
+    "notFound": "No customer matches “{q}”.",
+    "addFromSearch": "Add as a new customer"
   },
   "work": {
     "title": "Tickets",
@@ -1631,7 +1641,17 @@
       "endCuts": "The stop time comes before that: the campaign won't reach every customer.",
       "needHours": "Choose at least one day, and a start hour before the end hour",
       "endBeforeStart": "The stop time must be after the start",
-      "anyField": "Another field…"
+      "anyField": "Another field…",
+      "presetPicked": "customers picked on the customers page (opted-out ones left out)",
+      "presetFilter": "customers in the results you chose on the customers page",
+      "presetChange": "Choose by tags instead",
+      "testTitle": "Send a test",
+      "testHelp": "The same message goes to this phone now, filled like the preview, from the campaign's number.",
+      "testPhone": "Test phone",
+      "testSend": "Send test",
+      "testSent": "Test sent to {phone}. It is in the inbox too.",
+      "testNeedPhone": "Enter a valid phone for the test",
+      "testNotLinked": "The sending number isn't linked right now: link it first"
     },
     "ownMessage": "campaign's own message",
     "noNumber": "No WhatsApp number is linked. Add one to send campaigns.",

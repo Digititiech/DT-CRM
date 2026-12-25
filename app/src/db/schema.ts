@@ -705,7 +705,16 @@ export const automationJob = pgTable(
  * the promotion number, in small batches inside working hours, under a daily
  * cap; customers who opted out (DND) are always skipped.
  */
-export type CampaignAudience = { tags?: string[]; ownerUserId?: string | null; activeDays?: number | null; numberIds?: string[] };
+export type CampaignAudience = {
+  tags?: string[];
+  ownerUserId?: string | null;
+  activeDays?: number | null;
+  numberIds?: string[];
+  /** Customers picked by hand on the customers page. */
+  contactIds?: string[];
+  /** The customers page's filter (its query string), for "everyone in these results". */
+  contactQuery?: string;
+};
 /**
  * How a campaign sends. "now" and "scheduled" send to everyone as one steady
  * stream (a message every gapMin–gapMax seconds); "drip" sends batches of

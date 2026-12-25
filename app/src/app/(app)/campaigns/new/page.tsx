@@ -11,7 +11,10 @@ import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 import { CampaignBuilder } from "./builder";
 
 /** The campaign builder page. */
-export default async function NewCampaignPage() {
+export default async function NewCampaignPage({ searchParams }: { searchParams: Promise<{ ids?: string; filter?: string }> }) {
+  const sp = await searchParams;
+  const ids = (sp.ids ?? "").split(",").filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 5000);
+  const preset = ids.length ? { contactIds: ids } : sp.filter !== undefined ? { contactQuery: sp.filter } : null;
   const user = await requireFeature("campaigns");
   if (!abilities(user).can("campaigns", "write") || user.role === "agent") redirect("/campaigns");
   const t = await getTranslations("campaigns");
@@ -53,6 +56,7 @@ export default async function NewCampaignPage() {
         fields={d.fields.map((f) => ({ key: f.key, label: locale === "en" ? f.labelEn || f.labelAr : f.labelAr }))}
         limits={d.limits}
         company={d.company}
+        preset={preset}
         openMinutes={DAYS.map((day) => {
           const h = d.hours[day];
           if (!h?.open) return 0;

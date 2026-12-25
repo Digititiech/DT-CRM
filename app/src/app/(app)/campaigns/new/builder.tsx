@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
-import { createCampaignAction, previewMessageAction } from "../actions";
+import { createCampaignAction, previewMessageAction, testSendAction } from "../actions";
+import { PhoneInput } from "@/components/phone-input";
 
 type Template = { id: string; name: string; bodyAr: string; bodyEn: string; attachmentName: string | null; attachmentMime: string | null };
 type Media = { file: File | null; url: string; mime: string; name: string; templateId?: string };
@@ -44,6 +45,7 @@ export function CampaignBuilder({
   limits,
   company,
   openMinutes,
+  preset: initialPreset = null,
 }: {
   templates: Template[];
   numbers: { id: string; label: string; status: string; type: string }[];
@@ -54,6 +56,8 @@ export function CampaignBuilder({
   company: string;
   /** Minutes the company is open on each weekday (sun…sat), for the time estimate. */
   openMinutes: number[];
+  /** Customers chosen on the customers page (picked ones, or everyone in a filter). */
+  preset?: { contactIds?: string[]; contactQuery?: string } | null;
 }) {
   const t = useTranslations("campaigns");
   const b = useTranslations("campaigns.builder");
@@ -92,7 +96,10 @@ export function CampaignBuilder({
 
   const body = lang === "ar" ? bodyAr : bodyEn;
   const setBody = lang === "ar" ? setBodyAr : setBodyEn;
-  const audience = useMemo(() => ({ tags: picked, ownerUserId: owner || null, activeDays: activeDays ? Number(activeDays) : null }), [picked, owner, activeDays]);
+  const [preset, setPreset] = useState(initialPreset);
+  const [testPhone, setTestPhone] = useState<string | null>(null);
+  const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const audience = useMemo(() => (preset ? { ...preset } : { tags: picked, ownerUserId: owner || null, activeDays: activeDays ? Number(activeDays) : null }), [preset, picked, owner, activeDays]);
 
   // The preview and the count follow every change, a moment after typing stops.
   useEffect(() => {
@@ -143,6 +150,19 @@ export function CampaignBuilder({
     setBodyAr(tpl.bodyAr);
     setBodyEn(tpl.bodyEn);
     setMedia(tpl.attachmentMime ? { file: null, url: `/api/templates/${tpl.id}/attachment`, mime: tpl.attachmentMime, name: tpl.attachmentName ?? "" , templateId: tpl.id } : null);
+  };
+
+  const sendTest = () => {
+    setTestMsg(null);
+    if (!testPhone) return setTestMsg({ ok: false, text: b("testNeedPhone") });
+    if (!bodyAr.trim() && !bodyEn.trim() && !media) return setTestMsg({ ok: false, text: b("needMessage") });
+    const f = new FormData();
+    f.set("data", JSON.stringify({ numberId, phone: testPhone, audience, bodyAr, bodyEn, lang, templateId: templateId || null, keepTemplateMedia: !!media && !media.file && media.templateId === templateId }));
+    if (media?.file) f.set("media", media.file);
+    start(async () => {
+      const r = await testSendAction(f);
+      setTestMsg(r.ok ? { ok: true, text: b("testSent", { phone: `+${r.phone}` }) } : { ok: false, text: r.error.includes("not linked") ? b("testNotLinked") : r.error === "invalid phone" ? b("testNeedPhone") : t("err_generic") });
+    });
   };
 
   const submit = (draft: boolean) => {
@@ -368,6 +388,16 @@ export function CampaignBuilder({
         {step(
           2,
           t("audience"),
+          preset ? (
+            <div className="grid gap-3">
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand/40 bg-brand-soft px-3 py-3 text-sm">
+                <span className="text-2xl font-bold text-brand">{count ?? "…"}</span>
+                <span className="flex-1">{preset.contactIds ? b("presetPicked") : b("presetFilter")}</span>
+                <button type="button" onClick={() => setPreset(null)} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold hover:border-brand">{b("presetChange")}</button>
+              </div>
+              <p className="text-xs text-muted">{t("dndNote")}</p>
+            </div>
+          ) : (
           <div className="grid gap-4">
             {tags.length > 0 && (
               <div className="grid gap-1.5 text-sm">
@@ -406,7 +436,8 @@ export function CampaignBuilder({
               <span>{b("customersWillGet")}</span>
               <span className="text-xs text-muted">{t("dndNote")}</span>
             </p>
-          </div>,
+          </div>
+          ),
         )}
 
         {step(
@@ -585,6 +616,16 @@ export function CampaignBuilder({
           )}
           {lang === "en" && !bodyEn && bodyAr && <p>{b("enFallback")}</p>}
           {unknown && <p className="text-danger">{b("unknownVar")}</p>}
+        </div>
+        <div className="mx-auto mt-4 grid w-[320px] grid-cols-[minmax(0,1fr)] gap-2 rounded-[14px] border border-line bg-surface p-3">
+          <span className="text-sm font-semibold">{b("testTitle")}</span>
+          <span className="text-xs text-muted">{b("testHelp")}</span>
+          <PhoneInput name="testPhone" label={b("testPhone")} onValue={setTestPhone} />
+          <button type="button" disabled={pending || !numberId} onClick={sendTest} className="flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-brand text-sm font-semibold text-brand hover:bg-brand-soft disabled:opacity-60">
+            <Icon name="send" size={14} />
+            {b("testSend")}
+          </button>
+          {testMsg && <span role="status" className={`text-xs ${testMsg.ok ? "text-emerald-700" : "text-danger"}`}>{testMsg.text}</span>}
         </div>
       </aside>
     </div>

@@ -1,4 +1,6 @@
-import { and, asc, desc, eq, exists, gte, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { contactQueryFrom, contactWhere } from "@/lib/contacts/list";
+import { normalizePhone } from "@/lib/phone/countries";
 import { withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import type { CampaignAudience, CampaignSchedule } from "@/db/schema";
@@ -17,8 +19,10 @@ const privileged = (a: Actor) => a.kind === "system" || a.role === "admin" || a.
 const CID = sql.raw('"contact"."id"');
 
 /** The customers a campaign reaches (opted-out and archived customers never count). */
-function audienceWhere(a: CampaignAudience): SQL | undefined {
+function audienceWhere(a: CampaignAudience, actor?: Actor): SQL | undefined {
   const c: (SQL | undefined)[] = [eq(s.contact.dnd, false), isNull(s.contact.archivedAt)];
+  if (a.contactIds) c.push(a.contactIds.length ? inArray(s.contact.id, a.contactIds.slice(0, 5000)) : sql`false`);
+  if (a.contactQuery && actor) c.push(contactWhere(actor, contactQueryFrom(a.contactQuery)));
   if (a.tags?.length) c.push(exists(sql`(SELECT 1 FROM contact_tag ct JOIN tag t ON t.id = ct.tag_id WHERE ct.contact_id = ${CID} AND t.name IN (${sql.join(a.tags.map((x) => sql`${x}`), sql`, `)}))`));
   if (a.ownerUserId === "none") c.push(isNull(s.contact.ownerUserId));
   else if (a.ownerUserId) c.push(eq(s.contact.ownerUserId, a.ownerUserId));
@@ -29,7 +33,7 @@ function audienceWhere(a: CampaignAudience): SQL | undefined {
 
 export async function previewAudience(actor: Actor, a: CampaignAudience) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
-  return withActor(actor, async (tx) => (await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(audienceWhere(a)))[0].n);
+  return withActor(actor, async (tx) => (await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(audienceWhere(a, actor)))[0].n);
 }
 
 /** A campaign's schedule with every gap filled from the company's campaign settings. */
@@ -89,7 +93,7 @@ export async function previewCampaign(actor: Actor, v: { audience: CampaignAudie
     const [first] = await tx
       .select({ id: s.contact.id, name: s.contact.name, phone: s.contact.phone, custom: s.contact.custom })
       .from(s.contact)
-      .where(audienceWhere(v.audience))
+      .where(audienceWhere(v.audience, actor))
       .orderBy(sql`${s.contact.lastActivityAt} DESC NULLS LAST`)
       .limit(1);
     const who = first ?? { id: "00000000-0000-0000-0000-000000000000", name: "محمد أحمد", phone: "971501234567", custom: {} };
@@ -139,13 +143,46 @@ export async function createCampaign(actor: Actor, v: { name: string; templateId
       .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, numberId: v.numberId, audience: v.audience, schedule: v.schedule ?? null, endAt, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
       .returning();
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
-      SELECT company_id, ${c.id}, id FROM contact WHERE ${audienceWhere(v.audience)} ON CONFLICT DO NOTHING`);
+      SELECT company_id, ${c.id}, id FROM contact WHERE ${audienceWhere(v.audience, actor)} ON CONFLICT DO NOTHING`);
     const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, c.id));
     if (!total) throw new CampaignError("no customers match");
     await tx.update(s.campaign).set({ total }).where(eq(s.campaign.id, c.id));
     await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "campaign", entityId: c.id, action: "campaign.created", data: { name: c.name, total } });
     return { id: c.id, total };
   });
+}
+
+/**
+ * Sends the campaign message once to one phone (usually the manager's own), so
+ * they see it on a real phone before launching. Filled in with the same sample
+ * customer as the preview. The phone becomes a customer if it is not one yet.
+ */
+export async function sendCampaignTest(
+  actor: Actor,
+  v: { numberId: string; phone: string; audience: CampaignAudience; bodyAr: string; bodyEn: string; lang: "ar" | "en"; file?: { data: Buffer; mime: string; name: string } | null },
+) {
+  if (!privileged(actor) || actor.kind !== "user") throw new CampaignError("not allowed");
+  const phone = normalizePhone(v.phone)?.digits;
+  if (!phone) throw new CampaignError("invalid phone");
+  const p = await previewCampaign(actor, { audience: v.audience, bodyAr: v.bodyAr, bodyEn: v.bodyEn });
+  const text = v.lang === "en" ? p.en : p.ar;
+  if (!text && !v.file) throw new CampaignError("write the message");
+  const convId = await withActor(actor, async (tx) => {
+    const [n] = await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, v.numberId));
+    if (!n || n.status === "archive") throw new CampaignError("choose a linked number");
+    await tx.insert(s.contact).values({ phone, source: "campaign_test", ownerUserId: actor.userId }).onConflictDoNothing();
+    const [c] = await tx.select({ id: s.contact.id }).from(s.contact).where(eq(s.contact.phone, phone));
+    if (!c) throw new CampaignError("this phone belongs to a customer you cannot see");
+    return conversationOn(tx, c.id, n.id);
+  });
+  const { sendInConversation } = await import("@/lib/inbox/service");
+  const kind = v.file ? mediaKindOf(v.file.mime) : null;
+  await sendInConversation(
+    actor,
+    convId,
+    v.file && kind ? { kind, data: v.file.data, filename: v.file.name, mime: v.file.mime, caption: text || undefined } : { kind: "text", text },
+  );
+  return { phone };
 }
 
 /** running ⇄ paused, draft → running, anything open → cancelled. */

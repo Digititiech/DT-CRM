@@ -2,7 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { assertFeature } from "@/lib/guard";
-import { createCampaign, previewAudience, previewCampaign, setCampaignStatus } from "@/lib/campaigns/service";
+import { createCampaign, previewAudience, previewCampaign, sendCampaignTest, setCampaignStatus } from "@/lib/campaigns/service";
+import { loadFile } from "@/lib/files/store";
+import { withActor } from "@/db/client";
+import * as s from "@/db/schema";
+import { eq } from "drizzle-orm";
 import { saveFile } from "@/lib/files/store";
 import type { CampaignAudience } from "@/db/schema";
 
@@ -43,6 +47,29 @@ export async function createCampaignAction(f: FormData): Promise<{ ok: true; tot
     const r = await createCampaign(actor, { ...v, attachment, startAt: v.startAt ? new Date(v.startAt) : null });
     revalidatePath("/campaigns");
     return { ok: true, total: r.total };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+/** "Send me a test": the same message, filled for the preview's customer, to one phone. */
+export async function testSendAction(f: FormData): Promise<{ ok: true; phone: string } | { ok: false; error: string }> {
+  try {
+    const actor = await writer();
+    const v = JSON.parse(String(f.get("data") ?? "{}")) as { numberId: string; phone: string; audience: CampaignAudience; bodyAr: string; bodyEn: string; lang: "ar" | "en"; templateId: string | null; keepTemplateMedia?: boolean };
+    let file: { data: Buffer; mime: string; name: string } | null = null;
+    const up = f.get("media");
+    if (up instanceof File && up.size > 0) {
+      const max = MEDIA[up.type];
+      if (!max) return { ok: false, error: "media type" };
+      if (up.size > max * 1024 * 1024) return { ok: false, error: `media size ${max}` };
+      file = { data: Buffer.from(await up.arrayBuffer()), mime: up.type, name: up.name };
+    } else if (v.keepTemplateMedia && v.templateId) {
+      const [t] = await withActor(actor, (tx) => tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, v.templateId!)));
+      if (t?.attachmentPath) file = { data: await loadFile(t.attachmentPath), mime: t.attachmentMime ?? "application/octet-stream", name: t.attachmentName ?? "file" };
+    }
+    const r = await sendCampaignTest(actor, { ...v, file });
+    return { ok: true, phone: r.phone };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "error" };
   }

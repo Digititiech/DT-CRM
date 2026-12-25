@@ -116,6 +116,14 @@ describe("campaigns", () => {
     await expect(createCampaign(admin, { name: "bad", templateId: tpl, numberId: promo, audience: {}, startAt: new Date("2026-12-28T00:00:00Z"), schedule: { mode: "scheduled", endAt: "2026-12-27T00:00:00Z" } })).rejects.toThrow(/end must be after start/);
   });
 
+  it("an audience of picked customers or of the customers page's filter", async () => {
+    const ids = (await owner.pool.query(`SELECT id FROM contact ORDER BY phone LIMIT 3`)).rows.map((r) => r.id);
+    expect(await previewAudience(admin, { contactIds: ids })).toBe(2); // the first one opted out
+    expect(await previewAudience(admin, { contactQuery: "q=" + encodeURIComponent("عميل 1") })).toBe(11); // عميل 1, 10–19
+    const c = await createCampaign(admin, { name: "picked", templateId: tpl, numberId: promo, audience: { contactIds: ids } });
+    expect(c.total).toBe(2);
+  });
+
   it("pausing stops it; cancelling withdraws queued messages", async () => {
     const c = await createCampaign(admin, { name: "c", templateId: tpl, numberId: promo, audience: {} });
     await setCampaignStatus(admin, c.id, "paused");

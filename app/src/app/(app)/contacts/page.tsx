@@ -13,6 +13,9 @@ import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { tagColors } from "@/lib/ui/tags";
 import { Icon } from "@/components/icons";
 import { NewContact } from "./new-contact";
+import { AutoFilter } from "./auto-filter";
+import { AddFromSearch } from "./add-from-search";
+import { CampaignPick, PickAll, PickRow } from "./campaign-pick";
 
 const VIEWS: ContactView[] = ["all", "mine", "unowned", "following", "archived"];
 
@@ -51,6 +54,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const from = list.total ? (list.page - 1) * list.size + 1 : 0;
   const to = Math.min(list.page * list.size, list.total);
   const sel = "h-9 rounded-[10px] border border-line bg-surface px-2 text-[13px]";
+  const canCampaign = user.role !== "agent" && a.can("campaigns", "write");
   const canExport = a.extra("contacts", "export") || user.role === "admin";
 
   return (
@@ -107,8 +111,11 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       </header>
 
       <div className="flex flex-col gap-3 px-4 py-4 md:px-7">
-        {currentQuery && !lists.some((l) => l.query === currentQuery) && <SaveList query={currentQuery} canShare={user.role === "admin"} />}
-        <form className="flex flex-wrap items-center gap-2" role="search">
+        <div className="flex flex-wrap items-center gap-3">
+          {currentQuery && !lists.some((l) => l.query === currentQuery) && <SaveList query={currentQuery} canShare={user.role === "admin"} />}
+          {canCampaign && view !== "archived" && <span className="ms-auto"><CampaignPick total={list.total} filter={currentQuery} /></span>}
+        </div>
+        <AutoFilter className="flex flex-wrap items-center gap-2">
           {view !== "all" && <input type="hidden" name="view" value={view} />}
           <label className="sr-only" htmlFor="f-tag">{t("filters.tag")}</label>
           <select id="f-tag" name="tag" defaultValue={q.tag ?? ""} className={sel}>
@@ -154,29 +161,32 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
           <label className="flex h-9 w-full items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-subtle sm:w-[260px]">
             <Icon name="search" size={15} />
             <span className="sr-only">{t("search")}</span>
-            <input name="q" defaultValue={q.q} placeholder={t("search")} className="flex-1 bg-transparent text-foreground outline-none" />
+            <input name="q" type="search" defaultValue={q.q} placeholder={t("search")} className="flex-1 bg-transparent text-foreground outline-none" />
           </label>
-          <button className="h-9 rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-ink">{t("filters.apply")}</button>
-        </form>
+        </AutoFilter>
 
         <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
           <table className="w-full min-w-[980px] border-collapse text-[13px]">
             <thead>
               <tr className="bg-[#F9FAFB] text-xs text-gray-600">
+                {canCampaign && <th scope="col" className="w-10 ps-4"><PickAll label={t("pick.all")} /></th>}
                 {(["customer", "phone", "owner", "line", "tags", "added", "last"] as const).map((c, i) => (
-                  <th key={c} scope="col" className={`px-2 py-3 text-start font-semibold ${i === 0 ? "ps-4" : ""} ${c === "last" ? "pe-4" : ""}`}>{t(`cols.${c}`)}</th>
+                  <th key={c} scope="col" className={`px-2 py-3 text-start font-semibold ${i === 0 && !canCampaign ? "ps-4" : ""} ${c === "last" ? "pe-4" : ""}`}>{t(`cols.${c}`)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {list.rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-muted">{t("empty")}</td>
+                  <td colSpan={canCampaign ? 8 : 7} className="p-8 text-center text-muted">
+                    {q.q && a.can("contacts", "write") ? <AddFromSearch q={q.q} /> : t("empty")}
+                  </td>
                 </tr>
               )}
               {list.rows.map((r) => (
                 <tr key={r.id} className="border-t border-line-soft hover:bg-background">
-                  <td className="px-2 py-2.5 ps-4">
+                  {canCampaign && <td className="ps-4"><PickRow id={r.id} label={t("pick.one", { name: r.name ?? formatPhone(r.phone) })} /></td>}
+                  <td className={`px-2 py-2.5 ${canCampaign ? "" : "ps-4"}`}>
                     <Link href={`/contacts/${r.id}`} className="flex items-center gap-2.5 text-foreground">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold" style={avatarColors(r.phone)}>{initialOf(r.name)}</span>
                       <span className="font-medium">{r.name ?? t("noName")}</span>
