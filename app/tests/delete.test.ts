@@ -48,16 +48,12 @@ describe("deleting", () => {
     expect(await q(`SELECT id FROM contact`)).toHaveLength(1);
   });
 
-  it("a number first becomes a past-number record (chats kept), then can be removed for good", async () => {
+  it("a number becomes a past-number record (chats kept); the record itself can never be deleted", async () => {
     expect(await del.deleteNumber(admin, num, "حذف")).toBe("archived");
     expect((await q(`SELECT status, phone, device_id, label FROM whatsapp_number`))[0]).toEqual({ status: "archive", phone: null, device_id: null, label: "مبيعات (971500000001)" });
+    await expect(del.deleteNumber(admin, num, "حذف")).rejects.toThrow(/cannot be deleted/);
     expect(await q(`SELECT id FROM conversation`)).toHaveLength(1);
-    expect(await del.deleteNumber(admin, num, "حذف")).toBe("deleting");
-    expect(await q(`SELECT id FROM conversation`)).toHaveLength(1);
-    expect(await del.purgeDeletingNumbers(CO, app.db)).toBe(1);
-    expect(await q(`SELECT id FROM conversation`)).toHaveLength(0);
-    expect(await del.purgeDeletingNumbers(CO, app.db)).toBe(0);
-    expect(await q(`SELECT id FROM whatsapp_number`)).toHaveLength(0);
+    expect(await q(`SELECT id FROM message`)).toHaveLength(1);
   });
 
   it("linking a removed number's phone again brings its chats back, merged per customer", async () => {

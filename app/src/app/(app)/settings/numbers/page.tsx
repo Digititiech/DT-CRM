@@ -65,20 +65,18 @@ export default async function Numbers() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {n.deletingAt ? (
-                  <span className="rounded-full bg-red-50 px-3 py-1 text-sm text-red-800">{t("statuses.deleting")}</span>
-                ) : n.status === "archive" ? (
+                {n.status === "archive" ? (
                   <span className="rounded-full bg-line-soft px-3 py-1 text-sm text-muted">{t("statuses.archive")}</span>
                 ) : (
                   <span className={`rounded-full px-3 py-1 text-sm ${n.status === "connected" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
                     {t(`statuses.${(["connected", "connecting", "disconnected", "logged_out"].includes(n.status) ? n.status : "disconnected") as "connected"}`)}
                   </span>
                 )}
-                {!n.deletingAt && <ConfirmDelete
+                {n.status !== "archive" && <ConfirmDelete
                   variant="icon"
                   action={deleteNumberConfirmed.bind(null, n.id)}
-                  title={n.status === "archive" ? t("deleteArchiveTitle", { name: n.label }) : t("deleteTitle", { name: n.label })}
-                  body={n.status === "archive" ? t("deleteArchiveBody") : liveCount === 1 ? t("deleteLastBody") : t("deleteBody")}
+                  title={t("deleteTitle", { name: n.label })}
+                  body={liveCount === 1 ? t("deleteLastBody") : t("deleteBody")}
                 />}
               </div>
             </div>

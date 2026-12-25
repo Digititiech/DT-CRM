@@ -10,7 +10,7 @@ import { processCampaigns } from "@/lib/campaigns/service";
 import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports";
 import { withSystem } from "@/db/client";
 import { deliverPush } from "@/lib/push/service";
-import { purgeArchivedCompanies, purgeDeletingNumbers } from "@/lib/delete/service";
+import { purgeArchivedCompanies } from "@/lib/delete/service";
 import { sweepSubscriptions } from "@/lib/platform/plans";
 import { getCompanySettings } from "@/lib/settings/company";
 import { numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
@@ -29,8 +29,6 @@ async function tick() {
     const sus = await sweepSubscriptions();
     if (sus) console.log(`${sus} companies suspended (trial ended or unpaid past grace)`);
     for (const companyId of await activeCompanyIds()) {
-      // Past-number records being deleted: up to 10 batches of 200 chats per tick.
-      for (let i = 0, gone = 1; i < 10 && gone > 0; i++) gone = await purgeDeletingNumbers(companyId);
       const n = await sendDueScheduled(companyId);
       if (n) console.log(`company ${companyId}: sent ${n} scheduled messages`);
       const cq = await processCampaigns(companyId);

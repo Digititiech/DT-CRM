@@ -197,6 +197,13 @@
       "when": 1798226183842,
       "tag": "0027_more_fk_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798226184842,
+      "tag": "0028_keep_past_numbers",
+      "breakpoints": true
     }
   ]
 }

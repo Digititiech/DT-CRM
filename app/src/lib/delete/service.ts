@@ -48,15 +48,14 @@ export async function deleteConversation(actor: Actor, id: string, word: string)
 
 /**
  * A WhatsApp number: the device is signed out, and the record becomes a past-number
- * record so its conversations stay readable. A past-number record can then be
- * deleted for good, with its conversations.
+ * record so its conversations stay readable. Past-number records themselves are
+ * never deleted; linking the same phone again brings their chats back.
  */
 export async function deleteNumber(actor: Actor, id: string, word: string) {
   assertConfirmed(word);
   admin(actor);
   const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
   if (!n) throw new Error("not found");
-  if (n.deletingAt) return "deleting" as const;
   if (n.status !== "archive") {
     if (n.deviceId) await messaging().deleteDevice(n.deviceId).catch(() => undefined);
     await withActor(actor, async (tx) => {
@@ -69,31 +68,8 @@ export async function deleteNumber(actor: Actor, id: string, word: string) {
     });
     return "archived" as const;
   }
-  // A past-number record can hold tens of thousands of chats: the worker deletes it in batches.
-  await withActor(actor, async (tx) => {
-    await tx.update(s.whatsappNumber).set({ deletingAt: new Date() }).where(eq(s.whatsappNumber.id, id));
-    await log(tx, actor, "whatsapp_number", id, { label: n.label, removed: "record and conversations (in the background)" });
-  });
-  return "deleting" as const;
-}
-
-/** Worker step: removes past-number records marked for deletion, a batch of conversations at a time. */
-export async function purgeDeletingNumbers(companyId: string, db?: Db, batch = 200) {
-  return withSystem(
-    companyId,
-    async (tx) => {
-      const [n] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(isNotNull(s.whatsappNumber.deletingAt)).limit(1);
-      if (!n) return 0;
-      const ids = (await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.numberId, n.id)).limit(batch)).map((r) => r.id);
-      if (ids.length) {
-        await tx.delete(s.conversation).where(inArray(s.conversation.id, ids));
-        return ids.length;
-      }
-      await tx.delete(s.whatsappNumber).where(eq(s.whatsappNumber.id, n.id));
-      return 0;
-    },
-    db,
-  );
+  // Past-number records are never deleted (owner, 2026-12-25): their chats stay for good.
+  throw new Error("past-number records are kept and cannot be deleted");
 }
 
 /** A public form; its submissions go with it (the customers and cards they made stay). */
