@@ -1359,7 +1359,13 @@
     "count": "العدد",
     "complaints": "الشكاوى حسب النوع",
     "kind": "نوع الشكوى",
-    "empty": "لا توجد بيانات في هذه الفترة."
+    "empty": "لا توجد بيانات في هذه الفترة.",
+    "export": "تصدير Excel",
+    "exportSummary": "تصدير الملخص",
+    "metric": "المؤشر",
+    "value": "القيمة",
+    "outboundCount": "رسائل صادرة",
+    "ratingCountShort": "عدد التقييمات"
   },
   "confirmDelete": {
     "word": "حذف",

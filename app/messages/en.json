@@ -1359,7 +1359,13 @@
     "count": "Count",
     "complaints": "Complaints by type",
     "kind": "Complaint type",
-    "empty": "No data in this period."
+    "empty": "No data in this period.",
+    "export": "Export to Excel",
+    "exportSummary": "Export summary",
+    "metric": "Metric",
+    "value": "Value",
+    "outboundCount": "Messages sent",
+    "ratingCountShort": "Ratings"
   },
   "confirmDelete": {
     "word": "حذف",
