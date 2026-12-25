@@ -97,7 +97,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
           {newestChat && ab.can("inbox") && (
             <Link href={`/inbox/${newestChat.id}`} className="flex h-10 items-center rounded-[10px] bg-brand px-3.5 font-semibold text-brand-ink">{tp("chat")}</Link>
           )}
-          <HeaderActions id={id} archived={!!contact.archivedAt} canWrite={canWrite} canDelete={user.role === "admin"} />
+          <HeaderActions id={id} archived={!!contact.archivedAt} canWrite={canWrite} canDelete={user.role === "admin"} label={contact.name || "+" + contact.phone} />
         </div>
       </div>
 

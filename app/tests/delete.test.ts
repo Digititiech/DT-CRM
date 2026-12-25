@@ -1,0 +1,80 @@
+import { describe, it, expect, afterAll, beforeEach, vi } from "vitest";
+import { appDb, ownerDb, resetData, CO } from "./helpers";
+import { seedDefaults } from "../src/db/seed-defaults";
+
+vi.mock("../src/lib/messaging", () => ({ messaging: () => ({ deleteDevice: vi.fn(async () => undefined) }) }));
+import * as del from "../src/lib/delete/service";
+
+const app = appDb();
+const owner = ownerDb();
+const admin = { kind: "user", userId: "boss", role: "admin", companyId: CO } as const;
+const agent = { kind: "user", userId: "ali", role: "agent", companyId: CO } as const;
+const platform = { id: "boss", platformRole: "admin" };
+let num: string, contact: string, conv: string, card: string;
+const q = async (sql: string, p: unknown[] = []) => (await owner.pool.query(sql, p)).rows;
+
+beforeEach(async () => {
+  process.env.DATABASE_URL = app.pool.options.connectionString;
+  await resetData(owner.pool);
+  await seedDefaults(owner.pool, CO);
+  for (const [id, role] of [["boss", "admin"], ["ali", "agent"], ["new", "agent"]]) await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ($1,$1,$1||'@x.test',$2,$3)`, [id, role, CO]);
+  [{ id: num }] = await q(`INSERT INTO whatsapp_number (company_id, phone, label, type, device_id, status, owner_user_id) VALUES ($1,'971500000001','مبيعات','sales','dev1','connected','ali') RETURNING id`, [CO]);
+  [{ id: contact }] = await q(`INSERT INTO contact (company_id, phone, name, owner_user_id) VALUES ($1,'971501110001','مريم','ali') RETURNING id`, [CO]);
+  [{ id: conv }] = await q(`INSERT INTO conversation (company_id, contact_id, number_id) VALUES ($1,$2,$3) RETURNING id`, [CO, contact, num]);
+  await q(`INSERT INTO message (company_id, conversation_id, direction, kind, body, status) VALUES ($1,$2,'in','text','hi','received')`, [CO, conv]);
+  const [{ id: t }] = await q(`SELECT id FROM work_item_type WHERE key='complaint'`);
+  [{ id: card }] = await q(`INSERT INTO work_item (company_id, type_id, contact_id, stage) VALUES ($1,$2,$3,'new') RETURNING id`, [CO, t, contact]);
+});
+afterAll(async () => {
+  const { getPool } = await import("../src/db/client");
+  await getPool().end();
+  await app.pool.end();
+  await owner.pool.end();
+});
+
+describe("deleting", () => {
+  it("needs the typed word and a company admin", async () => {
+    await expect(del.deleteWorkItem(admin, card, "نعم")).rejects.toThrow(/type the word/);
+    await expect(del.deleteWorkItem(agent, card, "حذف")).rejects.toThrow(/only a company admin/);
+    await del.deleteWorkItem(admin, card, " حذف ");
+    expect(await q(`SELECT id FROM work_item`)).toHaveLength(0);
+    expect(await q(`SELECT id FROM contact`)).toHaveLength(1);
+    expect((await q(`SELECT action FROM audit_log WHERE entity='work_item'`))[0].action).toBe("deleted");
+  });
+
+  it("a conversation goes with its messages; the customer stays", async () => {
+    await del.deleteConversation(admin, conv, "delete");
+    expect(await q(`SELECT id FROM message`)).toHaveLength(0);
+    expect(await q(`SELECT id FROM contact`)).toHaveLength(1);
+  });
+
+  it("a number first becomes a past-number record (chats kept), then can be removed for good", async () => {
+    expect(await del.deleteNumber(admin, num, "حذف")).toBe("archived");
+    expect((await q(`SELECT status, phone, device_id, label FROM whatsapp_number`))[0]).toEqual({ status: "archive", phone: null, device_id: null, label: "مبيعات (971500000001)" });
+    expect(await q(`SELECT id FROM conversation`)).toHaveLength(1);
+    expect(await del.deleteNumber(admin, num, "حذف")).toBe("deleted");
+    expect(await q(`SELECT id FROM conversation`)).toHaveLength(0);
+  });
+
+  it("a workflow with cards and an employee with records cannot be deleted", async () => {
+    await expect(del.deleteWorkType(admin, "complaint", "حذف")).rejects.toThrow(/1 cards/);
+    await expect(del.deleteEmployee(admin, "ali", "حذف")).rejects.toThrow(/records/);
+    await expect(del.deleteEmployee(admin, "boss", "حذف")).rejects.toThrow(/yourself/);
+    await del.deleteEmployee(admin, "new", "حذف");
+    expect(await q(`SELECT id FROM "user" WHERE id='new'`)).toHaveLength(0);
+  });
+
+  it("companies are archived, restorable for 48 hours, then purged", async () => {
+    const t0 = new Date("2026-12-25T00:00:00Z");
+    const purgeAt = await del.archiveCompany(platform, CO, "حذف", owner.db, t0);
+    expect(purgeAt.toISOString()).toBe("2026-12-27T00:00:00.000Z");
+    expect((await q(`SELECT status FROM company WHERE id=$1`, [CO]))[0].status).toBe("archived");
+    expect(await del.purgeArchivedCompanies(owner.db, new Date("2026-12-26T23:00:00Z"))).toBe(0);
+    await del.restoreCompany(platform, CO, owner.db);
+    expect((await q(`SELECT status, purge_at FROM company WHERE id=$1`, [CO]))[0]).toEqual({ status: "active", purge_at: null });
+    await del.archiveCompany(platform, CO, "حذف", owner.db, t0);
+    expect(await del.purgeArchivedCompanies(owner.db, new Date("2026-12-27T00:00:01Z"))).toBe(1);
+    expect(await q(`SELECT id FROM company WHERE id=$1`, [CO])).toHaveLength(0);
+    expect(await q(`SELECT id FROM contact`)).toHaveLength(0);
+  });
+});

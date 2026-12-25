@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listSavedLists } from "@/lib/contacts/lists";
-import { deleteListAction } from "./actions";
+import { deleteListConfirmed } from "../delete-actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { SaveList } from "./save-list";
 import { formatPhone } from "@/lib/ui/phone";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -92,9 +93,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                   ★ {l.name}
                 </Link>
                 {(l.userId === user.id || user.role === "admin") && (
-                  <form action={deleteListAction.bind(null, l.id)}>
-                    <button aria-label={t("lists.delete", { name: l.name })} className="text-xs text-subtle hover:text-danger">×</button>
-                  </form>
+                  <ConfirmDelete variant="icon" action={deleteListConfirmed.bind(null, l.id)} title={t("lists.delete", { name: l.name })} body={t("lists.deleteBody")} />
                 )}
               </span>
             );

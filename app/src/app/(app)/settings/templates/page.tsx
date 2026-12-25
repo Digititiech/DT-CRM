@@ -9,7 +9,9 @@ import { VariableText } from "@/components/variable-text";
 import { listForms } from "@/lib/forms/service";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
-import { deleteTemplateAction, saveTemplateAction } from "./actions";
+import { saveTemplateAction } from "./actions";
+import { deleteTemplateConfirmed } from "../../delete-actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 /** Templates from the design: grouped list and an editor with a live-filled preview. */
 export default async function Templates({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
@@ -84,9 +86,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
                   <div className="mb-1 text-xs font-semibold text-gray-600">{t("preview")}</div>
                   <div className="max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-se-sm bg-bubble-out px-3.5 py-2 text-sm">{render(editing.bodyAr || editing.bodyEn, sample)}</div>
                 </div>
-                <form action={deleteTemplateAction.bind(null, editing.id)}>
-                  <button className="text-sm text-red-700 underline">{t("delete")}</button>
-                </form>
+                <ConfirmDelete variant="link" action={deleteTemplateConfirmed.bind(null, editing.id)} title={t("deleteTitle", { name: editing.name })} body={t("deleteBody")} redirectTo="/settings/templates" />
               </>
             )}
           </section>

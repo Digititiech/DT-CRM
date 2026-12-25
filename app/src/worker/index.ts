@@ -10,6 +10,7 @@ import { processCampaigns } from "@/lib/campaigns/service";
 import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports";
 import { withSystem } from "@/db/client";
 import { deliverPush } from "@/lib/push/service";
+import { purgeArchivedCompanies } from "@/lib/delete/service";
 import { getCompanySettings } from "@/lib/settings/company";
 import { numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
 
@@ -23,6 +24,7 @@ async function tick() {
     console.error("connection check failed", e);
   }
   try {
+    await purgeArchivedCompanies();
     for (const companyId of await activeCompanyIds()) {
       const n = await sendDueScheduled(companyId);
       if (n) console.log(`company ${companyId}: sent ${n} scheduled messages`);

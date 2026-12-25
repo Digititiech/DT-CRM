@@ -38,7 +38,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
   let companyFeatures: CompanyFeatures = {};
   if (companyId) {
     const [c] = await db.select().from(schema.company).where(eq(schema.company.id, companyId));
-    if (!c || (c.status === "suspended" && !platformRole)) companyId = null;
+    if (!c || ((c.status === "suspended" || c.status === "archived") && !platformRole)) companyId = null;
     else {
       companyName = c.name;
       companyFeatures = c.features as CompanyFeatures;

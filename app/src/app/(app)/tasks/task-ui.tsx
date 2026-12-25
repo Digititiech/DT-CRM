@@ -5,7 +5,9 @@ import { useState, useTransition } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
-import { deleteTaskAction, saveTaskAction, toggleTaskAction } from "./actions";
+import { saveTaskAction, toggleTaskAction } from "./actions";
+import { deleteTaskConfirmed } from "../delete-actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 export type CardTask = {
   id: string;
@@ -141,14 +143,7 @@ export function TaskPanel({
       else setError(r.error);
     });
   }
-  function remove() {
-    if (!task || !confirm(t("confirmDelete"))) return;
-    start(async () => {
-      const r = await deleteTaskAction(task.id);
-      if (r.ok) router.push(closeHref);
-      else setError(r.error);
-    });
-  }
+
   const field = "h-10 w-full rounded-xl border border-line bg-surface px-3 outline-none focus:border-brand";
   return (
     <aside aria-label={task ? t("edit") : t("new")} className="fixed inset-0 z-50 flex flex-col bg-surface md:static md:z-auto md:w-[380px] md:shrink-0 md:border-s md:border-line">
@@ -213,9 +208,7 @@ export function TaskPanel({
         <div className="mt-auto flex items-center gap-2 pt-2">
           <button disabled={pending} className="h-11 flex-1 rounded-xl bg-brand font-semibold text-brand-ink disabled:opacity-50">{t("save")}</button>
           {task?.canDelete && (
-            <button type="button" disabled={pending} onClick={remove} className="h-11 rounded-xl border border-red-200 px-4 text-sm text-red-700 hover:bg-red-50">
-              {t("delete")}
-            </button>
+            <ConfirmDelete action={deleteTaskConfirmed.bind(null, task.id)} title={t("deleteTitle", { title: task.title })} redirectTo={closeHref} />
           )}
         </div>
       </form>

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSessionIds, getSessionUser } from "@/lib/auth";
 import { FEATURE_KEYS } from "@/lib/permissions/features";
-import { createCompany, deleteEmptyCompany, setCompanyFeatures, switchCompany, type PlatformUser } from "@/lib/platform/companies";
+import { createCompany, setCompanyFeatures, switchCompany, type PlatformUser } from "@/lib/platform/companies";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -49,10 +49,29 @@ function readable(e: unknown) {
   return cause ? cause : msg.startsWith("Failed query") ? "database error" : msg;
 }
 
-export async function deleteCompanyAction(companyId: string) {
-  const p = await platformUser();
-  await deleteEmptyCompany(p, companyId);
-  revalidatePath("/platform");
+/** Archive (never delete directly): sign-in stops now, data is deleted after 48 hours unless restored. */
+export async function archiveCompanyAction(companyId: string, word: string): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { archiveCompany } = await import("@/lib/delete/service");
+    await archiveCompany(p, companyId, word);
+    revalidatePath("/platform");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+export async function restoreCompanyAction(companyId: string): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { restoreCompany } = await import("@/lib/delete/service");
+    await restoreCompany(p, companyId);
+    revalidatePath("/platform");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
 }
 
 export async function saveFeaturesAction(companyId: string, f: FormData): Promise<Result> {

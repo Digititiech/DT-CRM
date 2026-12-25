@@ -27,11 +27,11 @@ export async function setArchived(actor: Actor, id: string, archived: boolean) {
  * messages and requests (cascade). Only company admins (enforced by RLS too).
  * The audit entry keeps no personal data, only that a deletion happened.
  */
-export async function deleteContactData(actor: Actor, id: string, confirmPhone: string) {
+/** Data-protection delete; the caller has checked the typed confirmation word. */
+export async function deleteContactData(actor: Actor, id: string) {
   return withActor(actor, async (tx) => {
     const [c] = await tx.select({ phone: s.contact.phone }).from(s.contact).where(eq(s.contact.id, id));
     if (!c) throw new Error("not found");
-    if (confirmPhone.replace(/\D/g, "") !== c.phone) throw new Error("the number does not match");
     const r = await tx.delete(s.contact).where(eq(s.contact.id, id)).returning({ id: s.contact.id });
     if (!r.length) throw new Error("only a company admin can delete customer data");
     await tx.insert(s.auditLog).values(audit(uid(actor), id, "deleted", { reason: "data-protection request" }));

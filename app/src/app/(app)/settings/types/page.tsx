@@ -3,6 +3,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { listTypesForAdmin } from "@/lib/work/types-admin";
 import { moveTypeAction, setTypeActiveAction } from "./actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { deleteWorkTypeConfirmed } from "../../delete-actions";
 
 /** Request types: what the boards show, in which order. */
 export default async function Types() {
@@ -54,6 +56,7 @@ export default async function Types() {
               <button className="text-sm text-muted underline">{x.active ? t("hide") : t("show")}</button>
             </form>
             <Link href={`/settings/types/${x.key}`} className="flex h-9 items-center rounded-[10px] border border-line px-3 text-sm font-semibold">{t("edit")}</Link>
+            <ConfirmDelete variant="icon" action={deleteWorkTypeConfirmed.bind(null, x.key)} title={t("deleteTitle", { name: x.nameAr })} body={t("deleteBody")} />
           </li>
         ))}
       </ul>

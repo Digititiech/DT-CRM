@@ -148,6 +148,13 @@
       "when": 1798149122795,
       "tag": "0020_push_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798168367980,
+      "tag": "0021_company_archive",
+      "breakpoints": true
     }
   ]
 }

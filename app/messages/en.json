@@ -138,7 +138,9 @@
     "numberDown": "Number disconnected",
     "scheduledList": "Scheduled messages",
     "templates": "Templates",
-    "removeAttachment": "Remove attachment"
+    "removeAttachment": "Remove attachment",
+    "deleteTitle": "Delete the conversation with {name}",
+    "deleteBody": "Messages are removed from DT-CRM only; they stay on the customer's phone. The customer and their cards stay. A new message starts a new conversation."
   },
   "settings": {
     "title": "Settings",
@@ -287,7 +289,8 @@
       "connected": "Connected",
       "connecting": "Linking",
       "disconnected": "Disconnected",
-      "logged_out": "Logged out"
+      "logged_out": "Logged out",
+      "archive": "Past record"
     },
     "addNumber": "Add number",
     "link": "Link by QR",
@@ -364,7 +367,9 @@
       "statusActive": "Active",
       "edit": "Edit",
       "editTitle": "Sign-in and role",
-      "none": "—"
+      "none": "—",
+      "deleteTitle": "Delete employee {name}",
+      "deleteBody": "Only possible when they have no customers, cards or messages. Otherwise deactivate them and hand over their work below; their history stays."
     },
     "navTemplates": "Message templates",
     "navForms": "Forms",
@@ -445,7 +450,12 @@
       "err_stages": "Every stage needs a name, and at least one stage",
       "err_fields": "Every field needs a name; list fields need options",
       "err_generic": "Couldn't save",
-      "usedBy": "{n} records have a value"
+      "usedBy": "{n} records have a value",
+      "deleteTitle": "Delete workflow “{name}”",
+      "deleteBody": "Only possible when it has no cards. If it has cards, hide it instead.",
+      "removeTitle": "Delete field “{name}”",
+      "removeBody": "The field is removed when you save the page.",
+      "removeUsed": "{n} records have a value in this field; those values are hidden when you save the page."
     },
     "fieldsPage": {
       "title": "Customer fields and tags",
@@ -468,7 +478,8 @@
       "deleteShort": "Delete",
       "mergeHelp": "Renaming a tag to an existing tag's name merges them. Deleting only takes the tag off customers.",
       "hiddenTitle": "Fields imported from GoHighLevel, not shown yet",
-      "hiddenHelp": "Their values are stored on customers but not shown. Click one to show it (number = customers), adjust its name and type, then save."
+      "hiddenHelp": "Their values are stored on customers but not shown. Click one to show it (number = customers), adjust its name and type, then save.",
+      "deleteTagBody": "The tag is removed from {n} customers. The customers stay."
     },
     "navFields": "Customer fields and tags",
     "reassign": {
@@ -512,7 +523,11 @@
         "contact_list": "Customer list"
       }
     },
-    "navAudit": "Audit log"
+    "navAudit": "Audit log",
+    "deleteTitle": "Delete number “{name}”",
+    "deleteBody": "The device is signed out and the number is freed to add again. Its conversations stay readable as a past-number record, which you can delete later.",
+    "deleteArchiveTitle": "Delete record “{name}” for good",
+    "deleteArchiveBody": "All conversations and messages of this record are removed. Customers stay. This can't be undone."
   },
   "contacts": {
     "title": "Customers",
@@ -623,7 +638,9 @@
       },
       "merge": "Merge",
       "mergeAsk": "Type the duplicate customer's phone to merge it into this one. Its chats, requests and tags move here; then the duplicate is deleted.",
-      "mergeNotFound": "No customer with that phone"
+      "mergeNotFound": "No customer with that phone",
+      "deleteTitle": "Delete customer {name}",
+      "deleteBody": "Their data, conversations, cards and tasks are removed from DT-CRM for good (delete on request). This can't be undone. To only hide them, archive instead."
     },
     "cancel": "Cancel",
     "import": {
@@ -649,7 +666,8 @@
       "shared": "Shared with everyone",
       "saveShort": "Save",
       "cancel": "Cancel",
-      "delete": "Delete list {name}"
+      "delete": "Delete list {name}",
+      "deleteBody": "Only the saved list is removed; the customers stay."
     }
   },
   "work": {
@@ -766,7 +784,9 @@
         "restored": "Restored from archive",
         "archived": "Archived for inactivity",
         "stage_changed": "Stage changed"
-      }
+      },
+      "deleteTitle": "Delete card “{title}”",
+      "deleteBody": "The card and its notes are removed for good. The customer and their conversations stay. To only close it, use the close buttons."
     }
   },
   "assign": {
@@ -818,7 +838,10 @@
     "noCompanies": "No companies yet.",
     "import": "Import",
     "deleteEmpty": "Delete (no users)",
-    "mail": "Email"
+    "mail": "Email",
+    "archive": "Archive",
+    "archiveTitle": "Archive company {name}",
+    "archiveBody": "Its staff can't sign in from now, and the company with all its data is deleted for good after 48 hours. You can restore it from the bin until then."
   },
   "tasks": {
     "title": "Tasks",
@@ -870,7 +893,8 @@
     "failed": "Could not save",
     "confirmDelete": "Delete this task permanently?",
     "linked": "Linked to",
-    "addFor": "Task for this customer"
+    "addFor": "Task for this customer",
+    "deleteTitle": "Delete task “{title}”"
   },
   "setup": {
     "title": "Set up DT-CRM",
@@ -1105,7 +1129,8 @@
     "routing_byNumber": "New customer belongs to the number's owner",
     "routing_byNumber_help": "Someone writing for the first time to a sales number becomes that owner's customer. When off, they go to the default assignee.",
     "routing_follow": "Follow when writing to another number",
-    "routing_follow_help": "When an owned customer writes to another employee's number (e.g. customer service), that employee is added as a follower and the owner is alerted."
+    "routing_follow_help": "When an owned customer writes to another employee's number (e.g. customer service), that employee is added as a follower and the owner is alerted.",
+    "deleteTitle": "Delete rule “{name}”"
   },
   "templates": {
     "title": "Message templates",
@@ -1125,7 +1150,9 @@
     "edit": "Edit",
     "attachment": "Attachment (optional)",
     "removeAttachment": "Remove attachment",
-    "attachmentHelp": "An image or PDF up to 10 MB, sent with the message; the text becomes its caption."
+    "attachmentHelp": "An image or PDF up to 10 MB, sent with the message; the text becomes its caption.",
+    "deleteTitle": "Delete template “{name}”",
+    "deleteBody": "Rules that use it stop sending it. Messages already sent stay."
   },
   "forms": {
     "title": "Forms",
@@ -1196,7 +1223,9 @@
       "notFound": "This form isn't available",
       "lang": "العربية",
       "choose": "Choose…"
-    }
+    },
+    "deleteTitle": "Delete form “{name}”",
+    "deleteBody": "The public link stops working and saved submissions are removed. Customers and cards it created stay."
   },
   "variables": {
     "title": "Variables",
@@ -1290,5 +1319,11 @@
     "complaints": "Complaints by type",
     "kind": "Complaint type",
     "empty": "No data in this period."
+  },
+  "confirmDelete": {
+    "word": "حذف",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "typeToConfirm": "To confirm, type «{word}» (or delete)"
   }
 }

@@ -100,15 +100,6 @@ export async function archiveContactAction(id: string, archived: boolean): Promi
   }
 }
 
-export async function deleteContactAction(id: string, confirmPhone: string): Promise<Result> {
-  try {
-    const { deleteContactData } = await import("@/lib/contacts/profile");
-    await deleteContactData(await actor(), id, confirmPhone);
-  } catch (e) {
-    return fail(e);
-  }
-  redirect("/contacts");
-}
 
 /** Merge the customer with this phone into the open one. */
 export async function mergeContactAction(keepId: string, otherPhone: string): Promise<Result> {

@@ -3,6 +3,8 @@ import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
 import { claimAction, starAction, transferAction } from "../actions";
+import { deleteConversationConfirmed } from "../../delete-actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 /** Star, take (team inbox) and transfer buttons in the conversation header. */
 export function ThreadHeaderActions({
@@ -12,6 +14,8 @@ export function ThreadHeaderActions({
   canClaim,
   canTransfer,
   team,
+  canDelete = false,
+  contactLabel = "",
 }: {
   conversationId: string;
   starred: boolean;
@@ -19,6 +23,8 @@ export function ThreadHeaderActions({
   canClaim: boolean;
   canTransfer: boolean;
   team: { id: string; name: string }[];
+  canDelete?: boolean;
+  contactLabel?: string;
 }) {
   const t = useTranslations("inbox");
   const [pending, start] = useTransition();
@@ -63,6 +69,9 @@ export function ThreadHeaderActions({
             ))}
           </select>
         </label>
+      )}
+      {canDelete && (
+        <ConfirmDelete variant="icon" action={deleteConversationConfirmed.bind(null, conversationId)} title={t("deleteTitle", { name: contactLabel })} body={t("deleteBody")} redirectTo="/inbox" />
       )}
     </div>
   );

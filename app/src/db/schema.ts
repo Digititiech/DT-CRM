@@ -22,7 +22,10 @@ export const company = pgTable("company", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
-  status: text("status").notNull().default("active"), // active | trial | suspended
+  status: text("status").notNull().default("active"), // active | trial | suspended | archived
+  /** Archived companies are deleted for good at purge_at (48 h), restorable until then. */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  purgeAt: timestamp("purge_at", { withTimezone: true }),
   /** Feature key -> enabled. Missing key = enabled (see lib/permissions/features.ts). */
   features: jsonb("features").notNull().default({}),
   /** e.g. { users: 10, numbers: 6 } */

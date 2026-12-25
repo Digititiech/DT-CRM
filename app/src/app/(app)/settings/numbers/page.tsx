@@ -7,6 +7,8 @@ import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { createNumberAction, syncHistoryAction, updateNumberAction } from "../actions";
 import { LinkPanel } from "./link-panel";
+import { deleteNumberConfirmed } from "../../delete-actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 export default async function Numbers() {
   const u = (await requireUser());
@@ -60,9 +62,21 @@ export default async function Numbers() {
                   {n.phone ? <bdi dir="ltr">+{n.phone}</bdi> : <span>{t("phoneAfterLink")}</span>} · {t(`types.${n.type}`)}
                 </div>
               </div>
-              <span className={`rounded-full px-3 py-1 text-sm ${n.status === "connected" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                {t(`statuses.${(["connected", "connecting", "disconnected", "logged_out"].includes(n.status) ? n.status : "disconnected") as "connected"}`)}
-              </span>
+              <div className="flex items-center gap-2">
+                {n.status === "archive" ? (
+                  <span className="rounded-full bg-line-soft px-3 py-1 text-sm text-muted">{t("statuses.archive")}</span>
+                ) : (
+                  <span className={`rounded-full px-3 py-1 text-sm ${n.status === "connected" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                    {t(`statuses.${(["connected", "connecting", "disconnected", "logged_out"].includes(n.status) ? n.status : "disconnected") as "connected"}`)}
+                  </span>
+                )}
+                <ConfirmDelete
+                  variant="icon"
+                  action={deleteNumberConfirmed.bind(null, n.id)}
+                  title={n.status === "archive" ? t("deleteArchiveTitle", { name: n.label }) : t("deleteTitle", { name: n.label })}
+                  body={n.status === "archive" ? t("deleteArchiveBody") : t("deleteBody")}
+                />
+              </div>
             </div>
             {n.status === "archive" ? <p className="text-sm text-muted">{t("archiveNote")}</p> : <LinkPanel numberId={n.id} status={n.status} />}
             {n.status === "connected" && (

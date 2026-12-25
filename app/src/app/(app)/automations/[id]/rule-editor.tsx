@@ -8,7 +8,9 @@ import type { RuleAction, RuleCondition } from "@/db/schema";
 import type { RuleInput } from "@/lib/automation/rules";
 import { TRIGGERS, type Trigger } from "@/lib/automation/triggers";
 import { Icon } from "@/components/icons";
-import { deleteRuleAction, saveRuleAction } from "../actions";
+import { saveRuleAction } from "../actions";
+import { deleteRuleConfirmed } from "../../delete-actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 export type EditorData = {
   types: { key: string; name: string; stages: { key: string; name: string }[] }[];
@@ -200,22 +202,7 @@ export function RuleEditor({ id, data, initial }: { id: string | null; data: Edi
           <input type="checkbox" checked={rule.active ?? true} onChange={(e) => set({ active: e.target.checked })} />
           {t("editor.active")}
         </label>
-        {id && (
-          <button
-            type="button"
-            onClick={() => {
-              if (!confirm(t("confirmDelete"))) return;
-              start(async () => {
-                const r = await deleteRuleAction(id);
-                if (r.ok) router.push("/automations");
-                else setErr(r.error);
-              });
-            }}
-            className="h-10 rounded-[10px] border border-red-200 px-3 text-sm text-red-700 hover:bg-red-50"
-          >
-            {t("delete")}
-          </button>
-        )}
+        {id && <ConfirmDelete action={deleteRuleConfirmed.bind(null, id)} title={t("deleteTitle", { name: rule.name || "" })} redirectTo="/automations" />}
         <button type="button" disabled={pending} onClick={save} className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink disabled:opacity-50">{t("editor.save")}</button>
       </div>
       {err && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{err}</p>}

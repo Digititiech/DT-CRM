@@ -2,7 +2,9 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
-import { mergeContactAction, archiveContactAction, deleteContactAction, dndAction } from "../actions";
+import { mergeContactAction, archiveContactAction, dndAction } from "../actions";
+import { deleteContactConfirmed } from "../../delete-actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 export function DndSwitch({ id, on, canWrite }: { id: string; on: boolean; canWrite: boolean }) {
   const t = useTranslations("contacts.profile");
@@ -33,7 +35,7 @@ export function DndSwitch({ id, on, canWrite }: { id: string; on: boolean; canWr
   );
 }
 
-export function HeaderActions({ id, archived, canWrite, canDelete }: { id: string; archived: boolean; canWrite: boolean; canDelete: boolean }) {
+export function HeaderActions({ id, archived, canWrite, canDelete, label }: { id: string; archived: boolean; canWrite: boolean; canDelete: boolean; label: string }) {
   const t = useTranslations("contacts.profile");
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -72,22 +74,14 @@ export function HeaderActions({ id, archived, canWrite, canDelete }: { id: strin
         </button>
       )}
       {canDelete && (
-        <button
-          disabled={pending}
-          onClick={() => {
-            const phone = prompt(t("deleteConfirm"));
-            if (!phone) return;
-            start(async () => {
-              const r = await deleteContactAction(id, phone);
-              if (r && !r.ok) setErr(r.error);
-            });
-          }}
-          className={`${btn} border-red-200 text-red-700 hover:bg-red-50`}
-        >
-          <Icon name="trash" size={15} />
-          {t("delete")}
-        </button>
+        <ConfirmDelete
+          action={deleteContactConfirmed.bind(null, id)}
+          title={t("deleteTitle", { name: label })}
+          body={t("deleteBody")}
+          redirectTo="/contacts"
+        />
       )}
+
     </>
   );
 }

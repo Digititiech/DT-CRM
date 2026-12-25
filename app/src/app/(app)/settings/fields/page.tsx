@@ -2,7 +2,9 @@ import { getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { listContactFields, listTagsForAdmin } from "@/lib/contacts/fields-admin";
 import { ContactFields } from "./contact-fields";
-import { createTagAction, deleteTagAction, renameTagAction } from "./actions";
+import { createTagAction, renameTagAction } from "./actions";
+import { deleteTagConfirmed } from "../../delete-actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 /** Customer fields and tags. */
 export default async function Fields() {
@@ -37,9 +39,7 @@ export default async function Fields() {
                 <span className="shrink-0 text-xs text-subtle">{t("used", { n: tag.n })}</span>
                 <button className="shrink-0 text-xs text-brand">{t("saveName")}</button>
               </form>
-              <form action={deleteTagAction.bind(null, tag.id)}>
-                <button aria-label={t("delete", { name: tag.name })} className="text-xs text-danger">{t("deleteShort")}</button>
-              </form>
+              <ConfirmDelete variant="icon" action={deleteTagConfirmed.bind(null, tag.id)} title={t("delete", { name: tag.name })} body={t("deleteTagBody", { n: tag.n })} />
             </li>
           ))}
         </ul>

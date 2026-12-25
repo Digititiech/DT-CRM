@@ -6,6 +6,8 @@ import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { Icon } from "@/components/icons";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { deleteFormConfirmed } from "../../delete-actions";
 
 /** Forms list from the design. */
 export default async function Forms() {
@@ -41,6 +43,7 @@ export default async function Forms() {
                 <code dir="ltr" className="flex-1 truncate rounded-lg bg-line-soft px-2 py-1 text-xs">{url}</code>
                 <a href={url} target="_blank" rel="noreferrer" className="text-xs">{t("open")}</a>
                 <Link href={`/settings/forms/${f.id}`} className="text-xs">{t("edit")}</Link>
+                <ConfirmDelete variant="icon" action={deleteFormConfirmed.bind(null, f.id)} title={t("deleteTitle", { name: f.name })} body={t("deleteBody")} />
               </div>
             </div>
           );

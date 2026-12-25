@@ -12,6 +12,8 @@ import { updateUserAction, reassignAllAction } from "../../actions";
 import { workloadOf } from "@/lib/admin/reassign";
 import { MatrixTools } from "./matrix-tools";
 import { asc, ne } from "drizzle-orm";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { deleteEmployeeConfirmed } from "../../../delete-actions";
 
 /** The permission matrix: every feature, hidden / read / write, plus separate extras. */
 export default async function UserPermissions({ params }: { params: Promise<{ id: string }> }) {
@@ -35,7 +37,10 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
   return (
     <div className="space-y-4">
       <section className="space-y-3 rounded-[14px] border border-line bg-surface p-4">
-        <h2 className="text-lg font-semibold">{u.name} · <span className="text-sm font-normal text-muted" dir="ltr">{u.email}</span></h2>
+        <div className="flex items-center gap-2">
+          <h2 className="flex-1 text-lg font-semibold">{u.name} · <span className="text-sm font-normal text-muted" dir="ltr">{u.email}</span></h2>
+          {u.id !== me.id && <ConfirmDelete action={deleteEmployeeConfirmed.bind(null, u.id)} title={tt("deleteTitle", { name: u.name })} body={tt("deleteBody")} redirectTo="/settings/users" />}
+        </div>
         <p className="text-sm font-semibold">{tt("editTitle")}</p>
         <ActionForm action={updateUserAction.bind(null, u.id)} className="grid gap-2 sm:grid-cols-2">
           <select name="role" defaultValue={u.role} className={inputCls} aria-label={tt("cols.role")}>

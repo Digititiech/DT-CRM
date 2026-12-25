@@ -1,5 +1,6 @@
 "use client";
 import { useTranslations } from "next-intl";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import type { FieldDef } from "@/lib/work/defaults";
 
 /** A field as the editors hold it: key absent until saved. */
@@ -55,7 +56,13 @@ export function FieldsEditor({ fields, onChange, usage }: { fields: EditField[];
                 <span className="flex gap-1">
                   <button type="button" aria-label={t("moveUp")} onClick={() => onChange(moveItem(fields, i, -1))} disabled={i === 0} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-30">▲</button>
                   <button type="button" aria-label={t("moveDown")} onClick={() => onChange(moveItem(fields, i, 1))} disabled={i === fields.length - 1} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-30">▼</button>
-                  <button type="button" aria-label={t("remove")} onClick={() => onChange(fields.filter((_, j) => j !== i))} className="rounded-lg border border-line px-2 py-1 text-xs text-danger">✕</button>
+                  <ConfirmDelete
+                    variant="icon"
+                    refresh={false}
+                    action={async () => onChange(fields.filter((_, j) => j !== i))}
+                    title={t("removeTitle", { name: f.labelAr || f.key || "" })}
+                    body={f.key && usage?.[f.key] ? t("removeUsed", { n: usage[f.key] }) : t("removeBody")}
+                  />
                 </span>
               </div>
               {(f.type === "select" || f.type === "multiselect") && (

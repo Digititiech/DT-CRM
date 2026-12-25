@@ -69,9 +69,8 @@ describe("customer profile", () => {
   });
 
   it("data deletion needs the number typed, and only an admin can do it", async () => {
-    await expect(deleteContactData(boss, a1, "123")).rejects.toThrow(/does not match/);
-    await expect(deleteContactData(mgr, a1, "971500000001")).rejects.toThrow(/admin/);
-    await deleteContactData(boss, a1, "+971 50 000 0001");
+    await expect(deleteContactData(mgr, a1)).rejects.toThrow(/admin/);
+    await deleteContactData(boss, a1);
     expect((await owner.pool.query(`SELECT 1 FROM contact WHERE id=$1`, [a1])).rowCount).toBe(0);
   });
 });

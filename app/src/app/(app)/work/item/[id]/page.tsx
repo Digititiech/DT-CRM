@@ -17,6 +17,8 @@ import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { formatPhone } from "@/lib/ui/phone";
 import { noteAction, reassignAction, restoreAction, saveItemAction } from "../../actions";
 import { CloseButtons, StageStepper } from "./item-ui";
+import { deleteWorkItemConfirmed } from "../../../delete-actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 const STATUS_STYLE: Record<string, string> = { won: "bg-green-100 text-green-800", lost: "bg-red-100 text-red-800", abandoned: "bg-gray-100 text-gray-700" };
 
@@ -77,6 +79,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
           {canClose && type.rules.statuses.length > 1 && (
             <CloseButtons id={id} statuses={type.rules.statuses} abandonedReasons={type.rules.abandonedReasons ?? []} lostNeedsReason={!!type.rules.lostNeedsReason} status={item.status} />
           )}
+          {user.role === "admin" && <ConfirmDelete variant="icon" action={deleteWorkItemConfirmed.bind(null, id)} title={t("deleteTitle", { title })} body={t("deleteBody")} redirectTo={`/work?type=${type.key}`} />}
         </div>
         <StageStepper id={id} stages={type.stages.map((st) => ({ key: st.key, name: label(st.nameAr, st.nameEn) }))} current={item.stage} canMove={canWrite && item.status === "open"} />
         {item.archivedAt && (

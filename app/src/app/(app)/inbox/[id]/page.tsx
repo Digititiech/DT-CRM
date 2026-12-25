@@ -71,6 +71,8 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
             canClaim={a.can("team_inbox", "write")}
             canTransfer={a.can("inbox", "write") && (conv.ownerUserId === user.id || user.role !== "agent")}
             team={team.filter((p) => p.id !== conv.ownerUserId)}
+            canDelete={user.role === "admin"}
+            contactLabel={name}
           />
         </header>
         {!conv.ownerUserId && a.can("team_inbox", "write") && (

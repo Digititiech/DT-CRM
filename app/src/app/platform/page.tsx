@@ -7,7 +7,8 @@ import { FEATURES, companyHas, type CompanyFeatures } from "@/lib/permissions/fe
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { SignOutButton } from "@/components/sign-out-button";
-import { createCompanyAction, deleteCompanyAction, enterCompanyAction, saveFeaturesAction } from "./actions";
+import { createCompanyAction, archiveCompanyAction, enterCompanyAction, saveFeaturesAction } from "./actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 /** Platform management: companies, entering a company, and each company's features. */
 export default async function Platform() {
@@ -38,10 +39,8 @@ export default async function Platform() {
                 <span className="flex-1 font-semibold">{c.name}</span>
                 <span className="text-sm text-muted" dir="ltr">{c.slug}</span>
                 <span className="rounded bg-background px-2 py-0.5 text-xs">{c.status}</span>
-                {u.platformRole === "admin" && c.users === 0 && (
-                  <form action={deleteCompanyAction.bind(null, c.id)}>
-                    <button className="rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50">{t("deleteEmpty")}</button>
-                  </form>
+                {u.platformRole === "admin" && (
+                  <ConfirmDelete label={t("archive")} action={archiveCompanyAction.bind(null, c.id)} title={t("archiveTitle", { name: c.name })} body={t("archiveBody")} />
                 )}
                 {u.platformRole === "admin" && (
                   <Link href={`/platform/import/${c.id}`} className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-background">{t("import")}</Link>
