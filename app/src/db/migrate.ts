@@ -13,6 +13,12 @@ export async function runMigrations(url: string, appPassword?: string) {
   try {
     await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") });
     await seedAllCompanies(pool);
+    // Diagnostics in the deploy log: anything that has been running for over a minute.
+    const busy = await pool.query(
+      `SELECT pid, usename, state, now() - query_start AS running_for, left(regexp_replace(query, '\\s+', ' ', 'g'), 200) AS query
+       FROM pg_stat_activity WHERE state <> 'idle' AND pid <> pg_backend_pid() AND query_start < now() - interval '1 minute' ORDER BY query_start LIMIT 5`,
+    );
+    for (const r of busy.rows) console.log(`long-running: pid=${r.pid} user=${r.usename} state=${r.state} for=${JSON.stringify(r.running_for)} ${r.query}`);
     if (appPassword) {
       const client = await pool.connect();
       try {
