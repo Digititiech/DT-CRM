@@ -60,7 +60,7 @@ describe("request types editor", () => {
     expect(key).toBe("sponsorship_transfer");
     const t = (await listTypesForAdmin(admin)).find((x) => x.key === key)!;
     expect(t.fields[0]).toMatchObject({ key: "nationality", type: "select", options: [{ value: "philippines", labelAr: "الفلبين" }] });
-    expect(t.rules).toEqual({ statuses: ["open", "won", "abandoned"], lostNeedsReason: false, abandonedReasons: ["العميل ألغى"] });
+    expect(t.rules).toEqual({ statuses: ["open", "won", "abandoned"], lostNeedsReason: false, abandonedReasons: ["العميل ألغى"], lostReasons: [] });
   });
 
   it("validates, hides, and refuses employees", async () => {
