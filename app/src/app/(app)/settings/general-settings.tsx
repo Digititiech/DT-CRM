@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import type { CompanySettings } from "@/lib/settings/company";
-import { saveSettingsSectionAction, uploadLogoAction, type SectionResult } from "./actions";
+import { testCompanyMailAction, saveSettingsSectionAction, uploadLogoAction, type SectionResult } from "./actions";
 
 type Person = { id: string; name: string };
 type Section = keyof CompanySettings;
@@ -384,44 +384,72 @@ function CampaignsCard({ initial }: { initial: CompanySettings["campaigns"] }) {
 function MailCard({ initial }: { initial: CompanySettings["mail"] }) {
   const t = useTranslations("settings.general");
   const { hasPassword, ...rest } = initial;
-  const s = useSection("mail", { ...rest, password: "" });
-  const own = s.value.mode === "own";
+  const s = useSection("mail", { ...rest, provider: rest.provider ?? "smtp", password: "" });
+  const own = initial.mode === "own";
+  const gmail = s.value.provider === "gmail";
+  const [test, setTest] = useState<string | null>(null);
+  const [testing, startTest] = useTransition();
+  const remove = () => {
+    const v = { ...s.value, host: "", user: "", from: "", password: "" };
+    s.setValue(v);
+    s.save(v);
+  };
   return (
     <Card id="mail" title={t("mail_title")} help={t("mail_help")} onSave={() => s.save()} pending={s.pending} result={s.result}>
-      <fieldset className="grid gap-1.5 text-sm">
-        <legend className="sr-only">{t("mail_title")}</legend>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="mailmode" checked={!own} onChange={() => s.set({ mode: "platform" })} />
-          {t("mail_platform")}
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="mailmode" checked={own} onChange={() => s.set({ mode: "own" })} />
-          {t("mail_own")}
-        </label>
+      <p className={`rounded-[10px] px-3 py-2 text-sm ${own ? "bg-teal-50 text-brand" : "bg-line-soft text-muted"}`}>
+        {own ? t("mail_usingOwn", { user: initial.user }) : t("mail_usingPlatform")}
+      </p>
+      <fieldset className="flex flex-wrap gap-4 text-sm">
+        <legend className="mb-1.5 font-semibold">{t("mail_provider")}</legend>
+        {(["gmail", "smtp"] as const).map((p) => (
+          <label key={p} className="flex items-center gap-2">
+            <input type="radio" name="mailprovider" checked={s.value.provider === p} onChange={() => s.set({ provider: p })} />
+            {t(`mail_provider_${p}`)}
+          </label>
+        ))}
       </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {!gmail && (
+          <>
+            <label className={label}>
+              <span className={nameCls}>{t("mail_host")}</span>
+              <input dir="ltr" value={s.value.host} placeholder="smtp.example.com" onChange={(e) => s.set({ host: e.target.value })} className={input} />
+              <FieldError field="host" result={s.result} />
+            </label>
+            <label className={label}>
+              <span className={nameCls}>{t("mail_port")}</span>
+              <input type="number" dir="ltr" value={s.value.port} onChange={(e) => s.set({ port: Number(e.target.value) })} className={input} />
+            </label>
+          </>
+        )}
+        <label className={label}>
+          <span className={nameCls}>{gmail ? t("mail_gmail") : t("mail_user")}</span>
+          <input dir="ltr" type={gmail ? "email" : "text"} autoComplete="off" value={s.value.user} placeholder={gmail ? "office@gmail.com" : ""} onChange={(e) => s.set({ user: e.target.value })} className={input} />
+          <FieldError field="user" result={s.result} />
+        </label>
+        <label className={label}>
+          <span className={nameCls}>{t("mail_password")}</span>
+          <input type="password" dir="ltr" autoComplete="new-password" value={s.value.password} placeholder={hasPassword ? t("mail_passwordSaved") : ""} onChange={(e) => s.set({ password: e.target.value })} className={input} />
+          {gmail && <span className="text-xs text-muted">{t("mail_gmailHelp")}</span>}
+          <FieldError field="password" result={s.result} />
+        </label>
+        <label className={`${label} sm:col-span-2`}>
+          <span className={nameCls}>{t("mail_from")}</span>
+          <input dir="ltr" value={s.value.from} placeholder="Office <office@example.com>" onChange={(e) => s.set({ from: e.target.value })} className={input} />
+        </label>
+      </div>
       {own && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={label}>
-            <span className={nameCls}>{t("mail_host")}</span>
-            <input dir="ltr" value={s.value.host} placeholder="smtp.example.com" onChange={(e) => s.set({ host: e.target.value })} className={input} />
-            <FieldError field="host" result={s.result} />
-          </label>
-          <label className={label}>
-            <span className={nameCls}>{t("mail_port")}</span>
-            <input type="number" dir="ltr" value={s.value.port} onChange={(e) => s.set({ port: Number(e.target.value) })} className={input} />
-          </label>
-          <label className={label}>
-            <span className={nameCls}>{t("mail_user")}</span>
-            <input dir="ltr" autoComplete="off" value={s.value.user} onChange={(e) => s.set({ user: e.target.value })} className={input} />
-          </label>
-          <label className={label}>
-            <span className={nameCls}>{t("mail_password")}</span>
-            <input type="password" dir="ltr" autoComplete="new-password" value={s.value.password} placeholder={hasPassword ? t("mail_passwordSaved") : ""} onChange={(e) => s.set({ password: e.target.value })} className={input} />
-          </label>
-          <label className={`${label} sm:col-span-2`}>
-            <span className={nameCls}>{t("mail_from")}</span>
-            <input dir="ltr" value={s.value.from} placeholder="Office <office@example.com>" onChange={(e) => s.set({ from: e.target.value })} className={input} />
-          </label>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <button
+            type="button"
+            disabled={testing}
+            onClick={() => startTest(async () => { const r = await testCompanyMailAction(); setTest(r.ok ? t("mail_testOk") : r.error); })}
+            className="h-9 rounded-[10px] border border-line px-3 font-semibold"
+          >
+            {t("mail_test")}
+          </button>
+          <button type="button" onClick={remove} className="h-9 rounded-[10px] px-3 font-semibold text-danger">{t("mail_remove")}</button>
+          {test && <span role="status">{test}</span>}
         </div>
       )}
     </Card>

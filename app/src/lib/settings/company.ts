@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
@@ -73,7 +73,9 @@ const schemas = {
     })
     .refine((c) => c.intervalMin <= c.intervalMax, { message: "shortest wait must not exceed the longest", path: ["intervalMax"] }),
   mail: z.object({
-    mode: z.enum(["platform", "own"]),
+    /** Derived on save: "own" once a server is saved, else "platform". Never chosen by the company. */
+    mode: z.enum(["platform", "own"]).optional(),
+    provider: z.enum(["gmail", "smtp"]).default("smtp"),
     host: z.string().trim().max(200),
     port: z.number().int().min(1).max(65535),
     user: z.string().trim().max(200),
@@ -99,7 +101,7 @@ export const DEFAULTS: { [K in Section]: Stored<K> } = {
   complaints: { sales: [], admin: [], general: [] },
   rating: { reviewLink: "", goodRating: 4, lowRatingAlertUsers: [] },
   campaigns: { batchSize: 10, intervalMin: 5, intervalMax: 10, dailyCap: 200, optOutKeywords: ["إلغاء", "stop", "الغاء"] },
-  mail: { mode: "platform", host: "", port: 587, user: "", from: "" },
+  mail: { mode: "platform", provider: "smtp", host: "", port: 587, user: "", from: "" },
 };
 
 const key = (section: Section) => `settings.${section}`;
@@ -150,9 +152,20 @@ export async function saveSection(actor: Actor, section: Section, input: unknown
   await withActor(actor, async (tx) => {
     if (section === "mail") {
       const { password, ...rest } = value as Stored<"mail">;
-      if (password) await put(tx, SEALED_MAIL, seal(password.replace(/\s+/g, ""), "company-smtp"));
-      if (rest.mode === "own" && (!rest.host || !rest.user)) throw new SettingsError("host", "server and user are needed");
-      await put(tx, key(section), rest);
+      if (rest.provider === "gmail") Object.assign(rest, { host: "smtp.gmail.com", port: 465 });
+      const empty = !rest.user && (rest.provider === "gmail" || !rest.host);
+      if (empty) {
+        // No server: the company sends from the platform's mail, automatically.
+        await tx.delete(s.setting).where(eq(s.setting.key, SEALED_MAIL));
+        await put(tx, key(section), { ...rest, mode: "platform", host: "", user: "", from: "" });
+      } else {
+        if (!rest.host || !rest.user) throw new SettingsError(rest.host ? "user" : "host", "server and user are needed");
+        if (rest.provider === "gmail" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rest.user)) throw new SettingsError("user", "invalid email");
+        const [saved] = await tx.select().from(s.setting).where(eq(s.setting.key, SEALED_MAIL));
+        if (!password && !saved) throw new SettingsError("password", "password is required");
+        if (password) await put(tx, SEALED_MAIL, seal(password.replace(/\s+/g, ""), "company-smtp"));
+        await put(tx, key(section), { ...rest, mode: "own" });
+      }
     } else {
       await put(tx, key(section), value);
     }

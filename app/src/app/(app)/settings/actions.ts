@@ -173,3 +173,15 @@ export async function reassignAllAction(from: string, f: FormData): Promise<Resu
     return fail(e);
   }
 }
+
+/** Sends a test email through the company's own mail server to the admin who asks. */
+export async function testCompanyMailAction(): Promise<SectionResult> {
+  try {
+    const u = await requireAdmin();
+    const { testCompanyMail } = await import("@/lib/mail/mailer");
+    await testCompanyMail(u.companyId!, u.email);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, field: null, error: e instanceof Error ? e.message : "error" };
+  }
+}

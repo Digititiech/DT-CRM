@@ -68,6 +68,17 @@ describe("company settings", () => {
     expect(s.mail).toMatchObject({ hasPassword: true, host: "smtp.x.test" });
     expect(s.mail).not.toHaveProperty("password");
   });
+
+  it("mail: own once a server is saved, platform again when it is removed; Gmail fills the server", async () => {
+    await saveSection(admin, "mail", { provider: "gmail", host: "", port: 1, user: "office@gmail.com", from: "", password: "app pass" });
+    let m = (await read()).mail;
+    expect(m).toMatchObject({ mode: "own", host: "smtp.gmail.com", port: 465, hasPassword: true });
+    await expect(saveSection(admin, "mail", { provider: "gmail", host: "", port: 465, user: "not-an-email", from: "" })).rejects.toThrow(/invalid email/);
+    await saveSection(admin, "mail", { provider: "smtp", host: "", port: 587, user: "", from: "" });
+    m = (await read()).mail;
+    expect(m).toMatchObject({ mode: "platform", hasPassword: false, user: "" });
+    await expect(saveSection(admin, "mail", { provider: "smtp", host: "smtp.x.test", port: 587, user: "u", from: "" })).rejects.toThrow(/password is required/);
+  });
 });
 
 describe("working hours", () => {

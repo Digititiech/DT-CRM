@@ -31,11 +31,12 @@ export async function getSmtp(db: Db = getDb()): Promise<Smtp | null> {
 /** What the settings page may show: never the password itself. */
 export async function getSmtpPublic(db: Db = getDb()) {
   const v = await getSmtp(db);
-  return v ? { host: v.host, port: v.port, secure: v.secure, user: v.user, fromName: v.fromName, fromEmail: v.fromEmail, hasPassword: !!v.pass } : null;
+  return v ? { provider: (v.host === "smtp.gmail.com" ? "gmail" : "smtp") as "gmail" | "smtp", host: v.host, port: v.port, secure: v.secure, user: v.user, fromName: v.fromName, fromEmail: v.fromEmail, hasPassword: !!v.pass } : null;
 }
 
-export async function saveSmtp(by: PlatformUser, v: Omit<Smtp, "pass"> & { pass?: string }, db: Db = getDb()) {
+export async function saveSmtp(by: PlatformUser, v: Omit<Smtp, "pass"> & { pass?: string; provider?: "gmail" | "smtp" }, db: Db = getDb()) {
   if (by.platformRole !== "admin") throw new Error("forbidden");
+  if (v.provider === "gmail") v = { ...v, host: "smtp.gmail.com", port: 465, secure: true, fromEmail: v.fromEmail || v.user };
   const host = v.host.trim(), user = v.user.trim(), fromEmail = (v.fromEmail || v.user).trim();
   if (!host || !user) throw new Error("host and user are required");
   if (!Number.isInteger(v.port) || v.port < 1 || v.port > 65535) throw new Error("bad port");

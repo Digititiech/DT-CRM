@@ -91,6 +91,7 @@ export async function saveSmtpAction(f: FormData): Promise<Result> {
     const p = await platformUser();
     const { saveSmtp } = await import("@/lib/mail/settings");
     await saveSmtp(p, {
+      provider: f.get("provider") === "gmail" ? "gmail" : "smtp",
       host: String(f.get("host") ?? ""),
       port: Number(f.get("port") ?? 465),
       secure: f.get("secure") === "on",
