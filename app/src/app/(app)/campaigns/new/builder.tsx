@@ -45,6 +45,7 @@ export function CampaignBuilder({
   limits,
   company,
   openMinutes,
+  companyDay = { from: "09:00", to: "21:00" },
   preset: initialPreset = null,
 }: {
   templates: Template[];
@@ -56,6 +57,8 @@ export function CampaignBuilder({
   company: string;
   /** Minutes the company is open on each weekday (sun…sat), for the time estimate. */
   openMinutes: number[];
+  /** The company's usual opening time, to start the sending hours from. */
+  companyDay?: { from: string; to: string };
   /** Customers chosen on the customers page (picked ones, or everyone in a filter). */
   preset?: { contactIds?: string[]; contactQuery?: string } | null;
 }) {
@@ -78,10 +81,11 @@ export function CampaignBuilder({
   const [mode, setMode] = useState<"now" | "scheduled" | "drip">("drip");
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
-  const [companyHours, setCompanyHours] = useState(true);
-  const [days, setDaysOfWeek] = useState<string[]>(["sun", "mon", "tue", "wed", "thu", "sat"]);
-  const [from, setFrom] = useState("09:00");
-  const [to, setTo] = useState("21:00");
+  // Sending days start as the company's open days; untick a day (e.g. Friday) and nothing goes out that day.
+  const companyHours = false;
+  const [days, setDaysOfWeek] = useState<string[]>(() => ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].filter((_, i) => openMinutes[i] > 0));
+  const [from, setFrom] = useState(companyDay.from);
+  const [to, setTo] = useState(companyDay.to);
   const [batchSize, setBatchSize] = useState(limits.batchSize);
   const [waitMin, setWaitMin] = useState(limits.intervalMin);
   const [waitMax, setWaitMax] = useState(limits.intervalMax);
@@ -161,7 +165,7 @@ export function CampaignBuilder({
     if (media?.file) f.set("media", media.file);
     start(async () => {
       const r = await testSendAction(f);
-      setTestMsg(r.ok ? { ok: true, text: b("testSent", { phone: `+${r.phone}` }) } : { ok: false, text: r.error.includes("not linked") ? b("testNotLinked") : r.error === "invalid phone" ? b("testNeedPhone") : t("err_generic") });
+      setTestMsg(r.ok ? { ok: true, text: b("testSent", { phone: `+${r.phone}` }) } : { ok: false, text: r.error.includes("not linked") ? b("testNotLinked") : r.error === "invalid phone" ? b("testNeedPhone") : /not on whatsapp/i.test(r.error) ? b("testNotOnWhatsapp") : b("testFailed", { reason: r.error }) });
     });
   };
 
@@ -503,16 +507,10 @@ export function CampaignBuilder({
               </div>
             ) : null}
 
-            <details className="group rounded-xl border border-line">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm font-semibold">
-                {b("whenAllowed")}
-                <span className="text-xs font-normal text-muted">{companyHours ? b("companyHours") : b("customHours", { n: days.length, from, to })}</span>
-              </summary>
-              <div className="grid gap-4 border-t border-line-soft p-3">
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={companyHours} onChange={(e) => setCompanyHours(e.target.checked)} />
-                  {b("useCompanyHours")}
-                </label>
+            <section aria-label={b("whenAllowed")} className="rounded-xl border border-line">
+              <h3 className="border-b border-line-soft px-3 py-2.5 text-sm font-semibold">{b("whenAllowed")}</h3>
+              <div className="grid gap-4 p-3">
+                <p className="text-xs text-muted">{b("daysHelp")}</p>
                 {!companyHours && (
                   <>
                     <div role="group" aria-label={b("days")} className="flex flex-wrap gap-1.5">
@@ -549,7 +547,7 @@ export function CampaignBuilder({
                   </label>
                 </div>
               </div>
-            </details>
+            </section>
 
             {!!count && (
               <div className="rounded-xl bg-background px-3 py-2.5 text-sm">

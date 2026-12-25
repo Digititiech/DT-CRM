@@ -11,7 +11,7 @@ const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e
 export async function saveRuleAction(id: string | null, v: RuleInput): Promise<Result> {
   try {
     const rid = await saveRule(actorOf(await assertFeature("automations", "write")), id, v);
-    revalidatePath("/automations");
+    revalidatePath("/settings/automations");
     return { ok: true, id: rid };
   } catch (e) {
     return fail(e);
@@ -21,7 +21,7 @@ export async function saveRuleAction(id: string | null, v: RuleInput): Promise<R
 export async function toggleRuleAction(id: string, active: boolean): Promise<Result> {
   try {
     await setRuleActive(actorOf(await assertFeature("automations", "write")), id, active);
-    revalidatePath("/automations");
+    revalidatePath("/settings/automations");
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -31,7 +31,7 @@ export async function toggleRuleAction(id: string, active: boolean): Promise<Res
 export async function deleteRuleAction(id: string): Promise<Result> {
   try {
     await deleteRule(actorOf(await assertFeature("automations", "write")), id);
-    revalidatePath("/automations");
+    revalidatePath("/settings/automations");
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -42,7 +42,7 @@ export async function deleteRuleAction(id: string): Promise<Result> {
 export async function installStarterAction(): Promise<void> {
   const { installStarterPack } = await import("@/lib/automation/starter");
   await installStarterPack(actorOf(await assertFeature("automations", "write")));
-  revalidatePath("/automations");
+  revalidatePath("/settings/automations");
   revalidatePath("/settings/templates");
   revalidatePath("/settings/forms");
 }
@@ -50,7 +50,7 @@ export async function installStarterAction(): Promise<void> {
 export async function setRoutingAction(which: "byNumber" | "follow", on: boolean): Promise<Result> {
   try {
     await setRouting(actorOf(await assertFeature("automations", "write")), which, on);
-    revalidatePath("/automations");
+    revalidatePath("/settings/automations");
     return { ok: true };
   } catch (e) {
     return fail(e);

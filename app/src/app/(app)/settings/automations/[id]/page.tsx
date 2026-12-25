@@ -13,7 +13,7 @@ import { RuleEditor, type EditorData } from "./rule-editor";
 export default async function RulePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireFeature("automations", "write");
-  if (user.role !== "admin") redirect("/automations");
+  if (user.role !== "admin") redirect("/settings/automations");
   const actor = actorOf(user);
   const locale = await getLocale();
   const tv = await getTranslations("variables");

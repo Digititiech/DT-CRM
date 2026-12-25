@@ -55,6 +55,8 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const to = Math.min(list.page * list.size, list.total);
   const sel = "h-9 rounded-[10px] border border-line bg-surface px-2 text-[13px]";
   const canCampaign = user.role !== "agent" && a.can("campaigns", "write");
+  // Picking customers is for anyone who can change them or send campaigns.
+  const canPick = canCampaign || a.can("contacts", "write");
   const canExport = a.extra("contacts", "export") || user.role === "admin";
 
   return (
@@ -113,7 +115,16 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       <div className="flex flex-col gap-3 px-4 py-4 md:px-7">
         <div className="flex flex-wrap items-center gap-3">
           {currentQuery && !lists.some((l) => l.query === currentQuery) && <SaveList query={currentQuery} canShare={user.role === "admin"} />}
-          {canCampaign && view !== "archived" && <span className="ms-auto"><CampaignPick total={list.total} filter={currentQuery} /></span>}
+          {canPick && (
+            <span className="ms-auto">
+              <CampaignPick
+                total={view === "archived" ? 0 : list.total}
+                filter={currentQuery}
+                can={{ campaign: canCampaign && view !== "archived", assign: user.role === "admin" || a.can("assignment", "write"), edit: a.can("contacts", "write"), delete: user.role === "admin" && (a.extra("contacts", "delete") || user.role === "admin") }}
+                people={people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))}
+              />
+            </span>
+          )}
         </div>
         <AutoFilter className="flex flex-wrap items-center gap-2">
           {view !== "all" && <input type="hidden" name="view" value={view} />}
@@ -169,24 +180,24 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
           <table className="w-full min-w-[980px] border-collapse text-[13px]">
             <thead>
               <tr className="bg-[#F9FAFB] text-xs text-gray-600">
-                {canCampaign && <th scope="col" className="w-10 ps-4"><PickAll label={t("pick.all")} /></th>}
+                {canPick && <th scope="col" className="w-10 ps-4"><PickAll label={t("pick.all")} /></th>}
                 {(["customer", "phone", "owner", "line", "tags", "added", "last"] as const).map((c, i) => (
-                  <th key={c} scope="col" className={`px-2 py-3 text-start font-semibold ${i === 0 && !canCampaign ? "ps-4" : ""} ${c === "last" ? "pe-4" : ""}`}>{t(`cols.${c}`)}</th>
+                  <th key={c} scope="col" className={`px-2 py-3 text-start font-semibold ${i === 0 && !canPick ? "ps-4" : ""} ${c === "last" ? "pe-4" : ""}`}>{t(`cols.${c}`)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {list.rows.length === 0 && (
                 <tr>
-                  <td colSpan={canCampaign ? 8 : 7} className="p-8 text-center text-muted">
+                  <td colSpan={canPick ? 8 : 7} className="p-8 text-center text-muted">
                     {q.q && a.can("contacts", "write") ? <AddFromSearch q={q.q} /> : t("empty")}
                   </td>
                 </tr>
               )}
               {list.rows.map((r) => (
                 <tr key={r.id} className="border-t border-line-soft hover:bg-background">
-                  {canCampaign && <td className="ps-4"><PickRow id={r.id} label={t("pick.one", { name: r.name ?? formatPhone(r.phone) })} /></td>}
-                  <td className={`px-2 py-2.5 ${canCampaign ? "" : "ps-4"}`}>
+                  {canPick && <td className="ps-4"><PickRow id={r.id} label={t("pick.one", { name: r.name ?? formatPhone(r.phone) })} /></td>}
+                  <td className={`px-2 py-2.5 ${canPick ? "" : "ps-4"}`}>
                     <Link href={`/contacts/${r.id}`} className="flex items-center gap-2.5 text-foreground">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold" style={avatarColors(r.phone)}>{initialOf(r.name)}</span>
                       <span className="font-medium">{r.name ?? t("noName")}</span>

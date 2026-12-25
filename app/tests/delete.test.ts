@@ -91,6 +91,18 @@ describe("deleting", () => {
     expect(await searchCustomers(agent, "غير موجود")).toHaveLength(0);
   });
 
+  it("bulk: tag, owner and archive many customers; only an admin deletes them", async () => {
+    const { bulkContacts } = await import("../src/lib/contacts/bulk");
+    const [{ id: two }] = await q(`INSERT INTO contact (company_id, phone, name) VALUES ($1,'971501110009','نورة') RETURNING id`, [CO]);
+    expect(await bulkContacts(admin, [contact, two], { kind: "tag_add", tag: "عرض" })).toEqual({ done: 2, failed: 0 });
+    expect(await q(`SELECT count(*)::int n FROM contact_tag`)).toEqual([{ n: 2 }]);
+    expect(await bulkContacts(admin, [contact, two], { kind: "owner", userId: "new" })).toEqual({ done: 2, failed: 0 });
+    expect(await bulkContacts(admin, [two], { kind: "archive" })).toEqual({ done: 1, failed: 0 });
+    expect((await bulkContacts(agent, [two], { kind: "delete" })).failed).toBe(1);
+    expect(await bulkContacts(admin, [contact, two], { kind: "delete" })).toEqual({ done: 2, failed: 0 });
+    expect(await q(`SELECT id FROM contact`)).toHaveLength(0);
+  });
+
   it("a workflow with cards and an employee with records cannot be deleted", async () => {
     await expect(del.deleteWorkType(admin, "complaint", "حذف")).rejects.toThrow(/1 cards/);
     await expect(del.deleteEmployee(admin, "ali", "حذف")).rejects.toThrow(/records/);

@@ -72,7 +72,13 @@ export function normalizePhone(typed: string, dial = "971"): { digits: string; c
   } else if (d.startsWith(dial) && d.length > dial.length + 6) {
     // Already international without "+".
   } else {
-    d = dial + d.replace(/^0+/, "");
+    const nat = d.replace(/^0+/, "");
+    const chosen = COUNTRIES.find((c) => c.dial === dial);
+    const other = countryOf(nat);
+    // "96877438303" typed with UAE chosen is an Omani number written without "+",
+    // not a UAE one: too long for the chosen country, the right length after another code.
+    if (chosen && !chosen.len.includes(nat.length) && other && other.dial !== dial && other.len.includes(nat.length - other.dial.length)) d = nat;
+    else d = dial + nat;
   }
   if (d.length < 8 || d.length > 15) return null;
   return { digits: d, country: countryOf(d) };

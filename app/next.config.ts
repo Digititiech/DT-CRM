@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   deploymentId: process.env.NEXT_DEPLOYMENT_ID || `b${Date.now().toString(36)}`,
   // Campaign videos (WhatsApp takes up to 16 MB) and template files go through server actions.
   experimental: { serverActions: { bodySizeLimit: "24mb" } },
+  // The automations page moved into settings (owner, 2026-12-26).
+  async redirects() {
+    return [{ source: "/automations/:path*", destination: "/settings/automations/:path*", permanent: false }];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -57,6 +57,10 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
         limits={d.limits}
         company={d.company}
         preset={preset}
+        companyDay={(() => {
+          const h = DAYS.map((day) => d.hours[day]).find((x) => x?.open);
+          return h ? { from: h.from, to: h.to } : undefined;
+        })()}
         openMinutes={DAYS.map((day) => {
           const h = d.hours[day];
           if (!h?.open) return 0;

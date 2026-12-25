@@ -23,6 +23,17 @@ const svc = () => import("@/lib/delete/service");
 export async function deleteContactConfirmed(id: string, word: string) {
   return run(word, async (a) => (await import("@/lib/contacts/profile")).deleteContactData(a, id), ["/contacts"]);
 }
+/** Deletes many picked customers (each as a data-protection deletion). */
+export async function deleteContactsConfirmed(ids: string[], word: string): Promise<{ ok: true; done: number; failed: number } | { ok: false; error: string }> {
+  try {
+    assertConfirmed(word);
+    const r = await (await import("@/lib/contacts/bulk")).bulkContacts(actorOf(await requireUser()), ids, { kind: "delete" });
+    revalidatePath("/contacts");
+    return { ok: true, ...r };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}
 export async function deleteWorkItemConfirmed(id: string, word: string) {
   return run(word, async (a) => (await svc()).deleteWorkItem(a, id, word), ["/boards"]);
 }
@@ -51,7 +62,7 @@ export async function deleteTemplateConfirmed(id: string, word: string) {
   return run(word, async (a) => (await import("@/lib/templates/service")).deleteTemplate(a, id), ["/settings/templates"]);
 }
 export async function deleteRuleConfirmed(id: string, word: string) {
-  return run(word, async (a) => (await import("@/lib/automation/rules")).deleteRule(a, id), ["/automations"]);
+  return run(word, async (a) => (await import("@/lib/automation/rules")).deleteRule(a, id), ["/settings/automations"]);
 }
 export async function deleteListConfirmed(id: string, word: string) {
   return run(word, async (a) => (await import("@/lib/contacts/lists")).deleteList(a, id), ["/contacts"]);

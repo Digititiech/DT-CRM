@@ -9,7 +9,7 @@ import type { RuleInput } from "@/lib/automation/rules";
 import { TRIGGERS, type Trigger } from "@/lib/automation/triggers";
 import { Icon } from "@/components/icons";
 import { saveRuleAction } from "../actions";
-import { deleteRuleConfirmed } from "../../delete-actions";
+import { deleteRuleConfirmed } from "../../../delete-actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 
 export type EditorData = {
@@ -75,7 +75,7 @@ export function RuleEditor({ id, data, initial }: { id: string | null; data: Edi
     setErr(null);
     start(async () => {
       const r = await saveRuleAction(id, rule);
-      if (r.ok) router.push("/automations");
+      if (r.ok) router.push("/settings/automations");
       else setErr(r.error);
     });
   }
@@ -189,7 +189,7 @@ export function RuleEditor({ id, data, initial }: { id: string | null; data: Edi
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 py-6 md:px-8">
       <nav className="flex items-center gap-2 text-[13px] text-gray-600">
-        <Link href="/automations">{t("title")}</Link>
+        <Link href="/settings/automations">{t("title")}</Link>
         <span aria-hidden>›</span>
         <span>{rule.name || t("new")}</span>
       </nav>
@@ -202,7 +202,7 @@ export function RuleEditor({ id, data, initial }: { id: string | null; data: Edi
           <input type="checkbox" checked={rule.active ?? true} onChange={(e) => set({ active: e.target.checked })} />
           {t("editor.active")}
         </label>
-        {id && <ConfirmDelete action={deleteRuleConfirmed.bind(null, id)} title={t("deleteTitle", { name: rule.name || "" })} redirectTo="/automations" />}
+        {id && <ConfirmDelete action={deleteRuleConfirmed.bind(null, id)} title={t("deleteTitle", { name: rule.name || "" })} redirectTo="/settings/automations" />}
         <button type="button" disabled={pending} onClick={save} className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink disabled:opacity-50">{t("editor.save")}</button>
       </div>
       {err && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{err}</p>}

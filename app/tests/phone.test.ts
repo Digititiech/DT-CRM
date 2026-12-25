@@ -20,4 +20,9 @@ describe("phone picker", () => {
     expect(countryOf("971501551570")?.iso).toBe("AE");
     expect(flag("AE")).toBe("🇦🇪");
   });
+  it("a number written with another country's code but no + switches country", () => {
+    expect(normalizePhone("96877438303", "971")?.digits).toBe("96877438303");
+    expect(normalizePhone("0501234567", "971")?.digits).toBe("971501234567");
+    expect(normalizePhone("501234567", "971")?.digits).toBe("971501234567");
+  });
 });

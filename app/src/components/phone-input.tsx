@@ -37,7 +37,7 @@ export function PhoneInput({
     setTyped(v);
     const p = v.trim() ? normalizePhone(v, dial) : null;
     // A typed country code moves the picker and leaves the national part.
-    if (p?.country && (v.trim().startsWith("+") || v.replace(/\D/g, "").startsWith("00")) && p.country.dial !== dial) {
+    if (p?.country && p.country.dial !== dial) {
       setDial(p.country.dial);
       setTyped(p.digits.slice(p.country.dial.length));
     }

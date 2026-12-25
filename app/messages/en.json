@@ -17,7 +17,8 @@
     "automations": "Automations",
     "more": "More",
     "campaigns": "Campaigns",
-    "reports": "Reports"
+    "reports": "Reports",
+    "forms": "Forms"
   },
   "login": {
     "title": "Sign in",
@@ -561,7 +562,8 @@
     "deleteBody": "The device is signed out and the number is freed to add again. Conversations are never deleted: they stay as a past-number record and come back if the same phone is linked again. DT-CRM keeps working without numbers.",
     "deleteLastBody": "This is the last linked number. After it goes, WhatsApp messages neither arrive nor send until you add a number and scan its QR; the rest of DT-CRM works as usual. Conversations are never deleted and come back if the same phone is linked again.",
     "pastNote": "Removed number ({phone}). Its conversations stay readable and come back automatically when you add a number and link the same phone.",
-    "noLiveNumbers": "No WhatsApp number is linked right now: DT-CRM works, but WhatsApp messages neither arrive nor send. Add a number below and scan its QR."
+    "noLiveNumbers": "No WhatsApp number is linked right now: DT-CRM works, but WhatsApp messages neither arrive nor send. Add a number below and scan its QR.",
+    "navAutomations": "Automations"
   },
   "contacts": {
     "title": "Customers",
@@ -721,7 +723,23 @@
       "picked": "{n} picked",
       "campaignPicked": "Campaign for the picked customers",
       "clear": "Clear",
-      "campaignAll": "Campaign for all results ({n})"
+      "campaignAll": "Campaign for all results ({n})",
+      "bar": "Actions on the picked customers",
+      "owner": "Set owner",
+      "noOwner": "No owner",
+      "tag": "Tag",
+      "tagAdd": "Add tag",
+      "tagRemove": "Remove",
+      "more": "Other action",
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "dndOn": "Stop messages to them",
+      "dndOff": "Allow messages",
+      "done": "Done for {n} customers",
+      "doneSome": "Done for {n} customers, {f} refused",
+      "deleted": "{n} customers deleted",
+      "deleteTitle": "Delete {n} customers for good",
+      "deleteBody": "Their data, chats, cards and tasks are removed from DT-CRM for good. This can't be undone. To only hide them, archive instead."
     },
     "notFound": "No customer matches “{q}”.",
     "addFromSearch": "Add as a new customer"
@@ -1651,7 +1669,10 @@
       "testSend": "Send test",
       "testSent": "Test sent to {phone}. It is in the inbox too.",
       "testNeedPhone": "Enter a valid phone for the test",
-      "testNotLinked": "The sending number isn't linked right now: link it first"
+      "testNotLinked": "The sending number isn't linked right now: link it first",
+      "testNotOnWhatsapp": "This number isn't on WhatsApp. Check the number and the country code.",
+      "testFailed": "The test couldn't be sent: {reason}",
+      "daysHelp": "The campaign sends only on the highlighted days and between these hours. Click a day to turn it off (e.g. Friday): nothing goes out that day, however long the campaign runs."
     },
     "ownMessage": "campaign's own message",
     "noNumber": "No WhatsApp number is linked. Add one to send campaigns.",
@@ -1708,5 +1729,18 @@
     "notice_trial": "Your trial ends in {n} days ({date}). Contact us to subscribe.",
     "notice_renew": "Your subscription ends in {n} days ({date}). Contact us to renew.",
     "notice_grace": "Your subscription ended on {date}. Service stops in {n} days unless renewed."
+  },
+  "formsPage": {
+    "title": "Forms",
+    "help": "Open a form to fill it in for a customer on a call or at the office, or copy its link to send them. Each submission is added to the customer and creates their card as the form is set up.",
+    "manage": "Manage forms",
+    "none": "No forms yet.",
+    "submissions": "{n} submissions",
+    "last": "last {when}",
+    "inactive": "Off",
+    "open": "Open form",
+    "copy": "Copy link",
+    "copied": "Copied ✓",
+    "edit": "Edit"
   }
 }

@@ -29,7 +29,7 @@ export default async function Automations() {
           </form>
         )}
         {canWrite && (
-          <Link href="/automations/new" className="flex h-10 items-center gap-1.5 rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink">
+          <Link href="/settings/automations/new" className="flex h-10 items-center gap-1.5 rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink">
             <Icon name="plus" size={16} />
             {t("new")}
           </Link>
@@ -58,7 +58,7 @@ export default async function Automations() {
           <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface px-4 py-3">
             <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${r.active ? "bg-amber-50 text-amber-600" : "bg-line-soft text-gray-400"}`}><Icon name="automations" size={18} /></span>
             <div className="flex min-w-0 flex-1 flex-col">
-              <Link href={`/automations/${r.id}`} className="font-semibold text-foreground hover:text-brand">{r.name}</Link>
+              <Link href={`/settings/automations/${r.id}`} className="font-semibold text-foreground hover:text-brand">{r.name}</Link>
               <span className="text-xs text-gray-500">
                 {t(`triggers.${k(r.trigger)}` as "triggers.form_submitted")} · {t("runs", { n: fmt.number(r.runs) })} · {r.lastRunAt ? t("lastRun", { when: fmt.relativeTime(r.lastRunAt) }) : t("never")}
               </span>

@@ -1,5 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { bulkAction } from "./actions";
+import { deleteContactsConfirmed } from "../delete-actions";
+import type { BulkAction } from "@/lib/contacts/bulk";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
@@ -17,14 +21,28 @@ export function PickRow({ id, label }: { id: string; label: string }) {
 }
 
 /**
- * The bar that appears when customers are picked: start a promotion campaign
- * for them. "Everyone in these results" sends the page's filter instead.
+ * The bar above the customers table. With customers picked: start a campaign
+ * for them, set their owner, add or remove a tag, archive, stop messages, or
+ * delete them. With none picked: a campaign for everyone in these results.
  */
-export function CampaignPick({ total, filter }: { total: number; filter: string }) {
+export function CampaignPick({
+  total,
+  filter,
+  can,
+  people = [],
+}: {
+  total: number;
+  filter: string;
+  can: { campaign: boolean; assign: boolean; edit: boolean; delete: boolean };
+  people?: { id: string; name: string }[];
+}) {
   const t = useTranslations("contacts.pick");
   const router = useRouter();
   const query = useSearchParams().toString();
   const [picked, setPicked] = useState<{ query: string; ids: string[] }>({ query, ids: [] });
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [tag, setTag] = useState("");
+  const [pending, start] = useTransition();
   // New results show other rows: what was picked before no longer counts.
   const ids = picked.query === query ? picked.ids : [];
   const setIds = (next: string[]) => setPicked({ query, ids: next });
@@ -36,25 +54,81 @@ export function CampaignPick({ total, filter }: { total: number; filter: string 
     document.addEventListener("pick-change", read);
     return () => document.removeEventListener("pick-change", read);
   }, []);
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-[13px]">
-      {ids.length > 0 ? (
-        <>
-          <span className="font-semibold">{t("picked", { n: ids.length })}</span>
-          <button type="button" onClick={() => router.push(`/campaigns/new?ids=${ids.join(",")}`)} className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3 font-semibold text-brand-ink">
-            <Icon name="campaigns" size={15} />
-            {t("campaignPicked")}
-          </button>
-          <button type="button" onClick={() => { for (const b of boxes()) b.checked = false; setIds([]); }} className="text-muted underline">{t("clear")}</button>
-        </>
-      ) : (
-        total > 0 && (
+  const clear = () => {
+    for (const b of boxes()) b.checked = false;
+    setIds([]);
+  };
+  const run = (action: BulkAction) =>
+    start(async () => {
+      const r = await bulkAction(ids, action);
+      setMsg(r.ok ? { ok: true, text: r.failed ? t("doneSome", { n: r.done, f: r.failed }) : t("done", { n: r.done }) } : { ok: false, text: r.error });
+      if (r.ok) {
+        clear();
+        router.refresh();
+      }
+    });
+  const sel = "h-9 rounded-[10px] border border-line bg-surface px-2 text-[13px]";
+  if (!ids.length)
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        {msg && <span role="status" className={msg.ok ? "text-emerald-700" : "text-danger"}>{msg.text}</span>}
+        {can.campaign && total > 0 && (
           <button type="button" onClick={() => router.push(`/campaigns/new?filter=${encodeURIComponent(filter)}`)} className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-gray-700 hover:border-brand hover:text-brand">
             <Icon name="campaigns" size={15} />
             {t("campaignAll", { n: total })}
           </button>
-        )
+        )}
+      </div>
+    );
+  return (
+    <div role="toolbar" aria-label={t("bar")} aria-busy={pending} className="flex flex-wrap items-center gap-2 rounded-[12px] border border-brand/40 bg-brand-soft px-3 py-2 text-[13px]">
+      <span className="font-semibold">{t("picked", { n: ids.length })}</span>
+      {can.campaign && (
+        <button type="button" onClick={() => router.push(`/campaigns/new?ids=${ids.join(",")}`)} className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3 font-semibold text-brand-ink">
+          <Icon name="campaigns" size={15} />
+          {t("campaignPicked")}
+        </button>
       )}
+      {can.assign && (
+        <select aria-label={t("owner")} value="" disabled={pending} onChange={(e) => e.target.value && run({ kind: "owner", userId: e.target.value === "none" ? null : e.target.value })} className={sel}>
+          <option value="">{t("owner")}…</option>
+          <option value="none">{t("noOwner")}</option>
+          {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      )}
+      {can.edit && (
+        <span className="flex items-center gap-1">
+          <input value={tag} onChange={(e) => setTag(e.target.value)} placeholder={t("tag")} aria-label={t("tag")} className="h-9 w-28 rounded-[10px] border border-line bg-surface px-2 text-[13px]" />
+          <button type="button" disabled={!tag.trim() || pending} onClick={() => run({ kind: "tag_add", tag })} className="h-9 rounded-[10px] border border-line bg-surface px-2.5 disabled:opacity-50">{t("tagAdd")}</button>
+          <button type="button" disabled={!tag.trim() || pending} onClick={() => run({ kind: "tag_remove", tag })} className="h-9 rounded-[10px] border border-line bg-surface px-2.5 disabled:opacity-50">{t("tagRemove")}</button>
+        </span>
+      )}
+      {can.edit && (
+        <select aria-label={t("more")} value="" disabled={pending} onChange={(e) => e.target.value && run({ kind: e.target.value } as BulkAction)} className={sel}>
+          <option value="">{t("more")}…</option>
+          <option value="archive">{t("archive")}</option>
+          <option value="unarchive">{t("unarchive")}</option>
+          <option value="dnd_on">{t("dndOn")}</option>
+          <option value="dnd_off">{t("dndOff")}</option>
+        </select>
+      )}
+      {can.delete && (
+        <ConfirmDelete
+          action={async (word) => {
+            const r = await deleteContactsConfirmed(ids, word);
+            if (r.ok) {
+              clear();
+              setMsg({ ok: true, text: r.failed ? t("doneSome", { n: r.done, f: r.failed }) : t("deleted", { n: r.done }) });
+              return { ok: true as const };
+            }
+            return r;
+          }}
+          title={t("deleteTitle", { n: ids.length })}
+          body={t("deleteBody")}
+        />
+      )}
+      <button type="button" onClick={clear} className="text-muted underline">{t("clear")}</button>
+      {msg && <span role="status" className={msg.ok ? "text-emerald-700" : "text-danger"}>{msg.text}</span>}
     </div>
   );
 }
