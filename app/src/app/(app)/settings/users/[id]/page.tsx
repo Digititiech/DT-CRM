@@ -14,6 +14,7 @@ import { MatrixTools } from "./matrix-tools";
 import { asc, ne } from "drizzle-orm";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { deleteEmployeeConfirmed } from "../../../delete-actions";
+import { PhoneInput } from "@/components/phone-input";
 
 /** The permission matrix: every feature, hidden / read / write, plus separate extras. */
 export default async function UserPermissions({ params }: { params: Promise<{ id: string }> }) {
@@ -50,7 +51,7 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
           </select>
           <input name="name" required defaultValue={u.name} placeholder={t("userName")} aria-label={t("userName")} className={inputCls} />
           <input name="email" type="email" required dir="ltr" defaultValue={u.email} placeholder={t("userEmail")} aria-label={t("userEmail")} className={inputCls} />
-          <input name="phone" dir="ltr" defaultValue={u.phone ?? ""} placeholder={t("userPhone")} aria-label={t("userPhone")} className={inputCls} />
+          <PhoneInput name="phone" defaultValue={u.phone ?? ""} label={t("userPhone")} />
           <input name="password" type="password" dir="ltr" autoComplete="new-password" placeholder={t("resetPassword")} className={inputCls} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="active" defaultChecked={u.active} disabled={u.id === me.id} /> {t("active")}

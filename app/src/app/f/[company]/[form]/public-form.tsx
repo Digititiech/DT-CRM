@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { submitPublicForm, type SubmitResult } from "./actions";
+import { PhoneInput } from "@/components/phone-input";
 
 type Q = { key: string; label: string; type: string; required: boolean; options: { value: string; label: string }[] };
 
@@ -46,6 +47,8 @@ export function PublicForm({ company, form, lang, token, fields, text }: { compa
                   </label>
                 ))}
               </div>
+            ) : q.type === "phone" ? (
+              <PhoneInput name={name} required={q.required} label={q.label} />
             ) : (
               <input
                 id={id}

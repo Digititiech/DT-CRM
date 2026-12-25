@@ -1,6 +1,7 @@
 import type { FieldDef } from "@/lib/work/defaults";
 import type { StoredFile } from "@/lib/work/form";
 import { inputCls } from "@/components/ui-classes";
+import { PhoneInput } from "@/components/phone-input";
 
 /** Renders inputs for configurable fields. Names are prefixed with f_. */
 export function FieldInputs({
@@ -29,9 +30,8 @@ export function FieldInputs({
               {f.required && " *"}
             </span>
             {f.type === "longtext" && <textarea name={name} rows={3} defaultValue={(v as string) ?? ""} className={inputCls} />}
-            {(f.type === "text" || f.type === "phone") && (
-              <input name={name} defaultValue={(v as string) ?? ""} dir={f.type === "phone" ? "ltr" : undefined} className={inputCls} />
-            )}
+            {f.type === "text" && <input name={name} defaultValue={(v as string) ?? ""} className={inputCls} />}
+            {f.type === "phone" && <PhoneInput name={name} defaultValue={(v as string) ?? ""} label={label(f)} />}
             {(f.type === "number" || f.type === "money") && (
               <div className="flex items-center gap-2">
                 <input name={name} type="number" step="any" defaultValue={v == null ? "" : String(v)} dir="ltr" className={inputCls} />

@@ -1345,5 +1345,10 @@
     "delete": "Delete",
     "cancel": "Cancel",
     "typeToConfirm": "To confirm, type «{word}» (or delete)"
+  },
+  "phone": {
+    "country": "Country code",
+    "number": "Phone number",
+    "invalid": "That doesn't look like a phone number"
   }
 }

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
 import { ActionForm, inputCls } from "@/components/action-form";
 import { createContactAction } from "./actions";
+import { PhoneInput } from "@/components/phone-input";
 
 /** "New customer" button opening a small form (phone + name). */
 export function NewContact() {
@@ -20,7 +21,7 @@ export function NewContact() {
           <ActionForm action={createContactAction} className="grid gap-2">
             <label className="grid gap-1 text-sm">
               <span>{t("phone")}</span>
-              <input name="phone" required dir="ltr" inputMode="tel" placeholder="+971 50 123 4567" className={inputCls} autoFocus />
+              <PhoneInput name="phone" required label={t("phone")} />
             </label>
             <label className="grid gap-1 text-sm">
               <span>{t("name")}</span>

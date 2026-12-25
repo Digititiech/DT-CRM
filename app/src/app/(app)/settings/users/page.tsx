@@ -9,6 +9,7 @@ import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { createUserAction, inviteUserAction } from "../actions";
+import { PhoneInput } from "@/components/phone-input";
 
 /** Team table from the design; editing and the permission matrix live on each employee's page. */
 export default async function Users() {
@@ -40,7 +41,7 @@ export default async function Users() {
             <ActionForm action={createUserAction} resetOnSuccess className="grid gap-2">
               <input name="name" required placeholder={t("name")} className={inputCls} />
               <input name="email" type="email" required dir="ltr" placeholder={t("email")} className={inputCls} />
-              <input name="phone" dir="ltr" placeholder={t("userPhone")} className={inputCls} />
+              <PhoneInput name="phone" label={t("userPhone")} />
               <select name="role" defaultValue="agent" className={inputCls} aria-label={tt("cols.role")}>
                 {roles.map((r) => (
                   <option key={r} value={r}>{t(`roles.${r}`)}</option>

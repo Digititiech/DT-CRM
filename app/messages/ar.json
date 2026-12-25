@@ -1345,5 +1345,10 @@
     "delete": "حذف",
     "cancel": "إلغاء",
     "typeToConfirm": "للتأكيد اكتب كلمة «{word}»"
+  },
+  "phone": {
+    "country": "رمز الدولة",
+    "number": "رقم الهاتف",
+    "invalid": "الرقم غير صحيح"
   }
 }
