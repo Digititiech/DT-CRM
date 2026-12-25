@@ -739,7 +739,9 @@
       "doneSome": "Done for {n} customers, {f} refused",
       "deleted": "{n} customers deleted",
       "deleteTitle": "Delete {n} customers for good",
-      "deleteBody": "Their data, chats, cards and tasks are removed from DT-CRM for good. This can't be undone. To only hide them, archive instead."
+      "deleteBody": "Their data, chats, cards and tasks are removed from DT-CRM for good. This can't be undone. To only hide them, archive instead.",
+      "addToDraft": "Add to a saved campaign",
+      "addedToDraft": "{n} added; the campaign now has {total} customers"
     },
     "notFound": "No customer matches “{q}”.",
     "addFromSearch": "Add as a new customer"
@@ -818,7 +820,8 @@
       "newChip": "New",
       "chat": "Chat",
       "openChat": "Open the customer's chat",
-      "noChat": "No chat yet — open the customer page"
+      "noChat": "No chat yet — open the customer page",
+      "lostChip": "Lost"
     },
     "item": {
       "close": {
@@ -1676,7 +1679,10 @@
     },
     "ownMessage": "campaign's own message",
     "noNumber": "No WhatsApp number is linked. Add one to send campaigns.",
-    "until": "until {at}"
+    "until": "until {at}",
+    "editDraft": "Edit campaign: {name}",
+    "edit": "Edit",
+    "launchNow": "Launch now"
   },
   "reports": {
     "title": "Reports",

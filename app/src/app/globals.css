@@ -92,3 +92,11 @@ body {
     box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.55), 0 0 22px rgba(245, 158, 11, 0.7);
   }
 }
+
+/* Lost cards: red shades so they stand apart from open work. */
+.lost-card {
+  border-color: #fca5a5;
+  background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%);
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+[dir="rtl"] .lost-card { box-shadow: inset -3px 0 0 #dc2626; }

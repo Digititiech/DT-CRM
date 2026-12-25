@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { contactQueryFrom, contactWhere } from "@/lib/contacts/list";
 import { normalizePhone } from "@/lib/phone/countries";
 import { withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
@@ -20,7 +20,8 @@ const CID = sql.raw('"contact"."id"');
 
 /** The customers a campaign reaches (opted-out and archived customers never count). */
 function audienceWhere(a: CampaignAudience, actor?: Actor): SQL | undefined {
-  const c: (SQL | undefined)[] = [eq(s.contact.dnd, false), isNull(s.contact.archivedAt)];
+  const base = [eq(s.contact.dnd, false), isNull(s.contact.archivedAt)];
+  const c: (SQL | undefined)[] = [];
   if (a.contactIds) c.push(a.contactIds.length ? inArray(s.contact.id, a.contactIds.slice(0, 5000)) : sql`false`);
   if (a.contactQuery && actor) c.push(contactWhere(actor, contactQueryFrom(a.contactQuery)));
   if (a.tags?.length) c.push(exists(sql`(SELECT 1 FROM contact_tag ct JOIN tag t ON t.id = ct.tag_id WHERE ct.contact_id = ${CID} AND t.name IN (${sql.join(a.tags.map((x) => sql`${x}`), sql`, `)}))`));
@@ -28,7 +29,10 @@ function audienceWhere(a: CampaignAudience, actor?: Actor): SQL | undefined {
   else if (a.ownerUserId) c.push(eq(s.contact.ownerUserId, a.ownerUserId));
   if (a.activeDays) c.push(sql`${s.contact.lastActivityAt} >= now() - make_interval(days => ${a.activeDays})`);
   if (a.numberIds?.length) c.push(exists(sql`(SELECT 1 FROM conversation cv WHERE cv.contact_id = ${CID} AND cv.number_id IN (${sql.join(a.numberIds.map((x) => sql`${x}`), sql`, `)}))`));
-  return and(...c);
+  const filters = c.length ? and(...c) : undefined;
+  if (!a.extraIds?.length) return and(...base, filters);
+  // Customers added by hand count even when they don't match the filters.
+  return and(...base, or(filters ?? sql`false`, inArray(s.contact.id, a.extraIds.slice(0, 5000))));
 }
 
 export async function previewAudience(actor: Actor, a: CampaignAudience) {
@@ -183,6 +187,79 @@ export async function sendCampaignTest(
     v.file && kind ? { kind, data: v.file.data, filename: v.file.name, mime: v.file.mime, caption: text || undefined } : { kind: "text", text },
   );
   return { phone };
+}
+
+/** A campaign as the builder needs it, to edit a draft. */
+export async function getCampaign(actor: Actor, id: string) {
+  if (!privileged(actor)) throw new CampaignError("not allowed");
+  return withActor(actor, async (tx) => (await tx.select().from(s.campaign).where(eq(s.campaign.id, id)))[0] ?? null);
+}
+
+/**
+ * Saves changes to a draft: message, number, schedule and audience. Who gets it
+ * is worked out again from the audience. With `launch` it starts as well.
+ */
+export async function updateDraft(
+  actor: Actor,
+  id: string,
+  v: { name: string; templateId?: string | null; numberId: string; audience: CampaignAudience; startAt?: Date | null; schedule?: CampaignSchedule | null; launch?: boolean; keepTemplateMedia?: boolean; keepMedia?: boolean } & CampaignMessage,
+) {
+  if (!privileged(actor)) throw new CampaignError("not allowed");
+  if (!v.name.trim()) throw new CampaignError("name required");
+  return withActor(actor, async (tx) => {
+    const [c] = await tx.select().from(s.campaign).where(eq(s.campaign.id, id));
+    if (!c) throw new CampaignError("not found");
+    if (c.status !== "draft") throw new CampaignError("only a draft can be edited");
+    const [n] = await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, v.numberId));
+    if (!n || n.status === "archive") throw new CampaignError("choose a linked number");
+    const endAt = v.schedule?.endAt ? new Date(v.schedule.endAt) : null;
+    if (endAt && endAt <= (v.startAt ?? new Date())) throw new CampaignError("end must be after start");
+    let media = v.attachment
+      ? { attachmentPath: v.attachment.path, attachmentMime: v.attachment.mime, attachmentName: v.attachment.name }
+      : v.keepMedia
+        ? { attachmentPath: c.attachmentPath, attachmentMime: c.attachmentMime, attachmentName: c.attachmentName }
+        : { attachmentPath: null, attachmentMime: null, attachmentName: null };
+    if (!media.attachmentPath && v.keepTemplateMedia && v.templateId) {
+      const [tpl] = await tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, v.templateId));
+      if (tpl?.attachmentPath) media = { attachmentPath: tpl.attachmentPath, attachmentMime: tpl.attachmentMime, attachmentName: tpl.attachmentName };
+    }
+    const bodyAr = v.bodyAr?.trim() || null, bodyEn = v.bodyEn?.trim() || null;
+    if (!bodyAr && !bodyEn && !media.attachmentPath) throw new CampaignError("write the message");
+    await tx
+      .update(s.campaign)
+      .set({ name: v.name.trim(), templateId: v.templateId ?? null, bodyAr, bodyEn, ...media, numberId: v.numberId, audience: v.audience, schedule: v.schedule ?? null, endAt, startAt: v.startAt ?? new Date(), status: v.launch ? "running" : "draft", nextBatchAt: null })
+      .where(eq(s.campaign.id, id));
+    await tx.delete(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, id));
+    await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
+      SELECT company_id, ${id}, id FROM contact WHERE ${audienceWhere(v.audience, actor)} ON CONFLICT DO NOTHING`);
+    const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, id));
+    if (!total) throw new CampaignError("no customers match");
+    await tx.update(s.campaign).set({ total }).where(eq(s.campaign.id, id));
+    await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "campaign", entityId: id, action: v.launch ? "campaign.launched" : "campaign.edited", data: { total } });
+    return { id, total };
+  });
+}
+
+/** Saved (draft) campaigns, for "add to a saved campaign" on the customers page. */
+export async function listDrafts(actor: Actor) {
+  if (!privileged(actor)) return [];
+  return withActor(actor, (tx) => tx.select({ id: s.campaign.id, name: s.campaign.name, total: s.campaign.total }).from(s.campaign).where(eq(s.campaign.status, "draft")).orderBy(desc(s.campaign.createdAt)));
+}
+
+/** Adds picked customers to a saved draft (opted-out and archived ones are left out). */
+export async function addToDraft(actor: Actor, id: string, contactIds: string[]) {
+  if (!privileged(actor)) throw new CampaignError("not allowed");
+  return withActor(actor, async (tx) => {
+    const [c] = await tx.select().from(s.campaign).where(eq(s.campaign.id, id));
+    if (!c) throw new CampaignError("not found");
+    if (c.status !== "draft") throw new CampaignError("only a draft can be changed");
+    const extraIds = [...new Set([...(c.audience.extraIds ?? []), ...contactIds])].slice(0, 5000);
+    const r = await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
+      SELECT company_id, ${id}, id FROM contact WHERE ${and(eq(s.contact.dnd, false), isNull(s.contact.archivedAt), inArray(s.contact.id, contactIds.slice(0, 5000)))} ON CONFLICT DO NOTHING`);
+    const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, id));
+    await tx.update(s.campaign).set({ total, audience: { ...c.audience, extraIds } }).where(eq(s.campaign.id, id));
+    return { added: Number((r as { rowCount?: number }).rowCount ?? 0), total };
+  });
 }
 
 /** running ⇄ paused, draft → running, anything open → cancelled. */

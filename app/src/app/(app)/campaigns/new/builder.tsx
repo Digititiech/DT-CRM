@@ -4,11 +4,29 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
-import { createCampaignAction, previewMessageAction, testSendAction } from "../actions";
+import { createCampaignAction, previewMessageAction, testSendAction, updateDraftAction } from "../actions";
 import { PhoneInput } from "@/components/phone-input";
 
 type Template = { id: string; name: string; bodyAr: string; bodyEn: string; attachmentName: string | null; attachmentMime: string | null };
-type Media = { file: File | null; url: string; mime: string; name: string; templateId?: string };
+type Media = { file: File | null; url: string; mime: string; name: string; templateId?: string; /** The draft's own saved file. */ saved?: boolean };
+export type Draft = {
+  id: string;
+  name: string;
+  templateId: string | null;
+  bodyAr: string;
+  bodyEn: string;
+  media: { mime: string; name: string } | null;
+  audience: { tags?: string[]; ownerUserId?: string | null; activeDays?: number | null; contactIds?: string[]; contactQuery?: string; extraIds?: string[] };
+  numberId: string | null;
+  startAt: string | null;
+  schedule: { mode: "now" | "scheduled" | "drip"; endAt?: string | null; days?: string[]; from?: string; to?: string; batchSize?: number; waitMin?: number; waitMax?: number; gapMin?: number; gapMax?: number; dailyCap?: number } | null;
+};
+/** ISO time → the value a datetime-local box takes (local time). */
+const localInput = (iso: string | null | undefined) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 type Preview = Awaited<ReturnType<typeof previewMessageAction>>;
 
 const input = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
@@ -47,6 +65,7 @@ export function CampaignBuilder({
   openMinutes,
   companyDay = { from: "09:00", to: "21:00" },
   preset: initialPreset = null,
+  draft = null,
 }: {
   templates: Template[];
   numbers: { id: string; label: string; status: string; type: string }[];
@@ -61,37 +80,40 @@ export function CampaignBuilder({
   companyDay?: { from: string; to: string };
   /** Customers chosen on the customers page (picked ones, or everyone in a filter). */
   preset?: { contactIds?: string[]; contactQuery?: string } | null;
+  /** A saved draft to edit. */
+  draft?: Draft | null;
 }) {
   const t = useTranslations("campaigns");
   const b = useTranslations("campaigns.builder");
   const v = useTranslations("variables");
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [templateId, setTemplateId] = useState("");
+  const [name, setName] = useState(draft?.name ?? "");
+  const [templateId, setTemplateId] = useState(draft?.templateId ?? "");
   const [lang, setLang] = useState<"ar" | "en">("ar");
-  const [bodyAr, setBodyAr] = useState("");
-  const [bodyEn, setBodyEn] = useState("");
-  const [media, setMedia] = useState<Media | null>(null);
+  const [bodyAr, setBodyAr] = useState(draft?.bodyAr ?? "");
+  const [bodyEn, setBodyEn] = useState(draft?.bodyEn ?? "");
+  const [media, setMedia] = useState<Media | null>(draft?.media ? { file: null, url: `/api/campaigns/${draft.id}/attachment`, mime: draft.media.mime, name: draft.media.name, saved: true } : null);
   const [dragging, setDragging] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [owner, setOwner] = useState("");
-  const [activeDays, setActiveDays] = useState("");
-  const [numberId, setNumber] = useState((numbers.find((n) => n.type === "promotion") ?? numbers[0])?.id ?? "");
-  const [mode, setMode] = useState<"now" | "scheduled" | "drip">("drip");
-  const [startAt, setStartAt] = useState("");
-  const [endAt, setEndAt] = useState("");
+  const [picked, setPicked] = useState<string[]>(draft?.audience.tags ?? []);
+  const [owner, setOwner] = useState(draft?.audience.ownerUserId ?? "");
+  const [activeDays, setActiveDays] = useState(draft?.audience.activeDays ? String(draft.audience.activeDays) : "");
+  const [numberId, setNumber] = useState((draft?.numberId && numbers.some((n) => n.id === draft.numberId) ? draft.numberId : null) ?? (numbers.find((n) => n.type === "promotion") ?? numbers[0])?.id ?? "");
+  const sc = draft?.schedule;
+  const [mode, setMode] = useState<"now" | "scheduled" | "drip">(sc?.mode ?? "drip");
+  const [startAt, setStartAt] = useState(draft && sc?.mode !== "now" ? localInput(draft.startAt) : "");
+  const [endAt, setEndAt] = useState(localInput(sc?.endAt));
   // Sending days start as the company's open days; untick a day (e.g. Friday) and nothing goes out that day.
   const companyHours = false;
-  const [days, setDaysOfWeek] = useState<string[]>(() => ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].filter((_, i) => openMinutes[i] > 0));
-  const [from, setFrom] = useState(companyDay.from);
-  const [to, setTo] = useState(companyDay.to);
-  const [batchSize, setBatchSize] = useState(limits.batchSize);
-  const [waitMin, setWaitMin] = useState(limits.intervalMin);
-  const [waitMax, setWaitMax] = useState(limits.intervalMax);
-  const [gapMin, setGapMin] = useState(20);
-  const [gapMax, setGapMax] = useState(60);
-  const [dailyCap, setDailyCap] = useState(limits.dailyCap);
+  const [days, setDaysOfWeek] = useState<string[]>(() => sc?.days?.length ? sc.days : ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].filter((_, i) => openMinutes[i] > 0));
+  const [from, setFrom] = useState(sc?.from ?? companyDay.from);
+  const [to, setTo] = useState(sc?.to ?? companyDay.to);
+  const [batchSize, setBatchSize] = useState(sc?.batchSize ?? limits.batchSize);
+  const [waitMin, setWaitMin] = useState(sc?.waitMin ?? limits.intervalMin);
+  const [waitMax, setWaitMax] = useState(sc?.waitMax ?? limits.intervalMax);
+  const [gapMin, setGapMin] = useState(sc?.gapMin ?? 20);
+  const [gapMax, setGapMax] = useState(sc?.gapMax ?? 60);
+  const [dailyCap, setDailyCap] = useState(sc?.dailyCap ?? limits.dailyCap);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -100,10 +122,17 @@ export function CampaignBuilder({
 
   const body = lang === "ar" ? bodyAr : bodyEn;
   const setBody = lang === "ar" ? setBodyAr : setBodyEn;
-  const [preset, setPreset] = useState(initialPreset);
+  const [preset, setPreset] = useState(
+    initialPreset ?? (draft && (draft.audience.contactIds || draft.audience.contactQuery) ? { contactIds: draft.audience.contactIds, contactQuery: draft.audience.contactQuery } : null),
+  );
+  // Customers added to a saved draft from the customers page stay in it.
+  const extraIds = draft?.audience.extraIds;
   const [testPhone, setTestPhone] = useState<string | null>(null);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const audience = useMemo(() => (preset ? { ...preset } : { tags: picked, ownerUserId: owner || null, activeDays: activeDays ? Number(activeDays) : null }), [preset, picked, owner, activeDays]);
+  const audience = useMemo(
+    () => ({ ...(preset ? { ...preset } : { tags: picked, ownerUserId: owner || null, activeDays: activeDays ? Number(activeDays) : null }), ...(extraIds?.length ? { extraIds } : {}) }),
+    [preset, picked, owner, activeDays, extraIds],
+  );
 
   // The preview and the count follow every change, a moment after typing stops.
   useEffect(() => {
@@ -169,7 +198,7 @@ export function CampaignBuilder({
     });
   };
 
-  const submit = (draft: boolean) => {
+  const submit = (draft_: boolean) => {
     setError(null);
     if (!name.trim()) return setError(b("needName"));
     if (!bodyAr.trim() && !bodyEn.trim() && !media) return setError(b("needMessage"));
@@ -205,12 +234,13 @@ export function CampaignBuilder({
           gapMax: Math.max(gapMin, gapMax),
           dailyCap,
         },
-        draft,
+        draft: draft_,
       }),
     );
     if (media?.file) f.set("media", media.file);
+    f.set("keepMedia", media?.saved ? "1" : "");
     start(async () => {
-      const r = await createCampaignAction(f);
+      const r = draft ? await updateDraftAction(draft.id, !draft_, f) : await createCampaignAction(f);
       if (r.ok) router.replace("/campaigns");
       else
         setError(

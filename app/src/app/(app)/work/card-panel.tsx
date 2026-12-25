@@ -25,6 +25,7 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
   const ab = abilities(user);
   const t = await getTranslations("work.item");
   const tp = await getTranslations("work.panel");
+  const tw = await getTranslations("work");
   const locale = await getLocale();
   const fmt = await getFormatter();
   const data = await getWorkItem(a, id);
@@ -87,7 +88,11 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
           {canClose && type.rules.statuses.length > 1 && (
             <CloseButtons id={id} statuses={type.rules.statuses} abandonedReasons={type.rules.abandonedReasons ?? []} lostReasons={type.rules.lostReasons ?? []} lostNeedsReason={!!type.rules.lostNeedsReason} status={item.status} />
           )}
-          {item.status !== "open" && item.statusReason && <span className="text-xs text-gray-600">{item.statusReason}</span>}
+          {item.status === "lost" ? (
+            <span className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800">{tw("statuses.lost")}{item.statusReason ? `: ${item.statusReason}` : ""}</span>
+          ) : (
+            item.status !== "open" && item.statusReason && <span className="text-xs text-gray-600">{item.statusReason}</span>
+          )}
         </div>
 
         <dl className="grid grid-cols-2 gap-3">

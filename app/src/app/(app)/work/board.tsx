@@ -27,6 +27,8 @@ export type Card = {
   contactId?: string;
   /** Created today. */
   fresh?: boolean;
+  /** open | won | lost | abandoned: lost cards are shown in red. */
+  status?: string;
 };
 export type Column = { key: string; name: string; dot: string; total: string | null };
 
@@ -97,12 +99,13 @@ export function Board({ columns, cards, canMove, canReassign = false, canChat = 
                     draggable={canMove}
                     data-fresh={c.fresh ? "1" : undefined}
                     onDragStart={(e) => e.dataTransfer.setData("text/plain", c.id)}
-                    className={`group rounded-xl border bg-surface p-3 shadow-[0_1px_2px_rgba(0,0,0,.04)] ${canMove ? "cursor-grab active:cursor-grabbing" : ""} ${c.lateDays >= 3 ? "border-amber-300" : "border-line"} ${highlight && c.fresh ? "fresh-card" : ""}`}
+                    className={`group rounded-xl border bg-surface p-3 shadow-[0_1px_2px_rgba(0,0,0,.04)] ${canMove ? "cursor-grab active:cursor-grabbing" : ""} ${c.status === "lost" ? "lost-card" : c.lateDays >= 3 ? "border-amber-300" : "border-line"} ${highlight && c.fresh ? "fresh-card" : ""}`}
                   >
                     <div className="flex items-center justify-between text-xs text-gray-500">
                       <span className="flex items-center gap-1.5">
                         <span dir="ltr">#{c.ref}</span>
                         {c.fresh && <span className="rounded-md bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-900">{t("newChip")}</span>}
+                        {c.status === "lost" && <span className="rounded-md bg-red-600 px-1.5 text-[11px] font-semibold text-white">{t("lostChip")}</span>}
                       </span>
                       <span className="flex items-center gap-2">
                         {c.lateDays >= 3 ? (
@@ -129,7 +132,7 @@ export function Board({ columns, cards, canMove, canReassign = false, canChat = 
                         )}
                       </span>
                     </div>
-                    <Link href={c.href ?? `/work/item/${c.id}`} scroll={false} className="mt-1 block text-[15px] font-semibold text-foreground hover:text-brand">{c.title}</Link>
+                    <Link href={c.href ?? `/work/item/${c.id}`} scroll={false} className={`mt-1 block text-[15px] font-semibold hover:text-brand ${c.status === "lost" ? "text-red-900" : "text-foreground"}`}>{c.title}</Link>
                     {c.chips.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {c.chips.map((x) => (

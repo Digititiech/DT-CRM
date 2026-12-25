@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { assertFeature } from "@/lib/guard";
-import { createCampaign, previewAudience, previewCampaign, sendCampaignTest, setCampaignStatus } from "@/lib/campaigns/service";
+import { addToDraft, createCampaign, previewAudience, previewCampaign, sendCampaignTest, setCampaignStatus, updateDraft } from "@/lib/campaigns/service";
 import { loadFile } from "@/lib/files/store";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
@@ -70,6 +70,38 @@ export async function testSendAction(f: FormData): Promise<{ ok: true; phone: st
     }
     const r = await sendCampaignTest(actor, { ...v, file });
     return { ok: true, phone: r.phone };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+/** Saves a draft's changes; `launch` starts it too. */
+export async function updateDraftAction(id: string, launch: boolean, f: FormData): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+  try {
+    const actor = await writer();
+    const v = JSON.parse(String(f.get("data") ?? "{}")) as { name: string; templateId: string | null; numberId: string; audience: CampaignAudience; startAt: string | null; bodyAr: string; bodyEn: string; keepTemplateMedia?: boolean; schedule?: import("@/db/schema").CampaignSchedule };
+    let attachment: { path: string; mime: string; name: string } | null = null;
+    const file = f.get("media");
+    if (file instanceof File && file.size > 0) {
+      const max = MEDIA[file.type];
+      if (!max) return { ok: false, error: "media type" };
+      if (file.size > max * 1024 * 1024) return { ok: false, error: `media size ${max}` };
+      attachment = { path: await saveFile(Buffer.from(await file.arrayBuffer()), file.type, file.name), mime: file.type, name: file.name };
+    }
+    const r = await updateDraft(actor, id, { ...v, attachment, keepMedia: f.get("keepMedia") === "1", launch, startAt: v.startAt ? new Date(v.startAt) : null });
+    revalidatePath("/campaigns");
+    return { ok: true, total: r.total };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+/** "Add to a saved campaign" on the customers page. */
+export async function addToDraftAction(id: string, contactIds: string[]): Promise<{ ok: true; added: number; total: number } | { ok: false; error: string }> {
+  try {
+    const r = await addToDraft(await writer(), id, contactIds);
+    revalidatePath("/campaigns");
+    return { ok: true, ...r };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "error" };
   }

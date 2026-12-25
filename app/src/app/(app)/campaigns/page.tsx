@@ -51,7 +51,8 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
                 <span className={`rounded-full px-2.5 py-0.5 text-xs ${BADGE[c.status] ?? ""}`}>{t(`status_${c.status}`)}</span>
                 <span className="flex-1" />
                 {canWrite && c.status === "running" && <form action={campaignStatusAction.bind(null, c.id, "paused")}><button className="text-sm text-muted underline">{t("pause")}</button></form>}
-                {canWrite && (c.status === "paused" || c.status === "draft") && <form action={campaignStatusAction.bind(null, c.id, "running")}><button className="text-sm text-brand underline">{t("resume")}</button></form>}
+                {canWrite && c.status === "draft" && <Link href={`/campaigns/${c.id}/edit`} className="text-sm font-semibold text-brand underline">{t("edit")}</Link>}
+                {canWrite && (c.status === "paused" || c.status === "draft") && <form action={campaignStatusAction.bind(null, c.id, "running")}><button className="text-sm text-brand underline">{c.status === "draft" ? t("launchNow") : t("resume")}</button></form>}
                 {canWrite && ["running", "paused", "draft"].includes(c.status) && <form action={campaignStatusAction.bind(null, c.id, "cancelled")}><button className="text-sm text-danger underline">{t("cancel")}</button></form>}
               </div>
               {(c.bodyAr || c.attachmentName) && (

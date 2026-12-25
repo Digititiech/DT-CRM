@@ -66,6 +66,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       unread: i.chat?.unread ?? 0,
       contactId: i.contactId,
       fresh: i.createdAt >= fresh.since,
+      status: i.status,
     };
   });
   const columns: Column[] = type.stages.map((st, n) => ({ key: st.key, name: label(st.nameAr, st.nameEn), dot: DOTS[n % DOTS.length], total: money ? aed(totals.get(st.key) ?? 0) : null }));
@@ -163,13 +164,13 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
                   <tr><td colSpan={7} className="p-8 text-center text-muted">{t("noItems")}</td></tr>
                 )}
                 {cards.map((c, i) => (
-                  <tr key={c.id} className="border-t border-line-soft hover:bg-background">
+                  <tr key={c.id} className={`border-t ${c.status === "lost" ? "border-red-100 bg-red-50 text-red-900 hover:bg-red-100" : "border-line-soft hover:bg-background"}`}>
                     <td className="px-3 py-2.5" dir="ltr"><Link href={cardHref(c.id)} scroll={false}>#{c.ref}</Link></td>
                     <td className="px-3 py-2.5 font-medium"><Link href={cardHref(c.id)} scroll={false} className="text-foreground">{c.title}</Link></td>
                     <td className="px-3 py-2.5">{columns.find((x) => x.key === c.stage)?.name ?? c.stage}</td>
                     <td className="px-3 py-2.5">{c.assignee || <span className="text-orange-700">{t("nobody")}</span>}</td>
                     {money && <td className="px-3 py-2.5">{c.amount ?? "—"}</td>}
-                    <td className="px-3 py-2.5">{tw(`statuses.${items[i].status}`)}</td>
+                    <td className="px-3 py-2.5">{c.status === "lost" ? <span className="rounded-md bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">{tw("statuses.lost")}</span> : tw(`statuses.${items[i].status}`)}</td>
                     <td className={`px-3 py-2.5 ${c.lateDays >= 3 ? "text-amber-700" : "text-gray-600"}`}>{c.lateDays >= 3 ? t("late", { n: c.lateDays }) : c.ago}</td>
                   </tr>
                 ))}

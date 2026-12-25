@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { bulkAction } from "./actions";
+import { addToDraftAction } from "../campaigns/actions";
 import { deleteContactsConfirmed } from "../delete-actions";
 import type { BulkAction } from "@/lib/contacts/bulk";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -30,11 +31,14 @@ export function CampaignPick({
   filter,
   can,
   people = [],
+  drafts = [],
 }: {
   total: number;
   filter: string;
   can: { campaign: boolean; assign: boolean; edit: boolean; delete: boolean };
   people?: { id: string; name: string }[];
+  /** Saved (draft) campaigns the picked customers can be added to. */
+  drafts?: { id: string; name: string }[];
 }) {
   const t = useTranslations("contacts.pick");
   const router = useRouter();
@@ -88,6 +92,26 @@ export function CampaignPick({
           <Icon name="campaigns" size={15} />
           {t("campaignPicked")}
         </button>
+      )}
+      {can.campaign && drafts.length > 0 && (
+        <select
+          aria-label={t("addToDraft")}
+          value=""
+          disabled={pending}
+          onChange={(e) => {
+            const id = e.target.value;
+            if (!id) return;
+            start(async () => {
+              const r = await addToDraftAction(id, ids);
+              setMsg(r.ok ? { ok: true, text: t("addedToDraft", { n: r.added, total: r.total }) } : { ok: false, text: r.error });
+              if (r.ok) clear();
+            });
+          }}
+          className={sel}
+        >
+          <option value="">{t("addToDraft")}…</option>
+          {drafts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
       )}
       {can.assign && (
         <select aria-label={t("owner")} value="" disabled={pending} onChange={(e) => e.target.value && run({ kind: "owner", userId: e.target.value === "none" ? null : e.target.value })} className={sel}>

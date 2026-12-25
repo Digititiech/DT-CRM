@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { appDb, ownerDb, resetData, CO } from "./helpers";
 import { withSystem } from "../src/db/client";
-import { createCampaign, previewAudience, previewCampaign, processCampaigns, setCampaignStatus, applyOptOut } from "../src/lib/campaigns/service";
+import { addToDraft, createCampaign, listDrafts, updateDraft, previewAudience, previewCampaign, processCampaigns, setCampaignStatus, applyOptOut } from "../src/lib/campaigns/service";
 import { saveSection, DEFAULTS } from "../src/lib/settings/company";
 
 const app = appDb();
@@ -122,6 +122,21 @@ describe("campaigns", () => {
     expect(await previewAudience(admin, { contactQuery: "q=" + encodeURIComponent("عميل 1") })).toBe(11); // عميل 1, 10–19
     const c = await createCampaign(admin, { name: "picked", templateId: tpl, numberId: promo, audience: { contactIds: ids } });
     expect(c.total).toBe(2);
+  });
+
+  it("a draft can be edited, gets picked customers added, and launches", async () => {
+    const d = await createCampaign(admin, { name: "مسودة", templateId: tpl, numberId: promo, audience: { tags: ["vip"] }, draft: true });
+    expect((await listDrafts(admin)).map((x) => x.name)).toEqual(["مسودة"]);
+    const [{ id: untagged }] = (await owner.pool.query(`SELECT id FROM contact WHERE name = 'عميل 24'`)).rows;
+    expect(await addToDraft(admin, d.id, [untagged])).toMatchObject({ added: 1, total: 22 });
+    const [{ audience }] = (await owner.pool.query(`SELECT audience FROM campaign WHERE id=$1`, [d.id])).rows;
+    // Edited: a new text and only active customers, but the added one stays.
+    const r = await updateDraft(admin, d.id, { name: "مسودة 2", numberId: promo, audience: { ...audience, activeDays: 1 }, bodyAr: "نص معدّل", schedule: { mode: "drip" } });
+    expect(r.total).toBeGreaterThanOrEqual(1);
+    expect((await owner.pool.query(`SELECT count(*)::int n FROM campaign_recipient WHERE campaign_id=$1 AND contact_id=$2`, [d.id, untagged])).rows[0].n).toBe(1);
+    await updateDraft(admin, d.id, { name: "مسودة 2", numberId: promo, audience: { ...audience, activeDays: 1 }, bodyAr: "نص معدّل", launch: true });
+    expect((await owner.pool.query(`SELECT status, body_ar FROM campaign WHERE id=$1`, [d.id])).rows[0]).toEqual({ status: "running", body_ar: "نص معدّل" });
+    await expect(updateDraft(admin, d.id, { name: "x", numberId: promo, audience: {}, bodyAr: "y" })).rejects.toThrow(/only a draft/);
   });
 
   it("pausing stops it; cancelling withdraws queued messages", async () => {

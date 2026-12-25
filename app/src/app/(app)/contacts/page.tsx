@@ -13,6 +13,7 @@ import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { tagColors } from "@/lib/ui/tags";
 import { Icon } from "@/components/icons";
 import { NewContact } from "./new-contact";
+import { listDrafts } from "@/lib/campaigns/service";
 import { AutoFilter } from "./auto-filter";
 import { AddFromSearch } from "./add-from-search";
 import { CampaignPick, PickAll, PickRow } from "./campaign-pick";
@@ -57,6 +58,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const canCampaign = user.role !== "agent" && a.can("campaigns", "write");
   // Picking customers is for anyone who can change them or send campaigns.
   const canPick = canCampaign || a.can("contacts", "write");
+  const drafts = canCampaign ? await listDrafts(actor) : [];
   const canExport = a.extra("contacts", "export") || user.role === "admin";
 
   return (
@@ -122,6 +124,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                 filter={currentQuery}
                 can={{ campaign: canCampaign && view !== "archived", assign: user.role === "admin" || a.can("assignment", "write"), edit: a.can("contacts", "write"), delete: user.role === "admin" && (a.extra("contacts", "delete") || user.role === "admin") }}
                 people={people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))}
+                drafts={drafts}
               />
             </span>
           )}
