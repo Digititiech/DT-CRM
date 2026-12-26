@@ -34,6 +34,7 @@ beforeEach(async () => {
   await owner.pool.query(`INSERT INTO setting (company_id, key, value) VALUES ($1,'default_assignee_user_id','"ali"')`, [CO]);
 });
 afterAll(async () => {
+  await (await import("../src/db/client")).getPool().end().catch(() => undefined);
   await app.pool.end();
   await owner.pool.end();
 });
@@ -138,6 +139,23 @@ describe("engine", () => {
     await run(new Date(T0.getTime() + 2 * 60e3));
     await run(new Date(T0.getTime() + 4 * 60e3));
     expect((await owner.pool.query(`SELECT status FROM automation_job ORDER BY created_at`)).rows[1].status).toBe("failed");
+  });
+
+  it("assigning a card fires item.assigned; a workflow filter matches cards whose event did not carry it", async () => {
+    process.env.DATABASE_URL = app.pool.options.connectionString;
+    const { reassignWorkItem } = await import("../src/lib/work/service");
+    const [t] = (await owner.pool.query(`SELECT id, key FROM work_item_type WHERE company_id=$1 AND key='complaint'`, [CO])).rows;
+    const [w] = (await owner.pool.query(`INSERT INTO work_item (company_id, type_id, contact_id, stage) VALUES ($1,$2,$3,'new') RETURNING id`, [CO, t.id, contact])).rows;
+    const [u] = (await owner.pool.query(`SELECT id FROM "user" WHERE company_id=$1 AND role='agent' LIMIT 1`, [CO])).rows;
+    const [boss] = (await owner.pool.query(`SELECT id FROM "user" WHERE company_id=$1 AND role='admin' LIMIT 1`, [CO])).rows;
+    await rule({ name: "to mine", trigger: "item.assigned", trigger_filter: { typeKey: t.key, to: u.id }, actions: [{ type: "move_stage", stage: "pending" }] });
+    await rule({ name: "stage+type", trigger: "item.stage_changed", trigger_filter: { typeKey: t.key }, actions: [{ type: "add_tag", tag: "moved" }] });
+    await reassignWorkItem({ kind: "user", userId: boss.id, role: "admin", companyId: CO }, w.id, u.id);
+    const later = new Date(Date.now() + 60_000); // the job was queued at the real time
+    await run(later);
+    await run(later);
+    expect((await owner.pool.query(`SELECT stage FROM work_item WHERE id=$1`, [w.id])).rows[0].stage).toBe("pending");
+    expect((await owner.pool.query(`SELECT t.name FROM contact_tag ct JOIN tag t ON t.id = ct.tag_id`)).rows.map((r) => r.name)).toEqual(["moved"]);
   });
 
   it("automations can move a request and leave a note on it", async () => {

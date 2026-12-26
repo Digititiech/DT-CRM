@@ -6,6 +6,7 @@ export const TRIGGERS = [
   "item.created",
   "item.stage_changed",
   "item.status_changed",
+  "item.assigned",
   "contact.owner_assigned",
   "quote.accepted",
   "invoice.paid",

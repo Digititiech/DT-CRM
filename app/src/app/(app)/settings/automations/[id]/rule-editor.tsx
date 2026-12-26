@@ -232,6 +232,12 @@ export function RuleEditor({ id, data, initial }: { id: string | null; data: Edi
               {allStages.map((st) => <option key={st.key} value={st.key}>{t("editor.toStage")}: {st.name}</option>)}
             </select>
           )}
+          {rule.trigger === "item.assigned" && (
+            <select aria-label={t("editor.toPerson")} value={filter.to ?? ""} onChange={(e) => setFilter("to", e.target.value)} className={sel}>
+              <option value="">{t("editor.anyPerson")}</option>
+              {data.people.map((p) => <option key={p.id} value={p.id}>{t("editor.toPerson")}: {p.name}</option>)}
+            </select>
+          )}
           {rule.trigger === "item.status_changed" && (
             <select aria-label={t("editor.toStatus")} value={filter.to ?? ""} onChange={(e) => setFilter("to", e.target.value)} className={sel}>
               <option value="">{t("editor.anyStatus")}</option>

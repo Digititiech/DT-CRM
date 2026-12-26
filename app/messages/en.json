@@ -1780,7 +1780,8 @@
       "item_status_changed": "When a request is closed or reopened",
       "contact_owner_assigned": "When a customer gets an owner",
       "quote_accepted": "When a customer accepts a quote",
-      "invoice_paid": "When an invoice is paid in full"
+      "invoice_paid": "When an invoice is paid in full",
+      "item_assigned": "When a card is assigned or its assignee changes"
     },
     "editor": {
       "name": "Rule name",
@@ -1826,7 +1827,9 @@
       "defaultUser": "Default owner",
       "variables": "Variables:",
       "ratingAlert": "Low-rating alert people (settings)",
-      "intakeAlert": "New-customer alert people (settings)"
+      "intakeAlert": "New-customer alert people (settings)",
+      "toPerson": "To",
+      "anyPerson": "Any employee"
     },
     "fields": {
       "contact_owner": "Customer owner",
@@ -2432,7 +2435,8 @@
     "sc_cards_read": "Read cards",
     "sc_cards_write": "Add and move cards",
     "sc_messages_send": "Send WhatsApp messages",
-    "sc_sendWarn": "use with care: many messages can get a number banned"
+    "sc_sendWarn": "use with care: many messages can get a number banned",
+    "ev_item_assigned": "Card assigned"
   },
   "finance": {
     "title": "Finance",
