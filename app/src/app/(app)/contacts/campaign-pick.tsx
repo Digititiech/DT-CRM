@@ -86,17 +86,21 @@ export function CampaignPick({
     return (
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         {msg && (
-          <span role="status" className={msg.ok ? "text-emerald-700" : "text-danger"}>
-            {msg.text}
-            {msg.href && <a href={msg.href} className="ms-2 font-semibold text-brand underline">{t("openCampaign")}</a>}
-          </span>
+          <div role="status" className={`flex flex-wrap items-center gap-3 rounded-[12px] border px-3 py-2 ${msg.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"}`}>
+            <Icon name={msg.ok ? "check" : "close"} size={16} />
+            <span>{msg.text}</span>
+            {msg.href && (
+              <a href={msg.href} className="flex h-8 items-center gap-1.5 rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-ink">
+                <Icon name="campaigns" size={14} />
+                {t("openCampaign")}
+              </a>
+            )}
+            <button type="button" onClick={() => setMsg(null)} aria-label={t("dismiss")} className="text-current opacity-60 hover:opacity-100">
+              <Icon name="close" size={14} />
+            </button>
+          </div>
         )}
-        {can.campaign && total > 0 && (
-          <button type="button" onClick={() => router.push(`/campaigns/new?filter=${encodeURIComponent(filter)}`)} className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-gray-700 hover:border-brand hover:text-brand">
-            <Icon name="campaigns" size={15} />
-            {t("campaignAll", { n: total })}
-          </button>
-        )}
+
       </div>
     );
   return (
@@ -116,7 +120,7 @@ export function CampaignPick({
           onAdd={(id) =>
             start(async () => {
               const r = await addToDraftAction(id, target);
-              setMsg(r.ok ? { ok: true, text: t("addedToDraft", { n: r.added, total: r.total }), href: `/campaigns/${id}/edit` } : { ok: false, text: r.error });
+              setMsg(r.ok ? { ok: true, text: r.added ? t("addedToDraft", { n: r.added, total: r.total }) : t("alreadyInDraft", { total: r.total }), href: `/campaigns/${id}/edit` } : { ok: false, text: r.error });
               if (r.ok) clear();
             })
           }

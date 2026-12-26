@@ -130,17 +130,16 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
               </span>
             );
           })}
-          {lists.length > 0 && (
-            <Link href="/contacts/lists" title={t("manage.title")} className="flex h-[42px] items-center gap-1 whitespace-nowrap px-2 text-xs text-muted hover:text-brand">
-              <Icon name="settings" size={14} />
-              {t("manage.short")}
-            </Link>
-          )}
-          {tags.slice(0, 3).map((tg) => (
+          {/* Until the team pins its own tabs, the three biggest tags show as tabs. */}
+          {!lists.some((l) => l.pinned) && tags.slice(0, 3).map((tg) => (
             <Link key={tg.id} href={link({ view: "all", tag: tg.id, page: null })} aria-current={q.tag === tg.id ? "page" : undefined} className={`flex h-[42px] items-center whitespace-nowrap border-b-2 px-3.5 text-sm ${q.tag === tg.id ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600"}`}>
               {tg.name}
             </Link>
           ))}
+          <Link href="/contacts/lists" title={t("manage.title")} className="ms-auto flex h-[42px] items-center gap-1.5 whitespace-nowrap px-2 text-[13px] font-semibold text-gray-600 hover:text-brand">
+            <Icon name="settings" size={15} />
+            {t("manage.short")}
+          </Link>
         </nav>
       </header>
 

@@ -563,7 +563,8 @@
     "deleteLastBody": "This is the last linked number. After it goes, WhatsApp messages neither arrive nor send until you add a number and scan its QR; the rest of DT-CRM works as usual. Conversations are never deleted and come back if the same phone is linked again.",
     "pastNote": "Removed number ({phone}). Its conversations stay readable and come back automatically when you add a number and link the same phone.",
     "noLiveNumbers": "No WhatsApp number is linked right now: DT-CRM works, but WhatsApp messages neither arrive nor send. Add a number below and scan its QR.",
-    "navAutomations": "Automations"
+    "navAutomations": "Automations",
+    "navLists": "Lists and tabs"
   },
   "contacts": {
     "title": "Customers",
@@ -741,7 +742,7 @@
       "deleteTitle": "Delete {n} customers for good",
       "deleteBody": "Their data, chats, cards and tasks are removed from DT-CRM for good. This can't be undone. To only hide them, archive instead.",
       "addToDraft": "Add to a saved campaign",
-      "addedToDraft": "{n} added; the campaign now has {total} customers",
+      "addedToDraft": "{n, plural, one {# customer} other {# customers}} added; the campaign now has {total}.",
       "draftsHint": "☐ Tick customers in the table to add them to a saved campaign ({n})",
       "pickAllN": "Pick all {n} results",
       "pickPageOnly": "Only this page ({n})",
@@ -750,7 +751,9 @@
       "campaignNewHelp": "Write, preview, then launch",
       "campaignSaved": "Add them to a saved campaign",
       "campaignNoSaved": "No saved campaigns. Save one as a draft to see it here.",
-      "openCampaign": "Open and preview the campaign"
+      "openCampaign": "Open and preview the campaign",
+      "alreadyInDraft": "These customers are already in the campaign ({total} in it).",
+      "dismiss": "Dismiss"
     },
     "notFound": "No customer matches “{q}”.",
     "addFromSearch": "Add as a new customer",
@@ -852,7 +855,7 @@
     "assignTo": "Assign",
     "manage": {
       "title": "Smart lists and tabs",
-      "short": "Manage lists",
+      "short": "Manage tabs and lists",
       "back": "Customers",
       "help": "Each list is a saved filter. Order them, rename them, choose which show as tabs on the customers page, and share them with the team.",
       "none": "No lists yet. Filter customers, then press “Save as list”.",
@@ -868,7 +871,10 @@
       "up": "Move {name} up",
       "down": "Move {name} down",
       "delete": "Delete list {name}",
-      "deleteBody": "Only the list is deleted; the customers stay."
+      "deleteBody": "Only the list is deleted; the customers stay.",
+      "tagTab": "Add a tag as a tab",
+      "chooseTag": "Choose a tag…",
+      "tagTabHelp": "The tag shows as a tab on the customers page; order and rename it here."
     }
   },
   "work": {
