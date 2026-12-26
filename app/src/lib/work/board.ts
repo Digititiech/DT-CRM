@@ -1,10 +1,52 @@
-import { and, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
 import type { FieldDef } from "./defaults";
 import type { WorkType } from "./service";
 
-export type BoardQuery = { typeKey: string; assignee?: string | null; status?: "open" | "all"; q?: string; sort?: "activity" | "created" };
+export type CardStatus = "open" | "won" | "lost" | "abandoned";
+export type BoardQuery = {
+  typeKey: string;
+  assignee?: string | null;
+  /** One status, "closed" (won, lost or abandoned), or "all". Default open. */
+  status?: CardStatus | "closed" | "all";
+  q?: string;
+  sort?: "activity" | "created";
+  /** yyyy-mm-dd, inclusive, in Dubai time; on the date the card was created (or last active). */
+  from?: string | null;
+  to?: string | null;
+  dateBy?: "created" | "activity";
+  /** Archived cards instead of current ones. */
+  archived?: boolean;
+};
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The filters every board, list and export share. */
+export function boardWhere(actor: Actor, typeId: string, v: BoardQuery): SQL[] {
+  const c: (SQL | undefined)[] = [eq(s.workItem.typeId, typeId), v.archived ? isNotNull(s.workItem.archivedAt) : isNull(s.workItem.archivedAt)];
+  const st = v.status ?? "open";
+  if (st === "closed") c.push(ne(s.workItem.status, "open"));
+  else if (st !== "all") c.push(eq(s.workItem.status, st));
+  if (v.assignee === "me") c.push(eq(s.workItem.assigneeUserId, uid(actor)));
+  else if (v.assignee === "none") c.push(isNull(s.workItem.assigneeUserId));
+  else if (v.assignee) c.push(eq(s.workItem.assigneeUserId, v.assignee));
+  const col = v.dateBy === "activity" ? s.workItem.lastActivityAt : s.workItem.createdAt;
+  if (v.from && DAY.test(v.from)) c.push(sql`${col} >= (${v.from}::date)::timestamp AT TIME ZONE 'Asia/Dubai'`);
+  if (v.to && DAY.test(v.to)) c.push(sql`${col} < ((${v.to}::date + 1)::timestamp AT TIME ZONE 'Asia/Dubai')`);
+  const term = (v.q ?? "").trim().replace(/^#/, "");
+  if (term) {
+    const digits = term.replace(/\D/g, "");
+    c.push(
+      or(
+        /^\d+$/.test(term) ? eq(s.workItem.ref, Number(term)) : undefined,
+        ilike(s.contact.name, `%${term}%`),
+        ilike(s.workItem.title, `%${term}%`),
+        digits.length >= 4 ? ilike(s.contact.phone, `%${digits}%`) : undefined,
+      ),
+    );
+  }
+  return c.filter(Boolean) as SQL[];
+}
 
 const uid = (a: Actor) => (a.kind === "user" ? a.userId : "");
 const WID = sql.raw(`"work_item"."id"`);
@@ -26,23 +68,7 @@ export async function boardView(actor: Actor, v: BoardQuery) {
   return withActor(actor, async (tx) => {
     const [type] = (await tx.select().from(s.workItemType).where(eq(s.workItemType.key, v.typeKey))) as WorkType[];
     if (!type) throw new Error(`unknown type ${v.typeKey}`);
-    const c: (SQL | undefined)[] = [eq(s.workItem.typeId, type.id), isNull(s.workItem.archivedAt)];
-    if (v.status !== "all") c.push(eq(s.workItem.status, "open"));
-    if (v.assignee === "me") c.push(eq(s.workItem.assigneeUserId, uid(actor)));
-    else if (v.assignee === "none") c.push(isNull(s.workItem.assigneeUserId));
-    else if (v.assignee) c.push(eq(s.workItem.assigneeUserId, v.assignee));
-    const term = (v.q ?? "").trim().replace(/^#/, "");
-    if (term) {
-      const digits = term.replace(/\D/g, "");
-      c.push(
-        or(
-          /^\d+$/.test(term) ? eq(s.workItem.ref, Number(term)) : undefined,
-          ilike(s.contact.name, `%${term}%`),
-          ilike(s.workItem.title, `%${term}%`),
-          digits.length >= 4 ? ilike(s.contact.phone, `%${digits}%`) : undefined,
-        ),
-      );
-    }
+    const c = boardWhere(actor, type.id, v);
     const items = await tx
       .select({
         id: s.workItem.id,

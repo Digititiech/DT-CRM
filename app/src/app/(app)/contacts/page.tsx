@@ -14,7 +14,7 @@ import { tagColors } from "@/lib/ui/tags";
 import { Icon } from "@/components/icons";
 import { NewContact } from "./new-contact";
 import { listDrafts } from "@/lib/campaigns/service";
-import { AutoFilter } from "./auto-filter";
+import { AutoFilter } from "@/components/auto-filter";
 import { AddFromSearch } from "./add-from-search";
 import { CampaignPick, PickAll, PickRow } from "./campaign-pick";
 

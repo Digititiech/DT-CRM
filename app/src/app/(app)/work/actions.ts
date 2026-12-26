@@ -107,3 +107,17 @@ export async function reassignCardAction(id: string, userId: string | null): Pro
     return fail(e);
   }
 }
+
+/** One action on the picked cards; each card is checked as if done by hand. */
+export async function bulkCardsAction(ids: string[], action: import("@/lib/work/bulk").CardBulkAction): Promise<{ ok: true; done: number; failed: number; errors: string[] } | { ok: false; error: string }> {
+  try {
+    const { bulkCards } = await import("@/lib/work/bulk");
+    const need = action.kind === "assign" ? "reassign" : action.kind === "status" ? "close" : undefined;
+    const u = need ? await assertExtra("work", need) : await assertFeature("work", "write");
+    const r = await bulkCards(actorOf(u), ids, action, { granted: need === "reassign" });
+    revalidatePath("/work");
+    return { ok: true, ...r };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}

@@ -119,6 +119,25 @@ describe("work items", () => {
     expect(all.items[0]).toMatchObject({ stage: "my_orders", status: "abandoned" });
   });
 
+  it("bulk: assign, move, close with a reason, archive, export by filters and dates", async () => {
+    const { bulkCards, exportCards } = await import("../src/lib/work/bulk");
+    const { boardWhere } = await import("../src/lib/work/board");
+    const boss = { kind: "user", userId: "mgr", role: "admin", companyId: CO } as const;
+    const a1 = await createWorkItem(ali, { typeKey: "sales_request", contactId: aliCustomer });
+    const a2 = await createWorkItem(ali, { typeKey: "sales_request", contactId: aliCustomer });
+    await owner.pool.query(`update work_item set created_at = '2026-01-10T08:00:00Z' where id = $1`, [a2.id]);
+    expect(await bulkCards(boss, [a1.id, a2.id], { kind: "assign", userId: "ali" })).toMatchObject({ done: 2, failed: 0 });
+    expect(await bulkCards(boss, [a1.id, a2.id], { kind: "stage", stage: "my_orders" })).toMatchObject({ done: 2 });
+    expect((await bulkCards(boss, [a1.id], { kind: "status", status: "abandoned", reason: "x" })).failed).toBe(1);
+    expect(await bulkCards(boss, [a1.id], { kind: "status", status: "abandoned", reason: "أخرى — مسافر" })).toMatchObject({ done: 1 });
+    const jan = (await exportCards(boss, "sales_request", null, (tid) => boardWhere(boss, tid, { typeKey: "sales_request", status: "all", from: "2026-01-01", to: "2026-01-31" }))).rows;
+    expect(jan.map((r) => r.ref)).toEqual([a2.ref]);
+    const closed = (await exportCards(boss, "sales_request", null, (tid) => boardWhere(boss, tid, { typeKey: "sales_request", status: "abandoned" }))).rows;
+    expect(closed.map((r) => r.ref)).toEqual([a1.ref]);
+    expect(await bulkCards(boss, [a1.id, a2.id], { kind: "archive" })).toMatchObject({ done: 2 });
+    expect((await bulkCards(ali, [a2.id], { kind: "delete", word: "حذف" })).failed).toBe(1);
+  });
+
   it("archives inactive items and keeps them on the customer", async () => {
     const item = await createWorkItem(ali, { typeKey: "general_inquiry", contactId: aliCustomer });
     await owner.pool.query(`update work_item set last_activity_at = now() - interval '120 days' where id = $1`, [item.id]);

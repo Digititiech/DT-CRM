@@ -33,7 +33,7 @@ export type Card = {
 export type Column = { key: string; name: string; dot: string; total: string | null };
 
 /** Kanban from the design. Native drag and drop (mouse) plus a stage menu on each card (keyboard/touch). */
-export function Board({ columns, cards, canMove, canReassign = false, canChat = true, people = [], highlight = false }: { columns: Column[]; cards: Card[]; canMove: boolean; canReassign?: boolean; canChat?: boolean; people?: { id: string; name: string }[]; highlight?: boolean }) {
+export function Board({ columns, cards, canMove, canReassign = false, canChat = true, canPick = false, people = [], highlight = false }: { columns: Column[]; cards: Card[]; canMove: boolean; canReassign?: boolean; canChat?: boolean; canPick?: boolean; people?: { id: string; name: string }[]; highlight?: boolean }) {
   const t = useTranslations("work.board");
   const [, start] = useTransition();
   const [over, setOver] = useState<string | null>(null);
@@ -103,6 +103,18 @@ export function Board({ columns, cards, canMove, canReassign = false, canChat = 
                   >
                     <div className="flex items-center justify-between text-xs text-gray-500">
                       <span className="flex items-center gap-1.5">
+                        {canPick && (
+                          <input
+                            type="checkbox"
+                            data-cardpick
+                            value={c.id}
+                            draggable={false}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => document.dispatchEvent(new Event("cardpick-change"))}
+                            aria-label={t("pickCard", { ref: c.ref })}
+                            className="h-4 w-4 accent-[var(--brand)]"
+                          />
+                        )}
                         <span dir="ltr">#{c.ref}</span>
                         {c.fresh && <span className="rounded-md bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-900">{t("newChip")}</span>}
                         {c.status === "lost" && <span className="rounded-md bg-red-600 px-1.5 text-[11px] font-semibold text-white">{t("lostChip")}</span>}

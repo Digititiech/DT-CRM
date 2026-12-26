@@ -12,6 +12,8 @@ import { nowMs } from "@/lib/ui/time";
 import { Board, type Card, type Column } from "./board";
 import { CardPanel } from "./card-panel";
 import { newTodayByType } from "@/lib/work/fresh";
+import { AutoFilter } from "@/components/auto-filter";
+import { CardBulkBar, PickAllCards, PickCard } from "./bulk-bar";
 
 const DOTS = ["#3B82F6", "#14B8A6", "#F59E0B", "#8B5CF6", "#EC4899", "#10B981", "#6366F1", "#EF4444"];
 
@@ -34,9 +36,13 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
   const q: BoardQuery = {
     typeKey,
     assignee: sp.assignee || (sp.mine === "1" ? "me" : null),
-    status: sp.status === "all" ? "all" : "open",
+    status: (["won", "lost", "abandoned", "closed", "all"].includes(sp.status ?? "") ? sp.status : "open") as BoardQuery["status"],
     q: sp.q ?? "",
     sort: sp.sort === "created" ? "created" : "activity",
+    from: sp.from || null,
+    to: sp.to || null,
+    dateBy: sp.dateBy === "activity" ? "activity" : "created",
+    archived: sp.archived === "1",
   };
   const list = sp.view === "list";
   const [{ type, money, items, totals }, counts, users, fresh] = await Promise.all([boardView(a, q), openCountsByType(a), userNames(a), newTodayByType(a)]);
@@ -72,7 +78,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
   const columns: Column[] = type.stages.map((st, n) => ({ key: st.key, name: label(st.nameAr, st.nameEn), dot: DOTS[n % DOTS.length], total: money ? aed(totals.get(st.key) ?? 0) : null }));
   const params = (over: Record<string, string | null>) => {
     const p = new URLSearchParams();
-    const cur: Record<string, string | null | undefined> = { fresh: highlight ? "1" : null, type: typeKey, assignee: q.assignee, status: q.status === "all" ? "all" : null, q: q.q, sort: q.sort === "created" ? "created" : null, view: list ? "list" : null, ...over };
+    const cur: Record<string, string | null | undefined> = { fresh: highlight ? "1" : null, type: typeKey, assignee: q.assignee, status: q.status !== "open" ? q.status : null, q: q.q, sort: q.sort === "created" ? "created" : null, view: list ? "list" : null, from: q.from, to: q.to, dateBy: q.dateBy === "activity" ? "activity" : null, archived: q.archived ? "1" : null, ...over };
     for (const [k, v] of Object.entries(cur)) if (v) p.set(k, v);
     return `/work?${p.toString()}`;
   };
@@ -115,7 +121,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
         </nav>
       </header>
 
-      <form className="flex flex-wrap items-center gap-2 px-4 py-4 md:px-7" role="search">
+      <AutoFilter path="/work" className="flex flex-wrap items-center gap-2 px-4 pt-4 md:px-7">
         <input type="hidden" name="type" value={typeKey} />
         {list && <input type="hidden" name="view" value="list" />}
         <label className="sr-only" htmlFor="b-assignee">{t("assignee")}</label>
@@ -128,10 +134,27 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
           ))}
         </select>
         <label className="sr-only" htmlFor="b-status">{t("cols.status")}</label>
-        <select id="b-status" name="status" defaultValue={q.status === "all" ? "all" : ""} className={sel}>
-          <option value="">{t("openOnly")}</option>
-          <option value="all">{t("allStatuses")}</option>
+        <select id="b-status" name="status" defaultValue={q.status === "open" ? "" : q.status} className={sel}>
+          <option value="">{t("status")}: {tw("statuses.open")}</option>
+          {type.rules.statuses.filter((x) => x !== "open").map((x) => <option key={x} value={x}>{t("status")}: {tw(`statuses.${x}`)}</option>)}
+          <option value="closed">{t("status")}: {t("closedAll")}</option>
+          <option value="all">{t("status")}: {t("allStatuses")}</option>
         </select>
+        <fieldset className="flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2 text-[13px]">
+          <legend className="sr-only">{t("dateRange")}</legend>
+          <select name="dateBy" defaultValue={q.dateBy === "activity" ? "activity" : ""} aria-label={t("dateBy")} className="h-8 bg-transparent">
+            <option value="">{t("byCreated")}</option>
+            <option value="activity">{t("byActivity")}</option>
+          </select>
+          <span className="text-muted">{t("from")}</span>
+          <input type="date" name="from" defaultValue={q.from ?? ""} aria-label={t("from")} className="h-8 bg-transparent" />
+          <span className="text-muted">{t("to")}</span>
+          <input type="date" name="to" defaultValue={q.to ?? ""} aria-label={t("to")} className="h-8 bg-transparent" />
+        </fieldset>
+        <label className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 text-[13px]">
+          <input type="checkbox" name="archived" value="1" defaultChecked={q.archived} />
+          {t("archivedOnly")}
+        </label>
         <label className="sr-only" htmlFor="b-sort">{t("sortActivity")}</label>
         <select id="b-sort" name="sort" defaultValue={q.sort === "created" ? "created" : ""} className={sel}>
           <option value="">{t("sortActivity")}</option>
@@ -143,17 +166,32 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
           <span className="sr-only">{t("search")}</span>
           <input name="q" defaultValue={q.q} placeholder={t("search")} className="flex-1 bg-transparent text-foreground outline-none" />
         </label>
-        <button className="h-9 rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-ink">{t("apply")}</button>
-      </form>
+        {(q.from || q.to || q.status !== "open" || q.archived || q.assignee || q.q) && (
+          <Link href={params({ status: null, from: null, to: null, dateBy: null, archived: null, assignee: null, q: null })} className="text-[13px] text-muted underline">{t("clearFilters")}</Link>
+        )}
+      </AutoFilter>
+      <div className="px-4 pb-3 pt-2 md:px-7">
+        <CardBulkBar
+          exportHref={`/api/work/export?${new URLSearchParams(Object.entries({ type: typeKey, assignee: q.assignee ?? "", status: q.status ?? "open", q: q.q ?? "", from: q.from ?? "", to: q.to ?? "", dateBy: q.dateBy ?? "", archived: q.archived ? "1" : "" }).filter(([, v]) => v))}`}
+          stages={columns.map((c) => ({ key: c.key, name: c.name }))}
+          people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))}
+          lostReasons={type.rules.lostReasons ?? []}
+          abandonedReasons={type.rules.abandonedReasons ?? []}
+          statuses={type.rules.statuses}
+          archived={!!q.archived}
+          can={{ write: ab.can("work", "write"), assign: user.role === "admin" || ab.extra("work", "reassign"), close: user.role === "admin" || ab.extra("work", "close"), export: user.role === "admin" || ab.extra("work", "export"), delete: user.role === "admin" }}
+        />
+      </div>
 
       {!list ? (
-        <Board highlight={highlight} columns={columns} cards={cards.map((c) => ({ ...c, href: cardHref(c.id) }))} canMove={ab.can("work", "write")} canChat={ab.can("inbox")} canReassign={user.role === "admin" || ab.extra("work", "reassign")} people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))} />
+        <Board highlight={highlight} columns={columns} cards={cards.map((c) => ({ ...c, href: cardHref(c.id) }))} canMove={ab.can("work", "write")} canChat={ab.can("inbox")} canPick={ab.can("work", "write")} canReassign={user.role === "admin" || ab.extra("work", "reassign")} people={users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))} />
       ) : (
         <div className="px-4 pb-6 md:px-7">
           <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
             <table className="w-full min-w-[860px] text-[13px]">
               <thead>
                 <tr className="bg-[#F9FAFB] text-xs text-gray-600">
+                  {ab.can("work", "write") && <th scope="col" className="w-9 ps-3"><PickAllCards label={t("pickAll")} /></th>}
                   {(["ref", "customer", "stage", "assignee", ...(money ? ["amount"] : []), "status", "last"] as const).map((c) => (
                     <th key={c} scope="col" className="px-3 py-3 text-start font-semibold">{t(`cols.${c}` as "cols.ref")}</th>
                   ))}
@@ -161,10 +199,11 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
               </thead>
               <tbody>
                 {cards.length === 0 && (
-                  <tr><td colSpan={7} className="p-8 text-center text-muted">{t("noItems")}</td></tr>
+                  <tr><td colSpan={9} className="p-8 text-center text-muted">{t("noItems")}</td></tr>
                 )}
                 {cards.map((c, i) => (
                   <tr key={c.id} className={`border-t ${c.status === "lost" ? "border-red-100 bg-red-50 text-red-900 hover:bg-red-100" : "border-line-soft hover:bg-background"}`}>
+                    {ab.can("work", "write") && <td className="ps-3"><PickCard id={c.id} label={t("pickCard", { ref: c.ref })} /></td>}
                     <td className="px-3 py-2.5" dir="ltr"><Link href={cardHref(c.id)} scroll={false}>#{c.ref}</Link></td>
                     <td className="px-3 py-2.5 font-medium"><Link href={cardHref(c.id)} scroll={false} className="text-foreground">{c.title}</Link></td>
                     <td className="px-3 py-2.5">{columns.find((x) => x.key === c.stage)?.name ?? c.stage}</td>

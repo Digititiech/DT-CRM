@@ -822,7 +822,19 @@
       "chat": "Chat",
       "openChat": "Open the customer's chat",
       "noChat": "No chat yet — open the customer page",
-      "lostChip": "Lost"
+      "lostChip": "Lost",
+      "status": "Status",
+      "closedAll": "All closed",
+      "dateRange": "Period",
+      "dateBy": "By",
+      "byCreated": "Created",
+      "byActivity": "Last activity",
+      "from": "from",
+      "to": "to",
+      "archivedOnly": "Archived",
+      "clearFilters": "Clear filters",
+      "pickAll": "Pick every card shown",
+      "pickCard": "Pick card #{ref}"
     },
     "item": {
       "close": {
@@ -881,6 +893,40 @@
       "chat": "Chat",
       "editFields": "Edit fields and files",
       "allActivity": "All activity"
+    },
+    "bulk": {
+      "hint": "Tick cards (the box by their number) to act on them together.",
+      "exportAll": "Export all results",
+      "bar": "Actions on the picked cards",
+      "picked": "{n} picked",
+      "assign": "Assign employee",
+      "nobody": "No one",
+      "stage": "Move to stage",
+      "close": "Close",
+      "reopen": "Reopen",
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "export": "Export picked",
+      "clear": "Clear",
+      "done": "Done for {n} cards",
+      "doneSome": "Done for {n} cards, {f} refused: {why}",
+      "deleted": "{n} cards deleted",
+      "deleteTitle": "Delete {n} cards for good",
+      "deleteBody": "The cards and their notes are removed for good; customers stay. This can't be undone. To only hide them, archive instead.",
+      "closeTitle": "Close {n} cards: {status}",
+      "closeConfirm": "Close {n} cards"
+    },
+    "export": {
+      "ref": "Ref",
+      "title": "Title",
+      "customer": "Customer",
+      "phone": "Phone",
+      "stage": "Stage",
+      "status": "Status",
+      "reason": "Reason",
+      "assignee": "Assignee",
+      "created": "Created",
+      "activity": "Last activity"
     }
   },
   "assign": {

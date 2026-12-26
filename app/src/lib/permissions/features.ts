@@ -47,6 +47,7 @@ export const FEATURES: FeatureDef[] = [
   { key: "work", group: "work", labelAr: "سير العمل والبطاقات", labelEn: "Workflows & cards", extras: [
     { key: "close", labelAr: "إغلاق البطاقات", labelEn: "Close cards" },
     { key: "reassign", labelAr: "إعادة التعيين", labelEn: "Reassign" },
+    { key: "export", labelAr: "تصدير البطاقات", labelEn: "Export cards" },
   ] },
   { key: "amounts", group: "work", labelAr: "المبالغ والاسترجاع", labelEn: "Amounts & refunds", extras: [
     { key: "approve_refund", labelAr: "اعتماد الاسترجاع", labelEn: "Approve refunds" },

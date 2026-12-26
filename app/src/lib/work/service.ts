@@ -295,7 +295,7 @@ export async function reassignWorkItem(actor: Actor, id: string, userId: string 
     }
     await tx.update(s.workItem).set({ assigneeUserId: userId, lastActivityAt: new Date(), updatedAt: new Date() }).where(eq(s.workItem.id, id));
     await audit(tx, actor, "work_item", id, "reassigned", { from: item.assigneeUserId, to: userId });
-    await notify(tx, [userId], { kind: "work_item_assigned", title: `تذكرة مسندة لك #${item.ref}`, link: `/work/item/${id}` }, actorId(actor));
+    await notify(tx, [userId], { kind: "work_item_assigned", title: `بطاقة مسندة لك #${item.ref}`, link: `/work/item/${id}` }, actorId(actor));
   });
 }
 

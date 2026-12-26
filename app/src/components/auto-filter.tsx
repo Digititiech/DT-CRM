@@ -6,7 +6,7 @@ import { useRef, useTransition } from "react";
  * The customers filter row without an "apply" button: a choice applies at once,
  * typing applies a moment after the last key. Keeps the URL as the source of truth.
  */
-export function AutoFilter({ children, className }: { children: React.ReactNode; className?: string }) {
+export function AutoFilter({ children, className, path = "/contacts" }: { children: React.ReactNode; className?: string; path?: string }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -16,7 +16,7 @@ export function AutoFilter({ children, className }: { children: React.ReactNode;
     if (!f) return;
     const p = new URLSearchParams();
     for (const [k, v] of new FormData(f)) if (typeof v === "string" && v.trim()) p.set(k, v.trim());
-    start(() => router.replace(`/contacts${p.size ? `?${p}` : ""}`, { scroll: false }));
+    start(() => router.replace(`${path}${p.size ? `?${p}` : ""}`, { scroll: false }));
   };
   return (
     <form
@@ -30,7 +30,8 @@ export function AutoFilter({ children, className }: { children: React.ReactNode;
       }}
       onChange={(e) => {
         if (timer.current) clearTimeout(timer.current);
-        const typing = (e.target as HTMLElement).tagName === "INPUT";
+        const el = e.target as unknown as HTMLInputElement;
+        const typing = el.tagName === "INPUT" && (el.type === "text" || el.type === "search");
         timer.current = setTimeout(go, typing ? 350 : 0);
       }}
     >
