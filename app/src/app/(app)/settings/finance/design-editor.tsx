@@ -106,7 +106,7 @@ export function DesignEditor({ initial, hasLogo }: { initial: Design; hasLogo: b
 
   const field = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
   return (
-    <section className="flex flex-col gap-4 rounded-[14px] border border-line bg-surface p-5">
+    <section id="design" className="flex scroll-mt-20 flex-col gap-4 rounded-[14px] border border-line bg-surface p-5">
       <div>
         <h2 className="font-semibold">{t("ds_title")}</h2>
         <p className="text-sm text-muted">{t("ds_help")}</p>
