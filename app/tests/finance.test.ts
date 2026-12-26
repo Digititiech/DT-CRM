@@ -158,6 +158,12 @@ describe("bookkeeping", () => {
     expect(r?.doc.id).toBe(inv);
     expect(await receiptByToken("x".repeat(24), app.db)).toBeNull();
     await saveDesignFor(adm(), { layout: "modern", accent: "#1d4ed8", font: "cairo", footer: "شكراً" });
+    // the stamp is set only by an upload, removed by its own action, and never taken from the form
+    await saveDesignFor(adm(), (await designFor(adm())).design, { set: "files/stamp.png" });
+    await saveDesignFor(adm(), { ...(await designFor(adm())).design, stamp: "../other-company/secret.png" });
+    expect((await designFor(adm())).design.stamp).toBe("files/stamp.png");
+    await saveDesignFor(adm(), (await designFor(adm())).design, { set: "" });
+    expect((await designFor(adm())).design.stamp).toBe("");
     expect((await designFor(adm())).design).toMatchObject({ layout: "modern", accent: "#1d4ed8", font: "cairo", showLogo: true, footer: "شكراً" });
     await expect(saveDesignFor(adm(), { layout: "x" })).rejects.toThrow();
     await expect(saveDesignFor({ ...adm(), role: "agent" as never }, { layout: "classic" })).rejects.toThrow(/admin/);

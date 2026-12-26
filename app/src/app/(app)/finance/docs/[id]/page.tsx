@@ -66,7 +66,7 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
       />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
-          <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} design={design} assets={{ logo: `/api/d/${doc.publicToken}/logo`, stamp: design.stamp ? "/api/finance/asset/stamp" : null }} />
+          <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} design={design} assets={{ logo: `/api/d/${doc.publicToken}/logo`, stamp: design.stamp ? `/api/finance/asset/stamp?v=${encodeURIComponent(design.stamp.slice(-16))}` : null }} />
         </div>
         <aside className="flex w-full flex-col gap-4 lg:w-80 print:hidden">
           {doc.kind === "invoice" && doc.status !== "draft" && (

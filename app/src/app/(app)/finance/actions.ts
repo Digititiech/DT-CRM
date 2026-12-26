@@ -285,7 +285,7 @@ export async function uploadStampAction(f: FormData): Promise<Result<{ path: str
     const { saveFile } = await import("@/lib/files/store");
     const path = await saveFile(Buffer.from(await file.arrayBuffer()), file.type, file.name);
     const { design } = await fin.designFor(a);
-    await fin.saveDesignFor(a, { ...design, stamp: path });
+    await fin.saveDesignFor(a, design, { set: path });
     revalidatePath("/settings/finance");
     return { ok: true, data: { path } };
   } catch (e) {
@@ -297,7 +297,7 @@ export async function removeStampAction(): Promise<Result> {
   try {
     const a = await admin();
     const { design } = await fin.designFor(a);
-    await fin.saveDesignFor(a, { ...design, stamp: "" });
+    await fin.saveDesignFor(a, design, { set: "" });
     revalidatePath("/settings/finance");
     return { ok: true };
   } catch (e) {

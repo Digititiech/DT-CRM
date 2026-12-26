@@ -68,7 +68,7 @@ export function DesignEditor({ initial, hasLogo }: { initial: Design; hasLogo: b
   const set = <K extends keyof Design>(k: K, v: Design[K]) => setD((x) => ({ ...x, [k]: v }));
 
   const query = useMemo(() => {
-    const p = new URLSearchParams({ kind, layout: d.layout, accent: d.accent.slice(1), font: d.font, footer: d.footer });
+    const p = new URLSearchParams({ kind, layout: d.layout, accent: d.accent.slice(1), font: d.font, footer: d.footer, stamp: d.stamp ? d.stamp.slice(-16) : "none" });
     for (const k of TOGGLES) p.set(k, d[k] ? "1" : "0");
     return `/finance-preview?${p}`;
   }, [d, kind]);
@@ -89,14 +89,19 @@ export function DesignEditor({ initial, hasLogo }: { initial: Design; hasLogo: b
       const fd = new FormData();
       fd.set("stamp", f);
       const r = await uploadStampAction(fd);
+      if (fileRef.current) fileRef.current.value = ""; // the same file can be picked again
       if (!r.ok) return setMsg({ ok: false, text: r.error });
       set("stamp", r.data!.path);
-      setSrc(`${query}&t=${Date.now()}`);
+      setMsg({ ok: true, text: t("ds_stampSaved") });
+      router.refresh();
     });
   const removeStamp = () =>
     start(async () => {
       const r = await removeStampAction();
-      if (r.ok) set("stamp", "");
+      if (!r.ok) return setMsg({ ok: false, text: r.error });
+      set("stamp", "");
+      setMsg({ ok: true, text: t("ds_stampRemoved") });
+      router.refresh();
     });
 
   const field = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
@@ -156,6 +161,10 @@ export function DesignEditor({ initial, hasLogo }: { initial: Design; hasLogo: b
             <span className="font-semibold">{t("ds_stamp")}</span>
             <span className="text-xs text-subtle">{t("ds_stampHelp")}</span>
             <div className="flex flex-wrap items-center gap-2">
+              {d.stamp && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/api/finance/asset/stamp?v=${encodeURIComponent(d.stamp.slice(-16))}`} alt={t("ds_stamp")} className="h-12 w-auto rounded border border-line bg-white object-contain p-1" />
+              )}
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
               <button type="button" disabled={pending} onClick={() => fileRef.current?.click()} className="h-9 rounded-[10px] border border-line px-3 text-sm">{d.stamp ? t("ds_stampChange") : t("ds_stampUpload")}</button>
               {d.stamp && <button type="button" disabled={pending} onClick={removeStamp} className="h-9 rounded-[10px] px-3 text-sm text-red-700">{t("ds_stampRemove")}</button>}

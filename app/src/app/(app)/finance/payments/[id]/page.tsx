@@ -27,7 +27,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         <Link href={`/finance/docs/${r.doc.id}`} className="text-sm text-brand underline">{t("kind_invoice")} <span dir="ltr">{r.doc.number}</span></Link>
       </div>
       <ReceiptActions paymentId={r.payment.id} link={receiptLink(baseUrl(), token)} canSend={abilities(user).can("finance", "write") && !!r.doc.contactId && !r.payment.voidedAt} />
-      <ReceiptSheet payment={r.payment} doc={r.doc} receivedBy={r.receivedBy} note={fin.receiptNote} locale={locale} design={design} assets={{ logo: `/api/r/${token}/logo`, stamp: design.stamp ? `/api/r/${token}/stamp` : null }} />
+      <ReceiptSheet payment={r.payment} doc={r.doc} receivedBy={r.receivedBy} note={fin.receiptNote} locale={locale} design={design} assets={{ logo: `/api/r/${token}/logo`, stamp: design.stamp ? `/api/r/${token}/stamp?v=${encodeURIComponent(design.stamp.slice(-16))}` : null }} />
     </div>
   );
 }

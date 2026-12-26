@@ -20,7 +20,7 @@ export default async function PublicReceipt({ params }: { params: Promise<{ toke
         <div className="flex items-center justify-end gap-2 print:hidden">
           <PrintButton />
         </div>
-        <ReceiptSheet payment={r.payment} doc={r.doc} receivedBy={r.receivedBy} note={r.note} locale={locale} design={r.design} assets={{ logo: `/api/r/${token}/logo`, stamp: r.design.stamp ? `/api/r/${token}/stamp` : null }} />
+        <ReceiptSheet payment={r.payment} doc={r.doc} receivedBy={r.receivedBy} note={r.note} locale={locale} design={r.design} assets={{ logo: `/api/r/${token}/logo`, stamp: r.design.stamp ? `/api/r/${token}/stamp?v=${encodeURIComponent(r.design.stamp.slice(-16))}` : null }} />
       </div>
     </main>
   );

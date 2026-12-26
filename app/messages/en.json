@@ -2841,7 +2841,9 @@
     "jp_note": "Tying does not change the books; it is used to work out each job's profit.",
     "jp_report": "Job profitability (invoices)",
     "jp_reportHelp": "Revenue before VAT minus the expenses tied to each invoice issued in the period.",
-    "jp_none": "No invoices issued in this period."
+    "jp_none": "No invoices issued in this period.",
+    "ds_stampSaved": "Stamp saved.",
+    "ds_stampRemoved": "Stamp removed."
   },
   "developers": {
     "title": "API reference",

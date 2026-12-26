@@ -49,7 +49,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     voidedAt: null, voidReason: null, createdBy: null, createdAt: now, updatedAt: now,
   } as Doc;
   const lines = sample.map(([description, qty, p], i) => ({ id: `l${i}`, companyId: user.companyId, docId: "preview", position: i, itemId: null, description, qty: String(qty), unitPrice: String(p), discountPct: "0", taxRate: String(rate), net: String(qty * p), tax: String(Math.round(qty * p * rate) / 100), sourceLineId: null })) as Line[];
-  const assets = { logo: "/api/finance/asset/logo", stamp: design.stamp ? "/api/finance/asset/stamp" : null };
+  const assets = { logo: "/api/finance/asset/logo", stamp: design.stamp ? `/api/finance/asset/stamp?v=${encodeURIComponent(design.stamp.slice(-16))}` : null };
   return (
     <main className="min-h-screen bg-gray-100 p-4">
       {kind === "receipt" ? (

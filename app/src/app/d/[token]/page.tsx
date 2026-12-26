@@ -34,7 +34,7 @@ export default async function PublicDoc({ params }: { params: Promise<{ token: s
           <PrintButton />
         </div>
         {banner && <p role="status" className={`rounded-[14px] p-4 text-sm font-medium print:hidden ${banner[0]}`}>{banner[1]}</p>}
-        <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} design={r.design} assets={{ logo: `/api/d/${token}/logo`, stamp: r.design.stamp ? `/api/d/${token}/stamp` : null }} />
+        <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} design={r.design} assets={{ logo: `/api/d/${token}/logo`, stamp: r.design.stamp ? `/api/d/${token}/stamp?v=${encodeURIComponent(r.design.stamp.slice(-16))}` : null }} />
         {doc.kind === "quote" && doc.status === "sent" && !expired && <Respond token={token} defaultName={doc.buyer.name ?? ""} rule={r.acceptRule} kind="quote" />}
         {doc.kind === "delivery" && doc.status === "issued" && <Respond token={token} defaultName={doc.buyer.name ?? ""} rule={r.acceptRule} kind="delivery" />}
       </div>

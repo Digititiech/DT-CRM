@@ -10,5 +10,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ which: 
   const a = actorOf(await requireFeature("finance"));
   const { which } = await params;
   const path = await withActor(a, async (tx) => (which === "stamp" ? (await getDesign(tx)).stamp : which === "logo" ? (await getCompanySettings(tx)).company.logo : null));
-  return serveImage(path);
+  return serveImage(path, "no-store");
 }

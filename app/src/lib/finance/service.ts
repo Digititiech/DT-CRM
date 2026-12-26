@@ -13,10 +13,15 @@ export async function designFor(actor: Actor) {
   return withActor(actor, async (tx) => ({ design: await getDesign(tx), fin: await getFinanceSettings(tx) }));
 }
 
-export async function saveDesignFor(actor: Actor, raw: unknown) {
+/**
+ * Saves the design. The stamp picture is never taken from the form (a stored file path must not
+ * come from the browser): it changes only through setStamp after an upload, or is removed.
+ */
+export async function saveDesignFor(actor: Actor, raw: unknown, stamp?: { set: string }) {
   if (actor.kind === "user" && actor.role !== "admin") throw new FinanceError("only a company admin");
   return withActor(actor, async (tx) => {
-    const v = await saveDesign(tx, raw);
+    const current = await getDesign(tx);
+    const v = await saveDesign(tx, { ...(raw as object), stamp: stamp ? stamp.set : current.stamp });
     await log(tx, actor, "design", "design.saved", { layout: v.layout });
     return v;
   });
