@@ -3,6 +3,7 @@ import { getDb, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import { canPlatform, type PlatformActor } from "./staff";
 import { audit } from "./plans";
+import { syncTenant } from "./house";
 
 /**
  * Company lifecycle, as a SaaS operator runs it:
@@ -21,6 +22,7 @@ const signOutStaff = (db: Db, companyId: string) =>
 async function load(db: Db, companyId: string) {
   const [c] = await db.select().from(s.company).where(eq(s.company.id, companyId));
   if (!c) throw new Error("not found");
+  if (c.isOperator) throw new Error("the platform's own company cannot be paused or stopped");
   return c;
 }
 
@@ -36,6 +38,7 @@ export async function pauseCompany(by: PlatformActor, companyId: string, v: { re
     .where(eq(s.company.id, companyId));
   await signOutStaff(db, companyId);
   await audit(db, companyId, by, "platform.paused", { from: c.status, resumeAt: v.resumeAt ?? null, extend: v.extend ?? true });
+  await syncTenant(companyId, `أُوقفت مؤقتاً${v.resumeAt ? ` حتى ${v.resumeAt.toISOString().slice(0, 10)}` : ""}${v.extend ?? true ? "، مع تمديد الاشتراك بمدة الإيقاف" : ""}.`, db);
 }
 
 /** Ends a pause; with pauseExtends, the paid-until and trial-end dates move forward by the paused time. */
@@ -51,6 +54,7 @@ export async function resumeCompany(by: PlatformActor | null, companyId: string,
     .set({ status: back, statusBefore: null, pausedAt: null, resumeAt: null, trialEndsAt: push(c.trialEndsAt), subscriptionEndsAt: push(c.subscriptionEndsAt) })
     .where(eq(s.company.id, companyId));
   await audit(db, companyId, by, "platform.resumed", { to: back, pausedDays: Math.round(ms / 86_400_000), extended: c.pauseExtends, auto: !by });
+  await syncTenant(companyId, `استُؤنفت الخدمة${by ? "" : " تلقائياً"} بعد ${Math.round(ms / 86_400_000)} يوم إيقاف.`, db);
   return back;
 }
 
@@ -62,6 +66,7 @@ export async function stopCompany(by: PlatformActor, companyId: string, db: Db =
   await db.update(s.company).set({ status: "cancelled", stoppedAt: now, statusBefore: null, pausedAt: null, resumeAt: null }).where(eq(s.company.id, companyId));
   await signOutStaff(db, companyId);
   await audit(db, companyId, by, "platform.stopped", { from: c.status });
+  await syncTenant(companyId, "أُوقفت الخدمة نهائياً (البيانات محفوظة).", db);
 }
 
 /** Brings a stopped or suspended company back to active. */
@@ -71,6 +76,7 @@ export async function reactivateCompany(by: PlatformActor, companyId: string, db
   if (c.status !== "cancelled" && c.status !== "suspended") throw new Error(`a ${c.status} company cannot be reactivated`);
   await db.update(s.company).set({ status: "active", stoppedAt: null }).where(eq(s.company.id, companyId));
   await audit(db, companyId, by, "platform.reactivated", { from: c.status });
+  await syncTenant(companyId, "أُعيد تفعيل الخدمة.", db);
 }
 
 /** Worker step: pauses whose resume date has come end by themselves. */

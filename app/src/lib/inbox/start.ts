@@ -9,8 +9,8 @@ import * as s from "@/db/schema";
  */
 export async function chatForContact(actor: Actor, contactId: string): Promise<string | null> {
   return withActor(actor, async (tx) => {
-    const [c] = await tx.select({ id: s.contact.id, ownerUserId: s.contact.ownerUserId }).from(s.contact).where(eq(s.contact.id, contactId));
-    if (!c) return null;
+    const [c] = await tx.select({ id: s.contact.id, ownerUserId: s.contact.ownerUserId, phone: s.contact.phone }).from(s.contact).where(eq(s.contact.id, contactId));
+    if (!c || c.phone.startsWith("tenant-")) return null; // a platform-CRM record with no phone yet: nothing to message
     const [live] = await tx
       .select({ id: s.conversation.id })
       .from(s.conversation)

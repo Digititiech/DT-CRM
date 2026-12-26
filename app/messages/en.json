@@ -690,7 +690,8 @@
       "lessFields": "Less",
       "sections": "Customer profile sections",
       "tasks": "Tasks",
-      "phoneTaken": "This number belongs to another customer. If they are the same person, use Merge."
+      "phoneTaken": "This number belongs to another customer. If they are the same person, use Merge.",
+      "openTenant": "Subscriber · open in the platform console"
     },
     "cancel": "Cancel",
     "import": {
@@ -879,7 +880,8 @@
       "tagTab": "Add a tag as a tab",
       "chooseTag": "Choose a tag…",
       "tagTabHelp": "The tag shows as a tab on the customers page; order and rename it here."
-    }
+    },
+    "openTenant": "Subscriber · open in the platform console"
   },
   "work": {
     "title": "Tickets",
@@ -1018,7 +1020,8 @@
       "deleteTitle": "Delete card “{title}”",
       "deleteBody": "The card and its notes are removed for good. The customer and their conversations stay. To only close it, use the close buttons.",
       "otherReasonPick": "Other (write the reason)",
-      "otherReasonWrite": "Write the reason"
+      "otherReasonWrite": "Write the reason",
+      "openTenant": "Open the company in the platform console"
     },
     "panel": {
       "label": "Card {title}",
@@ -1130,7 +1133,8 @@
       "bin": "Bin",
       "mail": "Settings",
       "roleAdmin": "Platform admin",
-      "roleStaff": "Platform staff"
+      "roleStaff": "Platform staff",
+      "house": "Platform CRM"
     },
     "home": {
       "title": "Overview",
@@ -1492,7 +1496,9 @@
       "stopNow": "Stop for good",
       "stoppedSince": "Stopped since {date}",
       "stoppedBody": "Data is kept. Reactivate it, or delete it at the bottom of the page."
-    }
+    },
+    "houseBanner": "You're in the platform CRM: your subscribers and prospects. Subscriber companies update here automatically.",
+    "houseExit": "Back to the platform console"
   },
   "tasks": {
     "title": "Tasks",
@@ -2245,5 +2251,23 @@
     "cancelled_title": "Service stopped",
     "cancelled_body": "The {company} service is stopped. If you didn't expect this, contact support.",
     "whatsapp": "Contact support on WhatsApp"
+  },
+  "house": {
+    "convert": {
+      "hint": "When the deal closes, create the company on the platform straight from this card.",
+      "open": "Create the company on the platform",
+      "title": "Create the company on the platform",
+      "body": "The company is created and its owner invited to set a password; this card closes as won, an onboarding card opens, and this customer becomes the subscriber's record.",
+      "name": "Company name",
+      "slug": "Short link (optional)",
+      "ownerName": "Owner name",
+      "ownerEmail": "Owner email",
+      "plan": "Package",
+      "trial": "Trial days (0 = active at once)",
+      "create": "Create and send the invite",
+      "working": "Creating…",
+      "cancel": "Cancel",
+      "after": "Sending the invite needs the platform mail set up."
+    }
   }
 }

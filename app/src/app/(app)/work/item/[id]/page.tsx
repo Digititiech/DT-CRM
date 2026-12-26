@@ -19,6 +19,7 @@ import { noteAction, reassignAction, restoreAction, saveItemAction } from "../..
 import { CloseButtons, StageStepper } from "./item-ui";
 import { deleteWorkItemConfirmed } from "../../../delete-actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { ConvertProspect } from "./convert-prospect";
 
 const STATUS_STYLE: Record<string, string> = { won: "bg-green-100 text-green-800", lost: "bg-red-100 text-red-800", abandoned: "bg-gray-100 text-gray-700" };
 
@@ -82,6 +83,28 @@ export default async function Item({ params, searchParams }: { params: Promise<{
           {user.role === "admin" && <ConfirmDelete variant="icon" action={deleteWorkItemConfirmed.bind(null, id)} title={t("deleteTitle", { title })} body={t("deleteBody")} redirectTo={`/work?type=${type.key}`} />}
         </div>
         <StageStepper id={id} stages={type.stages.map((st) => ({ key: st.key, name: label(st.nameAr, st.nameEn) }))} current={item.stage} canMove={canWrite && item.status === "open"} />
+        {type.key === "platform_prospect" && user.platformRole === "admin" && item.status === "open" && (
+          await (async () => {
+            const { getPlans, PLAN_KEYS } = await import("@/lib/platform/plans");
+            const { getPlatformConfig } = await import("@/lib/platform/config");
+            const [plans, cfg] = await Promise.all([getPlans(), getPlatformConfig()]);
+            const cu = contact.custom as Record<string, unknown>;
+            return (
+              <ConvertProspect
+                id={id}
+                name={String(cu.company_name || item.title || contact.name || "")}
+                ownerName={contact.name ?? ""}
+                ownerEmail={contact.email ?? ""}
+                plans={PLAN_KEYS.map((k) => ({ key: k, name: locale === "en" ? plans[k].nameEn : plans[k].nameAr }))}
+                plan={typeof d.plan_interest === "string" && d.plan_interest ? d.plan_interest : cfg.newCompany.plan}
+                trialDays={cfg.newCompany.trialDays}
+              />
+            );
+          })()
+        )}
+        {typeof d.tenant_id === "string" && user.platformRole && (
+          <a href={`/platform/companies/${d.tenant_id}`} className="self-start rounded-[10px] border border-line px-3 py-2 text-sm font-semibold text-brand">{t("openTenant")}</a>
+        )}
         {item.archivedAt && (
           <ActionForm action={restoreAction.bind(null, id)} className="flex items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             <span>{t("archived")}</span>

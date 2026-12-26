@@ -57,6 +57,10 @@ export async function savePlans(by: PlatformActor, plans: Record<string, { nameA
 }
 
 const featureMap = (features: string[]) => Object.fromEntries(FEATURE_KEYS.map((k) => [k, features.includes(k)]));
+/** Records a subscriber change in the platform's own CRM (best effort). */
+const house = async (companyId: string, event: string | undefined, db: Db) => (await import("./house")).syncTenant(companyId, event, db);
+export const isOperator = async (db: Db, companyId: string) => !!(await db.select({ x: s.company.isOperator }).from(s.company).where(eq(s.company.id, companyId)))[0]?.x;
+
 export const audit = (db: Db, companyId: string, by: PlatformActor | null, action: string, data: Record<string, unknown>) =>
   withSystem(companyId, (tx) => tx.insert(s.auditLog).values({ actorUserId: by?.id ?? null, entity: "company", entityId: companyId, action, data }), db);
 
@@ -67,12 +71,14 @@ export async function setCompanyPlan(by: PlatformActor, companyId: string, plan:
   const p = (await getPlans(db))[plan];
   const [prev] = await db.select({ plan: s.company.plan }).from(s.company).where(eq(s.company.id, companyId));
   if (!prev) throw new Error("not found");
+  if (await isOperator(db, companyId)) throw new Error("the platform's own company keeps every feature");
   const free = p.billing === "free";
   await db
     .update(s.company)
     .set({ plan, features: featureMap(p.features), limits: p.limits, ...(free ? { trialEndsAt: null, subscriptionEndsAt: null, status: sql`CASE WHEN ${s.company.status} IN ('trial','suspended') THEN 'active' ELSE ${s.company.status} END` } : {}) })
     .where(eq(s.company.id, companyId));
   await audit(db, companyId, by, "platform.plan", { from: prev.plan, to: plan });
+  await house(companyId, `تغيّرت الباقة إلى «${p.nameAr}».`, db);
 }
 
 /** Activate, suspend, or put on trial; and the paid-until / trial-end dates. */
@@ -87,6 +93,7 @@ export async function setCompanyService(
   if (!c) throw new Error("not found");
   if (c.status === "archived") throw new Error("restore the company first");
   if (v.status && (c.status === "paused" || c.status === "cancelled")) throw new Error("resume or reactivate the company first");
+  if (v.status && c.isOperator) throw new Error("the platform's own company is always active");
   const set: Partial<typeof s.company.$inferInsert> = {};
   if (v.status) set.status = v.status;
   if (v.trialEndsAt !== undefined) set.trialEndsAt = v.trialEndsAt;
@@ -95,6 +102,12 @@ export async function setCompanyService(
   await db.update(s.company).set(set).where(eq(s.company.id, companyId));
   if (v.status === "suspended") await db.execute(sql`DELETE FROM session WHERE user_id IN (SELECT id FROM "user" WHERE company_id = ${companyId} AND platform_role IS NULL)`);
   await audit(db, companyId, by, "platform.service", { from: c.status, ...v, notes: v.notes !== undefined ? "(changed)" : undefined });
+  const bits = [
+    v.status && v.status !== c.status ? `الحالة: ${v.status}` : null,
+    v.subscriptionEndsAt !== undefined && v.subscriptionEndsAt?.getTime() !== c.subscriptionEndsAt?.getTime() ? `مدفوع حتى: ${v.subscriptionEndsAt ? v.subscriptionEndsAt.toISOString().slice(0, 10) : "—"}` : null,
+    v.trialEndsAt !== undefined && v.trialEndsAt?.getTime() !== c.trialEndsAt?.getTime() ? `نهاية التجربة: ${v.trialEndsAt ? v.trialEndsAt.toISOString().slice(0, 10) : "—"}` : null,
+  ].filter(Boolean);
+  await house(companyId, bits.length ? `تحديث الاشتراك — ${bits.join("، ")}.` : undefined, db);
 }
 
 /** Worker step: trials that ended and subscriptions past their grace are suspended. */
@@ -109,11 +122,12 @@ export async function sweepSubscriptions(db: Db = getDb(), now = new Date()) {
     .from(s.company)
     .where(
       sql`((${s.company.status} = 'trial' AND ${s.company.trialEndsAt} IS NOT NULL AND ${s.company.trialEndsAt} <= ${now})
-       OR (${s.company.status} = 'active' AND ${s.company.subscriptionEndsAt} IS NOT NULL AND ${s.company.subscriptionEndsAt} <= ${graceEdge})) ${freeSql}`,
+       OR (${s.company.status} = 'active' AND ${s.company.subscriptionEndsAt} IS NOT NULL AND ${s.company.subscriptionEndsAt} <= ${graceEdge})) AND NOT ${s.company.isOperator} ${freeSql}`,
     );
   for (const c of due) {
     await db.update(s.company).set({ status: "suspended" }).where(eq(s.company.id, c.id));
     await audit(db, c.id, null, "platform.auto_suspended", { from: c.status });
+    await house(c.id, c.status === "trial" ? "أُوقفت تلقائياً: انتهت التجربة." : "أُوقفت تلقائياً: انتهت مهلة السداد.", db);
   }
   return due.length;
 }

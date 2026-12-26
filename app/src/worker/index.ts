@@ -30,6 +30,12 @@ async function tick() {
     const sus = await sweepSubscriptions();
     if (sus) console.log(`${sus} companies suspended (trial ended or unpaid past grace)`);
     const res = await resumeDuePauses();
+    const { sweepHouse } = await import("@/lib/platform/house");
+    const { getPlatformConfig } = await import("@/lib/platform/config");
+    const { getPlans, PLAN_KEYS } = await import("@/lib/platform/plans");
+    const [cfg, plans] = await Promise.all([getPlatformConfig(), getPlans()]);
+    const ren = await sweepHouse(undefined, new Date(), { noticeDays: cfg.billing.renewNoticeDays, freePlans: PLAN_KEYS.filter((k) => plans[k].billing === "free") });
+    if (ren) console.log(`${ren} renewal cards opened in the platform CRM`);
     if (res) console.log(`${res} paused companies resumed on their date`);
     for (const companyId of await activeCompanyIds()) {
       const n = await sendDueScheduled(companyId);

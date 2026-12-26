@@ -21,6 +21,8 @@ export type SessionUser = {
   companyFeatures: CompanyFeatures;
   /** Set when the user's company cannot be used now (paused, suspended, cancelled, archived). */
   companyBlocked: string | null;
+  /** True inside the platform's own CRM. */
+  companyIsOperator: boolean;
 };
 
 /** Reads the user, their session's chosen company and that company's features. */
@@ -40,6 +42,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
   let companyName: string | null = null;
   let companyFeatures: CompanyFeatures = {};
   let companyBlocked: string | null = null;
+  let companyIsOperator = false;
   if (companyId) {
     const [c] = await db.select().from(schema.company).where(eq(schema.company.id, companyId));
     if (!c) companyId = null;
@@ -51,6 +54,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
     else {
       companyName = c.name;
       companyFeatures = c.features as CompanyFeatures;
+      companyIsOperator = c.isOperator;
     }
   }
   return {
@@ -68,6 +72,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
     permissions: (u.permissions ?? {}) as Permissions,
     companyFeatures,
     companyBlocked,
+    companyIsOperator,
   };
 }
 

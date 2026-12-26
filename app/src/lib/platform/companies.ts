@@ -51,7 +51,7 @@ export async function seedCompany(companyId: string, db: Db = getDb()) {
 /** Creates a company with its owner (a company admin). Platform admin only. */
 export async function createCompany(
   by: PlatformUser,
-  v: { name: string; slug?: string; owner: { name: string; email: string; password: string }; features?: CompanyFeatures; limits?: Record<string, number> },
+  v: { name: string; slug?: string; owner: { name: string; email: string; password: string }; features?: CompanyFeatures; limits?: Record<string, number>; houseContactId?: string },
   db: Db = getDb(),
 ) {
   requirePlatform(by, "companies.edit");
@@ -100,6 +100,8 @@ export async function createCompany(
   }
   // The owner always gets an email: a set-password link (no password ever goes by email).
   const mail = await sendInvite(ownerId, db).catch(() => "failed" as const);
+  const { syncTenant } = await import("./house");
+  await syncTenant(c.id, `أُنشئ حساب الشركة على المنصة (المالك: ${email}).`, db, { contactId: v.houseContactId });
   return { companyId: c.id, ownerId, slug, mail };
 }
 

@@ -38,6 +38,8 @@ export const company = pgTable("company", {
   statusBefore: text("status_before"),
   /** Full stop (cancelled): sign-in and sending stop; data kept until the company is deleted. */
   stoppedAt: timestamp("stopped_at", { withTimezone: true }),
+  /** The platform operator's own company: its CRM for subscribers and prospects. Never paused, stopped or deleted. */
+  isOperator: boolean("is_operator").notNull().default(false),
   /** Platform team's own notes about the company (never shown to it). */
   notes: text("notes"),
   /** Feature key -> enabled. Missing key = enabled (see lib/permissions/features.ts). */

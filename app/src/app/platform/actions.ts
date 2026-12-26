@@ -270,3 +270,25 @@ export async function reactivateCompanyAction(companyId: string): Promise<Result
   const { reactivateCompany } = await import("@/lib/platform/lifecycle");
   return lifecycle(companyId, (p) => reactivateCompany(p, companyId));
 }
+
+/* ---------- Platform CRM (house) ---------- */
+
+export async function convertProspectAction(workItemId: string, f: FormData): Promise<Result & { companyId?: string }> {
+  try {
+    const p = await platformUser();
+    const { convertProspect } = await import("@/lib/platform/house");
+    const made = await convertProspect(p, workItemId, {
+      name: String(f.get("name") ?? ""),
+      slug: String(f.get("slug") ?? ""),
+      plan: String(f.get("plan") ?? "pro"),
+      trialDays: Number(f.get("trialDays") || 0),
+      ownerName: String(f.get("ownerName") ?? ""),
+      ownerEmail: String(f.get("ownerEmail") ?? ""),
+    });
+    revalidatePath(`/work/item/${workItemId}`);
+    revalidatePath("/platform", "layout");
+    return { ok: true, companyId: made.companyId };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}

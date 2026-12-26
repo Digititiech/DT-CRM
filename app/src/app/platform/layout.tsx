@@ -17,6 +17,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   const tn = await getTranslations("nav");
   const items: { href: string; label: string; perm: PlatformPerm }[] = [
     { href: "/platform", label: t("home"), perm: "companies.view" },
+    { href: "/platform/house", label: t("house"), perm: "companies.enter" },
     { href: "/platform/companies", label: t("companies"), perm: "companies.view" },
     { href: "/platform/plans", label: t("plans"), perm: "plans" },
     { href: "/platform/staff", label: t("staff"), perm: "staff" },

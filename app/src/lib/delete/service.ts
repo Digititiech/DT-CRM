@@ -127,6 +127,8 @@ const platformAdmin = (p: PlatformActor) => {
 export async function archiveCompany(by: PlatformActor, companyId: string, word: string, db: Db = getDb(), now = new Date()) {
   assertConfirmed(word);
   platformAdmin(by);
+  const [op] = await db.select({ x: s.company.isOperator }).from(s.company).where(eq(s.company.id, companyId));
+  if (op?.x) throw new Error("the platform's own company cannot be deleted");
   const { getPlatformConfig } = await import("@/lib/platform/config");
   const hours = (await getPlatformConfig(db)).retention.companyPurgeHours || COMPANY_GRACE_HOURS;
   const purgeAt = new Date(now.getTime() + hours * 3_600_000);
@@ -139,6 +141,7 @@ export async function archiveCompany(by: PlatformActor, companyId: string, word:
   // Sessions end at once; nobody signs in while archived.
   await db.execute(sql`DELETE FROM session WHERE user_id IN (SELECT id FROM "user" WHERE company_id = ${companyId})`);
   await withSystem(companyId, (tx) => tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: companyId, action: "platform.archived", data: { purgeAt } }), db);
+  await (await import("@/lib/platform/house")).syncTenant(companyId, `حُذفت الشركة ونُقلت إلى المحذوفات؛ تُحذف نهائياً في ${purgeAt.toISOString().slice(0, 10)}.`, db);
   return purgeAt;
 }
 
@@ -151,6 +154,7 @@ export async function restoreCompany(by: PlatformActor, companyId: string, db: D
     .returning({ id: s.company.id });
   if (!r.length) throw new Error("not archived");
   await withSystem(companyId, (tx) => tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: companyId, action: "platform.restored" }), db);
+  await (await import("@/lib/platform/house")).syncTenant(companyId, "استُعيدت الشركة من المحذوفات.", db);
 }
 
 /** Worker step: delete companies whose 48 hours are over, with every row (cascade) and their devices. */

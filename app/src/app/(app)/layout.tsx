@@ -50,11 +50,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       {user.actingAsPlatform && (
-        <div role="status" className="flex items-center gap-3 bg-orange-900 px-5 py-2 text-sm text-white">
+        <div role="status" className={`flex items-center gap-3 px-5 py-2 text-sm text-white ${user.companyIsOperator ? "bg-gray-900" : "bg-orange-900"}`}>
           <Icon name="shield" size={18} />
-          <span className="flex-1">{tp("banner", { company: user.companyName ?? "" })}</span>
+          <span className="flex-1">{user.companyIsOperator ? tp("houseBanner") : tp("banner", { company: user.companyName ?? "" })}</span>
           <form action={exitCompanyAction}>
-            <button className="rounded-md bg-white px-3 py-1 font-semibold text-orange-900">{tp("exit")}</button>
+            <button className={`rounded-md bg-white px-3 py-1 font-semibold ${user.companyIsOperator ? "text-gray-900" : "text-orange-900"}`}>{user.companyIsOperator ? tp("houseExit") : tp("exit")}</button>
           </form>
         </div>
       )}

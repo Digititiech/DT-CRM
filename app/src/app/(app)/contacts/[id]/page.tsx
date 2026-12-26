@@ -132,11 +132,14 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
               <h1 className="text-[22px] font-bold leading-tight">{display}</h1>
               {contact.dnd && <span className="rounded-[10px] bg-amber-100 px-2.5 py-0.5 text-xs text-amber-900">{t("dnd")}</span>}
               {contact.archivedAt && <span className="rounded-[10px] bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700">{t("archived")}</span>}
+              {user.companyIsOperator && user.platformRole && contact.externalId?.startsWith("tenant:") && (
+                <a href={`/platform/companies/${contact.externalId.slice(7)}`} className="rounded-[10px] bg-gray-900 px-2.5 py-0.5 text-xs font-semibold text-white">{t("openTenant")}</a>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-gray-600">
               <span className="flex items-center gap-1.5">
                 {country && <span aria-hidden>{flag(country.iso)}</span>}
-                <bdi dir="ltr" className="font-medium text-foreground">{formatPhone(contact.phone)}</bdi>
+                <bdi dir="ltr" className="font-medium text-foreground">{contact.phone.startsWith("tenant-") ? "—" : formatPhone(contact.phone)}</bdi>
               </span>
               {contact.email && <bdi dir="ltr">{contact.email}</bdi>}
               <span>{tp("since", { date: fmt.dateTime(contact.createdAt, { month: "long", year: "numeric" }) })}</span>

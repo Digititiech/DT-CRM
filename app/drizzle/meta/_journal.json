@@ -239,6 +239,13 @@
       "when": 1798226189842,
       "tag": "0033_company_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798226190842,
+      "tag": "0034_operator_company",
+      "breakpoints": true
     }
   ]
 }
