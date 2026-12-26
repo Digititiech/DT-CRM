@@ -421,6 +421,7 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             .insert(s.message)
             .values({
               conversationId: conv,
+              origin: "campaign",
               direction: "out",
               kind: tpl.attachmentPath ? mediaKindOf(mime) : "text",
               body: body || null,

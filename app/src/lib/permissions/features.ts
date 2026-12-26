@@ -25,6 +25,7 @@ export const FEATURES: FeatureDef[] = [
   { key: "inbox", group: "communication", labelAr: "الرسائل", labelEn: "Messages", extras: [
     { key: "attachments", labelAr: "إرسال مرفقات", labelEn: "Send attachments" },
     { key: "forward", labelAr: "إعادة توجيه", labelEn: "Forward" },
+    { key: "all_chats", labelAr: "كل محادثات أرقامه والرد عليها (خدمة العملاء)", labelEn: "All chats on their numbers, and reply (customer service)" },
   ] },
   { key: "team_inbox", group: "communication", labelAr: "صندوق الفريق", labelEn: "Team inbox" },
   { key: "scheduled", group: "communication", labelAr: "الرسائل المجدولة", labelEn: "Scheduled messages" },
@@ -96,7 +97,7 @@ export const PRESETS: Record<string, Permissions> = {
     finance: { level: "write" },
   },
   customer_service: {
-    inbox: { level: "write", extras: { attachments: true } }, team_inbox: { level: "write" },
+    inbox: { level: "write", extras: { attachments: true, forward: true, all_chats: true } }, team_inbox: { level: "write" },
     notes: { level: "write" }, templates: { level: "read" }, contacts: { level: "read" },
     tasks: { level: "write" }, work: { level: "write" }, forms: { level: "read" },
   },

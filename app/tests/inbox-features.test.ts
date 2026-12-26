@@ -151,6 +151,16 @@ describe("inbox features", () => {
     await expect(transferConversation(sara, aliConv, "sara")).rejects.toThrow("only managers");
   });
 
+  it("customer-service staff (all_chats) see and answer every chat on their numbers, and only there", async () => {
+    const saraCs = { kind: "user", userId: "sara", role: "agent", companyId: CO, allChats: true } as const;
+    expect((await listConversations(sara, "all")).map((c) => c.id)).not.toContain(teamConv);
+    const seen = (await listConversations(saraCs, "all")).map((c) => c.id);
+    expect(seen).toContain(teamConv); // ali's customer, written on the CS number sara works on
+    expect(seen).not.toContain(aliConv); // ali's sales number: not hers
+    await sendInConversation(saraCs, teamConv, { kind: "text", text: "أهلاً" });
+    expect(sent.at(-1)).toMatchObject({ text: "أهلاً" });
+  });
+
   it("unread filter", async () => {
     expect((await listConversations(ali, "unread")).map((c) => c.id)).toEqual([teamConv]);
   });

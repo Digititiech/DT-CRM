@@ -206,6 +206,7 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
       body: ev.body,
       mediaPath: ev.media ? `provider:${ev.media.ref}` : null,
       status: ev.fromMe ? "sent" : "received",
+      origin: ev.fromMe ? "phone" : null,
       createdAt: ev.at,
     })
     .onConflictDoNothing({ target: [s.message.companyId, s.message.externalId] })
@@ -293,6 +294,7 @@ async function ingestGroupMessage(tx: Tx, ev: MessageEvent, number: NumberRow, h
       body: ev.body,
       mediaPath: ev.media ? `provider:${ev.media.ref}` : null,
       status: ev.fromMe ? "sent" : "received",
+      origin: ev.fromMe ? "phone" : null,
       senderName: ev.senderName ?? null,
       senderPhone: ev.senderPhone ?? null,
       createdAt: ev.at,

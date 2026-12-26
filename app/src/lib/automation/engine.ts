@@ -183,6 +183,7 @@ async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: number,
         const at = nextOpenAt(wh.workingHours, wh.timeZone, await nextSlot(tx, conv, opts.now(), opts.random));
         await tx.insert(s.message).values({
           conversationId: conv,
+          origin: "automation",
           direction: "out",
           kind: attach ? (attach.mime.startsWith("image/") ? "image" : "document") : "text",
           body: text || null,
@@ -362,7 +363,7 @@ export async function processAutomations(companyId: string, db?: Db, options: Ru
  * Queues a text to a customer the way automations do: on their conversation (owner's number
  * first), inside working hours, spaced out like every automated send. Used by the public API.
  */
-export async function queueTextToContact(tx: Tx, companyId: string, contactId: string, text: string, now = new Date()) {
+export async function queueTextToContact(tx: Tx, companyId: string, contactId: string, text: string, now = new Date(), by: { origin?: string; userId?: string | null } = {}) {
   const ctx = await loadCtx(tx, companyId, { contactId } as Payload);
   if (!ctx.contact) throw new Error("customer not found");
   if (ctx.contact.dnd) throw new Error("the customer asked not to be contacted");
@@ -370,6 +371,6 @@ export async function queueTextToContact(tx: Tx, companyId: string, contactId: s
   if (!conv) throw new Error("no WhatsApp number to send from");
   const wh = ctx.settings.region;
   const at = nextOpenAt(wh.workingHours, wh.timeZone, await nextSlot(tx, conv, now, Math.random));
-  const [m] = await tx.insert(s.message).values({ conversationId: conv, direction: "out", kind: "text", body: text, status: "scheduled", scheduledAt: at }).returning({ id: s.message.id });
+  const [m] = await tx.insert(s.message).values({ conversationId: conv, direction: "out", kind: "text", body: text, status: "scheduled", scheduledAt: at, origin: by.origin ?? "automation", sentByUserId: by.userId ?? null }).returning({ id: s.message.id });
   return { messageId: m.id, scheduledAt: at };
 }

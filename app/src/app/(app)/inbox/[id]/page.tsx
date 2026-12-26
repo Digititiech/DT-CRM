@@ -93,6 +93,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           conversationId={conv.id}
           numberDown={conv.numberStatus !== "connected"}
           numbers={sendFrom}
+          numberLabel={conv.numberLabel}
           numberId={fromId}
           messages={messages.map((m) => ({
             id: m.id,
@@ -107,6 +108,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
             forwarded: m.forwarded,
             mine: m.sentByUserId === user.id,
             senderName: m.sentByUserId ? (nameOf.get(m.sentByUserId) ?? null) : null,
+            origin: m.origin,
             author: conv.isGroup && m.direction === "in" ? (m.senderName ?? (m.senderPhone ? `+${m.senderPhone}` : null)) : null,
           }))}
           contactName={name}

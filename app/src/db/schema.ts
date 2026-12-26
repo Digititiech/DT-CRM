@@ -335,6 +335,8 @@ export const message = pgTable(
     /** In a WhatsApp group: who wrote the message. */
     senderName: text("sender_name"),
     senderPhone: text("sender_phone"),
+    /** For outgoing messages no employee typed: phone | automation | campaign | api | finance. */
+    origin: text("origin"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

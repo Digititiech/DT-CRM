@@ -32,13 +32,17 @@ export async function reassignAll(actor: Actor, from: string, to: string | null,
     }
     const by = actor.kind === "user" ? actor.userId : null;
     const done: Workload = { contacts: 0, items: 0, tasks: 0, numbers: 0 };
+    // Open cards follow their customer's owner (database trigger), so count them before and after.
+    const openOf = async () => (await tx.select({ id: s.workItem.id }).from(s.workItem).where(and(eq(s.workItem.assigneeUserId, from), eq(s.workItem.status, "open")))).length;
+    const itemsBefore = await openOf();
     if (what.contacts) {
       const moved = await tx.update(s.contact).set({ ownerUserId: to, updatedAt: new Date() }).where(eq(s.contact.ownerUserId, from)).returning({ id: s.contact.id });
       done.contacts = moved.length;
       for (let i = 0; i < moved.length; i += 1000)
         await tx.insert(s.auditLog).values(moved.slice(i, i + 1000).map((c) => ({ actorUserId: by, entity: "contact", entityId: c.id, action: "owner_assigned", data: { from, to, reason: "bulk_reassign" } })));
     }
-    if (what.items) done.items = (await tx.update(s.workItem).set({ assigneeUserId: to, updatedAt: new Date() }).where(and(eq(s.workItem.assigneeUserId, from), eq(s.workItem.status, "open"))).returning({ id: s.workItem.id })).length;
+    if (what.items) await tx.update(s.workItem).set({ assigneeUserId: to, updatedAt: new Date() }).where(and(eq(s.workItem.assigneeUserId, from), eq(s.workItem.status, "open")));
+    done.items = itemsBefore - (await openOf());
     if (what.tasks && to) done.tasks = (await tx.update(s.task).set({ assigneeUserId: to }).where(and(eq(s.task.assigneeUserId, from), eq(s.task.status, "open"))).returning({ id: s.task.id })).length;
     if (what.numbers) done.numbers = (await tx.update(s.whatsappNumber).set({ ownerUserId: to }).where(eq(s.whatsappNumber.ownerUserId, from)).returning({ id: s.whatsappNumber.id })).length;
     await tx.insert(s.auditLog).values({ actorUserId: by, entity: "user", entityId: from, action: "work.reassigned", data: { to, ...done } });

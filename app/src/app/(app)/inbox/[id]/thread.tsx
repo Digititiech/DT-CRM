@@ -20,6 +20,7 @@ export type Msg = {
   senderName: string | null;
   /** In a group chat: who wrote an incoming message. */
   author?: string | null;
+  origin?: string | null;
 };
 type SendFrom = { id: string; label: string; down: boolean };
 
@@ -76,11 +77,13 @@ export function Thread({
   numberDown,
   numbers,
   numberId,
+  numberLabel,
   can,
 }: {
   conversationId: string;
   numbers: SendFrom[];
   numberId: string;
+  numberLabel: string;
   messages: Msg[];
   contactName: string;
   templates: { id: string; name: string; text: string; attachment: string | null }[];
@@ -165,9 +168,13 @@ export function Thread({
                   )}
                   <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-subtle">
                     {fmt.dateTime(new Date(m.at), { hour: "2-digit", minute: "2-digit" })}
-                    {out && !note && m.senderName && ` · ${m.senderName}`}
                     {out && !note && <Ticks status={m.status} />}
                   </div>
+                  {out && !note && (
+                    <div className="mt-0.5 border-t border-black/5 pt-0.5 text-[11px] text-subtle">
+                      {t("sentVia", { number: numberLabel, who: m.senderName ?? t(`origin.${m.origin && ["phone", "automation", "campaign", "api", "finance"].includes(m.origin) ? m.origin : "unknown"}` as "origin.phone") })}
+                    </div>
+                  )}
                 </div>
                 {!note && can.write && (
                   <div role="toolbar" aria-label={t("reply")} className="flex gap-0.5 rounded-xl border border-line bg-surface p-0.5 opacity-0 shadow transition group-focus-within:opacity-100 group-hover:opacity-100">

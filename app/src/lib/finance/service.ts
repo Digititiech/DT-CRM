@@ -569,7 +569,7 @@ export async function sendDocWhatsApp(actor: Actor, id: string, base: string, te
     if (!d.contactId) throw new FinanceError("the customer was deleted");
     const kindAr = d.kind === "quote" ? "عرض السعر" : d.kind === "invoice" ? "الفاتورة" : "الإشعار الدائن";
     const body = (text?.trim() || `مرحباً ${d.buyer.name ?? ""}، تجد ${kindAr} رقم ${d.number} على الرابط:`) + `\n${docLink(base, d.publicToken)}`;
-    const r = await queueTextToContact(tx, actor.companyId, d.contactId, body);
+    const r = await queueTextToContact(tx, actor.companyId, d.contactId, body, new Date(), { origin: "finance", userId: uid(actor) });
     if (!d.sentAt) await tx.update(s.finDoc).set({ sentAt: new Date() }).where(eq(s.finDoc.id, id));
     return r;
   });

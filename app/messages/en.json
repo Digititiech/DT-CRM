@@ -189,6 +189,15 @@
       "leaveConfirm": "The company number will leave this group and stop receiving its messages. Past messages stay saved.",
       "left": "The number left the group",
       "cancel": "Back"
+    },
+    "sentVia": "Sent from {number} · {who}",
+    "origin": {
+      "phone": "from the phone",
+      "automation": "automation",
+      "campaign": "campaign",
+      "api": "via API",
+      "finance": "finance",
+      "unknown": "system"
     }
   },
   "settings": {

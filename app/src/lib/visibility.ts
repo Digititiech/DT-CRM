@@ -13,8 +13,7 @@ export function agentContactScope(actor: Actor, contactIdCol: AnyColumn | SQL): 
   return sql`${contactIdCol} IN (
     SELECT c.id FROM contact c WHERE c.owner_user_id = ${me}
     UNION SELECT f.contact_id FROM contact_follower f WHERE f.user_id = ${me}
-    UNION SELECT w.contact_id FROM work_item w WHERE w.assignee_user_id = ${me}
-    UNION SELECT cv.contact_id FROM conversation cv JOIN contact g ON g.id = cv.contact_id AND g.is_group
+    UNION SELECT cv.contact_id FROM conversation cv JOIN contact g ON g.id = cv.contact_id AND (g.is_group OR ${actor.allChats ? sql`true` : sql`false`})
           WHERE cv.number_id IN (SELECT h.number_id FROM number_handler h WHERE h.user_id = ${me} UNION SELECT n.id FROM whatsapp_number n WHERE n.owner_user_id = ${me})
   )`;
 }

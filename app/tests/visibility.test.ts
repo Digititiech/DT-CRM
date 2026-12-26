@@ -64,13 +64,18 @@ describe("contact visibility", () => {
     expect(await withActor(cs, (tx) => tx.select().from(s.conversation), app.db)).toHaveLength(0);
   });
 
-  it("an agent assigned a work item on a contact sees that contact", async () => {
+  it("assigning a customer's card to an employee makes them the customer's owner (one responsible)", async () => {
     const [t] = await owner.db
       .insert(s.workItemType)
       .values({ key: "complaint", nameAr: "شكوى", nameEn: "Complaint", stages: [{ key: "new" }] })
       .returning();
-    await owner.db.insert(s.workItem).values({ typeId: t.id, contactId: saraContact, stage: "new", assigneeUserId: ali.userId });
+    const [w] = await owner.db.insert(s.workItem).values({ typeId: t.id, contactId: saraContact, stage: "new", assigneeUserId: sara.userId }).returning();
+    await withActor(manager, (tx) => tx.update(s.workItem).set({ assigneeUserId: ali.userId }).where(eq(s.workItem.id, w.id)), app.db);
     expect(await visibleIds(ali)).toEqual([aliContact, saraContact].sort());
+    expect(await visibleIds(sara)).toEqual([csContact]);
+    // and moving the owner moves the open cards back
+    await withActor(manager, (tx) => tx.update(s.contact).set({ ownerUserId: sara.userId }).where(eq(s.contact.id, saraContact)), app.db);
+    expect((await owner.db.select().from(s.workItem).where(eq(s.workItem.id, w.id)))[0].assigneeUserId).toBe(sara.userId);
   });
 
   it("watching a card does not open the customer (strict privacy; watchers who need it are managers)", async () => {
@@ -81,13 +86,16 @@ describe("contact visibility", () => {
     expect(await withActor(ali, (tx) => tx.select().from(s.workItem), app.db)).toHaveLength(0);
   });
 
-  it("in the workflows an employee sees only the cards assigned to them, even on their own customer", async () => {
+  it("an employee sees all the cards of the customers they own or follow, and no others", async () => {
     const [t] = await owner.db.insert(s.workItemType).values({ key: "sales2", nameAr: "مبيعات", nameEn: "Sales", stages: [{ key: "new" }] }).returning();
-    const [mine] = await owner.db.insert(s.workItem).values({ typeId: t.id, contactId: aliContact, stage: "new", assigneeUserId: ali.userId }).returning();
-    await owner.db.insert(s.workItem).values({ typeId: t.id, contactId: aliContact, stage: "new", assigneeUserId: sara.userId });
+    // a new card on ali's customer takes ali as its responsible, whoever system code named
+    const [a1] = await owner.db.insert(s.workItem).values({ typeId: t.id, contactId: aliContact, stage: "new", assigneeUserId: ali.userId }).returning();
+    const [a2] = await withActor({ kind: "system", companyId: CO }, (tx) => tx.insert(s.workItem).values({ typeId: t.id, contactId: aliContact, stage: "new", assigneeUserId: sara.userId }).returning(), app.db);
+    expect(a2.assigneeUserId).toBe(ali.userId);
+    await owner.db.insert(s.workItem).values({ typeId: t.id, contactId: saraContact, stage: "new", assigneeUserId: sara.userId });
     const seen = await withActor(ali, (tx) => tx.select({ id: s.workItem.id }).from(s.workItem), app.db);
-    expect(seen.map((r) => r.id)).toEqual([mine.id]);
-    expect(await withActor(admin, (tx) => tx.select().from(s.workItem), app.db)).toHaveLength(2);
+    expect(seen.map((r) => r.id).sort()).toEqual([a1.id, a2.id].sort());
+    expect(await withActor(admin, (tx) => tx.select().from(s.workItem), app.db)).toHaveLength(3);
   });
 
   it("no actor settings means no rows", async () => {
