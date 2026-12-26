@@ -7,5 +7,7 @@ export const TRIGGERS = [
   "item.stage_changed",
   "item.status_changed",
   "contact.owner_assigned",
+  "quote.accepted",
+  "invoice.paid",
 ] as const;
 export type Trigger = (typeof TRIGGERS)[number];

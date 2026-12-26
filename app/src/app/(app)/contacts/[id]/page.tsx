@@ -6,6 +6,7 @@ import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { abilities, requireFeature } from "@/lib/guard";
 import { TasksBox } from "@/components/tasks-box";
+import { FinanceBox } from "@/components/finance-box";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { CONTACT_FIELDS_KEY, type FieldDef } from "@/lib/work/defaults";
@@ -33,7 +34,7 @@ const KIND_STYLE: Record<string, [string, string]> = {
   message: ["#DCFCE7", "#166534"],
   change: ["#F3F4F6", "#374151"],
 };
-type Tab = "cards" | "tasks" | "history";
+type Tab = "cards" | "tasks" | "history" | "money";
 
 /**
  * Customer profile. Who they are and who handles them sits at the top and is
@@ -48,12 +49,13 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const a = actorOf(user);
   const t = await getTranslations("contacts");
   const tp = await getTranslations("contacts.profile");
+  const tf = await getTranslations("finance");
   const locale = await getLocale();
   const fmt = await getFormatter();
   const data = await getContact(a, id);
   if (!data) notFound();
   const { contact, followers, tags, items } = data;
-  const tab: Tab = sp.tab === "tasks" || sp.tab === "history" ? sp.tab : "cards";
+  const tab: Tab = sp.tab === "tasks" || sp.tab === "history" || (sp.tab === "money" && ab.can("finance")) ? sp.tab : "cards";
   const filter = (["all", "request", "message", "archived"].includes(sp.h ?? "") ? sp.h : "all") as "all" | "request" | "message" | "archived";
   const [users, types, fields, timeline, allTags] = await Promise.all([
     userNames(a),
@@ -249,6 +251,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
           <nav aria-label={tp("sections")} className="flex flex-wrap items-center gap-1 border-b border-line px-3">
             {tabLink("cards", tp("requests"), openItems.length)}
             {ab.can("tasks") && tabLink("tasks", tp("tasks"))}
+            {ab.can("finance") && tabLink("money", tf("tab_money"))}
             {tabLink("history", t("history"))}
           </nav>
 
@@ -286,6 +289,12 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
           {tab === "tasks" && ab.can("tasks") && (
             <div className="p-4">
               <TasksBox actor={a} contactId={id} canWrite={ab.can("tasks", "write")} />
+            </div>
+          )}
+
+          {tab === "money" && (
+            <div className="p-4">
+              <FinanceBox actor={a} contactId={id} canWrite={ab.can("finance", "write")} />
             </div>
           )}
 

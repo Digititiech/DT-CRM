@@ -5,6 +5,7 @@ import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { abilities, requireFeature } from "@/lib/guard";
 import { TasksBox } from "@/components/tasks-box";
+import { FinanceBox } from "@/components/finance-box";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { getWorkItem, userNames } from "@/lib/work/service";
@@ -31,13 +32,14 @@ export default async function Item({ params, searchParams }: { params: Promise<{
   const ab = abilities(user);
   const a = actorOf(user);
   const t = await getTranslations("work.item");
+  const tf = await getTranslations("finance");
   const tw = await getTranslations("work");
   const locale = await getLocale();
   const fmt = await getFormatter();
   const data = await getWorkItem(a, id);
   if (!data) notFound();
   const { item, type, contact, watchers, history } = data;
-  const tab = sp.tab === "tasks" || sp.tab === "chat" ? sp.tab : "activity";
+  const tab = sp.tab === "tasks" || sp.tab === "chat" || (sp.tab === "money" && ab.can("finance")) ? sp.tab : "activity";
   const [users, notes, conv] = await Promise.all([
     userNames(a),
     listNotes(a, id),
@@ -201,9 +203,9 @@ export default async function Item({ params, searchParams }: { params: Promise<{
 
         <section className={`${card} flex min-w-0 flex-[3_1_460px] flex-col`}>
           <div role="tablist" className="flex border-b border-line px-2">
-            {(["activity", "tasks", "chat"] as const).map((x) => (
+            {(["activity", "tasks", "chat", ...(ab.can("finance") ? (["money"] as const) : [])] as const).map((x) => (
               <Link key={x} role="tab" aria-selected={tab === x} href={tabHref(x)} className={`border-b-2 px-4 py-3 text-sm ${tab === x ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600"}`}>
-                {t(x === "activity" ? "activity" : x === "tasks" ? "tasks" : "conversation")}
+                {x === "money" ? tf("tab_money") : t(x === "activity" ? "activity" : x === "tasks" ? "tasks" : "conversation")}
               </Link>
             ))}
           </div>
@@ -234,6 +236,9 @@ export default async function Item({ params, searchParams }: { params: Promise<{
           )}
           {tab === "tasks" && (
             <div className="p-4">{ab.can("tasks") && <TasksBox actor={a} workItemId={id} contactId={contact.id} canWrite={ab.can("tasks", "write")} />}</div>
+          )}
+          {tab === "money" && (
+            <div className="p-4"><FinanceBox actor={a} workItemId={id} canWrite={ab.can("finance", "write")} /></div>
           )}
           {tab === "chat" && (
             <div className="p-6 text-center">

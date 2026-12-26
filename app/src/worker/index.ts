@@ -13,6 +13,7 @@ import { deliverPush } from "@/lib/push/service";
 import { purgeArchivedCompanies } from "@/lib/delete/service";
 import { sweepSubscriptions } from "@/lib/platform/plans";
 import { deliverWebhooks, pruneDeliveries } from "@/lib/integrations/service";
+import { expireQuotes } from "@/lib/finance/service";
 import { resumeDuePauses } from "@/lib/platform/lifecycle";
 import { getCompanySettings } from "@/lib/settings/company";
 import { numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
@@ -76,6 +77,7 @@ async function nightly() {
   try {
     for (const companyId of await activeCompanyIds()) {
       await pruneDeliveries(companyId).catch(() => null);
+      await expireQuotes(companyId).catch(() => null);
       const c = (await withSystem(companyId, (tx) => getCompanySettings(tx))).customers;
       if (!c.autoArchive) continue;
       const n = await archiveInactive({ kind: "system", companyId }, c.archiveDays);

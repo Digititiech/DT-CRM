@@ -27,6 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/tasks", label: t("tasks"), icon: "tasks", badge: tasks?.late || undefined, show: a.can("tasks") },
     { href: "/forms", label: t("forms"), icon: "forms", show: a.can("forms") },
     { href: "/campaigns", label: t("campaigns"), icon: "campaigns", show: a.can("campaigns") && user.role !== "agent" },
+    { href: "/finance", label: t("finance"), icon: "finance", show: a.can("finance") },
     { href: "/reports", label: t("reports"), icon: "reports", show: a.can("reports") && user.role !== "agent" },
     { href: "/notifications", label: t("notifications"), icon: "bell", badge: unread, show: true },
   ];

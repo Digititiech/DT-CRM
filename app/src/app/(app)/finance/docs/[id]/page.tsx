@@ -1,0 +1,106 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { actorOf } from "@/lib/auth";
+import { requireFeature, abilities } from "@/lib/guard";
+import { getDoc, listAccounts, METHODS, docLink } from "@/lib/finance/service";
+import { fromMinor, toMinor } from "@/lib/finance/money";
+import { baseUrl } from "@/lib/mail/password-links";
+import { DocSheet } from "../../_ui/doc-sheet";
+import { Money, StatusBadge, shownStatus } from "../../_ui/bits";
+import { DocActions, VoidPaymentButton } from "./doc-actions";
+
+/** One quote, invoice or credit note: the printable sheet, its actions, payments and history. */
+export default async function DocPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireFeature("finance");
+  const { id } = await params;
+  const a = actorOf(user);
+  const ab = abilities(user);
+  const r = await getDoc(a, id).catch(() => null);
+  if (!r) notFound();
+  const t = await getTranslations("finance");
+  const fmt = await getFormatter();
+  const locale = await getLocale();
+  const { doc, lines, payments, related } = r;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date());
+  const st = shownStatus(doc, today);
+  const accounts = (await listAccounts(a)).filter((x) => (x.kind === "cash" || x.kind === "bank") && x.active);
+  const source = related.find((x) => x.id === doc.sourceDocId);
+  const invoice = doc.kind === "quote" ? related.find((x) => x.kind === "invoice") : undefined;
+  const at = (d: Date | null) => (d ? fmt.dateTime(d, { dateStyle: "medium", timeStyle: "short" }) : "");
+  const cur = doc.currency;
+  const balance = fromMinor(toMinor(doc.total, cur) - toMinor(doc.paidTotal, cur), cur);
+  const back = doc.kind === "quote" ? "/finance/quotes" : "/finance/invoices";
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
+        <Link href={back} className="text-sm text-muted hover:text-brand">{t(doc.kind === "quote" ? "tab_quotes" : "tab_invoices")}</Link>
+        <span className="text-subtle">/</span>
+        <span dir="ltr" className="font-semibold">{doc.number ?? t("draftNo")}</span>
+        <StatusBadge status={st} label={t(`st_${st}`)} />
+        {doc.workItemId && <Link href={`/work/item/${doc.workItemId}`} className="text-sm text-brand underline">{t("ed_card")}</Link>}
+        {doc.contactId && <Link href={`/contacts/${doc.contactId}`} className="text-sm text-brand underline">{doc.buyer.name}</Link>}
+      </div>
+      <DocActions
+        id={doc.id}
+        kind={doc.kind}
+        status={doc.status}
+        link={docLink(baseUrl(), doc.publicToken)}
+        canWrite={ab.can("finance", "write")}
+        canVoid={ab.extra("finance", "void")}
+        hasContact={!!doc.contactId}
+        delivered={!!doc.deliveredAt}
+        balance={balance}
+        today={today}
+        accounts={accounts.map((x) => ({ id: x.id, name: locale === "ar" ? x.nameAr : x.nameEn, kind: x.kind ?? "" }))}
+        methods={[...METHODS]}
+        invoiceId={invoice?.id ?? null}
+      />
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="min-w-0 flex-1">
+          <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} />
+        </div>
+        <aside className="flex w-full flex-col gap-4 lg:w-80 print:hidden">
+          {doc.kind === "invoice" && doc.status !== "draft" && (
+            <section className="rounded-[14px] border border-line bg-surface p-4">
+              <h2 className="mb-2 font-semibold">{t("payments")}</h2>
+              {payments.length === 0 && <p className="text-sm text-muted">{t("noPayments")}</p>}
+              <ul className="flex flex-col gap-2.5 text-sm">
+                {payments.map(({ p, account }) => (
+                  <li key={p.id} className={`flex flex-col gap-0.5 ${p.voidedAt ? "opacity-60" : ""}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <Money v={p.amount} cur={cur} locale={locale} className={`font-semibold ${p.voidedAt ? "line-through" : ""}`} />
+                      <span className="text-xs text-muted">{fmt.dateTime(new Date(`${p.date}T12:00:00`), { dateStyle: "medium" })}</span>
+                    </div>
+                    <span className="text-xs text-gray-600">{t(`m_${p.method}`)} · {account}{p.reference ? ` · ${p.reference}` : ""}</span>
+                    {p.voidedAt ? <span className="text-xs text-red-700">{t("voided", { reason: p.voidReason ?? "" })}</span> : ab.extra("finance", "void") && <VoidPaymentButton paymentId={p.id} docId={doc.id} />}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {(doc.viewedAt || doc.acceptedAt || doc.rejectedAt || doc.deliveredAt || related.length > 0) && (
+            <section className="flex flex-col gap-2 rounded-[14px] border border-line bg-surface p-4 text-sm">
+              {doc.viewedAt && <p className="text-gray-700">{t("viewed", { at: at(doc.viewedAt) })}</p>}
+              {doc.acceptedAt && <p className="text-emerald-700">{doc.acceptedBy === "staff" ? t("acceptedStaff", { at: at(doc.acceptedAt) }) : t("acceptedBy", { who: doc.acceptedBy ?? "", at: at(doc.acceptedAt) })}</p>}
+              {doc.rejectedAt && <p className="text-red-700">{t("rejectedAt", { at: at(doc.rejectedAt) })}{doc.rejectReason ? `: ${doc.rejectReason}` : ""}</p>}
+              {doc.deliveredAt && <p className="text-gray-700">{t("delivered", { at: at(doc.deliveredAt) })}{doc.deliveryNote ? ` — ${doc.deliveryNote}` : ""}</p>}
+              {related.length > 0 && (
+                <div>
+                  <h3 className="mb-1 font-semibold">{t("related")}</h3>
+                  <ul className="flex flex-col gap-1">
+                    {related.map((x) => (
+                      <li key={x.id}>
+                        <Link href={`/finance/docs/${x.id}`} className="text-brand underline">{t(`kind_${x.kind}`)} <span dir="ltr">{x.number ?? t("draftNo")}</span></Link> · {t(`st_${x.status}`)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

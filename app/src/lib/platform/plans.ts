@@ -18,7 +18,7 @@ export type Plan = { nameAr: string; nameEn: string; features: string[]; limits:
 export const GRACE_DAYS = 7;
 
 const BASIC = ["inbox", "team_inbox", "notes", "templates", "contacts", "assignment", "tags", "tasks", "work", "forms", "numbers", "users", "company", "pipelines_setup"];
-const PRO = [...BASIC, "scheduled", "automations", "reports", "campaigns"];
+const PRO = [...BASIC, "scheduled", "automations", "reports", "campaigns", "finance"];
 export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
   basic: { nameAr: "الأساسية", nameEn: "Basic", features: BASIC, limits: { users: 5, numbers: 2, storageGb: 5 }, billing: "paid" },
   pro: { nameAr: "الاحترافية", nameEn: "Professional", features: PRO, limits: { users: 20, numbers: 5, storageGb: 25 }, billing: "paid" },

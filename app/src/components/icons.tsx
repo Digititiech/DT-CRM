@@ -9,6 +9,7 @@ const P: Record<string, string> = {
   forms: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h3",
   automations: "M13 2 4 14h7l-1 8 9-12h-7z",
   reports: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  finance: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
   assign: "M16 3h5v5M21 3l-7 7M8 21H3v-5M3 21l7-7",
   bell: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0",
   settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",

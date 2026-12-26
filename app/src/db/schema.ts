@@ -7,6 +7,8 @@ import {
   uuid,
   jsonb,
   integer,
+  numeric,
+  date,
   bigserial,
   primaryKey,
   uniqueIndex,
@@ -919,4 +921,226 @@ export const integrationRequest = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("integration_request_company_id_key_key").on(t.companyId, t.key), index("integration_request_user_idx").on(t.userId)],
+);
+
+/* ---------------------------------------------------------------- finance (bookkeeping) */
+
+const money = (n: string) => numeric(n, { precision: 16, scale: 3 }).notNull().default("0");
+
+/** Chart of accounts. kind marks the accounts the posting rules use (cash, bank, receivable, vat_in, vat_out, sales, equity). */
+export const finAccount = pgTable(
+  "fin_account",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    code: text("code").notNull(),
+    nameAr: text("name_ar").notNull(),
+    nameEn: text("name_en").notNull(),
+    type: text("type").notNull(), // asset | liability | equity | income | expense
+    kind: text("kind"),
+    system: boolean("system").notNull().default(false),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [uniqueIndex("fin_account_company_id_code_key").on(t.companyId, t.code)],
+);
+
+export const finItem = pgTable(
+  "fin_item",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    name: text("name").notNull(),
+    description: text("description"),
+    unit: text("unit"),
+    price: money("price"),
+    taxRate: numeric("tax_rate", { precision: 5, scale: 2 }).notNull().default("5"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("fin_item_company_idx").on(t.companyId)],
+);
+
+export const finSupplier = pgTable(
+  "fin_supplier",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    name: text("name").notNull(),
+    trn: text("trn"),
+    phone: text("phone"),
+    email: text("email"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("fin_supplier_company_idx").on(t.companyId)],
+);
+
+/** A quote, invoice or credit note. Buyer and seller are snapshots taken when it is issued. */
+export const finDoc = pgTable(
+  "fin_doc",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    kind: text("kind").notNull(), // quote | invoice | credit_note
+    number: text("number"),
+    status: text("status").notNull().default("draft"),
+    contactId: uuid("contact_id").references(() => contact.id, { onDelete: "set null" }),
+    workItemId: uuid("work_item_id").references(() => workItem.id, { onDelete: "set null" }),
+    sourceDocId: uuid("source_doc_id").references((): AnyPgColumn => finDoc.id, { onDelete: "set null" }),
+    buyer: jsonb("buyer").$type<{ name?: string; phone?: string; email?: string; trn?: string; address?: string }>().notNull().default({}),
+    seller: jsonb("seller").$type<Record<string, string>>().notNull().default({}),
+    issueDate: date("issue_date"),
+    dueDate: date("due_date"),
+    validUntil: date("valid_until"),
+    currency: text("currency").notNull().default("AED"),
+    taxInvoice: boolean("tax_invoice").notNull().default(false),
+    subtotal: money("subtotal"),
+    discountTotal: money("discount_total"),
+    taxTotal: money("tax_total"),
+    total: money("total"),
+    paidTotal: money("paid_total"),
+    notes: text("notes"),
+    terms: text("terms"),
+    publicToken: text("public_token").notNull().unique(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedBy: text("accepted_by"),
+    rejectedAt: timestamp("rejected_at", { withTimezone: true }),
+    rejectReason: text("reject_reason"),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    deliveryNote: text("delivery_note"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("fin_doc_company_id_kind_number_key").on(t.companyId, t.kind, t.number),
+    index("fin_doc_company_kind_idx").on(t.companyId, t.kind, t.createdAt),
+    index("fin_doc_contact_idx").on(t.contactId),
+    index("fin_doc_work_item_idx").on(t.workItemId),
+    index("fin_doc_source_idx").on(t.sourceDocId),
+    index("fin_doc_created_by_idx").on(t.createdBy),
+  ],
+);
+
+export const finDocLine = pgTable(
+  "fin_doc_line",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    docId: uuid("doc_id")
+      .notNull()
+      .references(() => finDoc.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    itemId: uuid("item_id").references(() => finItem.id, { onDelete: "set null" }),
+    description: text("description").notNull(),
+    qty: numeric("qty", { precision: 14, scale: 3 }).notNull().default("1"),
+    unitPrice: money("unit_price"),
+    discountPct: numeric("discount_pct", { precision: 5, scale: 2 }).notNull().default("0"),
+    taxRate: numeric("tax_rate", { precision: 5, scale: 2 }).notNull().default("0"),
+    net: money("net"),
+    tax: money("tax"),
+  },
+  (t) => [index("fin_doc_line_doc_idx").on(t.docId, t.position), index("fin_doc_line_item_idx").on(t.itemId), index("fin_doc_line_company_idx").on(t.companyId)],
+);
+
+export const finPayment = pgTable(
+  "fin_payment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    docId: uuid("doc_id")
+      .notNull()
+      .references(() => finDoc.id, { onDelete: "restrict" }),
+    amount: numeric("amount", { precision: 16, scale: 3 }).notNull(),
+    date: date("date").notNull(),
+    method: text("method").notNull(),
+    reference: text("reference"),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => finAccount.id, { onDelete: "restrict" }),
+    note: text("note"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+  },
+  (t) => [index("fin_payment_doc_idx").on(t.docId), index("fin_payment_company_idx").on(t.companyId, t.date), index("fin_payment_account_idx").on(t.accountId), index("fin_payment_created_by_idx").on(t.createdBy)],
+);
+
+export const finExpense = pgTable(
+  "fin_expense",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    date: date("date").notNull(),
+    supplierId: uuid("supplier_id").references(() => finSupplier.id, { onDelete: "set null" }),
+    supplierName: text("supplier_name"),
+    supplierTrn: text("supplier_trn"),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => finAccount.id, { onDelete: "restrict" }),
+    paidFromAccountId: uuid("paid_from_account_id")
+      .notNull()
+      .references(() => finAccount.id, { onDelete: "restrict" }),
+    net: numeric("net", { precision: 16, scale: 3 }).notNull(),
+    tax: money("tax"),
+    total: numeric("total", { precision: 16, scale: 3 }).notNull(),
+    currency: text("currency").notNull().default("AED"),
+    reference: text("reference"),
+    attachmentPath: text("attachment_path"),
+    attachmentMime: text("attachment_mime"),
+    attachmentName: text("attachment_name"),
+    note: text("note"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+  },
+  (t) => [
+    index("fin_expense_company_idx").on(t.companyId, t.date),
+    index("fin_expense_supplier_idx").on(t.supplierId),
+    index("fin_expense_account_idx").on(t.accountId),
+    index("fin_expense_paid_from_idx").on(t.paidFromAccountId),
+    index("fin_expense_created_by_idx").on(t.createdBy),
+  ],
+);
+
+export const finCounter = pgTable(
+  "fin_counter",
+  { companyId: companyId(), kind: text("kind").notNull(), next: integer("next").notNull().default(1) },
+  (t) => [primaryKey({ columns: [t.companyId, t.kind] })],
+);
+
+export const finJournal = pgTable(
+  "fin_journal",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    date: date("date").notNull(),
+    source: text("source").notNull(),
+    sourceId: uuid("source_id"),
+    memo: text("memo"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("fin_journal_company_idx").on(t.companyId, t.date), index("fin_journal_source_idx").on(t.source, t.sourceId)],
+);
+
+export const finJournalLine = pgTable(
+  "fin_journal_line",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    journalId: uuid("journal_id")
+      .notNull()
+      .references(() => finJournal.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => finAccount.id, { onDelete: "restrict" }),
+    debit: money("debit"),
+    credit: money("credit"),
+  },
+  (t) => [index("fin_journal_line_journal_idx").on(t.journalId), index("fin_journal_line_account_idx").on(t.accountId), index("fin_journal_line_company_idx").on(t.companyId)],
 );

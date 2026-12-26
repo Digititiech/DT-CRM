@@ -1,0 +1,214 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { getLocale } from "next-intl/server";
+import { actorOf } from "@/lib/auth";
+import { assertExtra, assertFeature } from "@/lib/guard";
+import { finErr } from "@/lib/finance/errors";
+import * as fin from "@/lib/finance/service";
+import { saveFinanceSettings } from "@/lib/finance/settings";
+import { searchCustomers } from "@/lib/inbox/service";
+import { baseUrl } from "@/lib/mail/password-links";
+import { withActor } from "@/db/client";
+
+type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
+const fail = async (e: unknown): Promise<{ ok: false; error: string }> => ({ ok: false, error: finErr(e instanceof Error ? e.message : "error", await getLocale()) });
+const write = async () => actorOf(await assertFeature("finance", "write"));
+const done = (...paths: string[]) => {
+  revalidatePath("/finance", "layout");
+  for (const p of paths) revalidatePath(p);
+};
+
+export async function findCustomersAction(q: string) {
+  const a = actorOf(await assertFeature("finance", "write"));
+  return (await searchCustomers(a, q, 8)).map((c) => ({ id: c.id, name: c.name, phone: c.phone }));
+}
+
+export async function saveDocAction(v: fin.DraftInput, issue: boolean): Promise<Result<{ id: string }>> {
+  try {
+    const a = await write();
+    const id = await fin.saveDraft(a, v);
+    if (issue) await fin.issueDoc(a, id);
+    done();
+    return { ok: true, data: { id } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function issueAction(id: string): Promise<Result> {
+  try {
+    await fin.issueDoc(await write(), id);
+    done(`/finance/docs/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteDraftAction(id: string): Promise<Result> {
+  try {
+    await fin.deleteDraft(await write(), id);
+    done();
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function quoteOutcomeAction(id: string, outcome: "accepted" | "rejected", reason?: string): Promise<Result> {
+  try {
+    await fin.setQuoteOutcome(await write(), id, outcome, reason);
+    done(`/finance/docs/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function toInvoiceAction(quoteId: string): Promise<Result<{ id: string }>> {
+  try {
+    const id = await fin.quoteToInvoice(await write(), quoteId);
+    done();
+    return { ok: true, data: { id } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deliveryAction(id: string, note: string): Promise<Result> {
+  try {
+    await fin.recordDelivery(await write(), id, note);
+    done(`/finance/docs/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function paymentAction(docId: string, f: FormData): Promise<Result> {
+  try {
+    const g = (k: string) => String(f.get(k) ?? "");
+    await fin.addPayment(await write(), { docId, amount: g("amount"), date: g("date"), method: g("method"), reference: g("reference"), accountId: g("accountId") || undefined, note: g("note") });
+    done(`/finance/docs/${docId}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function voidPaymentAction(paymentId: string, docId: string, reason: string): Promise<Result> {
+  try {
+    await fin.voidPayment(actorOf(await assertExtra("finance", "void")), paymentId, reason);
+    done(`/finance/docs/${docId}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function creditNoteAction(id: string, reason: string): Promise<Result<{ id: string }>> {
+  try {
+    const cn = await fin.creditNote(actorOf(await assertExtra("finance", "void")), id, reason);
+    done(`/finance/docs/${id}`);
+    return { ok: true, data: { id: cn.id } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function sendWhatsAppAction(id: string): Promise<Result> {
+  try {
+    await fin.sendDocWhatsApp(await write(), id, baseUrl());
+    done(`/finance/docs/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function expenseAction(f: FormData): Promise<Result> {
+  try {
+    const a = actorOf(await assertExtra("finance", "expenses"));
+    const g = (k: string) => String(f.get(k) ?? "");
+    const file = f.get("file");
+    let attachment: { path: string; mime: string; name: string } | null = null;
+    if (file instanceof File && file.size > 0) {
+      if (file.size > 10 * 1024 * 1024) throw new Error("the file is larger than 10 MB");
+      if (!/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(file.type)) throw new Error("only PDF, PNG, JPG or WEBP");
+      const { saveFile } = await import("@/lib/files/store");
+      attachment = { path: await saveFile(Buffer.from(await file.arrayBuffer()), file.type, file.name), mime: file.type, name: file.name.slice(0, 200) };
+    }
+    await fin.addExpense(a, { date: g("date"), accountId: g("accountId"), paidFromAccountId: g("paidFromAccountId"), net: g("net"), tax: g("tax"), supplierName: g("supplierName"), supplierTrn: g("supplierTrn"), reference: g("reference"), note: g("note"), attachment });
+    done("/finance/expenses");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function voidExpenseAction(id: string, reason: string): Promise<Result> {
+  try {
+    await fin.voidExpense(actorOf(await assertExtra("finance", "void")), id, reason);
+    done("/finance/expenses");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function itemAction(id: string | null, f: FormData): Promise<Result> {
+  try {
+    const g = (k: string) => String(f.get(k) ?? "");
+    await fin.saveItem(await write(), { id: id ?? undefined, name: g("name"), description: g("description"), unit: g("unit"), price: g("price") || "0", taxRate: g("taxRate") || "0", active: f.get("active") !== null || !id });
+    done("/finance/items");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/* settings (company admins) */
+async function admin() {
+  const u = await assertFeature("finance", "write");
+  if (u.role !== "admin") throw new Error("forbidden");
+  return actorOf(u);
+}
+
+export async function financeSettingsAction(f: FormData): Promise<Result> {
+  try {
+    const a = await admin();
+    const g = (k: string) => String(f.get(k) ?? "");
+    await withActor(a, (tx) =>
+      saveFinanceSettings(tx, {
+        vatRegistered: f.get("vatRegistered") === "on",
+        trn: g("trn"),
+        defaultTaxRate: Number(g("defaultTaxRate") || 0),
+        quotePrefix: g("quotePrefix"),
+        invoicePrefix: g("invoicePrefix"),
+        creditPrefix: g("creditPrefix"),
+        paymentTermsDays: Number(g("paymentTermsDays") || 0),
+        quoteValidDays: Number(g("quoteValidDays") || 1),
+        notes: g("notes"),
+        terms: g("terms"),
+        bankDetails: g("bankDetails"),
+      }),
+    );
+    revalidatePath("/settings/finance");
+    done();
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function addAccountAction(f: FormData): Promise<Result> {
+  try {
+    const type = String(f.get("type"));
+    if (type !== "expense" && type !== "bank" && type !== "cash") throw new Error("bad type");
+    await fin.addAccount(await admin(), { nameAr: String(f.get("name") ?? ""), type });
+    revalidatePath("/settings/finance");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}

@@ -52,6 +52,11 @@ export const FEATURES: FeatureDef[] = [
   { key: "amounts", group: "work", labelAr: "المبالغ والاسترجاع", labelEn: "Amounts & refunds", extras: [
     { key: "approve_refund", labelAr: "اعتماد الاسترجاع", labelEn: "Approve refunds" },
   ] },
+  { key: "finance", group: "work", labelAr: "المالية: عروض الأسعار والفواتير والدفعات", labelEn: "Finance: quotes, invoices & payments", extras: [
+    { key: "expenses", labelAr: "المصروفات", labelEn: "Expenses" },
+    { key: "reports", labelAr: "التقارير المالية", labelEn: "Financial reports" },
+    { key: "void", labelAr: "إلغاء الفواتير والدفعات", labelEn: "Void invoices & payments" },
+  ] },
   { key: "forms", group: "work", labelAr: "النماذج", labelEn: "Forms", extras: [
     { key: "build", labelAr: "إنشاء وتعديل النماذج", labelEn: "Build forms" },
   ] },
@@ -88,6 +93,7 @@ export const PRESETS: Record<string, Permissions> = {
     scheduled: { level: "write" }, notes: { level: "write" }, templates: { level: "read" },
     contacts: { level: "write" }, tags: { level: "write" }, tasks: { level: "write" },
     work: { level: "write", extras: { close: true } }, amounts: { level: "write" }, forms: { level: "read" },
+    finance: { level: "write" },
   },
   customer_service: {
     inbox: { level: "write", extras: { attachments: true } }, team_inbox: { level: "write" },
@@ -99,6 +105,7 @@ export const PRESETS: Record<string, Permissions> = {
     contacts: { level: "read", extras: { see_all: true } }, tasks: { level: "write" },
     work: { level: "read" }, amounts: { level: "write", extras: { approve_refund: true } },
     forms: { level: "read" }, reports: { level: "read", extras: { export: true } },
+    finance: { level: "write", extras: { expenses: true, reports: true, void: true } },
   },
 };
 
@@ -119,6 +126,7 @@ export const HOUSE_PRESETS: Record<string, Permissions> = {
   platform_finance: {
     inbox: { level: "read" }, notes: { level: "write" }, templates: { level: "read" }, contacts: { level: "read", extras: { see_all: true, export: true } },
     tasks: { level: "write" }, work: { level: "write", extras: { close: true } }, amounts: { level: "write" }, reports: { level: "read", extras: { export: true } },
+    finance: { level: "write", extras: { expenses: true, reports: true, void: true } },
   },
 };
 
