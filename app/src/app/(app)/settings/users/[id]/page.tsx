@@ -4,10 +4,11 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
-import { FEATURES, PRESETS, companyHas, LEVELS, type Permissions } from "@/lib/permissions/features";
+import { FEATURES, PRESETS, HOUSE_PRESETS, companyHas, LEVELS, type Permissions } from "@/lib/permissions/features";
+import { PLATFORM_PERMS } from "@/lib/platform/staff";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
-import { savePermissionsAction } from "../../permissions-actions";
+import { houseAccessAction, savePermissionsAction } from "../../permissions-actions";
 import { updateUserAction, reassignAllAction } from "../../actions";
 import { workloadOf } from "@/lib/admin/reassign";
 import { MatrixTools } from "./matrix-tools";
@@ -35,6 +36,7 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
   const L = (x: { labelAr: string; labelEn: string }) => (locale === "en" ? x.labelEn : x.labelAr);
   const roles = ["agent", "admin"] as const;
   const tt = await getTranslations("settings.team");
+  const tps = await getTranslations("platform.staff");
   return (
     <div className="space-y-4">
       <section className="space-y-3 rounded-[14px] border border-line bg-surface p-4">
@@ -60,6 +62,29 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
           <button className={`${btnCls} sm:col-span-2 sm:justify-self-start`}>{t("save")}</button>
         </ActionForm>
       </section>
+      {me.companyIsOperator && me.platformRole === "admin" && u.id !== me.id && u.platformRole !== "admin" && (
+        <section className="space-y-3 rounded-[14px] border border-gray-800/30 bg-gray-50 p-4">
+          <div>
+            <h2 className="text-lg font-semibold">{tt("console.title")}</h2>
+            <p className="text-sm text-muted">{tt("console.help")}</p>
+          </div>
+          <ActionForm action={houseAccessAction.bind(null, u.id)} className="grid gap-3">
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" name="enabled" defaultChecked={u.platformRole === "staff"} /> {tt("console.enable")}
+            </label>
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {PLATFORM_PERMS.filter((p) => p !== "staff" && p !== "mail").map((p) => (
+                <label key={p} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name={`p_${p}`} defaultChecked={p === "companies.view" || !!(u.platformPermissions as Record<string, boolean> | null)?.[p]} disabled={p === "companies.view"} />
+                  {tps(`perm.${p.replace(".", "_")}`)}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-muted">{tt("console.note")}</p>
+            <button className={`${btnCls} justify-self-start`}>{t("save")}</button>
+          </ActionForm>
+        </section>
+      )}
       {(load.contacts > 0 || load.items > 0 || load.tasks > 0 || load.numbers > 0) && (
         <section className="space-y-3 rounded-[14px] border border-line bg-surface p-4">
           <h2 className="text-lg font-semibold">{tr("title")}</h2>
@@ -96,7 +121,7 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
         <label className="flex items-center gap-2 text-sm">
           {t("applyPreset")}
           <select name="preset" defaultValue="" className={`${inputCls} !w-48`}>
-            {["", ...Object.keys(PRESETS)].map((p) => (
+            {["", ...Object.keys(PRESETS), ...(me.companyIsOperator ? Object.keys(HOUSE_PRESETS) : [])].map((p) => (
               <option key={p} value={p}>{t(`presets.${p}`)}</option>
             ))}
           </select>

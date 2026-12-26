@@ -38,6 +38,7 @@ export default async function Staff() {
                 <span className="flex-1 font-semibold">{p.name} <span className="text-sm font-normal text-muted" dir="ltr">{p.email}</span></span>
                 <span className="rounded-md bg-line-soft px-2 py-0.5 text-xs">{p.role === "admin" ? t("admin") : t("staffRole")}</span>
                 {!p.active && <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{t("inactive")}</span>}
+                {p.inHouse && <span className="rounded-md bg-teal-100 px-2 py-0.5 text-xs text-teal-900">{t("inHouse")}</span>}
               </summary>
               <ActionForm action={updateStaffAction.bind(null, p.id)} className="grid gap-3 border-t border-line px-4 py-4">
                 <fieldset className="flex gap-4 text-sm">

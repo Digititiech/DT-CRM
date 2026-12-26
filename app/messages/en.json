@@ -350,7 +350,10 @@
       "": "— none —",
       "sales": "Sales",
       "customer_service": "Customer service",
-      "accounts": "Accounts"
+      "accounts": "Accounts",
+      "platform_sales": "Platform sales",
+      "platform_success": "Customer success & support",
+      "platform_finance": "Finance & renewals"
     },
     "notInPlan": "Not enabled for the company",
     "fullAccess": "This role has full access automatically.",
@@ -383,7 +386,13 @@
       "editTitle": "Sign-in and role",
       "none": "—",
       "deleteTitle": "Delete employee {name}",
-      "deleteBody": "Only possible when they have no customers, cards or messages. Otherwise deactivate them and hand over their work below; their history stays."
+      "deleteBody": "Only possible when they have no customers, cards or messages. Otherwise deactivate them and hand over their work below; their history stays.",
+      "console": {
+        "title": "Platform console access",
+        "help": "An employee of the platform CRM can also use the platform console with the same account, with the permissions you pick here.",
+        "enable": "Can use the platform console",
+        "note": "They see a Platform console link in their menu, and every visit to a subscriber company is logged. Permissions inside the platform CRM itself are set in the table below."
+      }
     },
     "navTemplates": "Message templates",
     "navForms": "Forms",
@@ -1272,7 +1281,8 @@
         "import": "Import from GoHighLevel",
         "reports": "Platform reports",
         "audit": "Platform log"
-      }
+      },
+      "inHouse": "Platform CRM employee"
     },
     "bin": {
       "title": "Bin",

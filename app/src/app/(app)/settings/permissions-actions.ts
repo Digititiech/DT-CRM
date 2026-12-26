@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin/guard";
-import { FEATURES, PRESETS, type Permissions } from "@/lib/permissions/features";
+import { FEATURES, PRESETS, HOUSE_PRESETS, type Permissions } from "@/lib/permissions/features";
 import { setUserPermissions } from "@/lib/platform/companies";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -13,7 +13,8 @@ export async function savePermissionsAction(userId: string, f: FormData): Promis
     const a = actorOf(await requireAdmin());
     const preset = String(f.get("preset") ?? "");
     let perms: Permissions;
-    if (preset && PRESETS[preset]) perms = PRESETS[preset];
+    const all = { ...PRESETS, ...HOUSE_PRESETS };
+    if (preset && all[preset]) perms = all[preset];
     else {
       perms = {};
       for (const def of FEATURES) {
@@ -24,6 +25,25 @@ export async function savePermissionsAction(userId: string, f: FormData): Promis
       }
     }
     await setUserPermissions(a, userId, perms);
+    revalidatePath(`/settings/users/${userId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+/** Platform-console access for an employee of the platform's own CRM (platform admin only). */
+export async function houseAccessAction(userId: string, f: FormData): Promise<Result> {
+  try {
+    const { getSessionUser } = await import("@/lib/auth");
+    const me = await getSessionUser();
+    if (!me?.companyIsOperator || !me.platformRole) throw new Error("forbidden");
+    const { setHouseConsoleAccess, PLATFORM_PERMS } = await import("@/lib/platform/staff");
+    await setHouseConsoleAccess(
+      { id: me.id, platformRole: me.platformRole, platformPermissions: me.platformPermissions },
+      userId,
+      { enabled: f.get("enabled") === "on", perms: Object.fromEntries(PLATFORM_PERMS.map((p) => [p, f.get(`p_${p}`) === "on"])) },
+    );
     revalidatePath(`/settings/users/${userId}`);
     return { ok: true };
   } catch (e) {

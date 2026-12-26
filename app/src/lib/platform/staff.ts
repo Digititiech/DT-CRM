@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 
@@ -27,11 +27,14 @@ export async function platformActor(userId: string, db: Db = getDb()): Promise<P
 export async function listStaff(by: PlatformActor, db: Db = getDb()) {
   if (!canPlatform(by, "staff")) throw new Error("forbidden");
   return db
-    .select({ id: s.user.id, name: s.user.name, email: s.user.email, role: s.user.platformRole, perms: s.user.platformPermissions, active: s.user.active, createdAt: s.user.createdAt })
+    .select({ id: s.user.id, name: s.user.name, email: s.user.email, role: s.user.platformRole, perms: s.user.platformPermissions, active: s.user.active, createdAt: s.user.createdAt, inHouse: sql<boolean>`${s.user.companyId} IS NOT NULL` })
     .from(s.user)
-    .where(and(isNotNull(s.user.platformRole), isNull(s.user.companyId)))
+    .where(and(isNotNull(s.user.platformRole), or(isNull(s.user.companyId), houseUser)))
     .orderBy(s.user.name);
 }
+
+/** Employees of the platform's own CRM may also hold platform-console access (one account, both places). */
+const houseUser = sql`${s.user.companyId} = (SELECT id FROM company WHERE is_operator)`;
 
 const clean = (p: Record<string, unknown>) => Object.fromEntries(PLATFORM_PERMS.filter((k) => p[k] === true && k !== "staff" && k !== "mail").map((k) => [k, true]));
 
@@ -55,8 +58,25 @@ export async function updateStaff(by: PlatformActor, userId: string, v: { role: 
   const r = await db
     .update(s.user)
     .set({ platformRole: v.role, platformPermissions: v.role === "staff" ? clean(v.perms) : {}, active: v.active })
-    .where(and(eq(s.user.id, userId), isNull(s.user.companyId), isNotNull(s.user.platformRole)))
+    .where(and(eq(s.user.id, userId), or(isNull(s.user.companyId), houseUser), isNotNull(s.user.platformRole)))
     .returning({ id: s.user.id });
   if (!r.length) throw new Error("not found");
   if (!v.active) await db.delete(s.session).where(eq(s.session.userId, userId));
+}
+
+/**
+ * Gives an employee of the platform's own CRM access to the platform console (as platform staff
+ * with the chosen permissions), or takes it away. Platform admin only; never for subscriber staff.
+ */
+export async function setHouseConsoleAccess(by: PlatformActor, userId: string, v: { enabled: boolean; perms: Record<string, unknown> }, db: Db = getDb()) {
+  if (!canPlatform(by, "staff")) throw new Error("forbidden");
+  if (userId === by.id) throw new Error("you can't change your own platform access here");
+  const [u] = await db.select({ id: s.user.id, role: s.user.platformRole }).from(s.user).where(and(eq(s.user.id, userId), houseUser));
+  if (!u) throw new Error("only employees of the platform CRM can get platform access");
+  if (u.role === "admin") throw new Error("platform admins are managed in Platform → Team");
+  await db
+    .update(s.user)
+    .set({ platformRole: v.enabled ? "staff" : null, platformPermissions: v.enabled ? clean(v.perms) : {} })
+    .where(eq(s.user.id, userId));
+  if (!v.enabled) await db.update(s.session).set({ activeCompanyId: null }).where(eq(s.session.userId, userId));
 }

@@ -102,6 +102,26 @@ export const PRESETS: Record<string, Permissions> = {
   },
 };
 
+/** Starting points for the platform's own CRM team (shown only there). */
+export const HOUSE_PRESETS: Record<string, Permissions> = {
+  // Finds and closes new subscribers: prospects, chats, campaigns to leads; sees own customers.
+  platform_sales: {
+    inbox: { level: "write", extras: { attachments: true, forward: true } }, scheduled: { level: "write" }, notes: { level: "write" },
+    templates: { level: "read" }, contacts: { level: "write" }, tags: { level: "write" }, tasks: { level: "write" },
+    work: { level: "write", extras: { close: true } }, amounts: { level: "write" }, forms: { level: "read" }, campaigns: { level: "write" },
+  },
+  // Onboarding and support for every subscriber: sees all customers, works the support and onboarding boards.
+  platform_success: {
+    inbox: { level: "write", extras: { attachments: true } }, team_inbox: { level: "write" }, notes: { level: "write" }, templates: { level: "read" },
+    contacts: { level: "write", extras: { see_all: true } }, tags: { level: "write" }, tasks: { level: "write" }, work: { level: "write", extras: { close: true } }, forms: { level: "read" },
+  },
+  // Renewals and payments: all subscribers, amounts, reports and export; no campaigns.
+  platform_finance: {
+    inbox: { level: "read" }, notes: { level: "write" }, templates: { level: "read" }, contacts: { level: "read", extras: { see_all: true, export: true } },
+    tasks: { level: "write" }, work: { level: "write", extras: { close: true } }, amounts: { level: "write" }, reports: { level: "read", extras: { export: true } },
+  },
+};
+
 /** An employee whose matrix was never set starts from the Sales preset. */
 export const DEFAULT_PRESET = "sales";
 const permsOf = (subject: Subject): Permissions =>

@@ -5,6 +5,8 @@ import { pauseCompany, stopCompany } from "../src/lib/platform/lifecycle";
 import { setCompanyPlan, setCompanyService, sweepSubscriptions } from "../src/lib/platform/plans";
 import { archiveCompany } from "../src/lib/delete/service";
 import { companiesWithStats } from "../src/lib/platform/stats";
+import { listStaff, setHouseConsoleAccess, canPlatform } from "../src/lib/platform/staff";
+import { loadSessionUser } from "../src/lib/session";
 
 const app = appDb();
 const owner = ownerDb();
@@ -105,5 +107,19 @@ describe("platform CRM (house)", () => {
     const ob = await q(`SELECT w.stage FROM work_item w JOIN work_item_type t ON t.id=w.type_id WHERE t.key='platform_onboarding' AND w.contact_id=$1`, [ct.id]);
     expect(ob).toEqual([{ stage: "created" }]);
     expect(await houseId(app.db)).toBe(id);
+  });
+  it("an employee of the platform CRM can also get platform-console access; subscriber staff never", async () => {
+    const { id } = await ensureHouse(admin, "H", app.db);
+    await q(`INSERT INTO "user" (id, name, email, role, company_id, email_verified) VALUES ('rep1','مندوب','rep@house.test','agent',$1,true)`, [id]);
+    await expect(setHouseConsoleAccess(staff, "rep1", { enabled: true, perms: {} }, app.db)).rejects.toThrow(/forbidden/);
+    await expect(setHouseConsoleAccess(admin, "own1", { enabled: true, perms: {} }, app.db)).rejects.toThrow(/only employees/);
+    await setHouseConsoleAccess(admin, "rep1", { enabled: true, perms: { "companies.enter": true, staff: true } }, app.db);
+    const me = await loadSessionUser("rep1", null, app.db);
+    expect(me).toMatchObject({ companyId: id, companyIsOperator: true, platformRole: "staff", role: "agent" });
+    expect(canPlatform({ id: "rep1", platformRole: "staff", platformPermissions: me!.platformPermissions }, "companies.enter")).toBe(true);
+    expect(me!.platformPermissions.staff).toBeUndefined(); // never grantable
+    expect((await listStaff(admin, app.db)).find((p) => p.id === "rep1")?.inHouse).toBe(true);
+    await setHouseConsoleAccess(admin, "rep1", { enabled: false, perms: {} }, app.db);
+    expect((await loadSessionUser("rep1", null, app.db))?.platformRole).toBeNull();
   });
 });
