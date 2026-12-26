@@ -1724,7 +1724,12 @@
       "testNotLinked": "The sending number isn't linked right now: link it first",
       "testNotOnWhatsapp": "This number isn't on WhatsApp. Check the number and the country code.",
       "testFailed": "The test couldn't be sent: {reason}",
-      "daysHelp": "The campaign sends only on the highlighted days and between these hours. Click a day to turn it off (e.g. Friday): nothing goes out that day, however long the campaign runs."
+      "daysHelp": "The campaign sends only on the highlighted days and between these hours. Click a day to turn it off (e.g. Friday): nothing goes out that day, however long the campaign runs.",
+      "audienceChoose": "Choose customers now",
+      "audienceLater": "No one yet, add them later",
+      "audienceLaterHelp": "Save as a draft, then on the customers page tick customers and choose “Add to a saved campaign”. Then open the campaign and launch it.",
+      "audienceLaterSome": "The campaign has {n} customers you added from the customers page.",
+      "launchNeedsCustomers": "Add customers to the campaign first"
     },
     "ownMessage": "campaign's own message",
     "noNumber": "No WhatsApp number is linked. Add one to send campaigns.",

@@ -149,7 +149,8 @@ export async function createCampaign(actor: Actor, v: { name: string; templateId
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
       SELECT company_id, ${c.id}, id FROM contact WHERE ${audienceWhere(v.audience, actor)} ON CONFLICT DO NOTHING`);
     const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, c.id));
-    if (!total) throw new CampaignError("no customers match");
+    // A draft may start empty: customers are added later from the customers page.
+    if (!total && !v.draft) throw new CampaignError("no customers match");
     await tx.update(s.campaign).set({ total }).where(eq(s.campaign.id, c.id));
     await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "campaign", entityId: c.id, action: "campaign.created", data: { name: c.name, total } });
     return { id: c.id, total };
@@ -233,7 +234,7 @@ export async function updateDraft(
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
       SELECT company_id, ${id}, id FROM contact WHERE ${audienceWhere(v.audience, actor)} ON CONFLICT DO NOTHING`);
     const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, id));
-    if (!total) throw new CampaignError("no customers match");
+    if (!total && v.launch) throw new CampaignError("no customers match");
     await tx.update(s.campaign).set({ total }).where(eq(s.campaign.id, id));
     await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "campaign", entityId: id, action: v.launch ? "campaign.launched" : "campaign.edited", data: { total } });
     return { id, total };

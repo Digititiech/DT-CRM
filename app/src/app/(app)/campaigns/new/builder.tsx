@@ -127,6 +127,8 @@ export function CampaignBuilder({
   );
   // Customers added to a saved draft from the customers page stay in it.
   const extraIds = draft?.audience.extraIds;
+  // "Nobody yet": an empty draft that customers are added to from the customers page.
+  const emptyAudience = !!preset && Array.isArray(preset.contactIds) && preset.contactIds.length === 0 && !preset.contactQuery;
   const [testPhone, setTestPhone] = useState<string | null>(null);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const audience = useMemo(
@@ -422,7 +424,22 @@ export function CampaignBuilder({
         {step(
           2,
           t("audience"),
-          preset ? (
+          <>
+          <div role="radiogroup" aria-label={t("audience")} className="mb-4 flex flex-wrap gap-2 text-sm">
+            <label className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${!emptyAudience ? "border-brand bg-brand-soft" : "border-line"}`}>
+              <input type="radio" checked={!emptyAudience} onChange={() => setPreset(initialPreset ?? null)} />
+              {b("audienceChoose")}
+            </label>
+            <label className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${emptyAudience ? "border-brand bg-brand-soft" : "border-line"}`}>
+              <input type="radio" checked={emptyAudience} onChange={() => setPreset({ contactIds: [] })} />
+              {b("audienceLater")}
+            </label>
+          </div>
+          {emptyAudience ? (
+            <p className="rounded-xl bg-background px-3 py-3 text-sm text-gray-700">
+              {(extraIds?.length ?? 0) > 0 ? b("audienceLaterSome", { n: count ?? extraIds!.length }) : b("audienceLaterHelp")}
+            </p>
+          ) : preset ? (
             <div className="grid gap-3">
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand/40 bg-brand-soft px-3 py-3 text-sm">
                 <span className="text-2xl font-bold text-brand">{count ?? "…"}</span>
@@ -471,7 +488,8 @@ export function CampaignBuilder({
               <span className="text-xs text-muted">{t("dndNote")}</span>
             </p>
           </div>
-          ),
+          )}
+          </>,
         )}
 
         {step(
@@ -594,7 +612,7 @@ export function CampaignBuilder({
         )}
 
         <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface/95 px-4 py-3 backdrop-blur">
-          <button type="button" disabled={pending || !numbers.length} onClick={() => submit(false)} className="flex h-10 items-center gap-2 rounded-[10px] bg-brand px-5 text-sm font-semibold text-brand-ink disabled:opacity-60">
+          <button type="button" disabled={pending || !numbers.length || (emptyAudience && !count)} title={emptyAudience && !count ? b("launchNeedsCustomers") : undefined} onClick={() => submit(false)} className="flex h-10 items-center gap-2 rounded-[10px] bg-brand px-5 text-sm font-semibold text-brand-ink disabled:opacity-60">
             <Icon name="send" size={16} />
             {count ? b("launch", { n: count }) : b("launchPlain")}
           </button>

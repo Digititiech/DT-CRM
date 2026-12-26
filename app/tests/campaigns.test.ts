@@ -140,6 +140,16 @@ describe("campaigns", () => {
     await expect(updateDraft(admin, d.id, { name: "x", numberId: promo, audience: {}, bodyAr: "y" })).rejects.toThrow(/only a draft/);
   });
 
+  it("a draft can start with no customers; picked ones are added later and it launches", async () => {
+    const d = await createCampaign(admin, { name: "فارغة", templateId: tpl, numberId: promo, audience: { contactIds: [] }, draft: true });
+    expect(d.total).toBe(0);
+    await expect(createCampaign(admin, { name: "x", templateId: tpl, numberId: promo, audience: { contactIds: [] } })).rejects.toThrow(/no customers/);
+    const ids = (await owner.pool.query(`SELECT id FROM contact WHERE dnd = false ORDER BY phone LIMIT 2`)).rows.map((r) => r.id);
+    expect(await addToDraft(admin, d.id, ids)).toMatchObject({ added: 2, total: 2 });
+    const [{ audience }] = (await owner.pool.query(`SELECT audience FROM campaign WHERE id=$1`, [d.id])).rows;
+    expect((await updateDraft(admin, d.id, { name: "فارغة", numberId: promo, audience, bodyAr: "عرض", launch: true })).total).toBe(2);
+  });
+
   it("pausing stops it; cancelling withdraws queued messages", async () => {
     const c = await createCampaign(admin, { name: "c", templateId: tpl, numberId: promo, audience: {} });
     await setCampaignStatus(admin, c.id, "paused");
