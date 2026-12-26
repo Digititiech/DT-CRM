@@ -111,6 +111,8 @@ export async function runNextImport(opts: { db?: Db; databaseUrl?: string; clien
     const needsFields = steps.includes("contacts") || steps.includes("opportunities");
     const fieldNames = needsFields ? await loadFieldNames(ghl) : new Map<string, string>();
     if (needsFields) log(`custom fields: ${fieldNames.size}`);
+    // The GoHighLevel client's workflows and customer fields, added only to the company being imported into.
+    if (needsFields) await (await import("@/db/seed-defaults")).seedDefaults(pool, job.companyId, "ghl");
     if (steps.includes("users")) report.users = await importUsers(idb, ghl, log);
     if (steps.includes("contacts")) report.contacts = await importContacts(idb, ghl, fieldNames, log);
     if (steps.includes("opportunities")) report.opportunities = await importOpportunities(idb, ghl, fieldNames, log);

@@ -94,7 +94,7 @@ function fakeGhl() {
 
 beforeEach(async () => {
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
 });
 afterAll(() => owner.pool.end());
 

@@ -3,13 +3,14 @@ import { getTranslations } from "next-intl/server";
 import { publicForm } from "@/lib/forms/service";
 import type { FormFieldDef } from "@/db/schema";
 import { PublicForm } from "./public-form";
+import { EmbedHeight } from "./embed-height";
 import { getPlatformConfig } from "@/lib/platform/config";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false } };
 
 /** Public form page (no sign-in). Arabic by default, ?lang=en for English. */
-export default async function FormPage({ params, searchParams }: { params: Promise<{ company: string; form: string }>; searchParams: Promise<{ lang?: string; c?: string }> }) {
+export default async function FormPage({ params, searchParams }: { params: Promise<{ company: string; form: string }>; searchParams: Promise<{ lang?: string; c?: string; embed?: string }> }) {
   const { company, form } = await params;
   const sp = await searchParams;
   const lang = sp.lang === "en" ? "en" : "ar";
@@ -26,17 +27,23 @@ export default async function FormPage({ params, searchParams }: { params: Promi
   const legal = (await getPlatformConfig()).legal;
   const hasPrivacy = !!(legal.privacyAr || legal.privacyEn);
   const L = (ar: string, en: string) => (lang === "en" ? en || ar : ar || en);
+  // Embedded in the company's own website: no page background or company header, height sent to the host.
+  const embed = sp.embed === "1";
   return (
-    <main dir={lang === "en" ? "ltr" : "rtl"} lang={lang} className="min-h-screen bg-background px-4 py-8">
-      <div className="mx-auto flex w-full max-w-lg flex-col gap-5">
-        <div className="flex items-center justify-between">
+    <main dir={lang === "en" ? "ltr" : "rtl"} lang={lang} className={embed ? "bg-transparent p-1" : "min-h-screen bg-background px-4 py-8"}>
+      {embed && <EmbedHeight form={form} />}
+      {embed && <style>{"html,body{background:transparent!important;min-height:0!important}"}</style>}
+      <div className={`mx-auto flex w-full flex-col gap-5 ${embed ? "max-w-none" : "max-w-lg"}`}>
+        <div className={embed ? "flex justify-end" : "flex items-center justify-between"}>
+          {!embed && (
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand font-bold text-white">{found.company.name.charAt(0)}</span>
             <span className="font-semibold">{found.company.name}</span>
           </div>
-          <a href={`?${new URLSearchParams({ ...(sp.c ? { c: sp.c } : {}), ...(lang === "ar" ? { lang: "en" } : {}) }).toString()}`} className="text-sm">{t("lang")}</a>
+          )}
+          <a href={`?${new URLSearchParams({ ...(sp.c ? { c: sp.c } : {}), ...(lang === "ar" ? { lang: "en" } : {}), ...(embed ? { embed: "1" } : {}) }).toString()}`} className="text-sm">{t("lang")}</a>
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
+        <div className={`rounded-2xl border border-line bg-surface p-6 ${embed ? "" : "shadow-sm"}`}>
           <h1 className="text-xl font-bold">{L(f.titleAr, f.titleEn) || f.name}</h1>
           {L(f.introAr, f.introEn) && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-600">{L(f.introAr, f.introEn)}</p>}
           <PublicForm

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { EmbedCode } from "../../forms/embed-code";
+import { embedCode } from "@/lib/forms/embed";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { listForms } from "@/lib/forms/service";
@@ -45,6 +47,7 @@ export default async function Forms() {
                 <Link href={`/settings/forms/${f.id}`} className="text-xs">{t("edit")}</Link>
                 <ConfirmDelete variant="icon" action={deleteFormConfirmed.bind(null, f.id)} title={t("deleteTitle", { name: f.name })} body={t("deleteBody")} />
               </div>
+              <EmbedCode code={embedCode(url, f.slug, f.name)} label={t("embedCopy")} done={t("copied")} show={t("embedShow")} help={t("embedHelp")} />
             </div>
           );
         })}

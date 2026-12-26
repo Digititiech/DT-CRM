@@ -14,7 +14,7 @@ const names = async (rs: RuleSet) => (await listContactsPage(boss, { rules: enco
 beforeAll(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   await owner.pool.query(`INSERT INTO "user" (id, company_id, name, email, role) VALUES ('boss',$1,'المدير','b@x.t','admin'), ('ali',$1,'علي','a@x.t','agent')`, [CO]);
   const ins = (name: string, phone: string, extra = "") =>
     owner.pool.query(`INSERT INTO contact (company_id, phone, name, owner_user_id, custom, created_at, last_activity_at) VALUES ($1,$2,$3,${extra}) RETURNING id`, [CO, phone, name]);

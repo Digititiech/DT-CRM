@@ -11,7 +11,7 @@ const agent = { kind: "user", userId: "ag", role: "agent", companyId: CO } as co
 beforeEach(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ('boss','المدير','b@x.test','admin',$1), ('ag','سارة','a@x.test','agent',$1)`, [CO]);
   const [c] = (await owner.pool.query(`INSERT INTO contact (company_id, phone, name, owner_user_id) VALUES ($1,'971500000001','عميل','ag') RETURNING id`, [CO])).rows;
   const [t] = (await owner.pool.query(`SELECT id FROM work_item_type WHERE company_id=$1 AND key='complaint'`, [CO])).rows;

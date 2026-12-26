@@ -81,7 +81,8 @@ export const abandonedReasons = [
 const notes: FieldDef = { key: "notes", labelAr: "ملاحظات", labelEn: "Notes", type: "longtext" };
 const reference: FieldDef = { key: "reference_number", labelAr: "الرقم المرجعي", labelEn: "Reference number", type: "text" };
 
-export const defaultTypes: TypeDef[] = [
+/** The GoHighLevel client's workflows (recruitment office): used by the GoHighLevel importer only. */
+export const ghlTypes: TypeDef[] = [
   {
     key: "sales_request",
     nameAr: "طلب مبيعات",
@@ -232,8 +233,8 @@ export const defaultTypes: TypeDef[] = [
   },
 ];
 
-/** Contact custom fields (the ones used on the customer, migrated from GoHighLevel). */
-export const defaultContactFields: FieldDef[] = [
+/** The GoHighLevel client's customer fields: used by the GoHighLevel importer only. */
+export const ghlContactFields: FieldDef[] = [
   { key: "profession", labelAr: "المهنة", labelEn: "Profession", type: "select", options: professions },
   { key: "worker_name", labelAr: "اسم العاملة", labelEn: "Worker name", type: "text" },
   {
@@ -246,6 +247,80 @@ export const defaultContactFields: FieldDef[] = [
   { key: "contract_expiration", labelAr: "انتهاء العقد", labelEn: "Contract expiration", type: "date" },
   { key: "reference_number", labelAr: "الرقم المرجعي", labelEn: "Reference number", type: "text" },
   { key: "second_phone", labelAr: "هاتف آخر", labelEn: "Other phone", type: "phone" },
+  { key: "customer_documents", labelAr: "مستندات العميل", labelEn: "Customer documents", type: "file" },
+  { key: "remarks", labelAr: "ملاحظات", labelEn: "Remarks", type: "longtext" },
+];
+
+/*
+ * What a NEW company gets (owner, 2026-12-27): only workflows and customer fields that suit any
+ * business. Nothing of one client's trade (no sales-request or VIP workflow, no profession or
+ * worker fields); each company adds its own in Settings.
+ */
+const genericComplaintTypes = [
+  opt("service", "جودة الخدمة", "Service quality"),
+  opt("product", "جودة المنتج", "Product quality"),
+  opt("staff", "تعامل موظف", "Staff behaviour"),
+  opt("delay", "تأخير", "Delay"),
+  opt("billing", "فاتورة أو دفع", "Billing or payment"),
+  opt("refund", "استرجاع مبلغ", "Refund"),
+  opt("other", "أخرى", "Other"),
+];
+
+export const defaultTypes: TypeDef[] = ([
+  ghlTypes.find((t) => t.key === "general_inquiry")!,
+  {
+    ...ghlTypes.find((t) => t.key === "complaint")!,
+    position: 2,
+    fields: [
+      { key: "complaint_type", labelAr: "نوع الشكوى", labelEn: "Complaint type", type: "select", options: genericComplaintTypes, required: true },
+      {
+        key: "category",
+        labelAr: "الجهة",
+        labelEn: "Category",
+        type: "select",
+        required: true,
+        options: [opt("sales", "مبيعات", "Sales"), opt("admin", "إدارة", "Admin"), opt("general", "عامة", "General")],
+      },
+      { key: "complaint_notes", labelAr: "تفاصيل الشكوى", labelEn: "Complaint notes", type: "longtext" },
+    ],
+  },
+  {
+    key: "refund",
+    nameAr: "استرجاع مبلغ",
+    nameEn: "Refund",
+    position: 3,
+    stages: [
+      { key: "pending", nameAr: "قيد المراجعة", nameEn: "Pending" },
+      { key: "paid", nameAr: "تم الدفع", nameEn: "Paid" },
+    ],
+    fields: [
+      { key: "amount_refunded", labelAr: "المبلغ المسترجع", labelEn: "Amount refunded", type: "money" },
+      { key: "refund_reason", labelAr: "سبب الاسترجاع", labelEn: "Refund reason", type: "longtext", required: true },
+      { key: "refund_document", labelAr: "مستند الاسترجاع", labelEn: "Refund document", type: "file" },
+    ],
+    rules: ghlTypes.find((t) => t.key === "refund")!.rules,
+  },
+  { ...ghlTypes.find((t) => t.key === "rating")!, position: 4 },
+] as TypeDef[]).map((t, i) => ({ ...t, position: i + 1 }));
+
+/** Customer fields every business uses: company, job, address, source, and the like. */
+export const defaultContactFields: FieldDef[] = [
+  { key: "company_name", labelAr: "الشركة", labelEn: "Company", type: "text" },
+  { key: "job_title", labelAr: "المسمى الوظيفي", labelEn: "Job title", type: "text" },
+  { key: "second_phone", labelAr: "هاتف آخر", labelEn: "Other phone", type: "phone" },
+  { key: "website", labelAr: "الموقع الإلكتروني", labelEn: "Website", type: "text" },
+  { key: "country", labelAr: "الدولة", labelEn: "Country", type: "text" },
+  { key: "city", labelAr: "المدينة", labelEn: "City", type: "text" },
+  { key: "address", labelAr: "العنوان", labelEn: "Address", type: "longtext" },
+  {
+    key: "lead_source",
+    labelAr: "مصدر العميل",
+    labelEn: "Lead source",
+    type: "select",
+    options: [opt("website", "الموقع الإلكتروني", "Website"), opt("whatsapp", "واتساب", "WhatsApp"), opt("social", "وسائل التواصل", "Social media"), opt("ads", "إعلان", "Ad"), opt("referral", "توصية", "Referral"), opt("walk_in", "زيارة", "Walk-in"), opt("other", "أخرى", "Other")],
+  },
+  { key: "birth_date", labelAr: "تاريخ الميلاد", labelEn: "Birth date", type: "date" },
+  { key: "reference_number", labelAr: "الرقم المرجعي", labelEn: "Reference number", type: "text" },
   { key: "customer_documents", labelAr: "مستندات العميل", labelEn: "Customer documents", type: "file" },
   { key: "remarks", labelAr: "ملاحظات", labelEn: "Remarks", type: "longtext" },
 ];

@@ -95,7 +95,7 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   await owner.pool.query(`INSERT INTO "user" (id, name, email, platform_role, company_id) VALUES ('padmin','P','p@x.test','admin',NULL)`);
 });
 afterAll(async () => {

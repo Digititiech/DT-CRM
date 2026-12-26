@@ -3,7 +3,7 @@
  * is easy to test. Field and pipeline names come from the client's account
  * (read 2026-12-23, see docs/parity-checklist.md).
  */
-import { abandonedReasons, defaultContactFields, defaultTypes, type FieldDef } from "@/lib/work/defaults";
+import { abandonedReasons, ghlContactFields, ghlTypes, type FieldDef } from "@/lib/work/defaults";
 
 export const ACTIVE_DAYS = 90;
 
@@ -97,7 +97,7 @@ export function mapCustomValues(values: GhlCustomValue[] | undefined, fieldNames
   return out;
 }
 
-export const contactFields = defaultContactFields;
+export const contactFields = ghlContactFields;
 
 /* ---------- pipelines → ticket types ---------- */
 
@@ -148,7 +148,7 @@ export function isActive(lastActivity: Date, now = new Date(), days = ACTIVE_DAY
   return now.getTime() - lastActivity.getTime() < days * 24 * 3600 * 1000;
 }
 
-export const typeFields = (key: string) => defaultTypes.find((t) => t.key === key)?.fields ?? [];
+export const typeFields = (key: string) => ghlTypes.find((t) => t.key === key)?.fields ?? [];
 
 /* ---------- messages ---------- */
 

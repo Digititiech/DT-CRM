@@ -2000,7 +2000,11 @@
       "privacyLink": "privacy policy"
     },
     "deleteTitle": "Delete form “{name}”",
-    "deleteBody": "The public link stops working and saved submissions are removed. Customers and cards it created stay."
+    "deleteBody": "The public link stops working and saved submissions are removed. Customers and cards it created stay.",
+    "embedCopy": "Copy embed code",
+    "embedShow": "Show code",
+    "embedHelp": "Paste the code into a page of your website (an HTML editor or a «custom code» block in WordPress, Wix or Shopify). The form shows inside the page, its height fits by itself, and submissions arrive as usual.",
+    "copied": "Copied"
   },
   "variables": {
     "title": "Variables",
@@ -2339,7 +2343,10 @@
     "open": "Open form",
     "copy": "Copy link",
     "copied": "Copied ✓",
-    "edit": "Edit"
+    "edit": "Edit",
+    "embedCopy": "Copy embed code",
+    "embedShow": "Show code",
+    "embedHelp": "Paste the code into a page of your website (an HTML editor or a «custom code» block in WordPress, Wix or Shopify). The form shows inside the page, its height fits by itself, and submissions arrive as usual."
   },
   "legal": {
     "privacy": "Privacy policy",

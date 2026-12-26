@@ -25,7 +25,7 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   for (const [id, role] of [["ali", "agent"], ["boss", "admin"], ["mgr", "manager"]])
     await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ($1,$1,$1||'@x.test',$2,$3)`, [id, role, CO]);
   [{ id: number }] = (await owner.pool.query(`INSERT INTO whatsapp_number (company_id, phone, label, type, status) VALUES ($1,'971500000999','CS','customer_service','connected') RETURNING id`, [CO])).rows;

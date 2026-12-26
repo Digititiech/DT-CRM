@@ -33,7 +33,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   for (const [id, role] of [["ali", "agent"], ["sara", "agent"], ["mgr", "manager"], ["cmgr", "manager"]] as const)
     await owner.db.insert(s.user).values({ id, name: id, email: `${id}@x.test`, role });
   [{ id: aliCustomer }] = await owner.db.insert(s.contact).values({ phone: "971509990001", name: "أم خالد", ownerUserId: "ali" }).returning();

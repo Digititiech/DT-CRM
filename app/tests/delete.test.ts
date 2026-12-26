@@ -16,7 +16,7 @@ const q = async (sql: string, p: unknown[] = []) => (await owner.pool.query(sql,
 beforeEach(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   for (const [id, role] of [["boss", "admin"], ["ali", "agent"], ["new", "agent"]]) await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ($1,$1,$1||'@x.test',$2,$3)`, [id, role, CO]);
   [{ id: num }] = await q(`INSERT INTO whatsapp_number (company_id, phone, label, type, device_id, status, owner_user_id) VALUES ($1,'971500000001','مبيعات','sales','dev1','connected','ali') RETURNING id`, [CO]);
   [{ id: contact }] = await q(`INSERT INTO contact (company_id, phone, name, owner_user_id) VALUES ($1,'971501110001','مريم','ali') RETURNING id`, [CO]);

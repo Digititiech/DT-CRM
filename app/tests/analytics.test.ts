@@ -12,7 +12,7 @@ const NOW = new Date("2026-12-26T08:00:00Z"); // 12:00 Dubai
 beforeAll(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   await owner.pool.query(`INSERT INTO "user" (id, company_id, name, email, role) VALUES ('boss',$1,'المدير','b@x.t','admin'), ('ali',$1,'علي','a@x.t','agent')`, [CO]);
   const { rows: [n] } = await owner.pool.query(`INSERT INTO whatsapp_number (company_id, label, type, status) VALUES ($1,'مبيعات','sales','connected') RETURNING id`, [CO]);
   const { rows: [c] } = await owner.pool.query(`INSERT INTO contact (company_id, phone, name, owner_user_id, created_at) VALUES ($1,'971500000001','سارة','ali','2026-12-25T06:00:00Z') RETURNING id`, [CO]);

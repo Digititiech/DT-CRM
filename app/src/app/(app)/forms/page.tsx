@@ -8,6 +8,8 @@ import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { Icon } from "@/components/icons";
 import { CopyLink } from "./copy-link";
+import { EmbedCode } from "./embed-code";
+import { embedCode } from "@/lib/forms/embed";
 
 /**
  * Forms for the whole team: open a form to fill it in for a customer (on a call,
@@ -58,6 +60,7 @@ export default async function FormsPage() {
                 <CopyLink url={url} label={t("copy")} done={t("copied")} />
                 {canBuild && <Link href={`/settings/forms/${f.id}`} className="text-sm text-muted hover:text-brand">{t("edit")}</Link>}
               </div>
+              <EmbedCode code={embedCode(url, f.slug, f.name)} label={t("embedCopy")} done={t("copied")} show={t("embedShow")} help={t("embedHelp")} />
             </li>
           );
         })}

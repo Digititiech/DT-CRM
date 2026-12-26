@@ -53,7 +53,7 @@ async function main() {
       await c.query(`INSERT INTO account (id, account_id, provider_id, user_id, password) VALUES ($1,$2,'credential',$2,$3)`, [randomUUID(), userId, hash]);
     await c.query(`DELETE FROM session WHERE user_id = $1`, [userId]);
     await c.query("COMMIT");
-    if (companyId) await seedDefaults(pool, companyId);
+    if (companyId) await seedDefaults(pool, companyId, "ghl"); // dev data is built on the GoHighLevel client
     console.log(`${found.rows[0] ? "admin password reset" : "admin created"}: ${email}${platform ? " (platform admin)" : ""}${slug ? ` · company ${slug}` : ""}`);
   } catch (e) {
     await c.query("ROLLBACK");

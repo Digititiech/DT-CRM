@@ -11,7 +11,7 @@ let keep: string, dup: string, num: string;
 beforeEach(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   for (const [id, role] of [["boss", "admin"], ["ali", "agent"]]) await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ($1,$1,$1||'@x.test',$2,$3)`, [id, role, CO]);
   [{ id: num }] = (await owner.pool.query(`INSERT INTO whatsapp_number (company_id, phone, label, type) VALUES ($1,'971500000001','CS','customer_service') RETURNING id`, [CO])).rows;
   [{ id: keep }] = (await owner.pool.query(`INSERT INTO contact (company_id, phone, name, custom) VALUES ($1,'971501110001','مريم','{"a":"keep","b":""}') RETURNING id`, [CO])).rows;

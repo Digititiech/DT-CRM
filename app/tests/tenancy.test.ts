@@ -106,7 +106,13 @@ describe("platform and permissions", () => {
     const r = await createCompany(platformAdmin, { name: "New Co", owner: { name: "Owner", email: "o@new.test", password: "long-password-1" } }, app.db);
     expect(r.slug).toBe("new-co");
     const types = await withSystem(r.companyId, (tx) => tx.select().from(s.workItemType), app.db);
-    expect(types.length).toBeGreaterThanOrEqual(5);
+    // only workflows and fields that suit any business: no sales-request or VIP workflow, no trade fields
+    expect(types.map((t) => t.key).sort()).toEqual(["complaint", "general_inquiry", "rating", "refund"]);
+    const [fields] = await withSystem(r.companyId, (tx) => tx.select().from(s.setting).where(eq(s.setting.key, "contact_fields")), app.db);
+    const keys = (fields.value as { key: string }[]).map((f) => f.key);
+    expect(keys).toContain("company_name");
+    expect(keys).not.toContain("profession");
+    expect(keys).not.toContain("worker_name");
     const [u] = await owner.db.select().from(s.user).where(eq(s.user.id, r.ownerId));
     expect(u).toMatchObject({ role: "admin", companyId: r.companyId });
     await expect(createCompany({ id: "x", platformRole: "staff" }, { name: "Nope", owner: { name: "o", email: "n@n.test", password: "long-password-1" } }, app.db)).rejects.toThrow("forbidden");

@@ -14,7 +14,7 @@ let item: string;
 beforeEach(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   for (const [id, n, role] of [["ali", "Ali", "agent"], ["sara", "Sara Ahmed", "agent"], ["boss", "Boss", "admin"]])
     await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ($1,$2,$1||'@x.test',$3,$4)`, [id, n, role, CO]);
   const [c] = (await owner.pool.query(`INSERT INTO contact (company_id, phone, name, owner_user_id) VALUES ($1,'971500000001','Mariam','ali') RETURNING id`, [CO])).rows;

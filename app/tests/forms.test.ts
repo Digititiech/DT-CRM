@@ -25,7 +25,7 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   await resetData(owner.pool);
-  await seedDefaults(owner.pool, CO);
+  await seedDefaults(owner.pool, CO, "ghl");
   [{ slug }] = (await owner.pool.query(`SELECT slug FROM company WHERE id=$1`, [CO])).rows;
   for (const [id, role] of [["ali", "agent"], ["mgr", "manager"]])
     await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ($1,$1,$1||'@x.test',$2,$3)`, [id, role, CO]);
