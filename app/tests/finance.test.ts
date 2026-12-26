@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { appDb, ownerDb, resetData, CO, OTHER_CO } from "./helpers";
 import { calcTotals, toMinor, fromMinor, formatMoney } from "../src/lib/finance/money";
-import { createDelivery, deliveryStatus, voidDelivery, receiptByToken, saveDesignFor, designFor } from "../src/lib/finance/service";
+import { jobProfit, linkExpense, createDelivery, deliveryStatus, voidDelivery, receiptByToken, saveDesignFor, designFor } from "../src/lib/finance/service";
 import { saveDraft, issueDoc, addPayment, voidPayment, creditNote, addExpense, quoteToInvoice, listAccounts, docByToken, respondByToken, deleteDraft, getDoc, listDocs } from "../src/lib/finance/service";
 import { saveFinanceSettings } from "../src/lib/finance/settings";
 import { financeReport } from "../src/lib/finance/reports";
@@ -161,6 +161,25 @@ describe("bookkeeping", () => {
     expect((await designFor(adm())).design).toMatchObject({ layout: "modern", accent: "#1d4ed8", font: "cairo", showLogo: true, footer: "شكراً" });
     await expect(saveDesignFor(adm(), { layout: "x" })).rejects.toThrow();
     await expect(saveDesignFor({ ...adm(), role: "agent" as never }, { layout: "classic" })).rejects.toThrow(/admin/);
+  });
+
+  it("expenses tied to an invoice give the job's profit; tying never touches the books", async () => {
+    const inv = await saveDraft(adm(), { kind: "invoice", contactId, lines: [{ description: "مشروع", qty: 1, unitPrice: "1000" }] });
+    await issueDoc(adm(), inv);
+    const acc = await listAccounts(adm());
+    const rent = acc.find((a) => a.code === "6000")!;
+    const bank = acc.find((a) => a.kind === "bank")!;
+    await addExpense(adm(), { docId: inv, accountId: rent.id, paidFromAccountId: bank.id, net: "300" });
+    const later = await addExpense(adm(), { accountId: rent.id, paidFromAccountId: bank.id, net: "150" });
+    const journals = (await q(`SELECT count(*)::int n FROM fin_journal_line`))[0].n;
+    await linkExpense(adm(), later, inv);
+    expect((await q(`SELECT count(*)::int n FROM fin_journal_line`))[0].n).toBe(journals);
+    const [j] = await jobProfit(adm(), { docId: inv });
+    expect([j.revenue, j.costs, j.profit, j.margin, j.expenses]).toEqual([100000, 45000, 55000, 55, 2]);
+    await linkExpense(adm(), later, null);
+    expect((await jobProfit(adm(), { docId: inv }))[0].profit).toBe(70000);
+    const quote = await saveDraft(adm(), { kind: "quote", contactId, lines: [{ description: "x", qty: 1, unitPrice: "1" }] });
+    await expect(linkExpense(adm(), later, quote)).rejects.toThrow(/tied to an invoice/);
   });
 
   it("companies never see each other's books", async () => {

@@ -138,8 +138,8 @@ export async function expenseAction(f: FormData): Promise<Result> {
       const { saveFile } = await import("@/lib/files/store");
       attachment = { path: await saveFile(Buffer.from(await file.arrayBuffer()), file.type, file.name), mime: file.type, name: file.name.slice(0, 200) };
     }
-    await fin.addExpense(a, { date: g("date"), accountId: g("accountId"), paidFromAccountId: g("paidFromAccountId"), net: g("net"), tax: g("tax"), supplierName: g("supplierName"), supplierTrn: g("supplierTrn"), reference: g("reference"), note: g("note"), attachment });
-    done("/finance/expenses");
+    await fin.addExpense(a, { docId: g("docId") || null, date: g("date"), accountId: g("accountId"), paidFromAccountId: g("paidFromAccountId"), net: g("net"), tax: g("tax"), supplierName: g("supplierName"), supplierTrn: g("supplierTrn"), reference: g("reference"), note: g("note"), attachment });
+    done("/finance/expenses", ...(g("docId") ? [`/finance/docs/${g("docId")}`] : []));
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -299,6 +299,16 @@ export async function removeStampAction(): Promise<Result> {
     const { design } = await fin.designFor(a);
     await fin.saveDesignFor(a, { ...design, stamp: "" });
     revalidatePath("/settings/finance");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function linkExpenseAction(expenseId: string, docId: string | null): Promise<Result> {
+  try {
+    await fin.linkExpense(actorOf(await assertExtra("finance", "expenses")), expenseId, docId);
+    done("/finance/expenses", ...(docId ? [`/finance/docs/${docId}`] : []));
     return { ok: true };
   } catch (e) {
     return fail(e);

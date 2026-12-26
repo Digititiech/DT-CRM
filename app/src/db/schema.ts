@@ -1116,6 +1116,8 @@ export const finExpense = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidReason: text("void_reason"),
+    /** The invoice (job) this cost was spent for: its profit = revenue − tied costs. */
+    docId: uuid("doc_id"),
   },
   (t) => [
     index("fin_expense_company_idx").on(t.companyId, t.date),

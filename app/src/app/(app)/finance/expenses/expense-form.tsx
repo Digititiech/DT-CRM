@@ -8,7 +8,7 @@ const field = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 tex
 type Acc = { id: string; name: string };
 
 /** Record an expense: category, where it was paid from, amount and input VAT, supplier, receipt file. */
-export function ExpenseForm({ categories, paidFrom, taxed, today, suppliers }: { categories: Acc[]; paidFrom: Acc[]; taxed: boolean; today: string; suppliers: string[] }) {
+export function ExpenseForm({ categories, paidFrom, taxed, today, suppliers, invoices, invoiceId }: { categories: Acc[]; paidFrom: Acc[]; taxed: boolean; today: string; suppliers: string[]; invoices: Acc[]; invoiceId?: string }) {
   const t = useTranslations("finance");
   const router = useRouter();
   const ref = useRef<HTMLFormElement>(null);
@@ -31,6 +31,13 @@ export function ExpenseForm({ categories, paidFrom, taxed, today, suppliers }: {
       }
     >
       <h2 className="font-semibold sm:col-span-2 lg:col-span-4">{t("ex_add")}</h2>
+      <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+        {t("ex_job")}
+        <select name="docId" defaultValue={invoiceId ?? ""} className={field}>
+          <option value="">{t("ex_noJob")}</option>
+          {invoices.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+        </select>
+      </label>
       <label className="flex flex-col gap-1 text-sm">
         {t("pay_date")}
         <input type="date" name="date" defaultValue={today} className={field} />

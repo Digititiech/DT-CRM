@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature, abilities } from "@/lib/guard";
-import { getDoc, listAccounts, METHODS, docLink, designFor, deliveryStatus } from "@/lib/finance/service";
+import { getDoc, listAccounts, METHODS, docLink, designFor, deliveryStatus, jobProfit, jobExpenses } from "@/lib/finance/service";
+import { formatMoney } from "@/lib/finance/money";
+import { JobProfit } from "./job-profit";
 import { fromMinor, toMinor } from "@/lib/finance/money";
 import { baseUrl } from "@/lib/mail/password-links";
 import { DocSheet } from "../../_ui/doc-sheet";
@@ -26,6 +28,10 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
   const st = shownStatus(doc, today);
   const { design } = await designFor(a);
   const dstate = doc.kind === "invoice" && doc.status !== "draft" ? await deliveryStatus(a, doc.id) : null;
+  const showJob = doc.kind === "invoice" && doc.status !== "draft" && ab.extra("finance", "expenses");
+  const [job] = showJob ? await jobProfit(a, { docId: doc.id }) : [];
+  const jobEx = showJob ? await jobExpenses(a, doc.id) : null;
+  const fm = (v: number | string) => formatMoney(typeof v === "number" ? v : toMinor(v, doc.currency), doc.currency, locale === "ar" ? "ar" : "en");
   const accounts = (await listAccounts(a)).filter((x) => (x.kind === "cash" || x.kind === "bank") && x.active);
   const source = related.find((x) => x.id === doc.sourceDocId);
   const invoice = doc.kind === "quote" ? related.find((x) => x.kind === "invoice") : undefined;
@@ -81,6 +87,18 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
                 ))}
               </ul>
             </section>
+          )}
+          {job && jobEx && (
+            <JobProfit
+              docId={doc.id}
+              revenue={fm(job.revenue)}
+              costs={fm(job.costs)}
+              profit={fm(job.profit)}
+              margin={job.margin}
+              tied={jobEx.tied.filter((x) => !x.e.voidedAt).map((x) => ({ id: x.e.id, label: [x.e.date, locale === "ar" ? x.account : x.accountEn, x.e.supplierName].filter(Boolean).join(" · "), amount: fm(x.e.net) }))}
+              free={jobEx.free.map((x) => ({ id: x.id, label: `${x.date} · ${x.account}${x.supplierName ? ` · ${x.supplierName}` : ""} · ${fm(x.net)}` }))}
+              canEdit={ab.can("finance", "write")}
+            />
           )}
           {dstate && (
             <section className="rounded-[14px] border border-line bg-surface p-4 text-sm">

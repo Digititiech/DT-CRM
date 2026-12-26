@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature, abilities } from "@/lib/guard";
 import { financeReport } from "@/lib/finance/reports";
+import { jobProfit } from "@/lib/finance/service";
 import { Money } from "../_ui/bits";
 import { PeriodBar, periodOf } from "../_ui/period";
 
@@ -15,6 +16,8 @@ export default async function FinanceReports({ searchParams }: { searchParams: P
   const locale = await getLocale();
   const per = periodOf(await searchParams);
   const r = await financeReport(actorOf(user), per);
+  const jobs = await jobProfit(actorOf(user), per);
+  const jt = jobs.reduce((x, j) => ({ revenue: x.revenue + j.revenue, costs: x.costs + j.costs }), { revenue: 0, costs: 0 });
   const cur = r.currency;
   const m = (v: number, b?: boolean) => <Money v={v} cur={cur} locale={locale} className={b ? "font-bold" : ""} />;
   const name = (x: { nameAr: string; nameEn: string }) => (locale === "ar" ? x.nameAr : x.nameEn);
@@ -81,6 +84,51 @@ export default async function FinanceReports({ searchParams }: { searchParams: P
           ))}
         </section>
       </div>
+      <section className={card}>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">{t("jp_report")}</h2>
+          <span className="text-xs text-muted">{t("jp_reportHelp")}</span>
+        </div>
+        {jobs.length === 0 ? (
+          <p className="text-sm text-muted">{t("jp_none")}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-muted">
+                <tr>
+                  <th className="py-2 text-start font-medium">{t("col_number")}</th>
+                  <th className="py-2 text-start font-medium">{t("col_customer")}</th>
+                  <th className="py-2 text-end font-medium">{t("jp_revenue")}</th>
+                  <th className="py-2 text-end font-medium">{t("jp_costs")}</th>
+                  <th className="py-2 text-end font-medium">{t("jp_profit")}</th>
+                  <th className="py-2 text-end font-medium">{t("jp_margin")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {jobs.map((j) => (
+                  <tr key={j.id} className="border-t border-line-soft">
+                    <td className="py-2"><Link href={`/finance/docs/${j.id}`} dir="ltr" className="text-brand underline">{j.number}</Link></td>
+                    <td className="py-2">{j.customer}</td>
+                    <td className="py-2 text-end">{m(j.revenue)}</td>
+                    <td className="py-2 text-end">{j.expenses ? m(j.costs) : <span className="text-subtle">—</span>}</td>
+                    <td className={`py-2 text-end ${j.profit < 0 ? "text-red-700" : ""}`}>{m(j.profit, true)}</td>
+                    <td dir="ltr" className="py-2 text-end tabular-nums">{j.margin === null ? "—" : `${j.margin}%`}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-line font-semibold">
+                  <td className="py-2" colSpan={2}>{t("total")}</td>
+                  <td className="py-2 text-end">{m(jt.revenue)}</td>
+                  <td className="py-2 text-end">{m(jt.costs)}</td>
+                  <td className="py-2 text-end">{m(jt.revenue - jt.costs, true)}</td>
+                  <td dir="ltr" className="py-2 text-end tabular-nums">{jt.revenue > 0 ? `${Math.round(((jt.revenue - jt.costs) / jt.revenue) * 1000) / 10}%` : "—"}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

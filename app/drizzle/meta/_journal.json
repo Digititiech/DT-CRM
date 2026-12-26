@@ -344,6 +344,13 @@
       "when": 1798340000000,
       "tag": "0048_fin_templates_receipts_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798350000000,
+      "tag": "0049_expense_project",
+      "breakpoints": true
     }
   ]
 }

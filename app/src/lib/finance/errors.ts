@@ -1,5 +1,6 @@
 /** Arabic wording for the bookkeeping errors (the service speaks English, like the rest of the code). */
 const AR: [RegExp, string][] = [
+  [/an expense is tied to an invoice/, "يُربط المصروف بفاتورة."],
   [/a delivery note is made from an invoice/, "سند التسليم يُنشأ من فاتورة."],
   [/choose what is delivered/, "حدّد كمية ما يُسلَّم الآن."],
   [/more than what is left to deliver of «(.+)» \(([\d.]+)\)/, "الكمية أكبر من المتبقي تسليمه من «$1» ($2)."],

@@ -409,7 +409,7 @@ export async function creditNote(actor: Actor, invoiceId: string, reason: string
 
 /* ---------------------------------------------------------------- expenses */
 
-export async function addExpense(actor: Actor, v: { date?: string; accountId: string; paidFromAccountId: string; net: string; tax?: string; supplierName?: string; supplierTrn?: string; reference?: string; note?: string; attachment?: { path: string; mime: string; name: string } | null }) {
+export async function addExpense(actor: Actor, v: { docId?: string | null; date?: string; accountId: string; paidFromAccountId: string; net: string; tax?: string; supplierName?: string; supplierTrn?: string; reference?: string; note?: string; attachment?: { path: string; mime: string; name: string } | null }) {
   return withActor(actor, async (tx) => {
     const { cur, tz, fin } = await ctxOf(tx);
     const [acc] = await tx.select().from(s.finAccount).where(eq(s.finAccount.id, v.accountId));
@@ -421,6 +421,7 @@ export async function addExpense(actor: Actor, v: { date?: string; accountId: st
     if (net <= 0) throw new FinanceError("the amount must be more than zero");
     if (tax < 0) throw new FinanceError("VAT cannot be negative");
     const date = v.date || today(tz);
+    const docId = v.docId ? await jobInvoice(tx, v.docId) : null;
     let supplierId: string | null = null;
     const name = v.supplierName?.trim();
     if (name) {
@@ -429,12 +430,93 @@ export async function addExpense(actor: Actor, v: { date?: string; accountId: st
     }
     const [e] = await tx
       .insert(s.finExpense)
-      .values({ date, accountId: acc.id, paidFromAccountId: from.id, net: fromMinor(net, cur), tax: fromMinor(tax, cur), total: fromMinor(net + tax, cur), currency: cur, supplierId, supplierName: name || null, supplierTrn: v.supplierTrn?.trim() || null, reference: v.reference?.trim() || null, note: v.note?.trim() || null, attachmentPath: v.attachment?.path ?? null, attachmentMime: v.attachment?.mime ?? null, attachmentName: v.attachment?.name ?? null, createdBy: uid(actor) })
+      .values({ docId, date, accountId: acc.id, paidFromAccountId: from.id, net: fromMinor(net, cur), tax: fromMinor(tax, cur), total: fromMinor(net + tax, cur), currency: cur, supplierId, supplierName: name || null, supplierTrn: v.supplierTrn?.trim() || null, reference: v.reference?.trim() || null, note: v.note?.trim() || null, attachmentPath: v.attachment?.path ?? null, attachmentMime: v.attachment?.mime ?? null, attachmentName: v.attachment?.name ?? null, createdBy: uid(actor) })
       .returning({ id: s.finExpense.id });
     const vatIn = tax ? await accountOf(tx, "vat_in") : null;
     await post(tx, cur, { date, source: "expense", sourceId: e.id, memo: name ?? acc.nameAr, lines: [{ accountId: acc.id, debit: net }, ...(vatIn ? [{ accountId: vatIn.id, debit: tax }] : []), { accountId: from.id, credit: net + tax }] });
     return e.id;
   });
+}
+
+/** Checks that an expense can be tied to this document: an issued or draft invoice of the company. */
+async function jobInvoice(tx: Tx, docId: string) {
+  const [d] = await tx.select({ id: s.finDoc.id, kind: s.finDoc.kind }).from(s.finDoc).where(eq(s.finDoc.id, docId));
+  if (!d || d.kind !== "invoice") throw new FinanceError("an expense is tied to an invoice");
+  return d.id;
+}
+
+/** Ties an existing expense to an invoice, or unties it (null). The books do not change. */
+export async function linkExpense(actor: Actor, expenseId: string, docId: string | null) {
+  await withActor(actor, async (tx) => {
+    const [e] = await tx.select({ id: s.finExpense.id, docId: s.finExpense.docId }).from(s.finExpense).where(eq(s.finExpense.id, expenseId));
+    if (!e) throw new FinanceError("not found");
+    const to = docId ? await jobInvoice(tx, docId) : null;
+    await tx.update(s.finExpense).set({ docId: to }).where(eq(s.finExpense.id, expenseId));
+    await log(tx, actor, expenseId, "expense.linked", { from: e.docId, to });
+  });
+}
+
+/**
+ * Profit of jobs (invoices): revenue before VAT (0 once cancelled by a credit note) minus the
+ * net of the expenses tied to it (voided ones left out). One invoice, or the invoices issued
+ * in the period.
+ */
+export async function jobProfit(actor: Actor, f: { docId?: string; from?: string; to?: string } = {}) {
+  return withActor(actor, async (tx) => {
+    const { cur } = await ctxOf(tx);
+    const rows = (
+      await tx.execute<{ id: string; number: string | null; status: string; buyer: { name?: string }; issue_date: string | null; work_item_id: string | null; revenue: string; costs: string; n: number }>(sql`
+        select d.id, d.number, d.status, d.buyer, d.issue_date, d.work_item_id,
+          (case when d.status = 'void' then 0 else d.subtotal - d.discount_total end)::text as revenue,
+          coalesce((select sum(e.net) from fin_expense e where e.doc_id = d.id and e.voided_at is null), 0)::text as costs,
+          (select count(*)::int from fin_expense e where e.doc_id = d.id and e.voided_at is null) as n
+        from fin_doc d
+        where d.kind = 'invoice' and d.status <> 'draft'
+          ${f.docId ? sql`and d.id = ${f.docId}` : sql``}
+          ${f.from && !f.docId ? sql`and coalesce(d.issue_date, d.created_at::date) >= ${f.from}` : sql``}
+          ${f.to && !f.docId ? sql`and coalesce(d.issue_date, d.created_at::date) <= ${f.to}` : sql``}
+        order by d.issue_date desc nulls last, d.created_at desc
+        limit 500`)
+    ).rows;
+    return rows.map((r) => {
+      const revenue = toMinor(r.revenue, cur);
+      const costs = toMinor(r.costs, cur);
+      const profit = revenue - costs;
+      return { id: r.id, number: r.number, status: r.status, customer: r.buyer?.name ?? "", issueDate: r.issue_date, workItemId: r.work_item_id, revenue, costs, profit, margin: revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : null, expenses: r.n };
+    });
+  });
+}
+
+/** The expenses tied to one invoice, and the company's untied ones that could be tied to it. */
+export async function jobExpenses(actor: Actor, docId: string) {
+  return withActor(actor, async (tx) => {
+    const tied = await tx
+      .select({ e: s.finExpense, account: s.finAccount.nameAr, accountEn: s.finAccount.nameEn })
+      .from(s.finExpense)
+      .innerJoin(s.finAccount, eq(s.finAccount.id, s.finExpense.accountId))
+      .where(eq(s.finExpense.docId, docId))
+      .orderBy(desc(s.finExpense.date));
+    const free = await tx
+      .select({ id: s.finExpense.id, date: s.finExpense.date, net: s.finExpense.net, supplierName: s.finExpense.supplierName, note: s.finExpense.note, account: s.finAccount.nameAr })
+      .from(s.finExpense)
+      .innerJoin(s.finAccount, eq(s.finAccount.id, s.finExpense.accountId))
+      .where(sql`${s.finExpense.docId} is null and ${s.finExpense.voidedAt} is null`)
+      .orderBy(desc(s.finExpense.date))
+      .limit(100);
+    return { tied, free };
+  });
+}
+
+/** Invoices an expense can be tied to (newest first), for the expense form. */
+export async function invoiceChoices(actor: Actor) {
+  return withActor(actor, (tx) =>
+    tx
+      .select({ id: s.finDoc.id, number: s.finDoc.number, buyer: s.finDoc.buyer })
+      .from(s.finDoc)
+      .where(sql`${s.finDoc.kind} = 'invoice' and ${s.finDoc.status} not in ('draft', 'void')`)
+      .orderBy(desc(s.finDoc.createdAt))
+      .limit(300),
+  );
 }
 
 export async function voidExpense(actor: Actor, id: string, reason: string) {
@@ -453,9 +535,10 @@ export async function voidExpense(actor: Actor, id: string, reason: string) {
 export async function listExpenses(actor: Actor, f: { from?: string; to?: string; accountId?: string } = {}) {
   return withActor(actor, (tx) =>
     tx
-      .select({ e: s.finExpense, account: s.finAccount.nameAr, accountEn: s.finAccount.nameEn })
+      .select({ e: s.finExpense, account: s.finAccount.nameAr, accountEn: s.finAccount.nameEn, invoice: s.finDoc.number })
       .from(s.finExpense)
       .innerJoin(s.finAccount, eq(s.finAccount.id, s.finExpense.accountId))
+      .leftJoin(s.finDoc, eq(s.finDoc.id, s.finExpense.docId))
       .where(and(f.from ? sql`${s.finExpense.date} >= ${f.from}` : undefined, f.to ? sql`${s.finExpense.date} <= ${f.to}` : undefined, f.accountId ? eq(s.finExpense.accountId, f.accountId) : undefined))
       .orderBy(desc(s.finExpense.date), desc(s.finExpense.createdAt))
       .limit(500),
