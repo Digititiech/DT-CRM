@@ -80,6 +80,16 @@ export async function createCompany(
         await tx.insert(s.user).values({ id: ownerId, name: v.owner.name.trim(), email, role: "admin", emailVerified: true, active: !invite });
         if (hash) await tx.insert(s.account).values({ id: randomUUID(), accountId: ownerId, providerId: "credential", userId: ownerId, password: hash });
         await tx.insert(s.auditLog).values({ actorUserId: by.id, entity: "company", entityId: c.id, action: "platform.created", data: { name: c.name, owner: email } });
+        // A new company starts from the platform's defaults (Platform → Settings → New companies).
+        const { getPlatformConfig } = await import("./config");
+        const { DEFAULTS } = await import("@/lib/settings/company");
+        const n = (await getPlatformConfig(db)).newCompany;
+        const rows = [
+          { key: "settings.region", value: { ...DEFAULTS.region, timeZone: n.timeZone, currency: n.currency, defaultLocale: n.defaultLocale } },
+          { key: "settings.customers", value: { ...DEFAULTS.customers, archiveDays: n.archiveDays } },
+          { key: "settings.campaigns", value: { ...DEFAULTS.campaigns, batchSize: n.campaignBatch, intervalMin: n.campaignWaitMin, intervalMax: n.campaignWaitMax, dailyCap: n.campaignDailyCap } },
+        ];
+        for (const r of rows) await tx.insert(s.setting).values(r).onConflictDoNothing({ target: [s.setting.companyId, s.setting.key] });
       },
       db,
     );

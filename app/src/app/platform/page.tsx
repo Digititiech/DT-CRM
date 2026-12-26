@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { getPlans, serviceNotice, PLAN_KEYS } from "@/lib/platform/plans";
+import { getPlatformConfig } from "@/lib/platform/config";
 
 /** What needs the platform team today: companies by state, numbers down, renewals due. */
 export default async function PlatformHome() {
@@ -11,11 +12,11 @@ export default async function PlatformHome() {
   const tc = await getTranslations("platform.companiesPage");
   const fmt = await getFormatter();
   const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
-  const [list, plans] = await Promise.all([companiesWithStats(me), getPlans()]);
+  const [list, plans, cfg] = await Promise.all([companiesWithStats(me), getPlans(), getPlatformConfig()]);
   const live = list.filter((c) => c.status !== "archived");
   const by = (st: string) => live.filter((c) => c.status === st).length;
   const due = live
-    .map((c) => ({ c, n: serviceNotice(c) }))
+    .map((c) => ({ c, n: serviceNotice(c, new Date(), cfg.billing) }))
     .filter((x) => x.n)
     .sort((a, b) => a.n!.days - b.n!.days);
   const down = live.filter((c) => (c.stats?.numbers_down ?? 0) > 0);

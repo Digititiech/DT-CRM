@@ -127,7 +127,9 @@ const platformAdmin = (p: PlatformActor) => {
 export async function archiveCompany(by: PlatformActor, companyId: string, word: string, db: Db = getDb(), now = new Date()) {
   assertConfirmed(word);
   platformAdmin(by);
-  const purgeAt = new Date(now.getTime() + COMPANY_GRACE_HOURS * 3_600_000);
+  const { getPlatformConfig } = await import("@/lib/platform/config");
+  const hours = (await getPlatformConfig(db)).retention.companyPurgeHours || COMPANY_GRACE_HOURS;
+  const purgeAt = new Date(now.getTime() + hours * 3_600_000);
   const r = await db
     .update(s.company)
     .set({ status: "archived", archivedAt: now, purgeAt })
@@ -158,7 +160,7 @@ export async function purgeArchivedCompanies(db: Db = getDb(), now = new Date())
     const devices = await db.select({ d: s.whatsappNumber.deviceId }).from(s.whatsappNumber).where(and(eq(s.whatsappNumber.companyId, c.id), isNotNull(s.whatsappNumber.deviceId)));
     for (const { d } of devices) if (d) await messaging().deleteDevice(d).catch(() => undefined);
     await db.delete(s.company).where(eq(s.company.id, c.id));
-    console.log(`company ${c.id} "${c.name}" purged after the ${COMPANY_GRACE_HOURS} h grace period`);
+    console.log(`company ${c.id} "${c.name}" purged after its grace period`);
   }
   return due.length;
 }

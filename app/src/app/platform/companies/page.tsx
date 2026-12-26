@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { getPlans, PLAN_KEYS, type Limits } from "@/lib/platform/plans";
+import { getPlatformConfig } from "@/lib/platform/config";
 import { canPlatform } from "@/lib/platform/staff";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
@@ -17,7 +18,7 @@ export default async function Companies({ searchParams }: { searchParams: Promis
   const t = await getTranslations("platform.companiesPage");
   const fmt = await getFormatter();
   const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
-  const [all, plans] = await Promise.all([companiesWithStats(me), getPlans()]);
+  const [all, plans, cfg] = await Promise.all([companiesWithStats(me), getPlans(), getPlatformConfig()]);
   const q = (sp.q ?? "").trim().toLowerCase();
   const list = all.filter(
     (c) => c.status !== "archived" && (!sp.status || c.status === sp.status) && (!sp.plan || c.plan === sp.plan) && (!q || c.name.toLowerCase().includes(q) || c.slug.includes(q)),
@@ -55,11 +56,11 @@ export default async function Companies({ searchParams }: { searchParams: Promis
             <label className="grid gap-1 text-sm">{t("ownerName")}<input name="ownerName" required className={inputCls} /></label>
             <label className="grid gap-1 text-sm">{t("ownerEmail")}<input name="ownerEmail" type="email" required dir="ltr" className={inputCls} /></label>
             <label className="grid gap-1 text-sm">{t("plan")}
-              <select name="plan" defaultValue="pro" className={inputCls}>
+              <select name="plan" defaultValue={cfg.newCompany.plan} className={inputCls}>
                 {PLAN_KEYS.map((k) => <option key={k} value={k}>{plans[k].nameAr}</option>)}
               </select>
             </label>
-            <label className="grid gap-1 text-sm">{t("trialDays")}<input name="trialDays" type="number" min={0} max={90} placeholder="14" className={inputCls} /></label>
+            <label className="grid gap-1 text-sm">{t("trialDays")}<input name="trialDays" type="number" min={0} max={90} defaultValue={cfg.newCompany.trialDays || ""} placeholder="0" className={inputCls} /></label>
             <p className="text-xs text-muted sm:col-span-2">{t("inviteNote")}</p>
             <div className="flex gap-2 sm:col-span-2">
               <button className={btnCls}>{t("create")}</button>

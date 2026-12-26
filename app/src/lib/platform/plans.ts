@@ -3,6 +3,7 @@ import { getDb, withSystem, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { FEATURE_KEYS } from "@/lib/permissions/features";
 import { canPlatform, type PlatformActor } from "./staff";
+import { getPlatformConfig } from "./config";
 
 /**
  * Packages (basic / pro / full): which features a company has and its limits.
@@ -90,7 +91,8 @@ export async function setCompanyService(
 
 /** Worker step: trials that ended and subscriptions past their grace are suspended. */
 export async function sweepSubscriptions(db: Db = getDb(), now = new Date()) {
-  const graceEdge = new Date(now.getTime() - GRACE_DAYS * 86_400_000);
+  const { graceDays } = (await getPlatformConfig(db)).billing;
+  const graceEdge = new Date(now.getTime() - graceDays * 86_400_000);
   const due = await db
     .select({ id: s.company.id, status: s.company.status })
     .from(s.company)
@@ -106,13 +108,17 @@ export async function sweepSubscriptions(db: Db = getDb(), now = new Date()) {
 }
 
 /** What a company admin should be told in the app: trial ending, renewal due, or in grace. */
-export function serviceNotice(c: { status: string; trialEndsAt: Date | null; subscriptionEndsAt: Date | null }, now = new Date()) {
+export function serviceNotice(
+  c: { status: string; trialEndsAt: Date | null; subscriptionEndsAt: Date | null },
+  now = new Date(),
+  opts: { graceDays: number; renewNoticeDays: number } = { graceDays: GRACE_DAYS, renewNoticeDays: 14 },
+) {
   const days = (d: Date) => Math.ceil((d.getTime() - now.getTime()) / 86_400_000);
   if (c.status === "trial" && c.trialEndsAt) return { kind: "trial" as const, days: Math.max(0, days(c.trialEndsAt)), date: c.trialEndsAt };
   if (c.status === "active" && c.subscriptionEndsAt) {
     const left = days(c.subscriptionEndsAt);
-    if (left < 0) return { kind: "grace" as const, days: Math.max(0, GRACE_DAYS + left), date: c.subscriptionEndsAt };
-    if (left <= 14) return { kind: "renew" as const, days: left, date: c.subscriptionEndsAt };
+    if (left < 0) return { kind: "grace" as const, days: Math.max(0, opts.graceDays + left), date: c.subscriptionEndsAt };
+    if (left <= opts.renewNoticeDays) return { kind: "renew" as const, days: left, date: c.subscriptionEndsAt };
   }
   return null;
 }

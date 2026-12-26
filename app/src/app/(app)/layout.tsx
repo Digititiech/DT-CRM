@@ -8,6 +8,7 @@ import { myOpenCounts } from "@/lib/tasks/service";
 import { Rail, type RailItem } from "@/components/shell/rail";
 import { Icon } from "@/components/icons";
 import { TopBar } from "@/components/shell/top-bar";
+import { activeAnnouncement, getPlatformConfig } from "@/lib/platform/config";
 
 /** App shell from the approved design: icon rail, platform banner, content. Items follow the user's permissions. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -16,7 +17,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const tp = await getTranslations("platform");
   const locale = await getLocale();
   const a = abilities(user);
-  const [unread, tasks] = await Promise.all([unreadCount(actorOf(user)), a.can("tasks") ? myOpenCounts(actorOf(user)) : null]);
+  const [unread, tasks, cfg] = await Promise.all([unreadCount(actorOf(user)), a.can("tasks") ? myOpenCounts(actorOf(user)) : null, getPlatformConfig()]);
+  const news = activeAnnouncement(cfg.announcement, user.role);
   const all: (RailItem & { show: boolean })[] = [
     { href: "/", label: t("home"), icon: "home", show: true },
     { href: "/inbox", label: t("inbox"), icon: "inbox", show: a.can("inbox") },
@@ -40,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           const { eq } = await import("drizzle-orm");
           const { serviceNotice } = await import("@/lib/platform/plans");
           const [c] = await getDb().select({ status: s.company.status, trialEndsAt: s.company.trialEndsAt, subscriptionEndsAt: s.company.subscriptionEndsAt }).from(s.company).where(eq(s.company.id, user.companyId!));
-          return c ? serviceNotice(c) : null;
+          return c ? serviceNotice(c, new Date(), cfg.billing) : null;
         })()
       : null;
   return (
@@ -82,6 +84,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {notice && (
             <p role="status" className={`px-4 py-2 text-center text-sm ${notice.kind === "grace" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
               {ts(`notice_${notice.kind}`, { n: notice.days, date: notice.date.toLocaleDateString(locale === "en" ? "en-GB" : "ar-AE", { dateStyle: "medium", timeZone: "Asia/Dubai" }) })}
+            </p>
+          )}
+          {news && (
+            <p role="status" className={`flex items-center justify-center gap-2 px-4 py-2 text-center text-sm ${news.tone === "critical" ? "bg-red-600 text-white" : news.tone === "warning" ? "bg-amber-100 text-amber-950" : "bg-sky-50 text-sky-900"}`}>
+              <Icon name={news.tone === "info" ? "bell" : "shield"} size={16} />
+              <span className="whitespace-pre-line">{news.text}</span>
             </p>
           )}
           {children}

@@ -1,4 +1,5 @@
 import { getFormatter, getTranslations } from "next-intl/server";
+import { getPlatformConfig } from "@/lib/platform/config";
 import { getSessionUser } from "@/lib/auth";
 import { archivedCompanies } from "@/lib/delete/service";
 import { ActionForm } from "@/components/action-form";
@@ -14,7 +15,7 @@ export default async function Bin() {
     <div className="flex max-w-4xl flex-col gap-4 px-4 py-6 md:px-8">
       <div>
         <h1 className="text-[22px] font-bold">{t("title")}</h1>
-        <p className="text-sm text-muted">{t("help")}</p>
+        <p className="text-sm text-muted">{t("help", { h: (await getPlatformConfig()).retention.companyPurgeHours })}</p>
       </div>
       {list.length === 0 && <p className="rounded-[14px] border border-dashed border-line p-8 text-center text-sm text-muted">{t("empty")}</p>}
       <ul className="flex flex-col gap-2">

@@ -4,6 +4,7 @@ import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { getPlans, serviceNotice, PLAN_KEYS, type Limits } from "@/lib/platform/plans";
+import { getPlatformConfig } from "@/lib/platform/config";
 import { canPlatform } from "@/lib/platform/staff";
 import { FEATURES, companyHas, type CompanyFeatures } from "@/lib/permissions/features";
 import { ActionForm } from "@/components/action-form";
@@ -22,12 +23,12 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const locale = await getLocale();
   const fmt = await getFormatter();
   const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
-  const [all, plans] = await Promise.all([companiesWithStats(me), getPlans()]);
+  const [all, plans, cfg] = await Promise.all([companiesWithStats(me), getPlans(), getPlatformConfig()]);
   const c = all.find((x) => x.id === id);
   if (!c) notFound();
   const canEdit = canPlatform(me, "companies.edit");
   const lim = c.limits as Partial<Limits>;
-  const notice = serviceNotice(c);
+  const notice = serviceNotice(c, new Date(), cfg.billing);
   const st = c.stats;
   const card = "rounded-[14px] border border-line bg-surface p-5";
   const meter = (n: number, max: number | null | undefined) => (
@@ -137,9 +138,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         <section className={`${card} flex flex-wrap items-center gap-3 border-red-200`}>
           <div className="flex-1">
             <h2 className="font-bold text-danger">{t("archiveTitle")}</h2>
-            <p className="text-sm text-muted">{t("archiveHelp")}</p>
+            <p className="text-sm text-muted">{t("archiveHelp", { h: cfg.retention.companyPurgeHours })}</p>
           </div>
-          <ConfirmDelete label={t("archive")} action={archiveCompanyAction.bind(null, c.id)} title={t("archiveConfirm", { name: c.name })} body={t("archiveHelp")} redirectTo="/platform/bin" />
+          <ConfirmDelete label={t("archive")} action={archiveCompanyAction.bind(null, c.id)} title={t("archiveConfirm", { name: c.name })} body={t("archiveHelp", { h: cfg.retention.companyPurgeHours })} redirectTo="/platform/bin" />
         </section>
       )}
     </div>
