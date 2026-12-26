@@ -174,32 +174,42 @@ async function admin() {
   return actorOf(u);
 }
 
+/**
+ * Saves the finance settings sent by one settings tab. Only the fields the tab holds change; the
+ * rest keep their saved values (each tab has its own form and save button).
+ */
 export async function financeSettingsAction(f: FormData): Promise<Result> {
   try {
     const a = await admin();
-    const g = (k: string) => String(f.get(k) ?? "");
-    await withActor(a, (tx) =>
-      saveFinanceSettings(tx, {
-        vatRegistered: f.get("vatRegistered") === "on",
-        trn: g("trn"),
-        defaultTaxRate: Number(g("defaultTaxRate") || 0),
-        quotePrefix: g("quotePrefix"),
-        invoicePrefix: g("invoicePrefix"),
-        creditPrefix: g("creditPrefix"),
-        paymentTermsDays: Number(g("paymentTermsDays") || 0),
-        quoteValidDays: Number(g("quoteValidDays") || 1),
-        notes: g("notes"),
-        terms: g("terms"),
-        bankDetails: g("bankDetails"),
-        whatsappText: g("whatsappText"),
-        deliveryPrefix: g("deliveryPrefix") || "DN",
-        receiptPrefix: g("receiptPrefix") || "RC",
-        deliveryTerms: g("deliveryTerms"),
-        receiptNote: g("receiptNote"),
-        quoteAcceptance: g("quoteAcceptance") || "any",
-        deliveryConfirm: g("deliveryConfirm") || "any",
-      }),
-    );
+    const { getFinanceSettings } = await import("@/lib/finance/settings");
+    await withActor(a, async (tx) => {
+      const cur = await getFinanceSettings(tx);
+      const has = (k: string) => f.has(k);
+      const g = (k: string, d: string) => (has(k) ? String(f.get(k) ?? "") : d);
+      const n = (k: string, d: number) => (has(k) ? Number(f.get(k) || 0) : d);
+      await saveFinanceSettings(tx, {
+        ...cur,
+        // a checkbox is only sent when ticked: its tab sends a marker so unticking is seen
+        vatRegistered: has("vatRegistered__shown") ? f.get("vatRegistered") === "on" : cur.vatRegistered,
+        trn: g("trn", cur.trn),
+        defaultTaxRate: n("defaultTaxRate", cur.defaultTaxRate),
+        quotePrefix: g("quotePrefix", cur.quotePrefix),
+        invoicePrefix: g("invoicePrefix", cur.invoicePrefix),
+        creditPrefix: g("creditPrefix", cur.creditPrefix),
+        deliveryPrefix: g("deliveryPrefix", cur.deliveryPrefix) || "DN",
+        receiptPrefix: g("receiptPrefix", cur.receiptPrefix) || "RC",
+        paymentTermsDays: n("paymentTermsDays", cur.paymentTermsDays),
+        quoteValidDays: n("quoteValidDays", cur.quoteValidDays) || 1,
+        notes: g("notes", cur.notes),
+        terms: g("terms", cur.terms),
+        bankDetails: g("bankDetails", cur.bankDetails),
+        whatsappText: g("whatsappText", cur.whatsappText),
+        deliveryTerms: g("deliveryTerms", cur.deliveryTerms),
+        receiptNote: g("receiptNote", cur.receiptNote),
+        quoteAcceptance: (g("quoteAcceptance", cur.quoteAcceptance) || "any") as typeof cur.quoteAcceptance,
+        deliveryConfirm: (g("deliveryConfirm", cur.deliveryConfirm) || "any") as typeof cur.deliveryConfirm,
+      });
+    });
     revalidatePath("/settings/finance");
     done();
     return { ok: true };

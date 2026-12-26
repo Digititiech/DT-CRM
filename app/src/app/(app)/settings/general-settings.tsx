@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
+import { SettingsTabs, type SettingsTab } from "@/components/settings-tabs";
 import type { CompanySettings } from "@/lib/settings/company";
 import { testCompanyMailAction, saveSettingsSectionAction, uploadLogoAction, type SectionResult } from "./actions";
 
@@ -17,35 +18,33 @@ const nameCls = "font-semibold";
 /** General settings from the design: one card per section, each saved on its own. */
 export function GeneralSettings({ initial, people }: { initial: CompanySettings; people: Person[] }) {
   const t = useTranslations("settings.general");
-  const sections: { id: Section; title: string }[] = [
-    { id: "company", title: t("company_title") },
-    { id: "region", title: t("region_title") },
-    { id: "customers", title: t("customers_title") },
-    { id: "complaints", title: t("complaints_title") },
-    { id: "rating", title: t("rating_title") },
-    { id: "campaigns", title: t("campaigns_title") },
-    { id: "mail", title: t("mail_title") },
+  const m = useTranslations("settings.menu");
+  const tabs: SettingsTab[] = [
+    { id: "company", title: t("company_title"), sub: m("general_d"), icon: "building", dot: initial.company.legalNameAr || initial.company.legalNameEn ? undefined : "warn" },
+    { id: "region", title: t("region_title"), sub: m("region_d"), icon: "clockface" },
+    { id: "customers", title: t("customers_title"), sub: m("customers_d"), icon: "assign" },
+    { id: "complaints", title: t("complaints_title"), sub: m("complaints_d"), icon: "shield" },
+    { id: "rating", title: t("rating_title"), sub: m("rating_d"), icon: "star", dot: initial.rating.reviewLink ? undefined : "warn" },
+    { id: "campaigns", title: t("campaigns_title"), sub: m("campaigns_d"), icon: "campaigns" },
+    { id: "mail", title: t("mail_title"), sub: m("mail_d"), icon: "mail" },
   ];
   return (
-    <div className="flex max-w-4xl flex-col gap-5">
+    <div className="flex max-w-6xl flex-col gap-5">
       <div>
         <h1 className="text-[22px] font-bold">{t("title")}</h1>
         <p className="text-sm text-muted">{t("help")}</p>
       </div>
-      <nav aria-label={t("jump")} className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto md:top-14 bg-background/95 px-1 py-2 backdrop-blur">
-        {sections.map((s) => (
-          <a key={s.id} href={`#${s.id}`} className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-foreground hover:border-brand hover:text-brand">
-            {s.title}
-          </a>
-        ))}
-      </nav>
-      <CompanyCard initial={initial.company} />
-      <RegionCard initial={initial.region} />
-      <CustomersCard initial={initial.customers} people={people} />
-      <ComplaintsCard initial={initial.complaints} people={people} />
-      <RatingCard initial={initial.rating} people={people} />
-      <CampaignsCard initial={initial.campaigns} />
-      <MailCard initial={initial.mail} />
+      <SettingsTabs tabs={tabs} label={t("jump")}>
+        {{
+          company: <CompanyCard initial={initial.company} />,
+          region: <RegionCard initial={initial.region} />,
+          customers: <CustomersCard initial={initial.customers} people={people} />,
+          complaints: <ComplaintsCard initial={initial.complaints} people={people} />,
+          rating: <RatingCard initial={initial.rating} people={people} />,
+          campaigns: <CampaignsCard initial={initial.campaigns} />,
+          mail: <MailCard initial={initial.mail} />,
+        }}
+      </SettingsTabs>
     </div>
   );
 }

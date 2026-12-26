@@ -61,7 +61,7 @@ export function DesignEditor({ initial, hasLogo }: { initial: Design; hasLogo: b
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setScale(Math.min(1, e.contentRect.width / PAGE)));
+    const ro = new ResizeObserver(([e]) => e.contentRect.width > 0 && setScale(Math.min(1, e.contentRect.width / PAGE)));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

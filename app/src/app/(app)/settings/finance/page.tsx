@@ -6,6 +6,7 @@ import { getFinanceSettings } from "@/lib/finance/settings";
 import { designFor, listAccounts } from "@/lib/finance/service";
 import { getCompanySettings } from "@/lib/settings/company";
 import { DesignEditor } from "./design-editor";
+import { SettingsTabs } from "@/components/settings-tabs";
 import { ActionForm } from "@/components/action-form";
 import { addAccountAction, financeSettingsAction } from "../../finance/actions";
 
@@ -24,14 +25,28 @@ export default async function FinanceSettings() {
   const year = new Date().getFullYear();
   const { design } = await designFor(a);
   return (
-    <div className="flex max-w-5xl flex-col gap-5">
+    <div className="flex max-w-6xl flex-col gap-5">
       <div>
         <h1 className="text-[22px] font-bold">{t("set_title")}</h1>
         <p className="text-sm text-muted">{t("set_help")}</p>
       </div>
-      <DesignEditor initial={design} hasLogo={!!logo} />
-      <ActionForm action={financeSettingsAction} className="flex flex-col gap-5">
-        <section className={box}>
+      <SettingsTabs
+        label={t("set_title")}
+        tabs={[
+          { id: "design", title: t("ds_title"), sub: t("tab_design_sub"), icon: "palette" },
+          { id: "tax", title: t("tab_tax"), sub: t("tab_tax_sub"), icon: "shield", dot: fin.vatRegistered && !fin.trn ? "warn" : undefined },
+          { id: "numbering", title: t("set_numbering"), sub: t("tab_numbering_sub"), icon: "list" },
+          { id: "texts", title: t("set_texts"), sub: t("tab_texts_sub"), icon: "note" },
+          { id: "acceptance", title: t("set_acceptance"), sub: t("tab_acceptance_sub"), icon: "check" },
+          { id: "accounts", title: t("set_accounts"), sub: t("tab_accounts_sub"), icon: "finance" },
+        ]}
+      >
+        {{
+          design: <DesignEditor initial={design} hasLogo={!!logo} />,
+          tax: (
+        <ActionForm action={financeSettingsAction} className="flex flex-col gap-4">
+          <input type="hidden" name="vatRegistered__shown" value="1" />
+          <section className={box}>
           <label className="flex items-start gap-3">
             <input type="checkbox" name="vatRegistered" defaultChecked={fin.vatRegistered} className="mt-1 h-4 w-4" />
             <span>
@@ -52,7 +67,14 @@ export default async function FinanceSettings() {
           </div>
           <p className="text-xs text-subtle">{t("set_seller")}</p>
         </section>
-        <section className={box}>
+          <div className="flex justify-end">
+            <button className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink">{t("set_save")}</button>
+          </div>
+        </ActionForm>
+          ),
+          numbering: (
+        <ActionForm action={financeSettingsAction} className="flex flex-col gap-4">
+          <section className={box}>
           <h2 className="font-semibold">{t("set_numbering")}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             {(["quotePrefix", "invoicePrefix", "creditPrefix", "deliveryPrefix", "receiptPrefix"] as const).map((k) => (
@@ -75,7 +97,14 @@ export default async function FinanceSettings() {
             </label>
           </div>
         </section>
-        <section className={box}>
+          <div className="flex justify-end">
+            <button className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink">{t("set_save")}</button>
+          </div>
+        </ActionForm>
+          ),
+          texts: (
+        <ActionForm action={financeSettingsAction} className="flex flex-col gap-4">
+          <section className={box}>
           <h2 className="font-semibold">{t("set_texts")}</h2>
           <label className="flex flex-col gap-1.5 text-sm">
             {t("set_notes")}
@@ -103,7 +132,14 @@ export default async function FinanceSettings() {
             <textarea name="bankDetails" rows={3} defaultValue={fin.bankDetails} dir="auto" className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
           </label>
         </section>
-        <section className={box}>
+          <div className="flex justify-end">
+            <button className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink">{t("set_save")}</button>
+          </div>
+        </ActionForm>
+          ),
+          acceptance: (
+        <ActionForm action={financeSettingsAction} className="flex flex-col gap-4">
+          <section className={box}>
           <h2 className="font-semibold">{t("set_acceptance")}</h2>
           <p className="text-sm text-muted">{t("set_acceptanceHelp")}</p>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -119,11 +155,13 @@ export default async function FinanceSettings() {
             ))}
           </div>
         </section>
-        <div className="flex justify-end">
-          <button className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink">{t("set_save")}</button>
-        </div>
-      </ActionForm>
-
+          <div className="flex justify-end">
+            <button className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink">{t("set_save")}</button>
+          </div>
+        </ActionForm>
+          ),
+          accounts: (
+            <>
       <section className={box}>
         <div>
           <h2 className="font-semibold">{t("set_accounts")}</h2>
@@ -154,6 +192,10 @@ export default async function FinanceSettings() {
           <button className="h-10 rounded-[10px] border border-brand px-4 text-sm font-semibold text-brand">{t("set_addAcc")}</button>
         </ActionForm>
       </section>
+            </>
+          ),
+        }}
+      </SettingsTabs>
     </div>
   );
 }

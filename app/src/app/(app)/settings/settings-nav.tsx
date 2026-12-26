@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/icons";
 
@@ -29,8 +29,18 @@ export function SettingsNav({ title, groups, labels }: { title: string; groups: 
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const base = (href: string) => href.split("#")[0];
-  const active = (href: string) => !href.includes("#") && (href === "/settings" ? path === "/settings" : path.startsWith(base(href)));
+  const params = useSearchParams();
+  const tab = params.get("tab");
+  // A link to a tab is active on that tab; a page link is active on the page's own (first) tab.
+  const active = (href: string) => {
+    const [p, qs] = href.split("?");
+    const want = new URLSearchParams(qs ?? "").get("tab");
+    const onPage = p === "/settings" ? path === "/settings" : path.startsWith(p);
+    if (!onPage) return false;
+    if (want) return tab === want;
+    const siblings = groups.flatMap((g) => g.items).filter((i) => i.href.startsWith(`${p}?tab=`));
+    return !tab || !siblings.some((i) => i.href.endsWith(`tab=${tab}`));
+  };
   const current = groups.flatMap((g) => g.items).find((i) => active(i.href));
 
   useEffect(() => {

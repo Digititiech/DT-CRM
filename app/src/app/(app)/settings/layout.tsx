@@ -20,8 +20,8 @@ export default async function SettingsLayout({ children }: { children: React.Rea
       title: m("g_company"),
       items: [
         item("/settings", "general", "building"),
-        item("/settings#region", "region", "clockface"),
-        item("/settings#mail", "mail", "mail"),
+        item("/settings?tab=region", "region", "clockface"),
+        item("/settings?tab=mail", "mail", "mail"),
       ],
     },
     {
@@ -34,9 +34,9 @@ export default async function SettingsLayout({ children }: { children: React.Rea
         item("/settings/types", "types", "work"),
         item("/settings/fields", "fields", "layers"),
         item("/contacts/lists", "lists", "list"),
-        item("/settings#customers", "customers", "assign"),
-        item("/settings#complaints", "complaints", "shield"),
-        item("/settings#rating", "rating", "star"),
+        item("/settings?tab=customers", "customers", "assign"),
+        item("/settings?tab=complaints", "complaints", "shield"),
+        item("/settings?tab=rating", "rating", "star"),
       ],
     },
     {
@@ -45,10 +45,10 @@ export default async function SettingsLayout({ children }: { children: React.Rea
         item("/settings/templates", "templates", "chat"),
         item("/settings/forms", "forms", "forms"),
         item("/settings/automations", "automations", "automations"),
-        item("/settings#campaigns", "campaigns", "campaigns"),
+        item("/settings?tab=campaigns", "campaigns", "campaigns"),
       ],
     },
-    ...(finance ? [{ title: m("g_finance"), items: [item("/settings/finance", "finance", "finance"), item("/settings/finance#design", "design", "palette")] }] : []),
+    ...(finance ? [{ title: m("g_finance"), items: [item("/settings/finance", "finance", "finance"), item("/settings/finance?tab=design", "design", "palette")] }] : []),
     {
       title: m("g_system"),
       items: [item("/settings/integrations", "integrations", "plug"), item("/settings/audit", "audit", "clock")],

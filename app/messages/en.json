@@ -2912,7 +2912,14 @@
     "jp_reportHelp": "Revenue before VAT minus the expenses tied to each invoice issued in the period.",
     "jp_none": "No invoices issued in this period.",
     "ds_stampSaved": "Stamp saved.",
-    "ds_stampRemoved": "Stamp removed."
+    "ds_stampRemoved": "Stamp removed.",
+    "tab_design_sub": "Look of documents and stamp",
+    "tab_tax": "Tax",
+    "tab_tax_sub": "VAT registration and tax number",
+    "tab_numbering_sub": "Number prefixes and periods",
+    "tab_texts_sub": "Terms, notes and WhatsApp text",
+    "tab_acceptance_sub": "Signature or link",
+    "tab_accounts_sub": "Expense categories, bank and cash"
   },
   "developers": {
     "title": "API reference",
