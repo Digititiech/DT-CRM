@@ -161,6 +161,20 @@ describe("inbox features", () => {
     expect(sent.at(-1)).toMatchObject({ text: "أهلاً" });
   });
 
+  it("deletes part of a chat; only our recent sent messages are deleted on WhatsApp too", async () => {
+    const revoked: string[] = [];
+    (fake as { revokeMessage?: (d: string, p: string, id: string) => Promise<void> }).revokeMessage = async (_d, _p, id) => void revoked.push(id);
+    await owner.db.update(s.whatsappNumber).set({ status: "connected" });
+    const mine = await sendInConversation(ali, aliConv, { kind: "text", text: "oops" });
+    const [old] = await owner.db.insert(s.message).values({ conversationId: aliConv, direction: "out", body: "old", externalId: "wa-old", status: "sent", createdAt: new Date(Date.now() - 3 * 86400_000) }).returning();
+    const { deleteMessages } = await import("../src/lib/inbox/service");
+    const r = await deleteMessages(ali, aliConv, [mine.id, old.id, inbound], { forEveryone: true });
+    expect(r).toMatchObject({ deleted: 3, revoked: 1, notRevoked: 1 });
+    expect(revoked).toHaveLength(1);
+    expect((await owner.db.select().from(s.message).where(eq(s.message.conversationId, aliConv)))).toHaveLength(0);
+    await expect(deleteMessages(sara, aliConv, [mine.id])).rejects.toThrow(/not found/);
+  });
+
   it("unread filter", async () => {
     expect((await listConversations(ali, "unread")).map((c) => c.id)).toEqual([teamConv]);
   });

@@ -25,6 +25,7 @@ export const FEATURES: FeatureDef[] = [
   { key: "inbox", group: "communication", labelAr: "الرسائل", labelEn: "Messages", extras: [
     { key: "attachments", labelAr: "إرسال مرفقات", labelEn: "Send attachments" },
     { key: "forward", labelAr: "إعادة توجيه", labelEn: "Forward" },
+    { key: "delete_messages", labelAr: "حذف رسائل من المحادثة", labelEn: "Delete messages from a chat" },
     { key: "all_chats", labelAr: "كل محادثات أرقامه والرد عليها (خدمة العملاء)", labelEn: "All chats on their numbers, and reply (customer service)" },
   ] },
   { key: "team_inbox", group: "communication", labelAr: "صندوق الفريق", labelEn: "Team inbox" },

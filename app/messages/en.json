@@ -143,8 +143,8 @@
     "scheduledList": "Scheduled messages",
     "templates": "Templates",
     "removeAttachment": "Remove attachment",
-    "deleteTitle": "Delete the conversation with {name}",
-    "deleteBody": "Messages are removed from DT-CRM only; they stay on the customer's phone. The customer and their cards stay. A new message starts a new conversation.",
+    "deleteTitle": "Delete {n, plural, one {# message} other {# messages}} from the chat",
+    "deleteBody": "Removed from the CRM only; they stay on the customer's WhatsApp. The rest of the chat is untouched.",
     "markAllRead": "Mark all as read",
     "markRead": "Mark as read",
     "markUnread": "Mark as unread",
@@ -199,7 +199,13 @@
       "finance": "finance",
       "unknown": "system"
     },
-    "pastNumbers": "Past numbers"
+    "pastNumbers": "Past numbers",
+    "pickMessage": "Pick message",
+    "deleteMessages": "Delete messages",
+    "pickedCount": "{n, plural, =0 {Tap messages to pick them} one {# message picked} other {# messages picked}}",
+    "deleteForEveryone": "Also delete on the customer's WhatsApp (our messages from the last 2 days)",
+    "deleteBodyEveryone": "Our messages from the last 2 days are also deleted on the customer's WhatsApp. The customer's messages and older ones are removed from the CRM only.",
+    "deletedSome": "{n} removed from the CRM; {m} could not be deleted on the customer's WhatsApp (too old or the number is offline)."
   },
   "settings": {
     "title": "Settings",

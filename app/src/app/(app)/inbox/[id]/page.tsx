@@ -121,6 +121,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
             schedule: a.can("scheduled", "write"),
             attach: a.extra("inbox", "attachments") || user.role !== "agent",
             forward: a.extra("inbox", "forward") || user.role !== "agent",
+            deleteMessages: user.role !== "agent" || a.extra("inbox", "delete_messages"),
           }}
         />
       </section>

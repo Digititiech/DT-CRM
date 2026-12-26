@@ -3,7 +3,8 @@ import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "r
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
-import { cancelScheduledAction, forwardAction, sendAction, typingAction } from "../actions";
+import { cancelScheduledAction, deleteMessagesAction, forwardAction, sendAction, typingAction } from "../actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 
 export type Msg = {
   id: string;
@@ -90,11 +91,21 @@ export function Thread({
   team: { id: string; name: string }[];
   targets: { id: string; name: string; number: string }[];
   numberDown: boolean;
-  can: { write: boolean; notes: boolean; schedule: boolean; attach: boolean; forward: boolean };
+  can: { write: boolean; notes: boolean; schedule: boolean; attach: boolean; forward: boolean; deleteMessages?: boolean };
 }) {
   const t = useTranslations("inbox");
   const fmt = useFormatter();
+  const router = useRouter();
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [forEveryone, setForEveryone] = useState(false);
+  const [delMsg, setDelMsg] = useState<string | null>(null);
+  const toggle = (id: string) => setPicked((cur) => {
+    const n = new Set(cur ?? []);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  });
   const [forwarding, setForwarding] = useState<Msg | null>(null);
   const [typing, setTyping] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -137,7 +148,13 @@ export function Thread({
                   {fmt.dateTime(new Date(m.at), { weekday: "long", day: "numeric", month: "long" })}
                 </li>
               )}
-              <li className={`group flex items-start gap-2 ${note ? "justify-center" : out ? "flex-row-reverse" : ""}`}>
+              <li
+                className={`group flex items-start gap-2 ${note ? "justify-center" : out ? "flex-row-reverse" : ""} ${picked ? "cursor-pointer rounded-xl px-1 py-0.5" : ""} ${picked?.has(m.id) ? "bg-red-50 ring-1 ring-red-200" : ""}`}
+                onClick={picked ? () => toggle(m.id) : undefined}
+              >
+                {picked && (
+                  <input type="checkbox" aria-label={t("pickMessage")} checked={picked.has(m.id)} onChange={() => toggle(m.id)} onClick={(e) => e.stopPropagation()} className="mt-2 h-4 w-4 shrink-0 accent-red-700" />
+                )}
                 <div
                   className={
                     note
@@ -176,7 +193,12 @@ export function Thread({
                     </div>
                   )}
                 </div>
-                {!note && can.write && (
+                {!picked && can.deleteMessages && (
+                  <button onClick={() => setPicked(new Set([m.id]))} aria-label={t("deleteMessages")} title={t("deleteMessages")} className="self-center rounded-lg p-1.5 text-gray-400 opacity-0 transition hover:bg-red-50 hover:text-red-700 group-focus-within:opacity-100 group-hover:opacity-100">
+                    <Icon name="trash" size={15} />
+                  </button>
+                )}
+                {!note && can.write && !picked && (
                   <div role="toolbar" aria-label={t("reply")} className="flex gap-0.5 rounded-xl border border-line bg-surface p-0.5 opacity-0 shadow transition group-focus-within:opacity-100 group-hover:opacity-100">
                     <button onClick={() => setReplyTo(m)} aria-label={t("reply")} title={t("reply")} className="rounded-lg p-1.5 text-brand hover:bg-brand-soft">
                       <Icon name="reply" size={16} flip />
@@ -209,7 +231,35 @@ export function Thread({
         </div>
       )}
       {numberDown && <div className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{t("notLinked")}</div>}
-      {can.write && (
+      {picked && (
+        <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-red-200 bg-red-50 px-4 py-3 text-sm">
+          <span className="font-semibold text-red-900">{t("pickedCount", { n: picked.size })}</span>
+          <label className="flex items-center gap-2 text-red-900">
+            <input type="checkbox" checked={forEveryone} onChange={(e) => setForEveryone(e.target.checked)} className="accent-red-700" />
+            {t("deleteForEveryone")}
+          </label>
+          <span className="flex-1" />
+          {delMsg && <span role="status" className="text-xs text-red-900">{delMsg}</span>}
+          <button type="button" onClick={() => { setPicked(null); setForEveryone(false); }} className="h-9 rounded-[10px] border border-line bg-surface px-3">{t("cancel")}</button>
+          {picked.size > 0 && (
+            <ConfirmDelete
+              title={t("deleteTitle", { n: picked.size })}
+              body={forEveryone ? t("deleteBodyEveryone") : t("deleteBody")}
+              refresh={false}
+              action={async (word) => {
+                const r = await deleteMessagesAction(conversationId, [...picked], word, forEveryone);
+                if (!r.ok) return r;
+                setPicked(null);
+                setForEveryone(false);
+                setDelMsg(r.notRevoked ? t("deletedSome", { n: r.deleted, m: r.notRevoked }) : null);
+                router.refresh();
+                return { ok: true };
+              }}
+            />
+          )}
+        </div>
+      )}
+      {can.write && !picked && (
         <Composer conversationId={conversationId} numbers={numbers} numberId={numberId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} templates={templates} can={can} />
       )}
       {forwarding && <ForwardDialog msg={forwarding} targets={targets} onClose={() => setForwarding(null)} />}

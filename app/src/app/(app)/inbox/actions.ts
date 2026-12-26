@@ -203,3 +203,20 @@ export async function groupLeaveAction(conversationId: string): Promise<Result> 
     return gerr(e);
   }
 }
+
+/** Deletes chosen messages of a chat (the word «حذف» is checked again here). */
+export async function deleteMessagesAction(conversationId: string, ids: string[], word: string, forEveryone: boolean): Promise<{ ok: true; deleted: number; revoked: number; notRevoked: number } | { ok: false; error: string }> {
+  try {
+    const { assertConfirmed } = await import("@/lib/delete/service");
+    assertConfirmed(word);
+    const u = await assertFeature("inbox", "write");
+    const { hasExtra } = await import("@/lib/permissions/features");
+    if (u.role === "agent" && !hasExtra(u, u.companyFeatures, "inbox", "delete_messages")) throw new Error("forbidden");
+    const { deleteMessages } = await import("@/lib/inbox/service");
+    const r = await deleteMessages(actorOf(u), conversationId, ids, { forEveryone });
+    revalidatePath(`/inbox/${conversationId}`);
+    return { ok: true, ...r };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}

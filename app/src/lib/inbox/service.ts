@@ -352,3 +352,52 @@ export async function sendDueScheduled(companyId: string, now = new Date(), db?:
   }
   return sent;
 }
+
+/** WhatsApp lets a sender delete for everyone only for a while; we stay well inside it. */
+export const REVOKE_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * Deletes chosen messages from a chat (part of a conversation). With forEveryone, our own
+ * sent messages that are recent enough are also deleted on WhatsApp for the customer; the
+ * others are removed from the CRM only. Logged without the message text.
+ */
+export async function deleteMessages(actor: Actor, conversationId: string, ids: string[], opts: { forEveryone?: boolean; now?: Date } = {}) {
+  const pick = [...new Set(ids)].slice(0, 500);
+  if (!pick.length) throw new Error("choose at least one message");
+  const now = opts.now ?? new Date();
+  const rows = await withActor(actor, (tx) =>
+    tx
+      .select({ id: s.message.id, direction: s.message.direction, externalId: s.message.externalId, createdAt: s.message.createdAt, kind: s.message.kind, phone: s.contact.phone, deviceId: s.whatsappNumber.deviceId, status: s.whatsappNumber.status })
+      .from(s.message)
+      .innerJoin(s.conversation, eq(s.conversation.id, s.message.conversationId))
+      .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
+      .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
+      .where(and(eq(s.message.conversationId, conversationId), inArray(s.message.id, pick))),
+  );
+  if (!rows.length) throw new Error("messages not found");
+  let revoked = 0;
+  let notRevoked = 0;
+  if (opts.forEveryone) {
+    const { messaging } = await import("@/lib/messaging");
+    const p = messaging();
+    for (const m of rows) {
+      const can = m.direction === "out" && m.kind !== "note" && m.externalId && m.deviceId && m.status === "connected" && now.getTime() - m.createdAt.getTime() < REVOKE_WINDOW_MS && p.revokeMessage;
+      if (!can) {
+        if (m.direction === "out" && m.kind !== "note") notRevoked++;
+        continue;
+      }
+      try {
+        await p.revokeMessage!(m.deviceId!, m.phone, m.externalId!);
+        revoked++;
+      } catch {
+        notRevoked++;
+      }
+    }
+  }
+  await withActor(actor, async (tx) => {
+    await tx.delete(s.message).where(and(eq(s.message.conversationId, conversationId), inArray(s.message.id, rows.map((r) => r.id))));
+    await tx.insert(s.auditLog).values({ actorUserId: uidOf(actor) || null, entity: "conversation", entityId: conversationId, action: "messages.deleted", data: { count: rows.length, forEveryone: !!opts.forEveryone, revoked, notRevoked } });
+    await notifyChange(tx, conversationId);
+  });
+  return { deleted: rows.length, revoked, notRevoked };
+}

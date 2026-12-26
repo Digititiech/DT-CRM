@@ -38,6 +38,8 @@ export interface MessagingProvider {
   listChats(deviceId: string, offset: number, limit: number): Promise<{ chats: StoredChat[]; total: number }>;
   /** Stored messages of one chat. */
   listChatMessages(deviceId: string, chatJid: string, offset: number, limit: number): Promise<{ messages: StoredMessage[]; total: number }>;
+  /** Delete a message we sent for everyone in the chat (optional: not every provider can). */
+  revokeMessage?(deviceId: string, toPhone: string, externalId: string): Promise<void>;
   /** WhatsApp groups (optional: not every provider can). Group ids are full JIDs (…@g.us). */
   listGroups?(deviceId: string): Promise<GroupInfo[]>;
   groupInfo?(deviceId: string, groupJid: string): Promise<GroupInfo | null>;
