@@ -80,5 +80,5 @@ export const WEBHOOK_EVENTS = [
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
-export const API_SCOPES = ["contacts:read", "contacts:write", "cards:read", "cards:write", "messages:send"] as const;
-export type ApiScope = (typeof API_SCOPES)[number];
+// The API's permissions live with the endpoint reference (one source for docs, keys and checks).
+export { API_SCOPES, type ApiScope } from "./reference";

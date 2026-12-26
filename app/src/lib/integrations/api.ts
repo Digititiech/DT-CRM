@@ -6,6 +6,7 @@ import { emit } from "@/lib/automation/emit";
 import { normalizePhone } from "@/lib/phone/countries";
 import { authenticateApiKey } from "./service";
 import type { ApiScope } from "./catalog";
+import { companyHas } from "@/lib/permissions/features";
 
 /**
  * Public REST API v1. Every call carries `Authorization: Bearer dtk_…`; the key decides the
@@ -26,6 +27,12 @@ function rateLimit(keyId: string) {
   else if (++h.n > 120) throw new ApiError(429, "rate_limited", "too many requests: at most 120 a minute per key");
 }
 
+const FEATURE_OF: Record<string, string> = {
+  contacts: "contacts", fields: "contacts", tags: "tags", workflows: "work", cards: "work", notes: "work", tasks: "tasks",
+  conversations: "inbox", messages: "inbox", templates: "templates", numbers: "inbox", campaigns: "campaigns",
+  users: "users", forms: "forms", reports: "reports", finance: "finance",
+};
+
 export type ApiCtx = { companyId: string; keyId: string; scopes: ApiScope[]; tx: Tx };
 
 export function api(scope: ApiScope | null, fn: (c: ApiCtx, req: Request, params: Record<string, string>) => Promise<unknown>) {
@@ -37,7 +44,15 @@ export function api(scope: ApiScope | null, fn: (c: ApiCtx, req: Request, params
       if (scope && !key.scopes.includes(scope)) throw new ApiError(403, "forbidden", `this key lacks the ${scope} permission`);
       rateLimit(key.keyId);
       const params = await ctx.params;
-      const data = await withSystem(key.companyId, (tx) => fn({ ...key, tx }, req, params));
+      const data = await withSystem(key.companyId, async (tx) => {
+        // A key can't reach a feature the company's plan doesn't include.
+        const feature = scope ? FEATURE_OF[scope.split(":")[0]] : undefined;
+        if (feature) {
+          const [c] = await tx.select({ features: s.company.features }).from(s.company).where(eq(s.company.id, key.companyId));
+          if (!companyHas((c?.features ?? {}) as Record<string, boolean>, feature)) throw new ApiError(403, "not_in_plan", `the company's plan does not include ${feature}`);
+        }
+        return fn({ ...key, tx }, req, params);
+      });
       return NextResponse.json({ data }, { status: req.method === "POST" ? 201 : 200 });
     } catch (e) {
       if (e instanceof ApiError) return NextResponse.json({ error: { code: e.code, message: e.message } }, { status: e.status });
@@ -120,7 +135,14 @@ export async function listContacts(tx: Tx, u: URL) {
   const offset = Math.max(0, Number(u.searchParams.get("offset")) || 0);
   const phone = u.searchParams.get("phone");
   const q = u.searchParams.get("q")?.trim();
-  const where = phone ? eq(s.contact.phone, normalizePhone(phone)?.digits ?? "-") : q ? or(ilike(s.contact.name, `%${q}%`), ilike(s.contact.email, `%${q}%`), ilike(s.contact.phone, `%${q.replace(/\D/g, "") || q}%`)) : undefined;
+  const tag = u.searchParams.get("tag")?.trim();
+  const owner = u.searchParams.get("owner_user_id")?.trim();
+  const where = and(
+    eq(s.contact.isGroup, false),
+    phone ? eq(s.contact.phone, normalizePhone(phone)?.digits ?? "-") : q ? or(ilike(s.contact.name, `%${q}%`), ilike(s.contact.email, `%${q}%`), ilike(s.contact.phone, `%${q.replace(/\D/g, "") || q}%`)) : undefined,
+    tag ? sql`${s.contact.id} IN (SELECT ct.contact_id FROM contact_tag ct JOIN tag t ON t.id = ct.tag_id WHERE t.name = ${tag})` : undefined,
+    owner ? eq(s.contact.ownerUserId, owner) : undefined,
+  );
   const rows = await tx.select().from(s.contact).where(where).orderBy(desc(s.contact.createdAt)).limit(limit).offset(offset);
   return { items: rows.map(contactOut), limit, offset };
 }
@@ -181,7 +203,16 @@ export async function updateCard(tx: Tx, ref: string, b: Record<string, unknown>
     Object.assign(set, { status, statusReason: reason, closedAt: status === "open" ? null : new Date() });
   }
   if (b.data && typeof b.data === "object" && !Array.isArray(b.data)) set.data = { ...(w.data as object), ...(b.data as object) };
+  const assignee = b.assignee_user_id === null ? null : str(b.assignee_user_id, 60);
+  if (b.assignee_user_id !== undefined && assignee !== w.assigneeUserId) {
+    if (assignee) {
+      const [u] = await tx.select({ id: s.user.id }).from(s.user).where(and(eq(s.user.id, assignee), eq(s.user.active, true)));
+      if (!u) throw new ApiError(422, "invalid", "assignee_user_id: no active employee with this id");
+    }
+    set.assigneeUserId = assignee ?? null; // the customer's owner follows (one responsible per customer)
+  }
   const [u] = await tx.update(s.workItem).set(set).where(eq(s.workItem.id, w.id)).returning();
+  if (set.assigneeUserId !== undefined) await emit(tx, "item.assigned", { workItemId: w.id, contactId: w.contactId, from: w.assigneeUserId, to: set.assigneeUserId });
   if (set.stage) await emit(tx, "item.stage_changed", { workItemId: w.id, contactId: w.contactId, from: w.stage, to: set.stage });
   if (set.status) await emit(tx, "item.status_changed", { workItemId: w.id, contactId: w.contactId, from: w.status, to: set.status, reason: set.statusReason });
   return cardOut(u, type.key);
@@ -192,12 +223,13 @@ export async function listCards(tx: Tx, u: URL) {
   const offset = Math.max(0, Number(u.searchParams.get("offset")) || 0);
   const type = u.searchParams.get("type");
   const status = u.searchParams.get("status");
+  const stage = u.searchParams.get("stage");
   const contact = u.searchParams.get("contact_id");
   const rows = await tx
     .select({ w: s.workItem, key: s.workItemType.key })
     .from(s.workItem)
     .innerJoin(s.workItemType, eq(s.workItemType.id, s.workItem.typeId))
-    .where(and(type ? eq(s.workItemType.key, type) : undefined, status ? sql`${s.workItem.status} = ${status}` : undefined, contact ? eq(s.workItem.contactId, contact) : undefined))
+    .where(and(type ? eq(s.workItemType.key, type) : undefined, status ? sql`${s.workItem.status} = ${status}` : undefined, stage ? eq(s.workItem.stage, stage) : undefined, contact && /^[0-9a-f-]{36}$/i.test(contact) ? eq(s.workItem.contactId, contact) : undefined))
     .orderBy(desc(s.workItem.createdAt))
     .limit(limit)
     .offset(offset);

@@ -23,34 +23,15 @@ export default async function ApiPage() {
         <p className="max-w-2xl text-sm text-muted">{t("api_help")}</p>
       </div>
       <ApiKeysManager scopes={[...API_SCOPES]} keys={keys.map((k) => ({ ...k, createdAt: k.createdAt.toISOString(), lastUsedAt: k.lastUsedAt?.toISOString() ?? null, revokedAt: k.revokedAt?.toISOString() ?? null }))} demo={u.companyIsDemo} />
-      <section className="rounded-[14px] border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">{t("api_ref")}</h2>
-        <p className="mt-1 text-muted">{t("api_refHelp")}</p>
-        <table className="mt-3 w-full text-xs" dir="ltr">
-          <tbody>
-            {[
-              ["GET", "/me", "—"],
-              ["GET", "/contacts?phone=&q=&limit=&offset=", "contacts:read"],
-              ["GET", "/contacts/{id}", "contacts:read"],
-              ["POST", "/contacts  {phone, name?, email?, source?, custom?, tags?}", "contacts:write"],
-              ["GET", "/cards?type=&status=&contact_id=", "cards:read"],
-              ["GET", "/cards/{ref}", "cards:read"],
-              ["POST", "/cards  {type, contact_id | phone, title?, stage?, data?}", "cards:write"],
-              ["PATCH", "/cards/{ref}  {stage?, status?, reason?, data?}", "cards:write"],
-              ["POST", "/messages  {contact_id | phone, text}", "messages:send"],
-            ].map(([m, p, sc]) => (
-              <tr key={p} className="border-t border-line-soft">
-                <td className="py-1.5 pe-3 font-bold">{m}</td>
-                <td className="font-mono">{p}</td>
-                <td className="text-end text-muted">{sc}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <pre dir="ltr" className="mt-3 overflow-x-auto rounded-[10px] bg-gray-900 p-3 text-xs leading-5 text-gray-100">{ex(`curl -X POST BASE/contacts \\
+      <section className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface p-4 text-sm">
+        <div className="flex-1">
+          <h2 className="font-semibold">{t("api_ref")}</h2>
+          <p className="mt-1 text-muted">{t("api_refHelp")}</p>
+        </div>
+        <Link href="/developers" target="_blank" className="flex h-10 items-center rounded-[10px] border border-brand px-4 font-semibold text-brand hover:bg-brand-soft">{t("api_public")}</Link>
+        <pre dir="ltr" className="w-full overflow-x-auto rounded-[10px] bg-gray-900 p-3 text-xs leading-5 text-gray-100">{ex(`curl -X POST BASE/contacts \\
   -H "Authorization: Bearer dtk_…" -H "Content-Type: application/json" \\
   -d '{"phone":"+971501234567","name":"Ahmed","tags":["website"]}'`)}</pre>
-        <p className="mt-2 text-xs text-muted">{t("api_note")}</p>
       </section>
     </div>
   );

@@ -1,0 +1,402 @@
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { Tx } from "@/db/client";
+import * as s from "@/db/schema";
+import { emit } from "@/lib/automation/emit";
+import { ApiError, contactOut, findContact, getCard } from "./api";
+
+/** The rest of API v1 (see reference.ts for the list). Each runs inside the key's company (system actor). */
+
+const str = (v: unknown, max = 500) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+const page = (u: URL) => ({ limit: Math.min(100, Math.max(1, Number(u.searchParams.get("limit")) || 25)), offset: Math.max(0, Number(u.searchParams.get("offset")) || 0) });
+const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
+const sys = (companyId: string) => ({ kind: "system" as const, companyId });
+
+async function contactById(tx: Tx, id: string) {
+  if (!isUuid(id)) throw new ApiError(404, "not_found", "customer not found");
+  const [c] = await tx.select().from(s.contact).where(and(eq(s.contact.id, id), eq(s.contact.isGroup, false)));
+  if (!c) throw new ApiError(404, "not_found", "customer not found");
+  return c;
+}
+
+/* ---------------------------------------------------------------- customers */
+
+export async function contactDetail(tx: Tx, id: string) {
+  const c = await contactById(tx, id);
+  const tags = (await tx.select({ name: s.tag.name }).from(s.contactTag).innerJoin(s.tag, eq(s.tag.id, s.contactTag.tagId)).where(eq(s.contactTag.contactId, c.id))).map((t) => t.name);
+  const followers = (await tx.select({ id: s.contactFollower.userId }).from(s.contactFollower).where(eq(s.contactFollower.contactId, c.id))).map((f) => f.id);
+  return { ...contactOut(c), tags, follower_user_ids: followers, archived: !!c.archivedAt };
+}
+
+export async function patchContact(tx: Tx, id: string, b: Record<string, unknown>) {
+  const c = await contactById(tx, id);
+  const set: Partial<typeof s.contact.$inferInsert> = { updatedAt: new Date() };
+  if (b.name !== undefined) set.name = str(b.name, 120) ?? null;
+  if (b.email !== undefined) set.email = str(b.email, 200) ?? null;
+  if (b.custom && typeof b.custom === "object" && !Array.isArray(b.custom)) set.custom = { ...(c.custom as object), ...(b.custom as object) };
+  if (typeof b.do_not_disturb === "boolean") Object.assign(set, { dnd: b.do_not_disturb, dndAt: b.do_not_disturb ? new Date() : null });
+  if (typeof b.archived === "boolean") set.archivedAt = b.archived ? (c.archivedAt ?? new Date()) : null;
+  let ownerChanged = false;
+  if (b.owner_user_id !== undefined) {
+    const owner = b.owner_user_id === null ? null : str(b.owner_user_id, 60);
+    if (owner) {
+      const [u] = await tx.select({ id: s.user.id }).from(s.user).where(and(eq(s.user.id, owner), eq(s.user.active, true)));
+      if (!u) throw new ApiError(422, "invalid", "owner_user_id: no active employee with this id");
+    }
+    if ((owner ?? null) !== c.ownerUserId) {
+      set.ownerUserId = owner ?? null;
+      ownerChanged = true;
+    }
+  }
+  await tx.update(s.contact).set(set).where(eq(s.contact.id, c.id));
+  if (ownerChanged) {
+    await tx.insert(s.auditLog).values({ entity: "contact", entityId: c.id, action: "owner_assigned", data: { from: c.ownerUserId, to: set.ownerUserId, reason: "api" } });
+    await emit(tx, "contact.owner_assigned", { contactId: c.id, from: c.ownerUserId, to: set.ownerUserId });
+  }
+  return contactDetail(tx, c.id);
+}
+
+/** The same data-protection deletion the app does (customer, chats, cards, files). */
+export async function deleteContact(tx: Tx, companyId: string, id: string) {
+  const c = await contactById(tx, id);
+  const { deleteContactData } = await import("@/lib/contacts/profile");
+  await deleteContactData(sys(companyId), c.id);
+  return { deleted: true, id: c.id };
+}
+
+async function tagIds(tx: Tx, names: unknown, create: boolean) {
+  if (!Array.isArray(names) || !names.length) throw new ApiError(422, "invalid", "tags must be a non-empty list of names");
+  const clean = [...new Set(names.filter((t): t is string => typeof t === "string" && !!t.trim()).map((t) => t.trim().slice(0, 40)))].slice(0, 50);
+  if (create && clean.length) await tx.insert(s.tag).values(clean.map((name) => ({ name }))).onConflictDoNothing();
+  return clean.length ? (await tx.select({ id: s.tag.id }).from(s.tag).where(inArray(s.tag.name, clean))).map((t) => t.id) : [];
+}
+
+export async function tagContact(tx: Tx, id: string, b: Record<string, unknown>, add: boolean) {
+  const c = await contactById(tx, id);
+  const ids = await tagIds(tx, b.tags, add);
+  if (ids.length) {
+    if (add) await tx.insert(s.contactTag).values(ids.map((tagId) => ({ contactId: c.id, tagId }))).onConflictDoNothing();
+    else await tx.delete(s.contactTag).where(and(eq(s.contactTag.contactId, c.id), inArray(s.contactTag.tagId, ids)));
+  }
+  return contactDetail(tx, c.id);
+}
+
+export async function listTags(tx: Tx) {
+  return { items: await tx.select({ id: s.tag.id, name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name)) };
+}
+
+export async function createTag(tx: Tx, b: Record<string, unknown>) {
+  const name = str(b.name, 40);
+  if (!name) throw new ApiError(422, "invalid", "name is required");
+  await tx.insert(s.tag).values({ name }).onConflictDoNothing();
+  const [t] = await tx.select({ id: s.tag.id, name: s.tag.name }).from(s.tag).where(eq(s.tag.name, name));
+  return t;
+}
+
+export async function listFields(tx: Tx) {
+  const { contactFieldDefs } = await import("@/lib/contacts/fields-admin");
+  const defs = await contactFieldDefs(tx);
+  return { items: defs.map((f) => ({ key: f.key, label_ar: f.labelAr, label_en: f.labelEn, type: f.type, options: f.options ?? [] })) };
+}
+
+/* ---------------------------------------------------------------- workflows, notes, tasks */
+
+export async function listWorkflows(tx: Tx) {
+  const types = await tx.select().from(s.workItemType).orderBy(asc(s.workItemType.position));
+  return {
+    items: types.map((t) => ({ key: t.key, name_ar: t.nameAr, name_en: t.nameEn, stages: t.stages, fields: t.fields, rules: t.rules })),
+  };
+}
+
+export async function cardNotes(tx: Tx, ref: string) {
+  const { w } = await getCard(tx, ref);
+  const rows = await tx.select().from(s.workItemNote).where(eq(s.workItemNote.workItemId, w.id)).orderBy(desc(s.workItemNote.createdAt)).limit(200);
+  return { items: rows.map((n) => ({ id: n.id, body: n.body, user_id: n.userId, created_at: n.createdAt })) };
+}
+
+export async function addCardNote(tx: Tx, ref: string, b: Record<string, unknown>) {
+  const { w } = await getCard(tx, ref);
+  const text = str(b.body, 4000);
+  if (!text) throw new ApiError(422, "invalid", "body is required");
+  const [n] = await tx.insert(s.workItemNote).values({ workItemId: w.id, body: text }).returning();
+  await tx.update(s.workItem).set({ lastActivityAt: new Date() }).where(eq(s.workItem.id, w.id));
+  return { id: n.id, body: n.body, created_at: n.createdAt };
+}
+
+const taskOut = (t: typeof s.task.$inferSelect) => ({
+  id: t.id,
+  title: t.title,
+  notes: t.notes,
+  status: t.status,
+  due_at: t.dueAt,
+  assignee_user_id: t.assigneeUserId,
+  contact_id: t.contactId,
+  card_id: t.workItemId,
+  done_at: t.doneAt,
+  created_at: t.createdAt,
+});
+
+export async function listTasksApi(tx: Tx, u: URL) {
+  const { limit, offset } = page(u);
+  const st = u.searchParams.get("status");
+  const who = u.searchParams.get("assignee_user_id");
+  const contact = u.searchParams.get("contact_id");
+  const rows = await tx
+    .select()
+    .from(s.task)
+    .where(and(st === "open" || st === "done" ? sql`${s.task.status} = ${st}` : undefined, who ? eq(s.task.assigneeUserId, who) : undefined, contact && isUuid(contact) ? eq(s.task.contactId, contact) : undefined))
+    .orderBy(asc(s.task.dueAt), desc(s.task.createdAt))
+    .limit(limit)
+    .offset(offset);
+  return { items: rows.map(taskOut), limit, offset };
+}
+
+const date = (v: unknown) => {
+  if (v === null) return null;
+  const d = typeof v === "string" ? new Date(v) : null;
+  if (!d || Number.isNaN(+d)) throw new ApiError(422, "invalid", "dates are ISO 8601, e.g. 2027-01-05T09:00:00+04:00");
+  return d;
+};
+
+export async function createTaskApi(tx: Tx, companyId: string, b: Record<string, unknown>) {
+  const { createTask } = await import("@/lib/tasks/service");
+  let workItemId: string | null = null;
+  if (b.card_ref !== undefined) workItemId = (await getCard(tx, String(b.card_ref))).w.id;
+  try {
+    const row = await createTask(sys(companyId), { title: str(b.title, 300) ?? "", notes: str(b.notes, 4000) ?? null, dueAt: b.due_at === undefined ? null : date(b.due_at), assigneeUserId: str(b.assignee_user_id, 60) ?? null, contactId: str(b.contact_id, 60) ?? null, workItemId, source: "automation" }, tx);
+    return taskOut(row);
+  } catch (e) {
+    throw new ApiError(422, "invalid", e instanceof Error ? e.message : "invalid task");
+  }
+}
+
+export async function patchTask(tx: Tx, id: string, b: Record<string, unknown>) {
+  if (!isUuid(id)) throw new ApiError(404, "not_found", "task not found");
+  const [t] = await tx.select().from(s.task).where(eq(s.task.id, id));
+  if (!t) throw new ApiError(404, "not_found", "task not found");
+  const set: Partial<typeof s.task.$inferInsert> = {};
+  if (b.title !== undefined) {
+    const v = str(b.title, 300);
+    if (!v) throw new ApiError(422, "invalid", "title cannot be empty");
+    set.title = v;
+  }
+  if (b.notes !== undefined) set.notes = str(b.notes, 4000) ?? null;
+  if (b.due_at !== undefined) set.dueAt = date(b.due_at);
+  if (typeof b.done === "boolean") Object.assign(set, b.done ? { status: "done", doneAt: new Date() } : { status: "open", doneAt: null });
+  const [u] = Object.keys(set).length ? await tx.update(s.task).set(set).where(eq(s.task.id, id)).returning() : [t];
+  return taskOut(u);
+}
+
+/* ---------------------------------------------------------------- conversations, templates, numbers */
+
+export async function listConversationsApi(tx: Tx, u: URL) {
+  const { limit, offset } = page(u);
+  const contact = u.searchParams.get("contact_id");
+  const number = u.searchParams.get("number_id");
+  const rows = await tx
+    .select({ c: s.conversation, name: s.contact.name, phone: s.contact.phone, isGroup: s.contact.isGroup, number: s.whatsappNumber.label })
+    .from(s.conversation)
+    .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
+    .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
+    .where(and(contact && isUuid(contact) ? eq(s.conversation.contactId, contact) : undefined, number && isUuid(number) ? eq(s.conversation.numberId, number) : undefined, u.searchParams.get("unread") === "true" ? sql`${s.conversation.unreadCount} > 0` : undefined))
+    .orderBy(desc(s.conversation.lastMessageAt))
+    .limit(limit)
+    .offset(offset);
+  return {
+    items: rows.map((r) => ({ id: r.c.id, contact_id: r.c.contactId, contact_name: r.name, phone: r.isGroup ? null : r.phone, is_group: r.isGroup, number_id: r.c.numberId, number: r.number, unread: r.c.unreadCount, last_message_at: r.c.lastMessageAt })),
+    limit,
+    offset,
+  };
+}
+
+export async function conversationMessages(tx: Tx, id: string, u: URL) {
+  if (!isUuid(id)) throw new ApiError(404, "not_found", "conversation not found");
+  const [cv] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.id, id));
+  if (!cv) throw new ApiError(404, "not_found", "conversation not found");
+  const { limit, offset } = page(u);
+  const rows = await tx.select().from(s.message).where(and(eq(s.message.conversationId, id), sql`${s.message.kind} <> 'note'`)).orderBy(desc(s.message.createdAt)).limit(limit).offset(offset);
+  return {
+    items: rows.map((m) => ({ id: m.id, direction: m.direction, kind: m.kind, body: m.body, status: m.status, has_media: !!m.mediaPath, sent_by_user_id: m.sentByUserId, origin: m.origin, sender_name: m.senderName, created_at: m.createdAt })),
+    limit,
+    offset,
+  };
+}
+
+export async function listTemplatesApi(tx: Tx) {
+  const rows = await tx.select().from(s.messageTemplate).orderBy(asc(s.messageTemplate.name));
+  return { items: rows.map((t) => ({ id: t.id, name: t.name, body_ar: t.bodyAr, body_en: t.bodyEn, has_attachment: !!t.attachmentPath })) };
+}
+
+/** The template's text for one customer, variables filled in. */
+export async function templateText(tx: Tx, templateId: string, contactId: string) {
+  if (!isUuid(templateId)) throw new ApiError(404, "not_found", "template not found");
+  const [t] = await tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, templateId));
+  if (!t) throw new ApiError(404, "not_found", "template not found");
+  const [c] = await tx.select().from(s.contact).where(eq(s.contact.id, contactId));
+  const [co] = await tx.select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(eq(s.company.id, sql`app.cid()`));
+  const { render } = await import("@/lib/templates/render");
+  const { contactFieldDefs } = await import("@/lib/contacts/fields-admin");
+  return render(t.bodyAr || t.bodyEn || "", { contact: { id: c.id, name: c.name, phone: c.phone, custom: c.custom as Record<string, unknown> }, fields: await contactFieldDefs(tx), company: co, baseUrl: process.env.BETTER_AUTH_URL }).trim();
+}
+
+export async function listNumbersApi(tx: Tx) {
+  const rows = await tx.select().from(s.whatsappNumber).where(sql`${s.whatsappNumber.status} <> 'archive'`).orderBy(asc(s.whatsappNumber.label));
+  return { items: rows.map((n) => ({ id: n.id, label: n.label, phone: n.phone, type: n.type, status: n.status, owner_user_id: n.ownerUserId })) };
+}
+
+export async function listCampaignsApi(tx: Tx) {
+  const rows = await tx.select().from(s.campaign).orderBy(desc(s.campaign.createdAt)).limit(100);
+  return { items: rows.map((c) => ({ id: c.id, name: c.name, status: c.status, number_id: c.numberId, total: c.total, sent: c.sent, skipped: c.skipped, start_at: c.startAt, end_at: c.endAt, created_at: c.createdAt })) };
+}
+
+/* ---------------------------------------------------------------- company */
+
+export async function listUsersApi(tx: Tx) {
+  const rows = await tx.select({ id: s.user.id, name: s.user.name, email: s.user.email, role: s.user.role, active: s.user.active }).from(s.user).where(isNull(s.user.platformRole)).orderBy(asc(s.user.name));
+  return { items: rows.map((u) => ({ ...u, role: u.role === "agent" ? "employee" : "manager" })) };
+}
+
+export async function listFormsApi(tx: Tx) {
+  const [co] = await tx.select({ slug: s.company.slug }).from(s.company).where(eq(s.company.id, sql`app.cid()`));
+  const base = (process.env.BETTER_AUTH_URL ?? "").replace(/\/$/, "");
+  const rows = await tx.select().from(s.form).orderBy(asc(s.form.name));
+  return { items: rows.map((f) => ({ id: f.id, name: f.name, slug: f.slug, url: `${base}/f/${co?.slug}/${f.slug}`, creates_card_in: f.createTypeKey })) };
+}
+
+export async function reportOverview(companyId: string, u: URL) {
+  const { overviewReport, rangeFrom } = await import("@/lib/reports/analytics");
+  const ok = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+  const r = rangeFrom({ from: ok(u.searchParams.get("from")), to: ok(u.searchParams.get("to")), range: ok(u.searchParams.get("from")) ? "custom" : "30d" });
+  const out = await overviewReport(sys(companyId), { from: r.from, to: r.to });
+  return { from: r.from, to: r.to, figures: out.now, previous_period: out.before };
+}
+
+/* ---------------------------------------------------------------- finance */
+
+const finErr = (e: unknown) => new ApiError(422, "invalid", e instanceof Error ? e.message : "invalid");
+
+export async function financeDocs(companyId: string, u: URL) {
+  const fin = await import("@/lib/finance/service");
+  const kind = u.searchParams.get("kind");
+  if (kind !== "quote" && kind !== "invoice" && kind !== "credit_note") throw new ApiError(422, "invalid", "kind is quote, invoice or credit_note");
+  const contact = u.searchParams.get("contact_id");
+  const rows = await fin.listDocs(sys(companyId), { kind, status: u.searchParams.get("status") ?? undefined, contactId: contact && isUuid(contact) ? contact : undefined });
+  return { items: rows.map(docOut) };
+}
+
+const docOut = (d: typeof s.finDoc.$inferSelect) => ({
+  id: d.id,
+  kind: d.kind,
+  number: d.number,
+  status: d.status,
+  contact_id: d.contactId,
+  card_id: d.workItemId,
+  buyer: d.buyer,
+  currency: d.currency,
+  tax_invoice: d.taxInvoice,
+  subtotal: d.subtotal,
+  discount: d.discountTotal,
+  tax: d.taxTotal,
+  total: d.total,
+  paid: d.paidTotal,
+  issue_date: d.issueDate,
+  due_date: d.dueDate,
+  valid_until: d.validUntil,
+  customer_link: `${(process.env.BETTER_AUTH_URL ?? "").replace(/\/$/, "")}/d/${d.publicToken}`,
+  created_at: d.createdAt,
+});
+
+export async function financeDoc(companyId: string, id: string) {
+  const fin = await import("@/lib/finance/service");
+  if (!isUuid(id)) throw new ApiError(404, "not_found", "document not found");
+  const r = await fin.getDoc(sys(companyId), id).catch(() => null);
+  if (!r) throw new ApiError(404, "not_found", "document not found");
+  return {
+    ...docOut(r.doc),
+    lines: r.lines.map((l) => ({ description: l.description, qty: l.qty, unit_price: l.unitPrice, discount_pct: l.discountPct, tax_rate: l.taxRate, net: l.net, tax: l.tax })),
+    payments: r.payments.map(({ p }) => ({ id: p.id, amount: p.amount, date: p.date, method: p.method, reference: p.reference, voided: !!p.voidedAt })),
+  };
+}
+
+export async function createFinanceDoc(tx: Tx, companyId: string, b: Record<string, unknown>) {
+  const fin = await import("@/lib/finance/service");
+  const kind = b.kind === "invoice" ? "invoice" : b.kind === "quote" ? "quote" : null;
+  if (!kind) throw new ApiError(422, "invalid", "kind is quote or invoice");
+  const c = await findContact(tx, b);
+  const lines = Array.isArray(b.lines) ? (b.lines as Record<string, unknown>[]) : [];
+  if (!lines.length || lines.length > 200) throw new ApiError(422, "invalid", "lines: 1 to 200 lines");
+  const cardId = b.card_ref !== undefined ? (await getCard(tx, String(b.card_ref))).w.id : null;
+  try {
+    const id = await fin.saveDraft(sys(companyId), {
+      kind,
+      contactId: c.id,
+      workItemId: cardId,
+      lines: lines.map((l) => ({ description: String(l.description ?? ""), qty: String(l.qty ?? "1"), unitPrice: String(l.unit_price ?? "0"), discountPct: String(l.discount_pct ?? "0"), taxRate: String(l.tax_rate ?? "5") })),
+      notes: str(b.notes, 2000) ?? null,
+      terms: str(b.terms, 4000) ?? null,
+      buyerTrn: str(b.buyer_trn, 30) ?? null,
+    });
+    if (b.issue === true) await fin.issueDoc(sys(companyId), id);
+    return financeDoc(companyId, id);
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw finErr(e);
+  }
+}
+
+export async function issueFinanceDoc(companyId: string, id: string) {
+  const fin = await import("@/lib/finance/service");
+  try {
+    await fin.issueDoc(sys(companyId), id);
+  } catch (e) {
+    throw finErr(e);
+  }
+  return financeDoc(companyId, id);
+}
+
+export async function payFinanceDoc(companyId: string, id: string, b: Record<string, unknown>) {
+  const fin = await import("@/lib/finance/service");
+  try {
+    await fin.addPayment(sys(companyId), { docId: id, amount: String(b.amount ?? ""), method: String(b.method ?? ""), date: str(b.date, 10), reference: str(b.reference, 120) });
+  } catch (e) {
+    throw finErr(e);
+  }
+  return financeDoc(companyId, id);
+}
+
+export async function financeExpenses(companyId: string, u: URL) {
+  const fin = await import("@/lib/finance/service");
+  const ok = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+  const rows = await fin.listExpenses(sys(companyId), { from: ok(u.searchParams.get("from")), to: ok(u.searchParams.get("to")) });
+  return { items: rows.map(({ e, account }) => ({ id: e.id, date: e.date, category: account, net: e.net, tax: e.tax, total: e.total, currency: e.currency, supplier: e.supplierName, reference: e.reference, voided: !!e.voidedAt })) };
+}
+
+export async function createExpense(companyId: string, b: Record<string, unknown>) {
+  const fin = await import("@/lib/finance/service");
+  const accounts = await fin.listAccounts(sys(companyId));
+  const cat = accounts.find((a) => a.code === str(b.account_code, 10) && a.type === "expense");
+  if (!cat) throw new ApiError(422, "invalid", `account_code: one of ${accounts.filter((a) => a.type === "expense").map((a) => a.code).join(", ")}`);
+  const from = accounts.find((a) => a.kind === (b.paid_from === "cash" ? "cash" : "bank") && a.active);
+  try {
+    const id = await fin.addExpense(sys(companyId), { accountId: cat.id, paidFromAccountId: from!.id, net: String(b.net ?? ""), tax: str(b.tax, 20), supplierName: str(b.supplier, 120), date: str(b.date, 10), reference: str(b.reference, 120) });
+    return { id };
+  } catch (e) {
+    throw finErr(e);
+  }
+}
+
+export async function financeItems(companyId: string) {
+  const fin = await import("@/lib/finance/service");
+  return { items: (await fin.listItems(sys(companyId))).map((i) => ({ id: i.id, name: i.name, description: i.description, unit: i.unit, price: i.price, tax_rate: i.taxRate })) };
+}
+
+export async function createFinanceItem(companyId: string, b: Record<string, unknown>) {
+  const fin = await import("@/lib/finance/service");
+  try {
+    const i = await fin.saveItem(sys(companyId), { name: str(b.name, 200) ?? "", description: str(b.description, 500), unit: str(b.unit, 40), price: String(b.price ?? "0"), taxRate: String(b.tax_rate ?? "5") });
+    return { id: i.id, name: i.name, price: i.price, tax_rate: i.taxRate };
+  } catch (e) {
+    throw finErr(e);
+  }
+}
+
+

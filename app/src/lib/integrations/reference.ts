@@ -1,0 +1,153 @@
+/**
+ * The public API v1 in one place: every permission (scope) a key can hold and every endpoint,
+ * with Arabic and English text. The public reference page (/developers), the key manager and
+ * the server's scope check all read this, so they never drift apart. No imports: client-safe.
+ */
+
+type T = { ar: string; en: string };
+export type ScopeDef = { scope: string } & T;
+export type ScopeGroup = { key: string; scopes: ScopeDef[] } & T;
+
+export const SCOPE_GROUPS = [
+  {
+    key: "contacts", ar: "العملاء", en: "Customers",
+    scopes: [
+      { scope: "contacts:read", ar: "قراءة العملاء وحقولهم ووسومهم", en: "Read customers, their fields and tags" },
+      { scope: "contacts:write", ar: "إضافة العملاء وتعديلهم ووسمهم وتعيين مسؤولهم", en: "Create and update customers, tag them, set their owner" },
+      { scope: "contacts:delete", ar: "حذف العملاء نهائياً (طلبات حذف البيانات)", en: "Delete customers for good (data deletion requests)" },
+      { scope: "fields:read", ar: "قراءة تعريف حقول العملاء", en: "Read customer field definitions" },
+      { scope: "tags:read", ar: "قراءة الوسوم", en: "Read tags" },
+      { scope: "tags:write", ar: "إنشاء الوسوم", en: "Create tags" },
+    ],
+  },
+  {
+    key: "work", ar: "سير العمل والبطاقات", en: "Workflows and cards",
+    scopes: [
+      { scope: "workflows:read", ar: "قراءة سير العمل ومراحله وحقوله", en: "Read workflows, their stages and fields" },
+      { scope: "cards:read", ar: "قراءة البطاقات", en: "Read cards" },
+      { scope: "cards:write", ar: "إضافة البطاقات وتحريكها وإغلاقها وإسنادها", en: "Create, move, close and assign cards" },
+      { scope: "notes:read", ar: "قراءة ملاحظات البطاقات", en: "Read card notes" },
+      { scope: "notes:write", ar: "إضافة ملاحظات على البطاقات", en: "Add card notes" },
+      { scope: "tasks:read", ar: "قراءة المهام", en: "Read tasks" },
+      { scope: "tasks:write", ar: "إضافة المهام وتعديلها وإنجازها", en: "Create, update and complete tasks" },
+    ],
+  },
+  {
+    key: "messages", ar: "الرسائل والواتساب", en: "Messages and WhatsApp",
+    scopes: [
+      { scope: "conversations:read", ar: "قراءة المحادثات ورسائلها", en: "Read conversations and their messages" },
+      { scope: "messages:send", ar: "إرسال رسائل واتساب (نص أو قالب)", en: "Send WhatsApp messages (text or template)" },
+      { scope: "templates:read", ar: "قراءة قوالب الرسائل", en: "Read message templates" },
+      { scope: "numbers:read", ar: "قراءة أرقام الواتساب وحالة ربطها", en: "Read WhatsApp numbers and their connection" },
+      { scope: "campaigns:read", ar: "قراءة الحملات وتقدّمها", en: "Read campaigns and their progress" },
+    ],
+  },
+  {
+    key: "company", ar: "الشركة", en: "Company",
+    scopes: [
+      { scope: "users:read", ar: "قراءة الموظفين وأدوارهم", en: "Read employees and their roles" },
+      { scope: "forms:read", ar: "قراءة النماذج وروابطها العامة", en: "Read forms and their public links" },
+      { scope: "reports:read", ar: "قراءة ملخص التقارير", en: "Read the report summary" },
+    ],
+  },
+  {
+    key: "finance", ar: "المالية", en: "Finance",
+    scopes: [
+      { scope: "finance:read", ar: "قراءة عروض الأسعار والفواتير والدفعات والمصروفات والخدمات", en: "Read quotes, invoices, payments, expenses and catalog" },
+      { scope: "finance:write", ar: "إنشاء عروض الأسعار والفواتير وإصدارها وتسجيل الدفعات والمصروفات", en: "Create and issue quotes and invoices, record payments and expenses" },
+    ],
+  },
+] as const satisfies readonly ScopeGroup[];
+
+export const API_SCOPES = SCOPE_GROUPS.flatMap((g) => g.scopes.map((s) => s.scope)) as readonly string[];
+export type ApiScope = (typeof SCOPE_GROUPS)[number]["scopes"][number]["scope"];
+export const scopeLabel = (scope: string, locale: string) => {
+  for (const g of SCOPE_GROUPS) for (const s of g.scopes as readonly ScopeDef[]) if (s.scope === scope) return locale === "en" ? s.en : s.ar;
+  return scope;
+};
+
+export type Param = { name: string; type: string; required?: boolean } & T;
+export type Endpoint = {
+  method: "GET" | "POST" | "PATCH" | "DELETE";
+  path: string;
+  scope: ApiScope | null;
+  query?: Param[];
+  body?: Param[];
+  example?: string;
+} & T;
+export type EndpointGroup = { key: string; endpoints: Endpoint[] } & T;
+
+const pg: Param[] = [
+  { name: "limit", type: "1–100", ar: "عدد النتائج (الافتراضي 25)", en: "Results per page (default 25)" },
+  { name: "offset", type: "number", ar: "تخطّي هذا العدد", en: "Skip this many" },
+];
+
+export const ENDPOINTS: EndpointGroup[] = [
+  {
+    key: "account", ar: "المفتاح والشركة", en: "Key and company",
+    endpoints: [{ method: "GET", path: "/me", scope: null, ar: "الشركة التي يتبع لها المفتاح وصلاحياته وسير العمل", en: "The key's company, its permissions and the workflows" }],
+  },
+  {
+    key: "contacts", ar: "العملاء", en: "Customers",
+    endpoints: [
+      { method: "GET", path: "/contacts", scope: "contacts:read", ar: "قائمة العملاء أو البحث فيهم", en: "List or search customers", query: [{ name: "phone", type: "string", ar: "تطابق تام للرقم الدولي", en: "Exact international number" }, { name: "q", type: "string", ar: "بحث بالاسم أو البريد أو الرقم", en: "Search name, email or phone" }, { name: "tag", type: "string", ar: "عملاء لهم هذا الوسم", en: "Customers with this tag" }, { name: "owner_user_id", type: "string", ar: "عملاء موظف معيّن", en: "One employee's customers" }, ...pg] },
+      { method: "GET", path: "/contacts/{id}", scope: "contacts:read", ar: "عميل واحد مع وسومه ومتابعيه", en: "One customer with tags and followers" },
+      { method: "POST", path: "/contacts", scope: "contacts:write", ar: "إضافة عميل، أو تحديث صاحب نفس الرقم", en: "Create a customer, or update the one with the same phone", body: [{ name: "phone", type: "string", required: true, ar: "بالرمز الدولي، مثل ‎+971501234567", en: "International format, e.g. +971501234567" }, { name: "name", type: "string", ar: "الاسم", en: "Name" }, { name: "email", type: "string", ar: "البريد", en: "Email" }, { name: "source", type: "string", ar: "المصدر", en: "Source" }, { name: "custom", type: "object", ar: "قيم الحقول المخصصة بمفتاح الحقل", en: "Custom field values by field key" }, { name: "tags", type: "string[]", ar: "وسوم تُضاف", en: "Tags to add" }], example: '{"phone":"+971501234567","name":"Ahmed","tags":["website"]}' },
+      { method: "PATCH", path: "/contacts/{id}", scope: "contacts:write", ar: "تعديل عميل: الاسم، البريد، الحقول، عدم الإزعاج، الأرشفة، المسؤول", en: "Update a customer: name, email, fields, do-not-disturb, archive, owner", body: [{ name: "name", type: "string", ar: "الاسم", en: "Name" }, { name: "email", type: "string", ar: "البريد", en: "Email" }, { name: "custom", type: "object", ar: "تُدمج مع القيم الحالية", en: "Merged into current values" }, { name: "do_not_disturb", type: "boolean", ar: "إيقاف الرسائل الجماعية والتلقائية", en: "Stop bulk and automated messages" }, { name: "archived", type: "boolean", ar: "أرشفة أو إلغاء الأرشفة", en: "Archive or unarchive" }, { name: "owner_user_id", type: "string | null", ar: "المسؤول؛ تنتقل معه بطاقاته المفتوحة", en: "Owner; their open cards move with them" }] },
+      { method: "DELETE", path: "/contacts/{id}", scope: "contacts:delete", ar: "حذف العميل وكل بياناته نهائياً", en: "Delete the customer and all their data for good" },
+      { method: "POST", path: "/contacts/{id}/tags", scope: "contacts:write", ar: "إضافة وسوم", en: "Add tags", body: [{ name: "tags", type: "string[]", required: true, ar: "أسماء الوسوم", en: "Tag names" }] },
+      { method: "DELETE", path: "/contacts/{id}/tags", scope: "contacts:write", ar: "إزالة وسوم", en: "Remove tags", body: [{ name: "tags", type: "string[]", required: true, ar: "أسماء الوسوم", en: "Tag names" }] },
+      { method: "GET", path: "/fields", scope: "fields:read", ar: "حقول العملاء المخصصة (المفتاح، النوع، الخيارات)", en: "Customer custom fields (key, type, options)" },
+      { method: "GET", path: "/tags", scope: "tags:read", ar: "كل الوسوم", en: "All tags" },
+      { method: "POST", path: "/tags", scope: "tags:write", ar: "إنشاء وسم", en: "Create a tag", body: [{ name: "name", type: "string", required: true, ar: "اسم الوسم", en: "Tag name" }] },
+    ],
+  },
+  {
+    key: "work", ar: "سير العمل والبطاقات والمهام", en: "Workflows, cards and tasks",
+    endpoints: [
+      { method: "GET", path: "/workflows", scope: "workflows:read", ar: "سير العمل بمراحله وحقوله وحالات الإغلاق وأسبابها", en: "Workflows with stages, fields, close statuses and reasons" },
+      { method: "GET", path: "/cards", scope: "cards:read", ar: "قائمة البطاقات", en: "List cards", query: [{ name: "type", type: "string", ar: "مفتاح سير العمل", en: "Workflow key" }, { name: "status", type: "open | won | lost | abandoned", ar: "الحالة", en: "Status" }, { name: "stage", type: "string", ar: "المرحلة", en: "Stage" }, { name: "contact_id", type: "string", ar: "بطاقات عميل", en: "One customer's cards" }, ...pg] },
+      { method: "GET", path: "/cards/{ref}", scope: "cards:read", ar: "بطاقة برقمها", en: "One card by its number" },
+      { method: "POST", path: "/cards", scope: "cards:write", ar: "إنشاء بطاقة (ويُنشأ العميل إن لم يوجد)", en: "Create a card (and the customer if new)", body: [{ name: "type", type: "string", required: true, ar: "مفتاح سير العمل", en: "Workflow key" }, { name: "contact_id | phone", type: "string", required: true, ar: "العميل", en: "The customer" }, { name: "title", type: "string", ar: "العنوان", en: "Title" }, { name: "stage", type: "string", ar: "المرحلة (الأولى افتراضياً)", en: "Stage (first by default)" }, { name: "data", type: "object", ar: "حقول البطاقة", en: "Card fields" }], example: '{"type":"sales","phone":"+971501234567","title":"Website lead"}' },
+      { method: "PATCH", path: "/cards/{ref}", scope: "cards:write", ar: "تحريك المرحلة أو الإغلاق بسبب أو تعديل الحقول أو الإسناد", en: "Move stage, close with a reason, update fields or assign", body: [{ name: "stage", type: "string", ar: "المرحلة", en: "Stage" }, { name: "status", type: "string", ar: "الحالة", en: "Status" }, { name: "reason", type: "string", ar: "سبب الإغلاق إن كان مطلوباً", en: "Close reason when required" }, { name: "data", type: "object", ar: "تُدمج مع الحقول الحالية", en: "Merged into current fields" }, { name: "assignee_user_id", type: "string", ar: "المسؤول؛ يصبح مسؤول العميل أيضاً", en: "Assignee; also becomes the customer's owner" }] },
+      { method: "GET", path: "/cards/{ref}/notes", scope: "notes:read", ar: "ملاحظات البطاقة", en: "Card notes" },
+      { method: "POST", path: "/cards/{ref}/notes", scope: "notes:write", ar: "إضافة ملاحظة", en: "Add a note", body: [{ name: "body", type: "string", required: true, ar: "نص الملاحظة", en: "Note text" }] },
+      { method: "GET", path: "/tasks", scope: "tasks:read", ar: "قائمة المهام", en: "List tasks", query: [{ name: "status", type: "open | done", ar: "الحالة", en: "Status" }, { name: "assignee_user_id", type: "string", ar: "مهام موظف", en: "One employee's tasks" }, { name: "contact_id", type: "string", ar: "مهام عميل", en: "One customer's tasks" }, ...pg] },
+      { method: "POST", path: "/tasks", scope: "tasks:write", ar: "إنشاء مهمة", en: "Create a task", body: [{ name: "title", type: "string", required: true, ar: "العنوان", en: "Title" }, { name: "assignee_user_id", type: "string", required: true, ar: "الموظف", en: "Employee" }, { name: "due_at", type: "ISO date-time", ar: "الموعد", en: "Due" }, { name: "notes", type: "string", ar: "تفاصيل", en: "Details" }, { name: "contact_id", type: "string", ar: "العميل", en: "Customer" }, { name: "card_ref", type: "number", ar: "البطاقة", en: "Card" }] },
+      { method: "PATCH", path: "/tasks/{id}", scope: "tasks:write", ar: "تعديل مهمة أو إنجازها", en: "Update or complete a task", body: [{ name: "done", type: "boolean", ar: "منجزة", en: "Done" }, { name: "title", type: "string", ar: "العنوان", en: "Title" }, { name: "due_at", type: "ISO date-time | null", ar: "الموعد", en: "Due" }, { name: "notes", type: "string", ar: "تفاصيل", en: "Details" }] },
+    ],
+  },
+  {
+    key: "messages", ar: "الرسائل والواتساب", en: "Messages and WhatsApp",
+    endpoints: [
+      { method: "GET", path: "/conversations", scope: "conversations:read", ar: "المحادثات الأحدث أولاً", en: "Conversations, newest first", query: [{ name: "contact_id", type: "string", ar: "محادثات عميل", en: "One customer's conversations" }, { name: "number_id", type: "string", ar: "محادثات رقم", en: "One number's conversations" }, { name: "unread", type: "true", ar: "غير المقروءة فقط", en: "Unread only" }, ...pg] },
+      { method: "GET", path: "/conversations/{id}/messages", scope: "conversations:read", ar: "رسائل محادثة (الأحدث أولاً)", en: "A conversation's messages (newest first)", query: pg },
+      { method: "POST", path: "/messages", scope: "messages:send", ar: "إرسال نص أو قالب لعميل موجود، بالتدريج وفي ساعات العمل", en: "Send text or a template to an existing customer, paced and in working hours", body: [{ name: "contact_id | phone", type: "string", required: true, ar: "العميل", en: "The customer" }, { name: "text", type: "string", ar: "النص (حتى 4000 حرف)", en: "Text (up to 4000 characters)" }, { name: "template_id", type: "string", ar: "بدل النص: قالب تُملأ متغيراته", en: "Instead of text: a template, variables filled in" }], example: '{"phone":"+971501234567","text":"Your appointment is confirmed"}' },
+      { method: "GET", path: "/templates", scope: "templates:read", ar: "قوالب الرسائل", en: "Message templates" },
+      { method: "GET", path: "/numbers", scope: "numbers:read", ar: "أرقام الواتساب ونوعها وحالة ربطها", en: "WhatsApp numbers, their type and connection" },
+      { method: "GET", path: "/campaigns", scope: "campaigns:read", ar: "الحملات وحالتها وتقدّمها", en: "Campaigns, their status and progress" },
+    ],
+  },
+  {
+    key: "company", ar: "الشركة", en: "Company",
+    endpoints: [
+      { method: "GET", path: "/users", scope: "users:read", ar: "الموظفون وأدوارهم", en: "Employees and their roles" },
+      { method: "GET", path: "/forms", scope: "forms:read", ar: "النماذج وروابطها العامة", en: "Forms and their public links" },
+      { method: "GET", path: "/reports/overview", scope: "reports:read", ar: "أرقام الفترة: العملاء الجدد، البطاقات، الرسائل، زمن أول رد", en: "Period figures: new customers, cards, messages, first-reply time", query: [{ name: "from", type: "YYYY-MM-DD", ar: "من", en: "From" }, { name: "to", type: "YYYY-MM-DD", ar: "إلى", en: "To" }] },
+    ],
+  },
+  {
+    key: "finance", ar: "المالية", en: "Finance",
+    endpoints: [
+      { method: "GET", path: "/finance/documents", scope: "finance:read", ar: "عروض الأسعار أو الفواتير أو الإشعارات الدائنة", en: "Quotes, invoices or credit notes", query: [{ name: "kind", type: "quote | invoice | credit_note", required: true, ar: "النوع", en: "Kind" }, { name: "status", type: "string", ar: "الحالة (open و overdue للفواتير)", en: "Status (open and overdue for invoices)" }, { name: "contact_id", type: "string", ar: "مستندات عميل", en: "One customer's documents" }] },
+      { method: "GET", path: "/finance/documents/{id}", scope: "finance:read", ar: "مستند مع بنوده ودفعاته ورابط العميل", en: "A document with lines, payments and the customer link" },
+      { method: "POST", path: "/finance/documents", scope: "finance:write", ar: "إنشاء عرض سعر أو فاتورة (مسودة، أو إصدار مباشر)", en: "Create a quote or invoice (draft, or issue at once)", body: [{ name: "kind", type: "quote | invoice", required: true, ar: "النوع", en: "Kind" }, { name: "contact_id | phone", type: "string", required: true, ar: "العميل", en: "The customer" }, { name: "lines", type: "{description, qty, unit_price, discount_pct?, tax_rate?}[]", required: true, ar: "البنود", en: "Lines" }, { name: "issue", type: "boolean", ar: "يصدر برقم نهائي فوراً", en: "Issue with a final number at once" }, { name: "card_ref", type: "number", ar: "ربط ببطاقة", en: "Link to a card" }, { name: "notes / terms", type: "string", ar: "نصوص", en: "Texts" }], example: '{"kind":"invoice","phone":"+971501234567","issue":true,"lines":[{"description":"Service","qty":1,"unit_price":"1500"}]}' },
+      { method: "POST", path: "/finance/documents/{id}/issue", scope: "finance:write", ar: "إصدار مسودة", en: "Issue a draft" },
+      { method: "POST", path: "/finance/documents/{id}/payments", scope: "finance:write", ar: "تسجيل دفعة على فاتورة", en: "Record a payment on an invoice", body: [{ name: "amount", type: "decimal string", required: true, ar: "المبلغ", en: "Amount" }, { name: "method", type: "cash | bank_transfer | card | cheque | online | other", required: true, ar: "الطريقة", en: "Method" }, { name: "date", type: "YYYY-MM-DD", ar: "التاريخ", en: "Date" }, { name: "reference", type: "string", ar: "المرجع", en: "Reference" }] },
+      { method: "GET", path: "/finance/expenses", scope: "finance:read", ar: "المصروفات", en: "Expenses", query: [{ name: "from", type: "YYYY-MM-DD", ar: "من", en: "From" }, { name: "to", type: "YYYY-MM-DD", ar: "إلى", en: "To" }] },
+      { method: "POST", path: "/finance/expenses", scope: "finance:write", ar: "تسجيل مصروف", en: "Record an expense", body: [{ name: "account_code", type: "string", required: true, ar: "رمز نوع المصروف، مثل 6000", en: "Expense category code, e.g. 6000" }, { name: "net", type: "decimal string", required: true, ar: "المبلغ قبل الضريبة", en: "Amount before VAT" }, { name: "tax", type: "decimal string", ar: "ضريبة المدخلات", en: "Input VAT" }, { name: "paid_from", type: "cash | bank", ar: "دُفع من", en: "Paid from" }, { name: "supplier", type: "string", ar: "المورد", en: "Supplier" }, { name: "date", type: "YYYY-MM-DD", ar: "التاريخ", en: "Date" }] },
+      { method: "GET", path: "/finance/items", scope: "finance:read", ar: "الخدمات والمنتجات", en: "Products and services" },
+      { method: "POST", path: "/finance/items", scope: "finance:write", ar: "إضافة خدمة أو منتج", en: "Add a product or service", body: [{ name: "name", type: "string", required: true, ar: "الاسم", en: "Name" }, { name: "price", type: "decimal string", required: true, ar: "السعر", en: "Price" }, { name: "tax_rate", type: "number", ar: "الضريبة %", en: "VAT %" }, { name: "unit", type: "string", ar: "الوحدة", en: "Unit" }] },
+    ],
+  },
+];
