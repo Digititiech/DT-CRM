@@ -360,6 +360,8 @@ export const workItem = pgTable(
     stage: text("stage").notNull(),
     status: workItemStatusEnum("status").notNull().default("open"),
     statusReason: text("status_reason"),
+    /** When it was won, lost or abandoned (null while open): for time-to-close reports. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
     assigneeUserId: text("assignee_user_id").references(() => user.id),
     data: jsonb("data").notNull().default({}),
     archivedAt: timestamp("archived_at", { withTimezone: true }),

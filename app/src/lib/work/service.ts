@@ -267,7 +267,7 @@ export async function setStatus(actor: Actor, id: string, status: "open" | "won"
     if (status === "abandoned" && (!r || (!isOther && !(type.rules.abandonedReasons ?? []).some((x) => r.startsWith(x))))) throw new RuleError("pick an abandoned reason");
     await tx
       .update(s.workItem)
-      .set({ status, statusReason: status === "open" ? null : r, lastActivityAt: new Date(), updatedAt: new Date() })
+      .set({ status, statusReason: status === "open" ? null : r, closedAt: status === "open" ? null : new Date(), lastActivityAt: new Date(), updatedAt: new Date() })
       .where(eq(s.workItem.id, id));
     await audit(tx, actor, "work_item", id, "status_changed", { from: item.status, to: status, reason: r });
     await emit(tx, "item.status_changed", { workItemId: id, contactId: item.contactId, from: item.status, to: status, reason: r });

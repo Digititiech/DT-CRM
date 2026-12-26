@@ -218,6 +218,13 @@
       "when": 1798226186842,
       "tag": "0030_campaign_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798226187842,
+      "tag": "0031_report_indexes",
+      "breakpoints": true
     }
   ]
 }
