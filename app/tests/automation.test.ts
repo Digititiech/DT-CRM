@@ -80,6 +80,21 @@ describe("engine", () => {
     expect(at[1] - at[0]).toBe(40_000);
   });
 
+  it("outside working hours a message waits for opening time, unless the company turned that off", async () => {
+    const night = new Date("2026-12-24T19:30:00Z"); // 23:30 in Dubai, after the default 20:00 close
+    await rule({ name: "n", trigger: "form.submitted", actions: [{ type: "send_text", text: "hi" }] });
+    await job("form.submitted", { contactId: contact }, night);
+    await run(night);
+    let [m] = (await owner.pool.query(`SELECT scheduled_at FROM message`)).rows;
+    expect(new Date(m.scheduled_at).toISOString()).toBe("2026-12-26T04:00:00.000Z"); // Friday is closed: 08:00 Dubai on Saturday
+    await owner.pool.query(`DELETE FROM message`);
+    await owner.pool.query(`INSERT INTO setting (company_id, key, value) VALUES ($1,'settings.region','{"sendInHoursOnly":false}') ON CONFLICT (company_id, key) DO UPDATE SET value = excluded.value`, [CO]);
+    await job("form.submitted", { contactId: contact }, night);
+    await run(night);
+    [m] = (await owner.pool.query(`SELECT scheduled_at FROM message`)).rows;
+    expect(new Date(m.scheduled_at).getTime() - night.getTime()).toBeLessThan(120_000);
+  });
+
   it("do-not-disturb customers get no automated messages", async () => {
     await owner.pool.query(`UPDATE contact SET dnd = true`);
     await rule({ name: "x", trigger: "form.submitted", actions: [{ type: "send_text", text: "hi" }, { type: "add_tag", tag: "seen" }] });

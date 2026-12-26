@@ -331,7 +331,10 @@
       "mail_gmailHelp": "An app password from Google Account → Security → App passwords (needs 2-step verification).",
       "mail_test": "Send me a test email",
       "mail_testOk": "Sent. Check your inbox.",
-      "mail_remove": "Remove the server and use the platform's mail"
+      "mail_remove": "Remove the server and use the platform's mail",
+      "region_sendInHours": "Send automated messages in working hours only",
+      "region_sendInHoursOn": "On: automation, API and finance-link messages that come outside hours wait for the next working hour. Campaigns keep their own schedule; messages typed by staff always go at once.",
+      "region_sendInHoursOff": "Off: automated messages go at any time (still paced). Campaigns keep their own schedule."
     },
     "defaultAssignee": "Default owner for new customers",
     "defaultAssigneeHelp": "New customers who write to the customer-service number, or a number without an owner, go to this person.",

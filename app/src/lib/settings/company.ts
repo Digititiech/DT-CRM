@@ -53,6 +53,8 @@ const schemas = {
     currency: z.enum(["AED", "OMR", "SAR", "QAR", "KWD", "BHD", "USD"]),
     defaultLocale: z.enum(["ar", "en"]),
     workingHours: z.object(Object.fromEntries(DAYS.map((d) => [d, hoursDay])) as Record<Day, typeof hoursDay>),
+    /** Automated messages (automations, API, finance links) wait for working hours; off = sent any time. */
+    sendInHoursOnly: z.boolean().default(true),
   }),
   customers: z.object({
     defaultAssignee: z.string().nullable(),
@@ -96,6 +98,7 @@ export const DEFAULTS: { [K in Section]: Stored<K> } = {
     currency: "AED",
     defaultLocale: "ar",
     workingHours: { sun: open("08:00", "20:00"), mon: open("08:00", "20:00"), tue: open("08:00", "20:00"), wed: open("08:00", "20:00"), thu: open("08:00", "20:00"), fri: { open: false, from: "08:00", to: "20:00" }, sat: open("08:00", "20:00") },
+    sendInHoursOnly: true,
   },
   customers: { defaultAssignee: null, intakeAlertUsers: [], duplicateRule: "phone", archiveDays: 90, autoArchive: true },
   complaints: { sales: [], admin: [], general: [] },

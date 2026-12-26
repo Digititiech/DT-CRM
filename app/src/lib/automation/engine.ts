@@ -180,7 +180,7 @@ async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: number,
         const conv = await conversationFor(tx, ctx);
         if (!conv) { log.push(`${a.type}: no WhatsApp number`); break; }
         const wh = ctx.settings.region;
-        const at = nextOpenAt(wh.workingHours, wh.timeZone, await nextSlot(tx, conv, opts.now(), opts.random));
+        const at = inHours(wh, await nextSlot(tx, conv, opts.now(), opts.random));
         await tx.insert(s.message).values({
           conversationId: conv,
           origin: "automation",
@@ -363,6 +363,10 @@ export async function processAutomations(companyId: string, db?: Db, options: Ru
  * Queues a text to a customer the way automations do: on their conversation (owner's number
  * first), inside working hours, spaced out like every automated send. Used by the public API.
  */
+/** The send time: the next open working hour, unless the company turned that off. */
+const inHours = (wh: { workingHours: Parameters<typeof nextOpenAt>[0]; timeZone: string; sendInHoursOnly?: boolean }, at: Date) =>
+  wh.sendInHoursOnly === false ? at : nextOpenAt(wh.workingHours, wh.timeZone, at);
+
 export async function queueTextToContact(tx: Tx, companyId: string, contactId: string, text: string, now = new Date(), by: { origin?: string; userId?: string | null } = {}) {
   const ctx = await loadCtx(tx, companyId, { contactId } as Payload);
   if (!ctx.contact) throw new Error("customer not found");
@@ -370,7 +374,7 @@ export async function queueTextToContact(tx: Tx, companyId: string, contactId: s
   const conv = await conversationFor(tx, ctx);
   if (!conv) throw new Error("no WhatsApp number to send from");
   const wh = ctx.settings.region;
-  const at = nextOpenAt(wh.workingHours, wh.timeZone, await nextSlot(tx, conv, now, Math.random));
+  const at = inHours(wh, await nextSlot(tx, conv, now, Math.random));
   const [m] = await tx.insert(s.message).values({ conversationId: conv, direction: "out", kind: "text", body: text, status: "scheduled", scheduledAt: at, origin: by.origin ?? "automation", sentByUserId: by.userId ?? null }).returning({ id: s.message.id });
   return { messageId: m.id, scheduledAt: at };
 }

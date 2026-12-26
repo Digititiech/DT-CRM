@@ -235,6 +235,13 @@ function RegionCard({ initial }: { initial: CompanySettings["region"] }) {
       <fieldset className="grid gap-2">
         <legend className={`${nameCls} mb-1 text-sm`}>{t("region_hours")}</legend>
         <p className="text-xs text-muted">{t("region_hoursHelp")}</p>
+        <label className="my-1 flex items-start gap-2.5 rounded-[10px] border border-line-soft bg-background p-3 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4" checked={s.value.sendInHoursOnly !== false} onChange={(e) => s.set({ sendInHoursOnly: e.target.checked })} />
+          <span>
+            <span className="block font-semibold">{t("region_sendInHours")}</span>
+            <span className="text-xs text-muted">{s.value.sendInHoursOnly !== false ? t("region_sendInHoursOn") : t("region_sendInHoursOff")}</span>
+          </span>
+        </label>
         <div className="overflow-x-auto">
           <table className="text-sm">
             <tbody>
