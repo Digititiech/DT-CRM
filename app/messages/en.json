@@ -2754,5 +2754,18 @@
     "webhooksBody": "In Settings → Integrations → Webhooks add a URL that receives a POST for each event you pick:",
     "verify": "Verify every request: X-DTCRM-Signature carries the time t and an HMAC-SHA256 of \"t.body\" with your signing secret. Reject it if it doesn't match or is older than 5 minutes.",
     "retries": "If your system doesn't answer 2xx we retry 6 times with growing waits (1 minute up to 12 hours); a URL switches off after 50 failures in a row. URLs must be public https."
+  },
+  "automations": {
+    "runs": {
+      "title": "Latest runs",
+      "help": "The last 15 events of this rule's trigger and what happened to the rule each time. If no event shows, the trigger never happened (bulk card changes, for example, don't run automations).",
+      "none": "No event of this kind yet. Do the trigger (e.g. assign a card) and refresh.",
+      "ran": "Ran",
+      "skipped": "Did not match",
+      "notThis": "Not run",
+      "failed": "Failed",
+      "pending": "Waiting",
+      "customer": "Customer"
+    }
   }
 }

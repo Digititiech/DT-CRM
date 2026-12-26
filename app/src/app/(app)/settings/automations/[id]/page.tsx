@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { asc, ne } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, or } from "drizzle-orm";
 import { getTranslations, getLocale } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature } from "@/lib/guard";
@@ -39,7 +39,22 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
     numbers: lists.numbers,
     formTokens: lists.forms.map((f) => ({ token: `{{form:${f.slug}}}`, label: tv("formLink", { name: f.name }) })),
   };
+  // Run history: the latest events of this rule's trigger and what happened to this rule.
+  const runs = rule
+    ? await withActor(actor, async (tx) =>
+        tx
+          .select({ id: s.automationJob.id, createdAt: s.automationJob.createdAt, status: s.automationJob.status, log: s.automationJob.log, error: s.automationJob.error, ruleId: s.automationJob.ruleId, payload: s.automationJob.payload })
+          .from(s.automationJob)
+          .where(or(eq(s.automationJob.ruleId, rule.id), and(eq(s.automationJob.event, rule.trigger), isNull(s.automationJob.ruleId))))
+          .orderBy(desc(s.automationJob.createdAt))
+          .limit(15),
+      )
+    : [];
+  const tr = await getTranslations("automations.runs");
+  const fmtAt = (d: Date) => d.toLocaleString(locale === "en" ? "en-GB" : "ar-AE", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" });
+  const mine = (lines: string[]) => (rule ? lines.filter((l) => l.includes(`"${rule.name}"`) || !l.startsWith("rule ")) : lines);
   return (
+    <>
     <RuleEditor
       id={rule?.id ?? null}
       data={data}
@@ -54,5 +69,39 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
         active: rule?.active ?? true,
       }}
     />
+    {rule && (
+      <section className="mx-auto mt-6 max-w-4xl rounded-[14px] border border-line bg-surface p-4 text-sm">
+        <h2 className="font-semibold">{tr("title")}</h2>
+        <p className="mb-3 text-xs text-muted">{tr("help")}</p>
+        {runs.length === 0 ? (
+          <p className="text-muted">{tr("none")}</p>
+        ) : (
+          <ul className="divide-y divide-line-soft">
+            {runs.map((j) => {
+              const lines = mine((j.log as string[]) ?? []);
+              const ran = j.ruleId === rule.id || lines.some((l) => l.startsWith(`rule "${rule.name}" →`));
+              const skipped = lines.find((l) => l.startsWith(`rule "${rule.name}": skipped`));
+              return (
+                <li key={j.id} className="flex flex-col gap-1 py-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-subtle">{fmtAt(j.createdAt)}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${j.status === "failed" ? "bg-red-100 text-red-800" : j.status === "pending" ? "bg-amber-100 text-amber-900" : ran ? "bg-emerald-100 text-emerald-800" : "bg-line-soft text-gray-700"}`}>
+                      {j.status === "failed" ? tr("failed") : j.status === "pending" ? tr("pending") : ran ? tr("ran") : skipped ? tr("skipped") : tr("notThis")}
+                    </span>
+                    {typeof (j.payload as Record<string, unknown>).contactId === "string" && (
+                      <a href={`/contacts/${(j.payload as Record<string, string>).contactId}`} className="text-xs text-brand underline">{tr("customer")}</a>
+                    )}
+                  </div>
+                  {(lines.length > 0 || j.error) && (
+                    <code dir="ltr" className="block whitespace-pre-wrap rounded-[8px] bg-background px-2 py-1 text-start text-[11.5px] text-gray-700">{[...lines, ...(j.error ? [`error: ${j.error}`] : [])].join("\n")}</code>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    )}
+    </>
   );
 }

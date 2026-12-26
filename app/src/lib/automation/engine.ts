@@ -334,12 +334,17 @@ export async function processAutomations(companyId: string, db?: Db, options: Ru
                 .from(s.automationRule)
                 .where(and(eq(s.automationRule.trigger, job.event as Trigger), eq(s.automationRule.active, true)))
                 .orderBy(asc(s.automationRule.position), asc(s.automationRule.createdAt));
+              if (!rules.length) log.push("no active rule for this event");
               for (const rule of rules) {
-                if (!filterMatches(rule.triggerFilter as Record<string, string>, { ...ctx.payload, typeKey: ctx.payload.typeKey ?? ctx.item?.typeKey })) continue;
+                if (!filterMatches(rule.triggerFilter as Record<string, string>, { ...ctx.payload, typeKey: ctx.payload.typeKey ?? ctx.item?.typeKey })) {
+                  log.push(`rule "${rule.name}": skipped, the trigger filter does not match`);
+                  continue;
+                }
                 const conds = rule.conditions as RuleCondition[];
                 const ok = !conds.length || (rule.match === "any" ? conds.some((c) => check(ctx, c)) : conds.every((c) => check(ctx, c)));
                 if (ok) await runRule(rule, "then", 0);
                 else if ((rule.elseActions as RuleAction[]).length) await runRule(rule, "else", 0);
+                else log.push(`rule "${rule.name}": skipped, conditions not met`);
               }
             }
             await sp.update(s.automationJob).set({ status: "done", log, attempts: job.attempts + 1 }).where(eq(s.automationJob.id, id));
