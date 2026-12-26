@@ -18,6 +18,15 @@ export const financeSchema = z.object({
   bankDetails: z.string().max(1000),
   /** The company's own words sent with a document link on WhatsApp; empty = the link alone. */
   whatsappText: z.string().max(1000).default(""),
+  deliveryPrefix: z.string().trim().min(1).max(8).regex(/^[A-Za-z0-9-]+$/).default("DN"),
+  receiptPrefix: z.string().trim().min(1).max(8).regex(/^[A-Za-z0-9-]+$/).default("RC"),
+  /** Printed on delivery notes (e.g. "inspect the goods on receipt"). */
+  deliveryTerms: z.string().max(2000).default(""),
+  /** Printed on payment receipts. */
+  receiptNote: z.string().max(1000).default(""),
+  /** How a customer may accept a quote / confirm a delivery from the link: signature, link button, or either. */
+  quoteAcceptance: z.enum(["any", "signature", "link"]).default("any"),
+  deliveryConfirm: z.enum(["any", "signature", "link"]).default("any"),
 });
 export type FinanceSettings = z.infer<typeof financeSchema>;
 export const FINANCE_DEFAULTS: FinanceSettings = {
@@ -33,6 +42,12 @@ export const FINANCE_DEFAULTS: FinanceSettings = {
   terms: "",
   bankDetails: "",
   whatsappText: "",
+  deliveryPrefix: "DN",
+  receiptPrefix: "RC",
+  deliveryTerms: "",
+  receiptNote: "",
+  quoteAcceptance: "any",
+  deliveryConfirm: "any",
 };
 const KEY = "settings.finance";
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature, abilities } from "@/lib/guard";
-import { getDoc, listAccounts, METHODS, docLink } from "@/lib/finance/service";
+import { getDoc, listAccounts, METHODS, docLink, designFor, deliveryStatus } from "@/lib/finance/service";
 import { fromMinor, toMinor } from "@/lib/finance/money";
 import { baseUrl } from "@/lib/mail/password-links";
 import { DocSheet } from "../../_ui/doc-sheet";
@@ -24,17 +24,19 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
   const { doc, lines, payments, related } = r;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date());
   const st = shownStatus(doc, today);
+  const { design } = await designFor(a);
+  const dstate = doc.kind === "invoice" && doc.status !== "draft" ? await deliveryStatus(a, doc.id) : null;
   const accounts = (await listAccounts(a)).filter((x) => (x.kind === "cash" || x.kind === "bank") && x.active);
   const source = related.find((x) => x.id === doc.sourceDocId);
   const invoice = doc.kind === "quote" ? related.find((x) => x.kind === "invoice") : undefined;
   const at = (d: Date | null) => (d ? fmt.dateTime(d, { dateStyle: "medium", timeStyle: "short" }) : "");
   const cur = doc.currency;
   const balance = fromMinor(toMinor(doc.total, cur) - toMinor(doc.paidTotal, cur), cur);
-  const back = doc.kind === "quote" ? "/finance/quotes" : "/finance/invoices";
+  const back = doc.kind === "quote" ? "/finance/quotes" : doc.kind === "delivery" ? "/finance/deliveries" : "/finance/invoices";
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <Link href={back} className="text-sm text-muted hover:text-brand">{t(doc.kind === "quote" ? "tab_quotes" : "tab_invoices")}</Link>
+        <Link href={back} className="text-sm text-muted hover:text-brand">{t(doc.kind === "quote" ? "tab_quotes" : doc.kind === "delivery" ? "tab_deliveries" : "tab_invoices")}</Link>
         <span className="text-subtle">/</span>
         <span dir="ltr" className="font-semibold">{doc.number ?? t("draftNo")}</span>
         <StatusBadge status={st} label={t(`st_${st}`)} />
@@ -49,7 +51,7 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
         canWrite={ab.can("finance", "write")}
         canVoid={ab.extra("finance", "void")}
         hasContact={!!doc.contactId}
-        delivered={!!doc.deliveredAt}
+        delivery={dstate?.state ?? null}
         balance={balance}
         today={today}
         accounts={accounts.map((x) => ({ id: x.id, name: locale === "ar" ? x.nameAr : x.nameEn, kind: x.kind ?? "" }))}
@@ -58,7 +60,7 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
       />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
-          <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} />
+          <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} design={design} assets={{ logo: `/api/d/${doc.publicToken}/logo`, stamp: design.stamp ? "/api/finance/asset/stamp" : null }} />
         </div>
         <aside className="flex w-full flex-col gap-4 lg:w-80 print:hidden">
           {doc.kind === "invoice" && doc.status !== "draft" && (
@@ -73,7 +75,21 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
                       <span className="text-xs text-muted">{fmt.dateTime(new Date(`${p.date}T12:00:00`), { dateStyle: "medium" })}</span>
                     </div>
                     <span className="text-xs text-gray-600">{t(`m_${p.method}`)} · {account}{p.reference ? ` · ${p.reference}` : ""}</span>
+                    {p.number && <Link href={`/finance/payments/${p.id}`} className="text-xs text-brand underline">{t("receipt")} <span dir="ltr">{p.number}</span></Link>}
                     {p.voidedAt ? <span className="text-xs text-red-700">{t("voided", { reason: p.voidReason ?? "" })}</span> : ab.extra("finance", "void") && <VoidPaymentButton paymentId={p.id} docId={doc.id} />}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {dstate && (
+            <section className="rounded-[14px] border border-line bg-surface p-4 text-sm">
+              <h2 className="mb-2 font-semibold">{t("deliveryTitle")} · <span className="font-normal">{t(`dstate_${dstate.state}`)}</span></h2>
+              <ul className="flex flex-col gap-1 text-xs text-gray-700">
+                {dstate.lines.map((l) => (
+                  <li key={l.lineId} className="flex justify-between gap-2">
+                    <span className="truncate">{l.description}</span>
+                    <span dir="ltr" className="tabular-nums">{l.delivered} / {l.ordered}</span>
                   </li>
                 ))}
               </ul>

@@ -21,6 +21,8 @@ export default async function PublicDoc({ params }: { params: Promise<{ token: s
   const source = related.find((x) => x.id === doc.sourceDocId);
   const banner =
     doc.kind === "quote" && doc.status === "accepted" ? ["bg-emerald-50 text-emerald-900", t("pub_accepted")] :
+    doc.kind === "delivery" && doc.status === "accepted" ? ["bg-emerald-50 text-emerald-900", t("pub_received")] :
+    doc.kind === "delivery" && doc.status === "void" ? ["bg-red-50 text-red-900", t("pub_cancelled")] :
     doc.kind === "quote" && doc.status === "rejected" ? ["bg-gray-100 text-gray-800", t("pub_rejected")] :
     expired ? ["bg-amber-50 text-amber-900", t("pub_expired")] :
     doc.kind === "invoice" && doc.status === "void" ? ["bg-red-50 text-red-900", t("pub_cancelled")] :
@@ -32,8 +34,9 @@ export default async function PublicDoc({ params }: { params: Promise<{ token: s
           <PrintButton />
         </div>
         {banner && <p role="status" className={`rounded-[14px] p-4 text-sm font-medium print:hidden ${banner[0]}`}>{banner[1]}</p>}
-        <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} />
-        {doc.kind === "quote" && doc.status === "sent" && !expired && <Respond token={token} defaultName={doc.buyer.name ?? ""} />}
+        <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} design={r.design} assets={{ logo: `/api/d/${token}/logo`, stamp: r.design.stamp ? `/api/d/${token}/stamp` : null }} />
+        {doc.kind === "quote" && doc.status === "sent" && !expired && <Respond token={token} defaultName={doc.buyer.name ?? ""} rule={r.acceptRule} kind="quote" />}
+        {doc.kind === "delivery" && doc.status === "issued" && <Respond token={token} defaultName={doc.buyer.name ?? ""} rule={r.acceptRule} kind="delivery" />}
       </div>
     </main>
   );

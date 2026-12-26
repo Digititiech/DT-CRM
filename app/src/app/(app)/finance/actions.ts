@@ -192,6 +192,12 @@ export async function financeSettingsAction(f: FormData): Promise<Result> {
         terms: g("terms"),
         bankDetails: g("bankDetails"),
         whatsappText: g("whatsappText"),
+        deliveryPrefix: g("deliveryPrefix") || "DN",
+        receiptPrefix: g("receiptPrefix") || "RC",
+        deliveryTerms: g("deliveryTerms"),
+        receiptNote: g("receiptNote"),
+        quoteAcceptance: g("quoteAcceptance") || "any",
+        deliveryConfirm: g("deliveryConfirm") || "any",
       }),
     );
     revalidatePath("/settings/finance");
@@ -207,6 +213,91 @@ export async function addAccountAction(f: FormData): Promise<Result> {
     const type = String(f.get("type"));
     if (type !== "expense" && type !== "bank" && type !== "cash") throw new Error("bad type");
     await fin.addAccount(await admin(), { nameAr: String(f.get("name") ?? ""), type });
+    revalidatePath("/settings/finance");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/* ---------- delivery notes, receipts, document design ---------- */
+
+export async function createDeliveryAction(invoiceId: string, v: { lines: { lineId: string; qty: number }[]; date?: string; notes?: string; address?: string }): Promise<Result<{ id: string }>> {
+  try {
+    const r = await fin.createDelivery(await write(), invoiceId, v);
+    done(`/finance/docs/${invoiceId}`, "/finance/deliveries");
+    return { ok: true, data: { id: r.id } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function voidDeliveryAction(id: string, reason: string): Promise<Result> {
+  try {
+    await fin.voidDelivery(actorOf(await assertExtra("finance", "void")), id, reason);
+    done(`/finance/docs/${id}`, "/finance/deliveries");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function confirmDeliveryAction(id: string, receivedBy: string): Promise<Result> {
+  try {
+    await fin.confirmDeliveryByStaff(await write(), id, receivedBy);
+    done(`/finance/docs/${id}`, "/finance/deliveries");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function sendReceiptAction(paymentId: string): Promise<Result> {
+  try {
+    await fin.sendReceiptWhatsApp(await write(), paymentId, baseUrl());
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveDesignAction(v: unknown): Promise<Result> {
+  try {
+    await fin.saveDesignFor(await admin(), v);
+    revalidatePath("/settings/finance");
+    done();
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+/** Uploads the company stamp/signature picture printed on documents (PNG with a clear background works best). */
+export async function uploadStampAction(f: FormData): Promise<Result<{ path: string }>> {
+  try {
+    const a = await admin();
+    const file = f.get("stamp");
+    if (!(file instanceof File) || !file.size) throw new Error("choose an image");
+    if (!IMAGE_TYPES.includes(file.type)) throw new Error("PNG, JPG or WEBP only");
+    if (file.size > 2 * 1024 * 1024) throw new Error("up to 2 MB");
+    const { saveFile } = await import("@/lib/files/store");
+    const path = await saveFile(Buffer.from(await file.arrayBuffer()), file.type, file.name);
+    const { design } = await fin.designFor(a);
+    await fin.saveDesignFor(a, { ...design, stamp: path });
+    revalidatePath("/settings/finance");
+    return { ok: true, data: { path } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function removeStampAction(): Promise<Result> {
+  try {
+    const a = await admin();
+    const { design } = await fin.designFor(a);
+    await fin.saveDesignFor(a, { ...design, stamp: "" });
     revalidatePath("/settings/finance");
     return { ok: true };
   } catch (e) {

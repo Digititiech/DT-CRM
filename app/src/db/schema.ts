@@ -1014,6 +1014,10 @@ export const finDoc = pgTable(
     viewedAt: timestamp("viewed_at", { withTimezone: true }),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     acceptedBy: text("accepted_by"),
+    /** How the customer accepted a quote or confirmed a delivery: signature | link | staff. */
+    acceptedMethod: text("accepted_method"),
+    /** The drawn signature (PNG data URL) when accepted by signature. */
+    acceptedSignature: text("accepted_signature"),
     rejectedAt: timestamp("rejected_at", { withTimezone: true }),
     rejectReason: text("reject_reason"),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
@@ -1051,8 +1055,10 @@ export const finDocLine = pgTable(
     taxRate: numeric("tax_rate", { precision: 5, scale: 2 }).notNull().default("0"),
     net: money("net"),
     tax: money("tax"),
+    /** On a delivery note: the invoice line it delivers. */
+    sourceLineId: uuid("source_line_id"),
   },
-  (t) => [index("fin_doc_line_doc_idx").on(t.docId, t.position), index("fin_doc_line_item_idx").on(t.itemId), index("fin_doc_line_company_idx").on(t.companyId)],
+  (t) => [index("fin_doc_line_source_idx").on(t.sourceLineId), index("fin_doc_line_doc_idx").on(t.docId, t.position), index("fin_doc_line_item_idx").on(t.itemId), index("fin_doc_line_company_idx").on(t.companyId)],
 );
 
 export const finPayment = pgTable(
@@ -1075,8 +1081,11 @@ export const finPayment = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidReason: text("void_reason"),
+    /** Receipt number RC-YYYY-NNNN, given when the payment is recorded. */
+    number: text("number"),
+    publicToken: text("public_token").notNull(),
   },
-  (t) => [index("fin_payment_doc_idx").on(t.docId), index("fin_payment_company_idx").on(t.companyId, t.date), index("fin_payment_account_idx").on(t.accountId), index("fin_payment_created_by_idx").on(t.createdBy)],
+  (t) => [uniqueIndex("fin_payment_token_uq").on(t.publicToken), uniqueIndex("fin_payment_number_uq").on(t.companyId, t.number), index("fin_payment_doc_idx").on(t.docId), index("fin_payment_company_idx").on(t.companyId, t.date), index("fin_payment_account_idx").on(t.accountId), index("fin_payment_created_by_idx").on(t.createdBy)],
 );
 
 export const finExpense = pgTable(

@@ -3,10 +3,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { creditNoteAction, deleteDraftAction, deliveryAction, issueAction, paymentAction, quoteOutcomeAction, sendWhatsAppAction, toInvoiceAction, voidPaymentAction } from "../../actions";
+import { confirmDeliveryAction, creditNoteAction, deleteDraftAction, issueAction, voidDeliveryAction, paymentAction, quoteOutcomeAction, sendWhatsAppAction, toInvoiceAction, voidPaymentAction } from "../../actions";
 
 type R = { ok: true; data?: { id: string } } | { ok: false; error: string };
-type Panel = null | "issue" | "delete" | "reject" | "deliver" | "pay" | "credit" | { voidPayment: string };
+type Panel = null | "issue" | "delete" | "reject" | "received" | "voidDelivery" | "pay" | "credit" | { voidPayment: string };
 
 const btn = "h-9 rounded-[10px] border border-line bg-surface px-3 text-sm hover:bg-background disabled:opacity-60";
 const primary = "h-9 rounded-[10px] bg-brand px-3 text-sm font-semibold text-brand-ink disabled:opacity-60";
@@ -20,7 +20,8 @@ export type DocActionsProps = {
   canWrite: boolean;
   canVoid: boolean;
   hasContact: boolean;
-  delivered: boolean;
+  /** Invoice: how much of it went out on delivery notes. */
+  delivery: "none" | "partial" | "full" | null;
   balance: string;
   today: string;
   accounts: { id: string; name: string; kind: string }[];
@@ -101,7 +102,9 @@ export function DocActions(p: DocActionsProps) {
           )
         )}
         {p.canWrite && p.kind === "invoice" && issued && (p.status === "issued" || p.status === "partially_paid") && <button type="button" onClick={() => setPanel("pay")} className={primary}>{t("act_payment")}</button>}
-        {p.canWrite && p.kind === "invoice" && issued && !p.delivered && <button type="button" onClick={() => setPanel("deliver")} className={btn}>{t("act_delivered")}</button>}
+        {p.canWrite && p.kind === "invoice" && issued && p.delivery !== "full" && <Link href={`/finance/deliveries/new?invoice=${p.id}`} className={`${btn} flex items-center`}>{t("act_newDelivery")}</Link>}
+        {p.canWrite && p.kind === "delivery" && p.status === "issued" && <button type="button" onClick={() => setPanel("received")} className={primary}>{t("act_received")}</button>}
+        {p.canVoid && p.kind === "delivery" && p.status !== "void" && <button type="button" onClick={() => setPanel("voidDelivery")} className={`${btn} text-red-700`}>{t("act_voidDelivery")}</button>}
         {p.canVoid && p.kind === "invoice" && issued && <button type="button" onClick={() => setPanel("credit")} className={`${btn} text-red-700`}>{t("act_credit")}</button>}
         {p.canWrite && isDraft && <button type="button" onClick={() => setPanel("delete")} className={`${btn} text-red-700`}>{t("act_delete")}</button>}
       </div>
@@ -111,7 +114,8 @@ export function DocActions(p: DocActionsProps) {
       {panel === "issue" && confirmBox(t("ed_issueWarn"), () => run(() => issueAction(p.id)))}
       {panel === "delete" && confirmBox(null, () => run(() => deleteDraftAction(p.id), () => router.push(p.kind === "quote" ? "/finance/quotes" : "/finance/invoices")))}
       {panel === "reject" && confirmBox(null, () => run(() => quoteOutcomeAction(p.id, "rejected", text)), t("act_reason"))}
-      {panel === "deliver" && confirmBox(null, () => run(() => deliveryAction(p.id, text)), t("act_deliveryNote"))}
+      {panel === "received" && confirmBox(t("act_receivedHelp"), () => run(() => confirmDeliveryAction(p.id, text)), t("act_receivedBy"))}
+      {panel === "voidDelivery" && confirmBox(null, () => run(() => voidDeliveryAction(p.id, text)), t("act_reason"))}
       {panel === "credit" && confirmBox(t("act_creditHelp"), () => run(() => creditNoteAction(p.id, text), (r) => router.push(`/finance/docs/${r.data!.id}`)), t("act_reason"))}
       {typeof panel === "object" && panel && "voidPayment" in panel && confirmBox(null, () => run(() => voidPaymentAction(panel.voidPayment, p.id, text)), t("act_reason"))}
 

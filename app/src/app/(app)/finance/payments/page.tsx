@@ -31,6 +31,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
           <table className="w-full text-sm">
             <thead className="bg-background text-xs text-muted">
               <tr>
+                <th className="px-3 py-2.5 text-start font-medium">{t("receipt")}</th>
                 <th className="px-3 py-2.5 text-start font-medium">{t("pay_date")}</th>
                 <th className="px-3 py-2.5 text-start font-medium">{t("pay_invoice")}</th>
                 <th className="px-3 py-2.5 text-start font-medium">{t("col_customer")}</th>
@@ -42,8 +43,9 @@ export default async function Payments({ searchParams }: { searchParams: Promise
             <tbody>
               {rows.map(({ p, number, buyer, account, accountEn }) => (
                 <tr key={p.id} className={`relative border-t border-line-soft hover:bg-background ${p.voidedAt ? "opacity-50" : ""}`}>
+                  <td className="px-3 py-2.5"><Link href={`/finance/payments/${p.id}`} dir="ltr" className="font-medium after:absolute after:inset-0">{p.number ?? "—"}</Link></td>
                   <td className="px-3 py-2.5">{fmt.dateTime(new Date(`${p.date}T12:00:00`), { dateStyle: "medium" })}</td>
-                  <td className="px-3 py-2.5"><Link href={`/finance/docs/${p.docId}`} dir="ltr" className="font-medium after:absolute after:inset-0">{number}</Link></td>
+                  <td className="px-3 py-2.5"><Link href={`/finance/docs/${p.docId}`} dir="ltr" className="relative z-10 text-brand underline">{number}</Link></td>
                   <td className="px-3 py-2.5">{buyer.name}</td>
                   <td className="px-3 py-2.5">{t(`m_${p.method}`)}{p.reference ? <span className="text-subtle"> · {p.reference}</span> : null}</td>
                   <td className="px-3 py-2.5 text-gray-600">{locale === "ar" ? account : accountEn}</td>

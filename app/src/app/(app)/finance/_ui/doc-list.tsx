@@ -6,13 +6,16 @@ import { listDocs, type DocKind } from "@/lib/finance/service";
 import { toMinor } from "@/lib/finance/money";
 import { Money, StatusBadge, shownStatus } from "./bits";
 
-const STATUSES: Record<"quote" | "invoice", string[]> = {
+const STATUSES: Record<"quote" | "invoice" | "delivery", string[]> = {
   quote: ["all", "draft", "sent", "accepted", "rejected", "expired"],
   invoice: ["all", "open", "overdue", "paid", "draft", "void"],
+  delivery: ["all", "issued", "accepted", "void"],
 };
+/** Delivery notes show their own words for the same stored statuses. */
+const label = (kind: string, st: string) => (kind === "delivery" ? (st === "issued" ? "st_awaiting" : st === "accepted" ? "st_received" : `st_${st}`) : `st_${st}`);
 
 /** Quotes or invoices: status chips, search, table. */
-export async function DocList({ user, kind, sp }: { user: CompanyUser; kind: "quote" | "invoice"; sp: { status?: string; q?: string } }) {
+export async function DocList({ user, kind, sp }: { user: CompanyUser; kind: "quote" | "invoice" | "delivery"; sp: { status?: string; q?: string } }) {
   const t = await getTranslations("finance");
   const fmt = await getFormatter();
   const locale = await getLocale();
@@ -31,7 +34,7 @@ export async function DocList({ user, kind, sp }: { user: CompanyUser; kind: "qu
         <div className="flex flex-wrap gap-1.5">
           {STATUSES[kind].map((st) => (
             <Link key={st} href={qs(st)} aria-current={status === st ? "true" : undefined} className={`rounded-full border px-3 py-1 text-sm ${status === st ? "border-brand bg-brand-soft font-semibold text-brand" : "border-line text-gray-700 hover:bg-background"}`}>
-              {t(`st_${st}`)}
+              {t(label(kind, st))}
             </Link>
           ))}
         </div>
@@ -41,14 +44,14 @@ export async function DocList({ user, kind, sp }: { user: CompanyUser; kind: "qu
           <label className="sr-only" htmlFor="fq">{t("search")}</label>
           <input id="fq" name="q" defaultValue={sp.q} placeholder={t("search")} className="h-9 w-64 rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand" />
         </form>
-        {canWrite && (
+        {canWrite && kind !== "delivery" && (
           <Link href={`/finance/new?kind=${kind}`} className="flex h-9 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink">
             + {t(kind === "quote" ? "newQuote" : "newInvoice")}
           </Link>
         )}
       </div>
       {all.length === 0 ? (
-        <p className="rounded-[14px] border border-dashed border-line p-8 text-center text-sm text-muted">{sp.q || status !== "all" ? t("noneFilter") : t("none")}</p>
+        <p className="rounded-[14px] border border-dashed border-line p-8 text-center text-sm text-muted">{sp.q || status !== "all" ? t("noneFilter") : kind === "delivery" ? t("noneDelivery") : t("none")}</p>
       ) : (
         <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
           <table className="w-full text-sm">
@@ -57,8 +60,8 @@ export async function DocList({ user, kind, sp }: { user: CompanyUser; kind: "qu
                 <th className="px-3 py-2.5 text-start font-medium">{t("col_number")}</th>
                 <th className="px-3 py-2.5 text-start font-medium">{t("col_customer")}</th>
                 <th className="px-3 py-2.5 text-start font-medium">{t("col_date")}</th>
-                <th className="px-3 py-2.5 text-start font-medium">{t(kind === "quote" ? "col_valid" : "col_due")}</th>
-                <th className="px-3 py-2.5 text-end font-medium">{t("col_total")}</th>
+                {kind !== "delivery" && <th className="px-3 py-2.5 text-start font-medium">{t(kind === "quote" ? "col_valid" : "col_due")}</th>}
+                {kind !== "delivery" && <th className="px-3 py-2.5 text-end font-medium">{t("col_total")}</th>}
                 {kind === "invoice" && <th className="px-3 py-2.5 text-end font-medium">{t("col_balance")}</th>}
                 <th className="px-3 py-2.5 text-start font-medium">{t("col_status")}</th>
               </tr>
@@ -75,8 +78,8 @@ export async function DocList({ user, kind, sp }: { user: CompanyUser; kind: "qu
                     </td>
                     <td className="px-3 py-2.5">{d.buyer.name || d.buyer.phone || "—"}</td>
                     <td className="px-3 py-2.5 text-gray-600">{date(d.issueDate)}</td>
-                    <td className={`px-3 py-2.5 ${st === "overdue" ? "font-medium text-red-700" : "text-gray-600"}`}>{date(kind === "quote" ? d.validUntil : d.dueDate)}</td>
-                    <td className="px-3 py-2.5 text-end"><Money v={d.kind === "credit_note" ? `-${d.total}` : d.total} cur={d.currency} locale={locale} /></td>
+                    {kind !== "delivery" && <td className={`px-3 py-2.5 ${st === "overdue" ? "font-medium text-red-700" : "text-gray-600"}`}>{date(kind === "quote" ? d.validUntil : d.dueDate)}</td>}
+                    {kind !== "delivery" && <td className="px-3 py-2.5 text-end"><Money v={d.kind === "credit_note" ? `-${d.total}` : d.total} cur={d.currency} locale={locale} /></td>}
                     {kind === "invoice" && <td className="px-3 py-2.5 text-end">{d.kind === "invoice" && d.status !== "void" && d.status !== "draft" ? <Money v={toMinor(d.total, d.currency) - toMinor(d.paidTotal, d.currency)} cur={d.currency} locale={locale} /> : "—"}</td>}
                     <td className="px-3 py-2.5"><StatusBadge status={st} label={t(`st_${st}`)} /></td>
                   </tr>

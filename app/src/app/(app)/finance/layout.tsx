@@ -10,6 +10,7 @@ export default async function FinanceLayout({ children }: { children: React.Reac
     { href: "/finance", label: t("tab_overview") },
     { href: "/finance/quotes", label: t("tab_quotes") },
     { href: "/finance/invoices", label: t("tab_invoices") },
+    { href: "/finance/deliveries", label: t("tab_deliveries") },
     { href: "/finance/payments", label: t("tab_payments") },
     ...(a.extra("finance", "expenses") ? [{ href: "/finance/expenses", label: t("tab_expenses") }] : []),
     ...(a.extra("finance", "reports") ? [{ href: "/finance/reports", label: t("tab_reports") }] : []),

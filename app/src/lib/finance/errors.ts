@@ -1,5 +1,16 @@
 /** Arabic wording for the bookkeeping errors (the service speaks English, like the rest of the code). */
 const AR: [RegExp, string][] = [
+  [/a delivery note is made from an invoice/, "سند التسليم يُنشأ من فاتورة."],
+  [/choose what is delivered/, "حدّد كمية ما يُسلَّم الآن."],
+  [/more than what is left to deliver of «(.+)» \(([\d.]+)\)/, "الكمية أكبر من المتبقي تسليمه من «$1» ($2)."],
+  [/this document can no longer be answered/, "لم يعد بالإمكان الرد على هذا المستند."],
+  [/a signature is required/, "التوقيع مطلوب."],
+  [/the signature could not be read/, "تعذّر قراءة التوقيع، وقّع مرة أخرى."],
+  [/write your name/, "اكتب اسمك."],
+  [/only a company admin/, "هذا لمدير الشركة فقط."],
+  [/choose an image/, "اختر صورة."],
+  [/PNG, JPG or WEBP only/, "PNG أو JPG أو WEBP فقط."],
+  [/up to 2 MB/, "حتى 2 ميجابايت."],
   [/add at least one line/, "أضف بنداً واحداً على الأقل."],
   [/every line needs a description/, "كل بند يحتاج وصفاً."],
   [/quantity must be more than zero/, "الكمية يجب أن تكون أكبر من صفر."],

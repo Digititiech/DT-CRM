@@ -13,7 +13,10 @@
     "seed:admin": "tsx src/db/seed-admin.ts"
   },
   "dependencies": {
+    "@fontsource/cairo": "^6.0.0",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
+    "@fontsource/noto-naskh-arabic": "^6.0.0",
+    "@fontsource/tajawal": "^6.0.0",
     "better-auth": "^1.7.31",
     "bullmq": "^6.9.1",
     "drizzle-orm": "^0.45.4",

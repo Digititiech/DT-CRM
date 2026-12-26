@@ -1,6 +1,7 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { appDb, ownerDb, resetData, CO, OTHER_CO } from "./helpers";
 import { calcTotals, toMinor, fromMinor, formatMoney } from "../src/lib/finance/money";
+import { createDelivery, deliveryStatus, voidDelivery, receiptByToken, saveDesignFor, designFor } from "../src/lib/finance/service";
 import { saveDraft, issueDoc, addPayment, voidPayment, creditNote, addExpense, quoteToInvoice, listAccounts, docByToken, respondByToken, deleteDraft, getDoc, listDocs } from "../src/lib/finance/service";
 import { saveFinanceSettings } from "../src/lib/finance/settings";
 import { financeReport } from "../src/lib/finance/reports";
@@ -108,6 +109,58 @@ describe("bookkeeping", () => {
     expect(r.pl).toMatchObject({ income: 200500, expenses: 100125, net: 100375 });
     expect(r.vat).toMatchObject({ output: 10025, input: 5006, due: 5019 });
     expect(r.receivables.total).toBe(210525);
+  });
+
+  it("delivery notes: partial, then the rest; the customer confirms by signature or link; no money moves", async () => {
+    const inv = await saveDraft(adm(), { kind: "invoice", contactId, lines: [{ description: "كراسي", qty: 10, unitPrice: "50" }, { description: "تركيب", qty: 1, unitPrice: "200" }] });
+    await issueDoc(adm(), inv);
+    const journals = (await q(`SELECT count(*)::int n FROM fin_journal`))[0].n;
+    const st = await deliveryStatus(adm(), inv);
+    const [chairs, setup] = st.lines;
+    await expect(createDelivery(adm(), inv, { lines: [{ lineId: chairs.lineId, qty: 11 }] })).rejects.toThrow(/more than what is left/);
+    const d1 = await createDelivery(adm(), inv, { lines: [{ lineId: chairs.lineId, qty: 4 }] });
+    expect(d1.number).toMatch(/^DN-\d{4}-0001$/);
+    expect((await deliveryStatus(adm(), inv)).state).toBe("partial");
+    const d2 = await createDelivery(adm(), inv, { lines: [{ lineId: chairs.lineId, qty: 6 }, { lineId: setup.lineId, qty: 1 }] });
+    expect((await deliveryStatus(adm(), inv)).state).toBe("full");
+    expect((await getDoc(adm(), inv)).doc.deliveredAt).not.toBeNull();
+    expect((await q(`SELECT count(*)::int n FROM fin_journal`))[0].n).toBe(journals);
+    // the customer confirms d1 with a signature, d2 through the link
+    const t1 = (await getDoc(adm(), d1.id)).doc.publicToken;
+    const t2 = (await getDoc(adm(), d2.id)).doc.publicToken;
+    await expect(respondByToken(t1, { accept: true, name: "سالم", signature: "javascript:x" }, app.db)).rejects.toThrow(/signature/);
+    await respondByToken(t1, { accept: true, name: "سالم", signature: "data:image/png;base64,iVBORw0KGgo=" }, app.db);
+    await respondByToken(t2, { accept: true, name: "سالم" }, app.db);
+    const [a, b] = [(await getDoc(adm(), d1.id)).doc, (await getDoc(adm(), d2.id)).doc];
+    expect([a.status, a.acceptedMethod, a.acceptedBy]).toEqual(["accepted", "signature", "سالم"]);
+    expect([b.status, b.acceptedMethod, b.acceptedSignature]).toEqual(["accepted", "link", null]);
+    expect((await q(`SELECT count(*)::int n FROM automation_job WHERE event='delivery.confirmed'`))[0].n).toBe(2);
+    // a company that requires a signature refuses a link-only confirmation; a voided note frees its quantity
+    const d3inv = await saveDraft(adm(), { kind: "invoice", contactId, lines: [{ description: "باب", qty: 1, unitPrice: "900" }] });
+    await issueDoc(adm(), d3inv);
+    await withActor(adm(), (tx) => saveFinanceSettings(tx, { vatRegistered: false, trn: "", defaultTaxRate: 5, quotePrefix: "QT", invoicePrefix: "INV", creditPrefix: "CN", paymentTermsDays: 7, quoteValidDays: 14, notes: "", terms: "", bankDetails: "", deliveryConfirm: "signature" }));
+    const [door] = (await deliveryStatus(adm(), d3inv)).lines;
+    const d3 = await createDelivery(adm(), d3inv, { lines: [{ lineId: door.lineId, qty: 1 }] });
+    await expect(respondByToken((await getDoc(adm(), d3.id)).doc.publicToken, { accept: true, name: "x" }, app.db)).rejects.toThrow(/signature is required/);
+    await voidDelivery(adm(), d3.id, "لم يُرسل");
+    expect((await deliveryStatus(adm(), d3inv)).state).toBe("none");
+  });
+
+  it("every payment is a numbered receipt with its own customer link; the design is saved and checked", async () => {
+    const inv = await saveDraft(adm(), { kind: "invoice", contactId, lines: [{ description: "خدمة", qty: 1, unitPrice: "300" }] });
+    await issueDoc(adm(), inv);
+    const p1 = await addPayment(adm(), { docId: inv, amount: "100", method: "cash" });
+    await addPayment(adm(), { docId: inv, amount: "100", method: "cash" });
+    const rows = await q(`SELECT number, public_token FROM fin_payment ORDER BY created_at`);
+    expect(rows.map((r) => r.number)).toEqual([expect.stringMatching(/^RC-\d{4}-0001$/), expect.stringMatching(/^RC-\d{4}-0002$/)]);
+    const r = await receiptByToken(rows[0].public_token, app.db);
+    expect(r?.payment.id).toBe(p1.id);
+    expect(r?.doc.id).toBe(inv);
+    expect(await receiptByToken("x".repeat(24), app.db)).toBeNull();
+    await saveDesignFor(adm(), { layout: "modern", accent: "#1d4ed8", font: "cairo", footer: "شكراً" });
+    expect((await designFor(adm())).design).toMatchObject({ layout: "modern", accent: "#1d4ed8", font: "cairo", showLogo: true, footer: "شكراً" });
+    await expect(saveDesignFor(adm(), { layout: "x" })).rejects.toThrow();
+    await expect(saveDesignFor({ ...adm(), role: "agent" as never }, { layout: "classic" })).rejects.toThrow(/admin/);
   });
 
   it("companies never see each other's books", async () => {

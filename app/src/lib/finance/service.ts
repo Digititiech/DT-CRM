@@ -6,6 +6,21 @@ import { emit } from "@/lib/automation/emit";
 import { getCompanySettings } from "@/lib/settings/company";
 import { calcTotals, fromMinor, toMinor, type LineIn } from "./money";
 import { getFinanceSettings } from "./settings";
+import { getDesign, saveDesign } from "./design";
+
+/** The company's document design (staff pages and preview). */
+export async function designFor(actor: Actor) {
+  return withActor(actor, async (tx) => ({ design: await getDesign(tx), fin: await getFinanceSettings(tx) }));
+}
+
+export async function saveDesignFor(actor: Actor, raw: unknown) {
+  if (actor.kind === "user" && actor.role !== "admin") throw new FinanceError("only a company admin");
+  return withActor(actor, async (tx) => {
+    const v = await saveDesign(tx, raw);
+    await log(tx, actor, "design", "design.saved", { layout: v.layout });
+    return v;
+  });
+}
 
 /**
  * Bookkeeping core (see docs/accounting-spec.md). Every money change posts a balanced
@@ -13,7 +28,7 @@ import { getFinanceSettings } from "./settings";
  * invoices are cancelled by a credit note, payments and expenses are voided with a reason.
  */
 export class FinanceError extends Error {}
-export type DocKind = "quote" | "invoice" | "credit_note";
+export type DocKind = "quote" | "invoice" | "credit_note" | "delivery";
 
 const today = (tz = "Asia/Dubai") => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -203,7 +218,7 @@ export async function saveDraft(actor: Actor, v: DraftInput) {
   });
 }
 
-async function nextNumber(tx: Tx, kind: DocKind, prefix: string, date: string) {
+async function nextNumber(tx: Tx, kind: DocKind | "receipt", prefix: string, date: string) {
   await tx.insert(s.finCounter).values({ kind }).onConflictDoNothing();
   // Row lock: two issues at once can never get the same number, and no number is skipped.
   const [{ next }] = (await tx.execute<{ next: number }>(sql`update fin_counter set next = next + 1 where company_id = app.cid() and kind = ${kind} returning next - 1 as next`)).rows;
@@ -271,7 +286,7 @@ export async function quoteToInvoice(actor: Actor, quoteId: string) {
   });
   await withActor(actor, async (tx) => {
     await tx.update(s.finDoc).set({ sourceDocId: quoteId }).where(eq(s.finDoc.id, id));
-    if (q.doc.status !== "accepted") await tx.update(s.finDoc).set({ status: "accepted", acceptedAt: new Date(), acceptedBy: "staff" }).where(eq(s.finDoc.id, quoteId));
+    if (q.doc.status !== "accepted") await tx.update(s.finDoc).set({ status: "accepted", acceptedAt: new Date(), acceptedBy: "staff", acceptedMethod: "staff" }).where(eq(s.finDoc.id, quoteId));
   });
   return id;
 }
@@ -283,7 +298,7 @@ export async function setQuoteOutcome(actor: Actor, id: string, outcome: "accept
     if (d.status !== "sent") throw new FinanceError("only a sent quote can be accepted or rejected");
     await tx
       .update(s.finDoc)
-      .set(outcome === "accepted" ? { status: "accepted", acceptedAt: new Date(), acceptedBy: "staff" } : { status: "rejected", rejectedAt: new Date(), rejectReason: reason?.trim() || null })
+      .set(outcome === "accepted" ? { status: "accepted", acceptedAt: new Date(), acceptedBy: "staff", acceptedMethod: "staff" } : { status: "rejected", rejectedAt: new Date(), rejectReason: reason?.trim() || null })
       .where(eq(s.finDoc.id, id));
     if (outcome === "accepted") await emit(tx, "quote.accepted", { docId: id, contactId: d.contactId, workItemId: d.workItemId });
   });
@@ -315,7 +330,7 @@ async function refreshPaid(tx: Tx, docId: string, cur: string) {
 export async function addPayment(actor: Actor, v: { docId: string; amount: string; date?: string; method: string; reference?: string; accountId?: string; note?: string }) {
   if (!(METHODS as readonly string[]).includes(v.method)) throw new FinanceError("unknown payment method");
   return withActor(actor, async (tx) => {
-    const { cur, tz } = await ctxOf(tx);
+    const { cur, tz, fin } = await ctxOf(tx);
     const [d] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, v.docId)).for("update");
     if (!d || d.kind !== "invoice") throw new FinanceError("payments are recorded on invoices");
     if (d.status === "draft") throw new FinanceError("issue the invoice first");
@@ -329,7 +344,18 @@ export async function addPayment(actor: Actor, v: { docId: string; amount: strin
     const date = v.date || today(tz);
     const [p] = await tx
       .insert(s.finPayment)
-      .values({ docId: d.id, amount: fromMinor(amount, cur), date, method: v.method, reference: v.reference?.trim() || null, accountId: into.id, note: v.note?.trim() || null, createdBy: uid(actor) })
+      .values({
+        docId: d.id,
+        amount: fromMinor(amount, cur),
+        date,
+        method: v.method,
+        reference: v.reference?.trim() || null,
+        accountId: into.id,
+        note: v.note?.trim() || null,
+        createdBy: uid(actor),
+        number: await nextNumber(tx, "receipt", fin.receiptPrefix, date),
+        publicToken: randomBytes(18).toString("base64url"),
+      })
       .returning({ id: s.finPayment.id });
     const ar = await accountOf(tx, "receivable");
     await post(tx, cur, { date, source: "payment", sourceId: p.id, memo: d.number ?? "", lines: [{ accountId: into.id, debit: amount }, { accountId: ar.id, credit: amount }] });
@@ -511,34 +537,185 @@ export async function docByToken(token: string, db: Db = getDb(), markViewed = t
     async (tx) => {
       const out = await readDoc(tx, r.doc_id);
       if (markViewed && !out.doc.viewedAt) await tx.update(s.finDoc).set({ viewedAt: new Date() }).where(eq(s.finDoc.id, r.doc_id));
-      return { ...out, companyId: r.company_id };
+      const fin = await getFinanceSettings(tx);
+      return { ...out, companyId: r.company_id, design: await getDesign(tx), acceptRule: out.doc.kind === "delivery" ? fin.deliveryConfirm : fin.quoteAcceptance };
     },
     db,
   );
 }
 
-/** The customer accepts or rejects a quote from its link. */
-export async function respondByToken(token: string, v: { accept: boolean; name?: string; reason?: string }, db: Db = getDb()) {
+/** A drawn signature as a PNG data URL (kept small: about 150 KB at most). */
+const SIGNATURE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+
+/**
+ * The customer answers from the link: accepts or rejects a quote, or confirms a delivery.
+ * Acceptance is by drawn signature or by the link button, as the company allows; the method
+ * is recorded and printed on the document.
+ */
+export async function respondByToken(token: string, v: { accept: boolean; name?: string; reason?: string; signature?: string | null }, db: Db = getDb()) {
   const r = (await db.execute<{ company_id: string; doc_id: string }>(sql`select * from app.fin_doc_by_token(${token})`)).rows[0];
   if (!r) throw new FinanceError("not found");
   await withSystem(
     r.company_id,
     async (tx) => {
       const [d] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, r.doc_id)).for("update");
-      if (d.kind !== "quote" || d.status !== "sent") throw new FinanceError("this quote can no longer be answered");
-      const { tz } = await ctxOf(tx);
-      if (d.validUntil && d.validUntil < today(tz)) {
+      const { tz, fin } = await ctxOf(tx);
+      const isQuote = d.kind === "quote";
+      if (isQuote ? d.status !== "sent" : d.kind !== "delivery" || d.status !== "issued") throw new FinanceError("this document can no longer be answered");
+      if (isQuote && d.validUntil && d.validUntil < today(tz)) {
         await tx.update(s.finDoc).set({ status: "expired" }).where(eq(s.finDoc.id, d.id));
         throw new FinanceError("this quote has expired");
       }
+      if (!v.accept) {
+        if (!isQuote) throw new FinanceError("this document can no longer be answered");
+        await tx.update(s.finDoc).set({ status: "rejected", rejectedAt: new Date(), rejectReason: v.reason?.trim().slice(0, 500) || null }).where(eq(s.finDoc.id, d.id));
+        return;
+      }
+      const rule = isQuote ? fin.quoteAcceptance : fin.deliveryConfirm;
+      const sig = v.signature && rule !== "link" ? v.signature : null;
+      if (sig && (!SIGNATURE.test(sig) || sig.length > 200_000)) throw new FinanceError("the signature could not be read; please sign again");
+      if (rule === "signature" && !sig) throw new FinanceError("a signature is required");
+      const name = v.name?.trim().slice(0, 120);
+      if (!name) throw new FinanceError("write your name");
       await tx
         .update(s.finDoc)
-        .set(v.accept ? { status: "accepted", acceptedAt: new Date(), acceptedBy: v.name?.trim().slice(0, 120) || "customer" } : { status: "rejected", rejectedAt: new Date(), rejectReason: v.reason?.trim().slice(0, 500) || null })
+        .set({ status: "accepted", acceptedAt: new Date(), acceptedBy: name, acceptedMethod: sig ? "signature" : "link", acceptedSignature: sig, ...(isQuote ? {} : { deliveredAt: new Date() }) })
         .where(eq(s.finDoc.id, d.id));
-      if (v.accept) await emit(tx, "quote.accepted", { docId: d.id, contactId: d.contactId, workItemId: d.workItemId });
+      await emit(tx, isQuote ? "quote.accepted" : "delivery.confirmed", { docId: d.id, contactId: d.contactId, workItemId: d.workItemId });
     },
     db,
   );
+}
+
+/* ---------------------------------------------------------------- delivery notes */
+
+/** What each line of an invoice ordered and how much of it went out on delivery notes (not voided). */
+async function deliveryState(tx: Tx, invoiceId: string) {
+  const lines = await tx.select().from(s.finDocLine).where(eq(s.finDocLine.docId, invoiceId)).orderBy(asc(s.finDocLine.position));
+  const done = (
+    await tx.execute<{ source_line_id: string; qty: string }>(sql`
+      select l.source_line_id, sum(l.qty)::text as qty from fin_doc_line l join fin_doc d on d.id = l.doc_id
+      where d.kind = 'delivery' and d.source_doc_id = ${invoiceId} and d.status in ('issued', 'accepted') and l.source_line_id is not null
+      group by l.source_line_id`)
+  ).rows;
+  const by = new Map(done.map((x) => [x.source_line_id, Number(x.qty)]));
+  return lines.map((l) => ({ lineId: l.id, description: l.description, itemId: l.itemId, ordered: Number(l.qty), delivered: by.get(l.id) ?? 0 }));
+}
+
+export async function deliveryStatus(actor: Actor, invoiceId: string) {
+  return withActor(actor, async (tx) => {
+    const lines = await deliveryState(tx, invoiceId);
+    const left = lines.reduce((n, l) => n + Math.max(0, l.ordered - l.delivered), 0);
+    const out = lines.reduce((n, l) => n + l.delivered, 0);
+    return { lines, state: out === 0 ? ("none" as const) : left > 0 ? ("partial" as const) : ("full" as const) };
+  });
+}
+
+async function syncInvoiceDelivered(tx: Tx, invoiceId: string) {
+  const lines = await deliveryState(tx, invoiceId);
+  const full = lines.length > 0 && lines.every((l) => l.delivered >= l.ordered);
+  await tx.update(s.finDoc).set({ deliveredAt: full ? new Date() : null, updatedAt: new Date() }).where(eq(s.finDoc.id, invoiceId));
+}
+
+/**
+ * Issues a delivery note for an issued invoice: all of what is left, or part of it (partial
+ * deliveries add up). It carries no money and posts nothing to the books.
+ */
+export async function createDelivery(actor: Actor, invoiceId: string, v: { lines: { lineId: string; qty: number }[]; date?: string; notes?: string; address?: string }) {
+  return withActor(actor, async (tx) => {
+    const [inv] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, invoiceId)).for("update");
+    if (!inv || inv.kind !== "invoice") throw new FinanceError("a delivery note is made from an invoice");
+    if (inv.status === "draft" || inv.status === "void") throw new FinanceError("only an issued invoice can be marked delivered");
+    const state = await deliveryState(tx, invoiceId);
+    const picked = v.lines.filter((l) => Number(l.qty) > 0);
+    if (!picked.length) throw new FinanceError("choose what is delivered");
+    for (const p of picked) {
+      const l = state.find((x) => x.lineId === p.lineId);
+      if (!l) throw new FinanceError("not found");
+      if (Number(p.qty) > l.ordered - l.delivered + 1e-9) throw new FinanceError(`more than what is left to deliver of «${l.description}» (${l.ordered - l.delivered})`);
+    }
+    const { tz, fin } = await ctxOf(tx);
+    const date = v.date || today(tz);
+    const number = await nextNumber(tx, "delivery", fin.deliveryPrefix, date);
+    const buyer = { ...inv.buyer, address: v.address?.trim() || inv.buyer.address || "" };
+    const [d] = await tx
+      .insert(s.finDoc)
+      .values({ kind: "delivery", number, status: "issued", contactId: inv.contactId, workItemId: inv.workItemId, sourceDocId: inv.id, buyer, seller: inv.seller, issueDate: date, currency: inv.currency, notes: v.notes?.trim() || null, terms: fin.deliveryTerms || null, publicToken: randomBytes(18).toString("base64url"), createdBy: uid(actor) })
+      .returning({ id: s.finDoc.id });
+    await tx.insert(s.finDocLine).values(
+      picked.map((p, i) => {
+        const l = state.find((x) => x.lineId === p.lineId)!;
+        return { docId: d.id, position: i, itemId: l.itemId, description: l.description, qty: String(Number(p.qty)), sourceLineId: l.lineId };
+      }),
+    );
+    await syncInvoiceDelivered(tx, invoiceId);
+    await log(tx, actor, d.id, "delivery.issued", { number, invoice: inv.number });
+    return { id: d.id, number };
+  });
+}
+
+/** Cancels a delivery note (nothing went out after all); what it covered can be delivered again. */
+export async function voidDelivery(actor: Actor, id: string, reason: string) {
+  if (!reason?.trim()) throw new FinanceError("give a reason");
+  await withActor(actor, async (tx) => {
+    const [d] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, id)).for("update");
+    if (!d || d.kind !== "delivery") throw new FinanceError("not found");
+    if (d.status === "void") throw new FinanceError("already voided");
+    await tx.update(s.finDoc).set({ status: "void", voidedAt: new Date(), voidReason: reason.trim(), updatedAt: new Date() }).where(eq(s.finDoc.id, id));
+    if (d.sourceDocId) await syncInvoiceDelivered(tx, d.sourceDocId);
+    await log(tx, actor, id, "delivery.voided", { number: d.number, reason: reason.trim() });
+  });
+}
+
+/** Staff record that the customer received a delivery (e.g. signed on paper). */
+export async function confirmDeliveryByStaff(actor: Actor, id: string, receivedBy: string) {
+  await withActor(actor, async (tx) => {
+    const [d] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, id)).for("update");
+    if (!d || d.kind !== "delivery" || d.status !== "issued") throw new FinanceError("this document can no longer be answered");
+    await tx.update(s.finDoc).set({ status: "accepted", acceptedAt: new Date(), acceptedBy: receivedBy.trim().slice(0, 120) || "staff", acceptedMethod: "staff", deliveredAt: new Date() }).where(eq(s.finDoc.id, id));
+    await emit(tx, "delivery.confirmed", { docId: d.id, contactId: d.contactId, workItemId: d.workItemId });
+    await log(tx, actor, id, "delivery.confirmed", { number: d.number });
+  });
+}
+
+/* ---------------------------------------------------------------- receipts */
+
+async function readPayment(tx: Tx, id: string) {
+  const [p] = await tx.select().from(s.finPayment).where(eq(s.finPayment.id, id));
+  if (!p) throw new FinanceError("not found");
+  const [doc] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, p.docId));
+  const [acc] = await tx.select({ nameAr: s.finAccount.nameAr, nameEn: s.finAccount.nameEn }).from(s.finAccount).where(eq(s.finAccount.id, p.accountId));
+  const [by] = p.createdBy ? await tx.select({ name: s.user.name }).from(s.user).where(eq(s.user.id, p.createdBy)) : [];
+  return { payment: p, doc, account: acc, receivedBy: by?.name ?? null };
+}
+
+export async function getPayment(actor: Actor, id: string) {
+  return withActor(actor, (tx) => readPayment(tx, id));
+}
+
+export const receiptLink = (base: string, token: string) => `${base.replace(/\/$/, "")}/r/${token}`;
+
+/** The customer's page for a receipt knows only its link token. */
+export async function receiptByToken(token: string, db: Db = getDb()) {
+  if (!/^[\w-]{20,40}$/.test(token)) return null;
+  const r = (await db.execute<{ company_id: string; payment_id: string }>(sql`select * from app.fin_payment_by_token(${token})`)).rows[0];
+  if (!r) return null;
+  return withSystem(r.company_id, async (tx) => ({ ...(await readPayment(tx, r.payment_id)), companyId: r.company_id, design: await getDesign(tx), note: (await getFinanceSettings(tx)).receiptNote }), db);
+}
+
+/** Sends a receipt's link to the customer on WhatsApp, like documents. */
+export async function sendReceiptWhatsApp(actor: Actor, paymentId: string, base: string) {
+  const { queueTextToContact } = await import("@/lib/automation/engine");
+  return withActor(actor, async (tx) => {
+    const { payment, doc } = await readPayment(tx, paymentId);
+    if (payment.voidedAt) throw new FinanceError("already voided");
+    if (!doc.contactId) throw new FinanceError("the customer was deleted");
+    const words = (await getFinanceSettings(tx)).whatsappText.trim()
+      .replace(/\{\{\s*contact\.name\s*\}\}/g, doc.buyer.name ?? "")
+      .replace(/\{\{\s*document\.number\s*\}\}/g, payment.number ?? "");
+    const link = receiptLink(base, payment.publicToken);
+    return queueTextToContact(tx, actor.companyId, doc.contactId, words ? `${words}\n${link}` : link, new Date(), { origin: "finance", userId: uid(actor) });
+  });
 }
 
 /** Worker step: quotes past their date become expired. */

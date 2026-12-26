@@ -3,7 +3,9 @@ import { actorOf } from "@/lib/auth";
 import { requireFeature } from "@/lib/guard";
 import { withActor } from "@/db/client";
 import { getFinanceSettings } from "@/lib/finance/settings";
-import { listAccounts } from "@/lib/finance/service";
+import { designFor, listAccounts } from "@/lib/finance/service";
+import { getCompanySettings } from "@/lib/settings/company";
+import { DesignEditor } from "./design-editor";
 import { ActionForm } from "@/components/action-form";
 import { addAccountAction, financeSettingsAction } from "../../finance/actions";
 
@@ -18,13 +20,16 @@ export default async function FinanceSettings() {
   const locale = await getLocale();
   const fin = await withActor(a, (tx) => getFinanceSettings(tx));
   const accounts = await listAccounts(a);
+  const logo = (await withActor(a, (tx) => getCompanySettings(tx))).company.logo;
   const year = new Date().getFullYear();
+  const { design } = await designFor(a);
   return (
-    <div className="flex max-w-3xl flex-col gap-5">
+    <div className="flex max-w-5xl flex-col gap-5">
       <div>
         <h1 className="text-[22px] font-bold">{t("set_title")}</h1>
         <p className="text-sm text-muted">{t("set_help")}</p>
       </div>
+      <DesignEditor initial={design} hasLogo={!!logo} />
       <ActionForm action={financeSettingsAction} className="flex flex-col gap-5">
         <section className={box}>
           <label className="flex items-start gap-3">
@@ -50,9 +55,9 @@ export default async function FinanceSettings() {
         <section className={box}>
           <h2 className="font-semibold">{t("set_numbering")}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
-            {(["quotePrefix", "invoicePrefix", "creditPrefix"] as const).map((k) => (
+            {(["quotePrefix", "invoicePrefix", "creditPrefix", "deliveryPrefix", "receiptPrefix"] as const).map((k) => (
               <label key={k} className="flex flex-col gap-1.5 text-sm">
-                {t(k === "quotePrefix" ? "set_qp" : k === "invoicePrefix" ? "set_ip" : "set_cp")}
+                {t(({ quotePrefix: "set_qp", invoicePrefix: "set_ip", creditPrefix: "set_cp", deliveryPrefix: "set_dp", receiptPrefix: "set_rp" } as const)[k])}
                 <input name={k} defaultValue={fin[k]} required maxLength={8} pattern="[A-Za-z0-9\-]+" dir="ltr" className={field} />
               </label>
             ))}
@@ -81,6 +86,14 @@ export default async function FinanceSettings() {
             <textarea name="terms" rows={4} defaultValue={fin.terms} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
+            {t("set_deliveryTerms")}
+            <textarea name="deliveryTerms" rows={2} defaultValue={fin.deliveryTerms} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            {t("set_receiptNote")}
+            <textarea name="receiptNote" rows={2} defaultValue={fin.receiptNote} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
             {t("set_waText")}
             <textarea name="whatsappText" rows={2} defaultValue={fin.whatsappText} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
             <span className="text-xs text-subtle">{t("set_waTextHint")}</span>
@@ -89,6 +102,22 @@ export default async function FinanceSettings() {
             {t("set_bank")}
             <textarea name="bankDetails" rows={3} defaultValue={fin.bankDetails} dir="auto" className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
           </label>
+        </section>
+        <section className={box}>
+          <h2 className="font-semibold">{t("set_acceptance")}</h2>
+          <p className="text-sm text-muted">{t("set_acceptanceHelp")}</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {(["quoteAcceptance", "deliveryConfirm"] as const).map((k) => (
+              <label key={k} className="flex flex-col gap-1.5 text-sm">
+                {t(k === "quoteAcceptance" ? "set_quoteAccept" : "set_deliveryConfirm")}
+                <select name={k} defaultValue={fin[k]} className={field}>
+                  <option value="any">{t("acc_any")}</option>
+                  <option value="signature">{t("acc_signature")}</option>
+                  <option value="link">{t("acc_link")}</option>
+                </select>
+              </label>
+            ))}
+          </div>
         </section>
         <div className="flex justify-end">
           <button className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink">{t("set_save")}</button>

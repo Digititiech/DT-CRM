@@ -11,6 +11,8 @@ const TONE: Record<string, string> = {
   paid: "bg-emerald-100 text-emerald-800",
   void: "bg-line-soft text-gray-500 line-through",
   overdue: "bg-red-100 text-red-800",
+  awaiting: "bg-amber-100 text-amber-900",
+  received: "bg-emerald-100 text-emerald-800",
 };
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
@@ -29,5 +31,6 @@ export function Money({ v, cur, locale, className }: { v: string | number; cur: 
 
 /** "overdue" is shown instead of unpaid when the due date has passed. */
 export function shownStatus(d: { kind: string; status: string; dueDate: string | null }, today: string) {
+  if (d.kind === "delivery") return d.status === "issued" ? "awaiting" : d.status === "accepted" ? "received" : d.status;
   return d.kind === "invoice" && (d.status === "issued" || d.status === "partially_paid") && d.dueDate && d.dueDate < today ? "overdue" : d.status;
 }
