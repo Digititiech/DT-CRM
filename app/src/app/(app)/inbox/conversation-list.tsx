@@ -44,9 +44,11 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
   const [found, setFound] = useState<{ q: string; rows: Awaited<ReturnType<typeof searchCustomersAction>> } | null>(null);
   const numbers = useMemo(() => {
     const m = new Map<string, { label: string; status: string }>();
-    for (const c of items) m.set(c.numberId, { label: c.numberLabel, status: c.numberStatus });
+    // Live numbers get a chip each; past numbers (GoHighLevel log, removed numbers) share one.
+    for (const c of items) if (c.numberStatus !== "archive") m.set(c.numberId, { label: c.numberLabel, status: c.numberStatus });
     return [...m.entries()];
   }, [items]);
+  const hasPast = items.some((c) => c.numberStatus === "archive");
   const counts = {
     unread: items.filter((c) => c.unread > 0 && !c.isGroup).length,
     unassigned: items.filter((c) => !c.ownerUserId && !c.isGroup).length,
@@ -59,7 +61,7 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
     if (tab === "groups" ? !c.isGroup : c.isGroup) return false;
     if (tab === "starred" && !c.starred) return false;
     if (tab === "mine" && c.ownerUserId !== userId) return false;
-    if (num && c.numberId !== num) return false;
+    if (num === "past" ? c.numberStatus !== "archive" : num && c.numberId !== num) return false;
     if (needle && !(c.contactName ?? "").toLowerCase().includes(needle) && !c.contactPhone.includes(needle.replace(/\D/g, "") || "\u0000")) return false;
     return true;
   });
@@ -121,7 +123,7 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
             </button>
           ))}
       </div>
-      {numbers.length > 1 && (
+      {(numbers.length > 1 || (numbers.length > 0 && hasPast)) && (
         <div className="flex flex-wrap gap-1.5 px-4 py-2 text-xs">
           <button onClick={() => setNum(null)} className={`rounded-lg px-2 py-1 ${num === null ? "bg-brand-soft text-brand-dark" : "bg-line-soft text-muted"}`}>
             {t("filters.all")}
@@ -132,6 +134,12 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
               {n.label}
             </button>
           ))}
+          {hasPast && (
+            <button onClick={() => setNum("past")} className={`flex items-center gap-1 rounded-lg px-2 py-1 ${num === "past" ? "bg-brand-soft text-brand-dark" : "bg-line-soft text-muted"}`}>
+              <span className="h-2 w-2 rounded-full bg-gray-400" />
+              {t("pastNumbers")}
+            </button>
+          )}
         </div>
       )}
       {down.length > 0 && (

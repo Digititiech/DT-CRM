@@ -198,7 +198,8 @@
       "api": "via API",
       "finance": "finance",
       "unknown": "system"
-    }
+    },
+    "pastNumbers": "Past numbers"
   },
   "settings": {
     "title": "Settings",
@@ -628,7 +629,9 @@
       "owner": "number owner",
       "default": "Default",
       "note": "Customers: the employee sees those they own or follow, and these numbers' customers who have no owner yet."
-    }
+    },
+    "pastTitle": "Past numbers ({n})",
+    "pastHelp": "Removed numbers or the imported GoHighLevel log. They neither receive nor send; they stay only because their old chats are kept with the customers. They can't be deleted so the history isn't lost; linking the same phone again brings its chats back."
   },
   "contacts": {
     "title": "Customers",
