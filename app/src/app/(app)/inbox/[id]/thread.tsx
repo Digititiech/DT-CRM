@@ -18,6 +18,8 @@ export type Msg = {
   replyToId: string | null;
   forwarded: boolean;
   mine: boolean;
+  /** A waiting message this user may cancel (theirs, automatic, or any for a manager). */
+  cancellable?: boolean;
   senderName: string | null;
   /** In a group chat: who wrote an incoming message. */
   author?: string | null;
@@ -216,7 +218,10 @@ export function Thread({
         })}
         {scheduled.length > 0 && (
           <li className="mt-2 flex flex-col items-end gap-1.5">
-            <span className="text-xs font-semibold text-muted">{t("scheduledList")}</span>
+            <span className="flex items-center gap-3 text-xs font-semibold text-muted">
+              {t("scheduledList")} ({scheduled.length})
+              {scheduled.filter((m) => m.cancellable).length > 1 && <CancelAll conversationId={conversationId} />}
+            </span>
             {scheduled.map((m) => (
               <ScheduledChip key={m.id} m={m} conversationId={conversationId} />
             ))}
@@ -267,6 +272,20 @@ export function Thread({
   );
 }
 
+function CancelAll({ conversationId }: { conversationId: string }) {
+  const t = useTranslations("inbox");
+  const [pending, start] = useTransition();
+  return (
+    <button
+      disabled={pending}
+      onClick={() => { if (window.confirm(t("cancelAllConfirm"))) start(() => void cancelScheduledAction(null, conversationId)); }}
+      className="rounded-md border border-red-300 px-2 py-0.5 font-semibold text-red-700 hover:bg-red-50"
+    >
+      {t("cancelAll")}
+    </button>
+  );
+}
+
 function ScheduledChip({ m, conversationId }: { m: Msg; conversationId: string }) {
   const t = useTranslations("inbox");
   const fmt = useFormatter();
@@ -277,8 +296,8 @@ function ScheduledChip({ m, conversationId }: { m: Msg; conversationId: string }
       <span className="truncate">
         {t("scheduledFor", { time: fmt.dateTime(new Date(m.scheduledAt!), { weekday: "short", hour: "2-digit", minute: "2-digit" }) })}: «{m.body}»
       </span>
-      {m.mine && (
-        <button disabled={pending} onClick={() => start(() => void cancelScheduledAction(m.id, conversationId))} className="font-semibold underline">
+      {m.cancellable && (
+        <button disabled={pending} onClick={() => start(() => void cancelScheduledAction(m.id, conversationId))} className="shrink-0 font-semibold underline">
           {t("cancelSchedule")}
         </button>
       )}

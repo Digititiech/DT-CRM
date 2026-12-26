@@ -107,6 +107,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
             replyToId: m.replyToId,
             forwarded: m.forwarded,
             mine: m.sentByUserId === user.id,
+            cancellable: m.sentByUserId === user.id || !m.sentByUserId || user.role !== "agent",
             senderName: m.sentByUserId ? (nameOf.get(m.sentByUserId) ?? null) : null,
             origin: m.origin,
             author: conv.isGroup && m.direction === "in" ? (m.senderName ?? (m.senderPhone ? `+${m.senderPhone}` : null)) : null,

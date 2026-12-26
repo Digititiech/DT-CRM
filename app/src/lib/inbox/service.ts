@@ -228,14 +228,23 @@ export async function forwardMessage(actor: Actor, messageId: string, targetConv
   );
 }
 
-export async function cancelScheduled(actor: Actor, messageId: string) {
+/**
+ * Cancels waiting messages (one id, or every waiting message of a chat). Anyone who sees the chat
+ * cancels its automatic messages and their own; a manager cancels any. Cancelled ones are removed.
+ */
+export async function cancelScheduled(actor: Actor, messageId: string | { conversationId: string }) {
   return withActor(actor, async (tx) => {
+    const manager = actor.kind === "system" || actor.role !== "agent";
+    const whose = manager ? sql`true` : or(eq(s.message.sentByUserId, uidOf(actor)), isNull(s.message.sentByUserId));
+    const which = typeof messageId === "string" ? eq(s.message.id, messageId) : eq(s.message.conversationId, messageId.conversationId);
     const res = await tx
       .delete(s.message)
-      .where(and(eq(s.message.id, messageId), eq(s.message.status, "scheduled"), eq(s.message.sentByUserId, uidOf(actor))))
+      .where(and(which, eq(s.message.status, "scheduled"), whose))
       .returning({ c: s.message.conversationId });
     if (!res.length) throw new Error("scheduled message not found");
+    await tx.insert(s.auditLog).values({ actorUserId: uidOf(actor) || null, entity: "conversation", entityId: res[0].c, action: "scheduled.cancelled", data: { count: res.length } });
     await notifyChange(tx, res[0].c);
+    return res.length;
   });
 }
 

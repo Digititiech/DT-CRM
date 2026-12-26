@@ -137,8 +137,8 @@ export async function claimAction(conversationId: string) {
 export async function transferAction(conversationId: string, toUserId: string) {
   return run("inbox", (a) => transferConversation(a, conversationId, toUserId), `/inbox/${conversationId}`);
 }
-export async function cancelScheduledAction(messageId: string, conversationId: string) {
-  return run("scheduled", (a) => cancelScheduled(a, messageId), `/inbox/${conversationId}`);
+export async function cancelScheduledAction(messageId: string | null, conversationId: string) {
+  return run("scheduled", (a) => cancelScheduled(a, messageId ?? { conversationId }), `/inbox/${conversationId}`);
 }
 export async function typingAction(conversationId: string) {
   return run("inbox", (a, name) => notifyTyping(a, conversationId, name));

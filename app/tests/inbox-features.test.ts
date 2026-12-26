@@ -108,6 +108,10 @@ describe("inbox features", () => {
     await expect(cancelScheduled(sara, m2.id)).rejects.toThrow();
     await cancelScheduled(ali, m2.id);
     expect(await owner.db.select().from(s.message).where(eq(s.message.id, m2.id))).toHaveLength(0);
+    // automatic waiting messages: the chat's employee cancels them, all at once
+    await owner.db.insert(s.message).values([1, 2].map((i) => ({ companyId: CO, conversationId: aliConv, direction: "out" as const, kind: "text", body: `auto ${i}`, status: "scheduled" as const, scheduledAt: later, origin: "automation" })));
+    expect(await cancelScheduled(ali, { conversationId: aliConv })).toBe(2);
+    expect(await owner.db.select().from(s.message).where(eq(s.message.status, "scheduled"))).toHaveLength(0);
     await expect(sendInConversation(ali, aliConv, { kind: "text", text: "past" }, { scheduleAt: new Date(Date.now() - 1000) })).rejects.toThrow();
   });
 
