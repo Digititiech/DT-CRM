@@ -53,9 +53,11 @@ describe("GOWA webhook parsing", () => {
     expect(parseGowaWebhook(b3, sign(b3), secret)).toMatchObject({ media: { kind: "document", ref: "https://x/doc.pdf", filename: "عقد.pdf" } });
   });
 
-  it("ignores group chats", () => {
-    const b = JSON.stringify({ event: "message", payload: { id: "g1", chat_id: "120363@g.us", body: "x" } });
-    expect(parseGowaWebhook(b, sign(b), secret).type).toBe("ignored");
+  it("reads group messages with who wrote them; ignores channels and status", () => {
+    const b = JSON.stringify({ event: "message", payload: { id: "g1", chat_id: "120363@g.us", from: "971501112233@s.whatsapp.net", sender_display_name: "سالم", body: "x" } });
+    expect(parseGowaWebhook(b, sign(b), secret)).toMatchObject({ type: "message", contactPhone: "120363@g.us", group: { jid: "120363@g.us" }, senderPhone: "971501112233", senderName: "سالم" });
+    const c = JSON.stringify({ event: "message", payload: { id: "n1", chat_id: "1203@newsletter", body: "x" } });
+    expect(parseGowaWebhook(c, sign(c), secret).type).toBe("ignored");
   });
 
   it("parses acks and logged-out events", () => {

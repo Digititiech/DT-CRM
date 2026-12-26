@@ -18,6 +18,7 @@ import * as s from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { ThreadHeaderActions } from "./header-actions";
 import { myNumbers } from "@/lib/inbox/numbers";
+import { GroupButton, GroupPanel } from "./group-panel";
 import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 
 /** Middle pane (conversation) and end pane (customer) from the approved design. */
@@ -53,7 +54,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
   const team = people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));
   const openItems = (contact?.items ?? []).filter((i) => i.status === "open" && !i.archivedAt);
-  const name = conv.contactName ?? `+${conv.contactPhone}`;
+  const name = conv.contactName ?? (conv.isGroup ? t("group") : `+${conv.contactPhone}`);
   return (
     <div className="fixed inset-0 z-50 flex bg-surface md:static md:z-auto md:flex-1">
       <section aria-label={name} className="flex min-w-0 flex-1 flex-col bg-chat">
@@ -67,9 +68,10 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-bold">{name}</div>
             <div className="truncate text-xs text-subtle">
-              <bdi dir="ltr">{formatPhone(conv.contactPhone)}</bdi> · {conv.numberLabel}
+              {conv.isGroup ? t("group") : <bdi dir="ltr">{formatPhone(conv.contactPhone)}</bdi>} · {conv.numberLabel}
             </div>
           </div>
+          {conv.isGroup && <GroupButton conversationId={conv.id} canWrite={a.can("inbox", "write")} />}
           <ThreadHeaderActions
             conversationId={conv.id}
             starred={conv.starred}
@@ -81,7 +83,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
             contactLabel={name}
           />
         </header>
-        {!conv.ownerUserId && a.can("team_inbox", "write") && (
+        {!conv.ownerUserId && !conv.isGroup && a.can("team_inbox", "write") && (
           <div className="flex items-center gap-2 border-b border-orange-200 bg-orange-50 px-4 py-2 text-[13px] text-orange-900">
             <Icon name="contacts" size={16} />
             {t("claimHelp")}
@@ -105,6 +107,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
             forwarded: m.forwarded,
             mine: m.sentByUserId === user.id,
             senderName: m.sentByUserId ? (nameOf.get(m.sentByUserId) ?? null) : null,
+            author: conv.isGroup && m.direction === "in" ? (m.senderName ?? (m.senderPhone ? `+${m.senderPhone}` : null)) : null,
           }))}
           contactName={name}
           templates={quick}
@@ -123,18 +126,23 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
       <aside aria-label={t("openContact")} className="hidden w-[300px] shrink-0 overflow-y-auto border-s border-line bg-surface xl:block">
         <div className="flex flex-col items-center gap-2 border-b border-line-soft px-5 pb-4 pt-6">
           <span className="flex h-16 w-16 items-center justify-center rounded-full text-2xl font-bold" style={avatarColors(conv.contactPhone)}>
-            {initialOf(conv.contactName)}
+            {conv.isGroup ? <Icon name="contacts" size={28} /> : initialOf(conv.contactName)}
           </span>
           <div className="text-base font-bold">{name}</div>
+          {conv.isGroup && <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs text-sky-800">{t("group")} · {conv.numberLabel}</span>}
           <div className="flex flex-wrap justify-center gap-1.5">
             {(contact?.tags ?? []).map((tg) => (
               <span key={tg.id} className="rounded-full bg-violet-100 px-2.5 py-0.5 text-xs text-violet-800">{tg.name}</span>
             ))}
           </div>
-          {a.can("contacts") && (
+          {a.can("contacts") && !conv.isGroup && (
             <Link href={`/contacts/${conv.contactId}`} className="text-sm text-brand underline">{t("openContact")}</Link>
           )}
         </div>
+        {conv.isGroup ? (
+          <GroupPanel conversationId={conv.id} canWrite={a.can("inbox", "write")} />
+        ) : (
+        <>
         <dl className="grid grid-cols-2 gap-3 border-b border-line-soft px-5 py-4 text-[13px]">
           <div>
             <dt className="mb-1 text-xs font-semibold text-subtle">{t("owner")}</dt>
@@ -157,6 +165,8 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
             </Link>
           ))}
         </section>
+        </>
+        )}
       </aside>
     </div>
   );

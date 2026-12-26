@@ -143,3 +143,63 @@ export async function cancelScheduledAction(messageId: string, conversationId: s
 export async function typingAction(conversationId: string) {
   return run("inbox", (a, name) => notifyTyping(a, conversationId, name));
 }
+
+/* WhatsApp groups */
+const gerr = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "error" });
+async function groupActor() {
+  return actorOf(await assertFeature("inbox", "write"));
+}
+export async function syncGroupsAction(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
+  try {
+    const { syncGroups } = await import("@/lib/inbox/groups");
+    const count = await syncGroups(await groupActor());
+    revalidatePath("/inbox", "layout");
+    return { ok: true, count };
+  } catch (e) {
+    return gerr(e);
+  }
+}
+export async function groupDetailsAction(conversationId: string) {
+  try {
+    const { groupDetails } = await import("@/lib/inbox/groups");
+    return { ok: true as const, group: await groupDetails(actorOf(await assertFeature("inbox", "read")), conversationId) };
+  } catch (e) {
+    return gerr(e);
+  }
+}
+export async function groupMembersAction(conversationId: string, action: "add" | "remove" | "promote" | "demote", phones: string[]): Promise<Result> {
+  try {
+    const { changeMembers } = await import("@/lib/inbox/groups");
+    await changeMembers(await groupActor(), conversationId, action, phones);
+    return { ok: true };
+  } catch (e) {
+    return gerr(e);
+  }
+}
+export async function groupRenameAction(conversationId: string, name: string): Promise<Result> {
+  try {
+    const { renameGroup } = await import("@/lib/inbox/groups");
+    await renameGroup(await groupActor(), conversationId, name);
+    revalidatePath(`/inbox/${conversationId}`);
+    return { ok: true };
+  } catch (e) {
+    return gerr(e);
+  }
+}
+export async function groupInviteAction(conversationId: string, reset: boolean) {
+  try {
+    const { groupInvite } = await import("@/lib/inbox/groups");
+    return { ok: true as const, link: await groupInvite(await groupActor(), conversationId, reset) };
+  } catch (e) {
+    return gerr(e);
+  }
+}
+export async function groupLeaveAction(conversationId: string): Promise<Result> {
+  try {
+    const { leaveGroup } = await import("@/lib/inbox/groups");
+    await leaveGroup(await groupActor(), conversationId);
+    return { ok: true };
+  } catch (e) {
+    return gerr(e);
+  }
+}

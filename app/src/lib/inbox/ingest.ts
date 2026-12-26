@@ -95,6 +95,8 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
     }
   }
 
+  if (ev.group) return ingestGroupMessage(tx, ev, number, history);
+
   // Resolve the customer's phone: learn LID ↔ phone pairs, and look up a LID we learned before.
   if (ev.contactPhone && ev.contactLid) {
     await tx
@@ -229,4 +231,78 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
   }
 
   return { kind: "message", conversationId: conv.id, contactId: contact.id, messageId: inserted[0]?.id ?? null, isNewContact, duplicate };
+}
+
+type MessageEvent = Extract<InboundEvent, { type: "message" }>;
+type NumberRow = typeof s.whatsappNumber.$inferSelect;
+
+/** Best-effort group name from WhatsApp (a few seconds at most). */
+export async function fetchGroupName(number: Pick<NumberRow, "deviceId">, jid: string): Promise<string | null> {
+  if (!number.deviceId) return null;
+  try {
+    const { messaging } = await import("@/lib/messaging");
+    const p = messaging();
+    if (!p.groupInfo) return null;
+    const info = await Promise.race([p.groupInfo(number.deviceId, jid), new Promise<null>((r) => setTimeout(() => r(null), 4000))]);
+    return info?.name || null;
+  } catch {
+    return null;
+  }
+}
+
+/** The group's record (a contact with is_group), made on first sight. */
+export async function groupContact(tx: Tx, number: NumberRow, jid: string, name?: string | null) {
+  const [have] = await tx.select().from(s.contact).where(eq(s.contact.phone, jid));
+  if (have) {
+    if (!have.isGroup) await tx.update(s.contact).set({ isGroup: true }).where(eq(s.contact.id, have.id));
+    if (name && name !== have.name) await tx.update(s.contact).set({ name, updatedAt: new Date() }).where(eq(s.contact.id, have.id));
+    return { ...have, isGroup: true, name: name || have.name };
+  }
+  const title = name ?? (await fetchGroupName(number, jid));
+  const [made] = await tx
+    .insert(s.contact)
+    .values({ phone: jid, name: title, isGroup: true, source: "whatsapp_group", ownerUserId: null, dnd: true })
+    .onConflictDoNothing({ target: [s.contact.companyId, s.contact.phone] })
+    .returning();
+  return made ?? (await tx.select().from(s.contact).where(eq(s.contact.phone, jid)))[0];
+}
+
+/**
+ * A message in a WhatsApp group: stored on the group's chat with who wrote it.
+ * Groups have no owner (the number's team sees them), never get routing, automations,
+ * opt-out handling or campaign sends (dnd is set so bulk sends skip them).
+ */
+async function ingestGroupMessage(tx: Tx, ev: MessageEvent, number: NumberRow, history: boolean): Promise<IngestResult> {
+  const jid = ev.group!.jid;
+  const contact = await groupContact(tx, number, jid);
+  const [conv] = await tx
+    .insert(s.conversation)
+    .values({ contactId: contact.id, numberId: number.id, lastMessageAt: ev.at })
+    .onConflictDoUpdate({
+      target: [s.conversation.contactId, s.conversation.numberId],
+      set: { lastMessageAt: sql`greatest(${s.conversation.lastMessageAt}, excluded.last_message_at)` },
+    })
+    .returning();
+  const inserted = await tx
+    .insert(s.message)
+    .values({
+      conversationId: conv.id,
+      externalId: ev.externalId,
+      direction: ev.fromMe ? "out" : "in",
+      kind: ev.media?.kind ?? "text",
+      body: ev.body,
+      mediaPath: ev.media ? `provider:${ev.media.ref}` : null,
+      status: ev.fromMe ? "sent" : "received",
+      senderName: ev.senderName ?? null,
+      senderPhone: ev.senderPhone ?? null,
+      createdAt: ev.at,
+    })
+    .onConflictDoNothing({ target: [s.message.companyId, s.message.externalId] })
+    .returning({ id: s.message.id });
+  const duplicate = inserted.length === 0;
+  if (!duplicate && !ev.fromMe && !history) {
+    await tx.update(s.conversation).set({ unreadCount: sql`${s.conversation.unreadCount} + 1` }).where(eq(s.conversation.id, conv.id));
+  }
+  if (!duplicate && !history) await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: conv.id, contactId: contact.id })})`);
+  return { kind: "message", conversationId: conv.id, contactId: contact.id, messageId: inserted[0]?.id ?? null, isNewContact: false, duplicate };
 }

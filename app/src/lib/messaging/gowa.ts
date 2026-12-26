@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   type DeviceStatus,
+  type GroupInfo,
   type InboundEvent,
   type MediaKind,
   type MessagingProvider,
@@ -73,7 +74,29 @@ export function parseGowaWebhook(rawBody: string, signature: string | null, secr
 
   if (event === "message") {
     const chat = str(p.chat_id) ?? "";
-    if (chat.endsWith("@g.us") || chat.endsWith("@newsletter") || chat.endsWith("@broadcast")) return { type: "ignored", reason: "not a one-to-one chat" };
+    if (chat.endsWith("@newsletter") || chat.endsWith("@broadcast") || chat === "status@broadcast") return { type: "ignored", reason: "not a chat" };
+    if (chat.endsWith("@g.us")) {
+      const id = str(p.id);
+      if (!id) return { type: "ignored", reason: "no message id" };
+      const ts = str(p.timestamp);
+      const fromMe = p.is_from_me === true;
+      return {
+        type: "message",
+        deviceId,
+        devicePhone,
+        externalId: id,
+        contactPhone: chat.split(":")[0],
+        contactLid: null,
+        contactName: null,
+        fromMe,
+        at: ts ? new Date(ts) : new Date(),
+        body: str(p.body),
+        media: mediaOf(p),
+        group: { jid: chat.split(":")[0] },
+        senderPhone: fromMe ? null : phoneFromJid(str(p.from)),
+        senderName: fromMe ? null : str(p.sender_display_name) ?? str(p.from_name),
+      };
+    }
     const fromMe = p.is_from_me === true;
     // WhatsApp may address a chat by phone (…@s.whatsapp.net) or by private id (…@lid).
     // For a message from the customer, the sender fields often carry the other form.
@@ -144,7 +167,62 @@ export class GowaProvider implements MessagingProvider {
   }
 
   private jid(phone: string) {
+    if (phone.endsWith("@g.us")) return phone; // a group
     return `${phone.replace(/\D/g, "")}@s.whatsapp.net`;
+  }
+
+  private group(g: Json): GroupInfo | null {
+    const jid = str(g.JID) ?? str(g.jid) ?? str(g.group_id);
+    if (!jid) return null;
+    const raw = (Array.isArray(g.Participants) ? g.Participants : Array.isArray(g.participants) ? g.participants : []) as Json[];
+    const members = raw.map((m) => {
+      const mj = str(m.JID) ?? str(m.jid) ?? "";
+      const pn = str(m.PhoneNumber) ?? str(m.phone_number);
+      return { jid: mj, phone: phoneFromJid(pn) ?? phoneFromJid(mj), name: str(m.DisplayName) ?? str(m.display_name), admin: m.IsAdmin === true || m.is_admin === true, superAdmin: m.IsSuperAdmin === true || m.is_super_admin === true };
+    });
+    return { jid, name: str(g.Name) ?? str(g.name) ?? "", members, count: Number(g.ParticipantCount ?? g.participant_count ?? members.length) || members.length };
+  }
+
+  async listGroups(deviceId: string) {
+    const r = await this.call("/user/my/groups", { method: "GET", deviceId });
+    const res = (r.results ?? {}) as Json;
+    const data = (Array.isArray(res.data) ? res.data : Array.isArray(r.results) ? r.results : []) as Json[];
+    return data.map((g) => this.group(g)).filter((g): g is GroupInfo => !!g);
+  }
+
+  async groupInfo(deviceId: string, groupJid: string) {
+    const r = await this.call(`/group/info?group_id=${encodeURIComponent(groupJid)}`, { method: "GET", deviceId });
+    const res = (r.results ?? {}) as Json;
+    return this.group((res.data as Json | undefined) ?? res);
+  }
+
+  private async post(path: string, deviceId: string, body: Json) {
+    await this.call(path, { method: "POST", deviceId, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  }
+
+  async groupParticipants(deviceId: string, groupJid: string, action: "add" | "remove" | "promote" | "demote", phones: string[]) {
+    const path = action === "add" ? "/group/participants" : `/group/participants/${action}`;
+    await this.post(path, deviceId, { group_id: groupJid, participants: phones.map((p) => p.replace(/\D/g, "")) });
+  }
+
+  async groupRename(deviceId: string, groupJid: string, name: string) {
+    await this.post("/group/name", deviceId, { group_id: groupJid, name: name.slice(0, 25) });
+  }
+
+  async groupLeave(deviceId: string, groupJid: string) {
+    await this.post("/group/leave", deviceId, { group_id: groupJid });
+  }
+
+  async groupInviteLink(deviceId: string, groupJid: string, reset = false) {
+    const r = await this.call(`/group/invite-link?group_id=${encodeURIComponent(groupJid)}${reset ? "&reset=true" : ""}`, { method: "GET", deviceId });
+    const res = (r.results ?? {}) as Json;
+    return str(res.invite_link) ?? str(res.link) ?? str(r.results);
+  }
+
+  async groupCreate(deviceId: string, title: string, phones: string[]) {
+    const r = await this.call("/group", { method: "POST", deviceId, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.slice(0, 25), participants: phones.map((p) => p.replace(/\D/g, "")) }) });
+    const res = (r.results ?? {}) as Json;
+    return str(res.group_id) ?? str(res.jid);
   }
 
   async createDevice(deviceId: string, webhook: { url: string; secret: string }) {

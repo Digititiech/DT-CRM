@@ -38,10 +38,20 @@ export interface MessagingProvider {
   listChats(deviceId: string, offset: number, limit: number): Promise<{ chats: StoredChat[]; total: number }>;
   /** Stored messages of one chat. */
   listChatMessages(deviceId: string, chatJid: string, offset: number, limit: number): Promise<{ messages: StoredMessage[]; total: number }>;
+  /** WhatsApp groups (optional: not every provider can). Group ids are full JIDs (…@g.us). */
+  listGroups?(deviceId: string): Promise<GroupInfo[]>;
+  groupInfo?(deviceId: string, groupJid: string): Promise<GroupInfo | null>;
+  groupParticipants?(deviceId: string, groupJid: string, action: "add" | "remove" | "promote" | "demote", phones: string[]): Promise<void>;
+  groupRename?(deviceId: string, groupJid: string, name: string): Promise<void>;
+  groupLeave?(deviceId: string, groupJid: string): Promise<void>;
+  groupInviteLink?(deviceId: string, groupJid: string, reset?: boolean): Promise<string | null>;
+  groupCreate?(deviceId: string, title: string, phones: string[]): Promise<string | null>;
   /** Fetch a media file referenced by an inbound event. */
   fetchMedia(ref: string): Promise<{ data: Buffer; mime: string }>;
 }
 
+export type GroupMember = { phone: string | null; jid: string; name: string | null; admin: boolean; superAdmin: boolean };
+export type GroupInfo = { jid: string; name: string; members: GroupMember[]; count: number };
 export type StoredChat = { jid: string; name: string | null; lastMessageAt: Date | null };
 export type StoredMessage = { id: string; senderJid: string | null; fromMe: boolean; at: Date; body: string | null; media: { kind: MediaKind; ref: string; filename?: string } | null };
 
@@ -59,6 +69,10 @@ export type InboundEvent =
       at: Date;
       body: string | null;
       media: { kind: MediaKind; ref: string; filename?: string } | null;
+      /** Set for a WhatsApp group message: contactPhone holds the group id (…@g.us). */
+      group?: { jid: string } | null;
+      senderPhone?: string | null;
+      senderName?: string | null;
     }
   | { type: "ack"; deviceId: string | null; devicePhone: string | null; externalIds: string[]; status: "delivered" | "read" }
   | { type: "logged_out"; deviceId: string | null; devicePhone: string | null; reason: string }

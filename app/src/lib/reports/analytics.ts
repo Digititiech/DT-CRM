@@ -109,7 +109,7 @@ const bucket = (f: ReportFilter, col: SQL) => {
 const inRange = (f: ReportFilter, col: SQL) => sql`${col} >= ${f.from.toISOString()}::timestamptz AND ${col} < ${f.to.toISOString()}::timestamptz`;
 const empW = (f: ReportFilter) => (f.employee ? sql`AND w.assignee_user_id = ${f.employee}` : sql``);
 const typeW = (f: ReportFilter) => (f.typeKey ? sql`AND w.type_id = (SELECT id FROM work_item_type WHERE key = ${f.typeKey})` : sql``);
-const empC = (f: ReportFilter) => (f.employee ? sql`AND c.owner_user_id = ${f.employee}` : sql``);
+const empC = (f: ReportFilter) => (f.employee ? sql`AND c.owner_user_id = ${f.employee} AND NOT c.is_group` : sql`AND NOT c.is_group`);
 const numCv = (f: ReportFilter) => (f.numberId ? sql`AND cv.number_id = ${f.numberId}` : sql``);
 
 /** The headline numbers for one period. */

@@ -43,10 +43,23 @@ describe("private ids (LID)", () => {
     expect(r2).toMatchObject({ kind: "message", conversationId: (r as { conversationId: string }).conversationId });
   });
 
-  it("an unknown LID is reported, groups are ignored", async () => {
+  it("an unknown LID is reported", async () => {
     const ev = parse({ chat_id: "999@lid", from: "999@lid", is_from_me: false });
     expect(await withSystem(CO, (tx) => ingestEvent(tx, ev), app.db)).toEqual({ kind: "ignored", reason: "private id without a known phone" });
-    expect(parse({ chat_id: "1203@g.us", from: "971501112233@s.whatsapp.net" })).toMatchObject({ type: "ignored" });
+  });
+
+  it("a group message lands on the group's chat: no owner, no customer record for the sender, no automations", async () => {
+    const r = await withSystem(CO, (tx) => ingestEvent(tx, parse({ chat_id: "1203@g.us", from: "971501112233@s.whatsapp.net", sender_display_name: "سالم" })), app.db);
+    expect(r).toMatchObject({ kind: "message", isNewContact: false });
+    const [g] = await owner.db.select().from(s.contact).where(eq(s.contact.phone, "1203@g.us"));
+    expect(g).toMatchObject({ isGroup: true, ownerUserId: null, dnd: true });
+    expect(await owner.db.select().from(s.contact).where(eq(s.contact.phone, "971501112233"))).toHaveLength(0);
+    const [m] = await owner.db.select().from(s.message);
+    expect(m).toMatchObject({ senderName: "سالم", senderPhone: "971501112233", direction: "in" });
+    expect((await owner.pool.query(`select count(*)::int n from automation_job`)).rows[0].n).toBe(0);
+    // a second message reuses the same chat
+    const r2 = await withSystem(CO, (tx) => ingestEvent(tx, parse({ chat_id: "1203@g.us", from: "971509998877@s.whatsapp.net" })), app.db);
+    expect((r2 as { conversationId: string }).conversationId).toBe((r as { conversationId: string }).conversationId);
   });
 });
 

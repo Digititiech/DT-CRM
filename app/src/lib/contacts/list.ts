@@ -40,6 +40,7 @@ function where(actor: Actor, v: ContactQuery): SQL | undefined {
   const view = v.view ?? "all";
   c.push(view === "archived" ? isNotNull(s.contact.archivedAt) : isNull(s.contact.archivedAt));
   c.push(agentContactScope(actor, s.contact.id));
+  c.push(eq(s.contact.isGroup, false)); // WhatsApp groups live in the inbox, not in the customers list
   if (view === "mine") c.push(eq(s.contact.ownerUserId, uid(actor)));
   if (view === "unowned") c.push(isNull(s.contact.ownerUserId));
   if (view === "following")

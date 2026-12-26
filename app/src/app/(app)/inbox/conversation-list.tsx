@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
-import { addCustomerAction, readAction, searchCustomersAction, starAction } from "./actions";
+import { addCustomerAction, readAction, searchCustomersAction, starAction, syncGroupsAction } from "./actions";
 import { ActionForm, inputCls } from "@/components/action-form";
 import { PhoneInput } from "@/components/phone-input";
 
@@ -16,6 +16,7 @@ export type ListItem = {
   unread: number;
   contactName: string | null;
   contactPhone: string;
+  isGroup: boolean;
   ownerUserId: string | null;
   numberId: string;
   numberLabel: string;
@@ -25,7 +26,7 @@ export type ListItem = {
   lastKind: string | null;
 };
 
-const tabs = ["unread", "all", "unassigned", "starred"] as const;
+const tabs = ["unread", "all", "unassigned", "groups", "starred"] as const;
 type Tab = (typeof tabs)[number] | "mine";
 
 /** Conversation list from the design: search, tabs with counts, per-number filter, stars. */
@@ -37,6 +38,8 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
   const [q, setQ] = useState("");
   const [num, setNum] = useState<string | null>(null);
   const [, start] = useTransition();
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const router = useRouter();
   const [found, setFound] = useState<{ q: string; rows: Awaited<ReturnType<typeof searchCustomersAction>> } | null>(null);
   const numbers = useMemo(() => {
@@ -46,12 +49,13 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
   }, [items]);
   const counts = {
     unread: items.filter((c) => c.unread > 0).length,
-    unassigned: items.filter((c) => !c.ownerUserId).length,
+    unassigned: items.filter((c) => !c.ownerUserId && !c.isGroup).length,
   };
   const needle = q.trim().toLowerCase();
   const shown = items.filter((c) => {
     if (tab === "unread" && c.unread === 0) return false;
-    if (tab === "unassigned" && c.ownerUserId) return false;
+    if (tab === "unassigned" && (c.ownerUserId || c.isGroup)) return false;
+    if (tab === "groups" && !c.isGroup) return false;
     if (tab === "starred" && !c.starred) return false;
     if (tab === "mine" && c.ownerUserId !== userId) return false;
     if (num && c.numberId !== num) return false;
@@ -143,23 +147,32 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
           </button>
         </div>
       )}
+      {tab === "groups" && (
+        <div className="flex items-center justify-between gap-2 px-4 py-1.5 text-xs text-muted">
+          <span>{t("groupsHelp")}</span>
+          <button disabled={syncing} onClick={() => start(async () => { setSyncing(true); const r = await syncGroupsAction(); setSyncing(false); setSyncMsg(r.ok ? t("groupsSynced", { n: r.count ?? 0 }) : r.error); router.refresh(); })} className="shrink-0 rounded-lg px-2 py-1 font-semibold text-brand hover:bg-brand-soft disabled:opacity-50">
+            {syncing ? "…" : t("groupsSync")}
+          </button>
+        </div>
+      )}
+      {tab === "groups" && syncMsg && <p role="status" className="px-4 pb-1 text-xs text-emerald-700">{syncMsg}</p>}
       <ul className="flex-1 overflow-y-auto">
         {shown.length === 0 && !searching && <li className="p-4 text-sm text-muted">{t("empty")}</li>}
         {shown.map((c) => {
           const active = params.id === c.id;
           // With a chat open, the others step back (grey) so the agent sees at a glance which customer they are writing to.
           const dim = activeShown && !active;
-          const name = c.contactName ?? `+${c.contactPhone}`;
+          const name = c.contactName ?? (c.isGroup ? t("group") : `+${c.contactPhone}`);
           return (
             <li key={c.id} ref={active ? activeRow : undefined} className="relative">
               <Link href={`/inbox/${c.id}`} aria-current={active ? "page" : undefined} className={`relative flex gap-3 border-t border-line-soft px-4 py-3 transition-colors ${active ? "bg-brand-soft shadow-[inset_0_0_0_1px_var(--brand-tint)]" : dim ? "bg-[#F3F4F6] text-gray-500 hover:bg-[#ECEEF1] hover:text-foreground focus-visible:text-foreground" : "hover:bg-background"}`}>
                 {active && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-1 bg-brand" />}
                 <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold ${dim ? "opacity-60 grayscale" : ""} ${active ? "ring-2 ring-brand ring-offset-2 ring-offset-brand-soft" : ""}`} style={avatarColors(c.contactPhone)}>
-                  {initialOf(c.contactName)}
+                  {c.isGroup ? <Icon name="contacts" size={20} /> : initialOf(c.contactName)}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex justify-between gap-2">
-                    <span className={`truncate ${active ? "font-bold text-brand" : dim ? "font-medium" : "font-semibold"}`}>{c.contactName ?? <bdi dir="ltr">{formatPhone(c.contactPhone)}</bdi>}</span>
+                    <span className={`truncate ${active ? "font-bold text-brand" : dim ? "font-medium" : "font-semibold"}`}>{c.contactName ?? (c.isGroup ? t("group") : <bdi dir="ltr">{formatPhone(c.contactPhone)}</bdi>)}</span>
                     {c.lastMessageAt && <span className={`shrink-0 text-xs ${c.unread ? "text-green-700" : "text-subtle"}`}>{fmt.relativeTime(new Date(c.lastMessageAt))}</span>}
                   </span>
                   <span className="flex items-center justify-between gap-2">
@@ -168,7 +181,8 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
                   </span>
                   <span className="flex items-center gap-1.5 pe-6 text-[11px]">
                     <span className="rounded-md bg-line-soft px-2 py-0.5 text-muted">{c.numberLabel}</span>
-                    {!c.ownerUserId && <span className="rounded-md bg-orange-100 px-2 py-0.5 text-orange-800">{t("filters.unassigned")}</span>}
+                    {c.isGroup && <span className="rounded-md bg-sky-100 px-2 py-0.5 text-sky-800">{t("group")}</span>}
+                    {!c.ownerUserId && !c.isGroup && <span className="rounded-md bg-orange-100 px-2 py-0.5 text-orange-800">{t("filters.unassigned")}</span>}
                   </span>
                 </span>
               </Link>

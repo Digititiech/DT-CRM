@@ -6,7 +6,7 @@ import { messaging } from "@/lib/messaging";
 import type { MediaKind } from "@/lib/messaging/types";
 import { saveFile, loadFile } from "@/lib/files/store";
 
-export type InboxFilter = "all" | "mine" | "following" | "unassigned" | "unread" | "starred";
+export type InboxFilter = "all" | "mine" | "following" | "unassigned" | "unread" | "starred" | "groups";
 
 const uidOf = (actor: Actor) => (actor.kind === "user" ? actor.userId : "");
 
@@ -16,7 +16,8 @@ export async function listConversations(actor: Actor, filter: InboxFilter = "all
     const uid = uidOf(actor);
     const conds = [];
     if (filter === "mine") conds.push(eq(s.contact.ownerUserId, uid));
-    if (filter === "unassigned") conds.push(isNull(s.contact.ownerUserId));
+    if (filter === "unassigned") conds.push(isNull(s.contact.ownerUserId), eq(s.contact.isGroup, false));
+    if (filter === "groups") conds.push(eq(s.contact.isGroup, true));
     if (filter === "unread") conds.push(gt(s.conversation.unreadCount, 0));
     if (filter === "following")
       conds.push(
@@ -37,6 +38,7 @@ export async function listConversations(actor: Actor, filter: InboxFilter = "all
         contactId: s.contact.id,
         contactName: s.contact.name,
         contactPhone: s.contact.phone,
+        isGroup: s.contact.isGroup,
         ownerUserId: s.contact.ownerUserId,
         numberId: s.whatsappNumber.id,
         numberLabel: s.whatsappNumber.label,
@@ -62,6 +64,7 @@ export async function getThread(actor: Actor, conversationId: string, limit = 30
         contactId: s.contact.id,
         contactName: s.contact.name,
         contactPhone: s.contact.phone,
+        isGroup: s.contact.isGroup,
         ownerUserId: s.contact.ownerUserId,
         numberId: s.whatsappNumber.id,
         numberLabel: s.whatsappNumber.label,

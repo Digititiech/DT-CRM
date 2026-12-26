@@ -20,7 +20,7 @@ const CID = sql.raw('"contact"."id"');
 
 /** The customers a campaign reaches (opted-out and archived customers never count). */
 function audienceWhere(a: CampaignAudience, actor?: Actor): SQL | undefined {
-  const base = [eq(s.contact.dnd, false), isNull(s.contact.archivedAt)];
+  const base = [eq(s.contact.dnd, false), isNull(s.contact.archivedAt), eq(s.contact.isGroup, false)];
   const c: (SQL | undefined)[] = [];
   if (a.contactIds) c.push(a.contactIds.length ? inArray(s.contact.id, a.contactIds.slice(0, 5000)) : sql`false`);
   if (a.contactQuery && actor) c.push(contactWhere(actor, contactQueryFrom(a.contactQuery)));
