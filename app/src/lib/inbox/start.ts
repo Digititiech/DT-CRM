@@ -1,6 +1,7 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
+import { sendableNumbers } from "./numbers";
 
 /**
  * The chat to open for a customer: their newest one on a linked number, else a
@@ -19,13 +20,12 @@ export async function chatForContact(actor: Actor, contactId: string): Promise<s
       .orderBy(desc(s.conversation.lastMessageAt))
       .limit(1);
     if (live) return live.id;
-    const numbers = await tx
-      .select({ id: s.whatsappNumber.id, ownerUserId: s.whatsappNumber.ownerUserId, type: s.whatsappNumber.type })
-      .from(s.whatsappNumber)
-      .where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion")));
+    // The user's own numbers only (an employee never starts a chat on someone else's number); their default first.
+    const { numbers, defaultId } = await sendableNumbers(tx, actor);
     const pick =
+      numbers.find((n) => n.id === defaultId && (actor.kind !== "user" || actor.role === "agent")) ??
       numbers.find((n) => n.ownerUserId && n.ownerUserId === c.ownerUserId) ??
-      numbers.find((n) => n.ownerUserId === (actor.kind === "user" ? actor.userId : null)) ??
+      numbers.find((n) => n.id === defaultId) ??
       numbers.find((n) => n.type === "customer_service") ??
       numbers[0];
     if (pick) {

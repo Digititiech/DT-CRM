@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { cancelScheduledAction, forwardAction, sendAction, typingAction } from "../actions";
 
@@ -17,7 +18,10 @@ export type Msg = {
   forwarded: boolean;
   mine: boolean;
   senderName: string | null;
+  /** In a group chat: who wrote an incoming message. */
+  author?: string | null;
 };
+type SendFrom = { id: string; label: string; down: boolean };
 
 /** WhatsApp formatting: *bold* _italic_ ~strike~ */
 function Wa({ text }: { text: string }) {
@@ -70,9 +74,13 @@ export function Thread({
   team,
   targets,
   numberDown,
+  numbers,
+  numberId,
   can,
 }: {
   conversationId: string;
+  numbers: SendFrom[];
+  numberId: string;
   messages: Msg[];
   contactName: string;
   templates: { id: string; name: string; text: string; attachment: string | null }[];
@@ -194,7 +202,7 @@ export function Thread({
       )}
       {numberDown && <div className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{t("notLinked")}</div>}
       {can.write && (
-        <Composer conversationId={conversationId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} templates={templates} can={can} />
+        <Composer conversationId={conversationId} numbers={numbers} numberId={numberId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} templates={templates} can={can} />
       )}
       {forwarding && <ForwardDialog msg={forwarding} targets={targets} onClose={() => setForwarding(null)} />}
     </>
@@ -268,8 +276,12 @@ function Composer({
   team,
   templates,
   can,
+  numbers,
+  numberId,
 }: {
   conversationId: string;
+  numbers: SendFrom[];
+  numberId: string;
   replyTo: Msg | null;
   onClearReply: () => void;
   contactName: string;
@@ -288,7 +300,10 @@ function Composer({
   const [showSchedule, setShowSchedule] = useState(false);
   const [when, setWhen] = useState("");
   const [mentions, setMentions] = useState<{ id: string; name: string }[]>([]);
-  const [fileName, setFileName] = useState<string | null>(null);
+  const router = useRouter();
+  const [files, setFiles] = useState<File[]>([]);
+  const [from, setFrom] = useState(numberId);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [tplFile, setTplFile] = useState<{ id: string; name: string } | null>(null);
   const [picking, setPicking] = useState(false);
   const [tq, setTq] = useState("");
@@ -330,15 +345,23 @@ function Composer({
     if (note) fd.set("note", "on");
     if (when) fd.set("scheduleAt", new Date(when).toISOString());
     fd.set("mentions", mentions.filter((m) => text.includes(`@${m.name}`)).map((m) => m.id).join(","));
+    fd.delete("file");
+    fd.delete("files");
+    if (!note) for (const f of files) fd.append("files", f);
+    if (from) fd.set("fromNumber", from);
     start(async () => {
       const r = await sendAction(conversationId, fd);
+      if (r.ok && r.conversationId && r.conversationId !== conversationId) {
+        router.push(`/inbox/${r.conversationId}`);
+        return;
+      }
       if (r.ok) {
         form.current?.reset();
         setText("");
         setWhen("");
         setShowSchedule(false);
         setMentions([]);
-        setFileName(null);
+        setFiles([]);
         setTplFile(null);
         onClearReply();
       } else setError(r.error ?? t("failed"));
@@ -408,6 +431,16 @@ function Composer({
           </span>
         )}
         {note && <span className="text-xs text-subtle">{t("mentionHint")}</span>}
+        {!note && numbers.length > 1 && (
+          <label className="ms-1 flex items-center gap-1.5 rounded-full border border-line bg-surface ps-3 text-xs text-muted">
+            {t("sendFrom")}
+            <select value={from} onChange={(e) => setFrom(e.target.value)} className="h-7 rounded-full bg-transparent pe-2 text-[13px] font-semibold text-ink outline-none">
+              {numbers.map((n) => (
+                <option key={n.id} value={n.id}>{n.label}{n.down ? ` (${t("numberOff")})` : ""}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {showSchedule && !note && (
           <label className="ms-auto flex items-center gap-2 text-xs">
             {t("scheduleAt")}
@@ -429,13 +462,34 @@ function Composer({
           <label className={`${iconBtn} cursor-pointer`} title={t("attach")}>
             <Icon name="clip" size={20} />
             <span className="sr-only">{t("attach")}</span>
-            <input type="file" name="file" className="sr-only" onChange={(e) => setFileName(e.target.files?.[0]?.name ?? null)} />
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                const picked = Array.from(e.target.files ?? []);
+                const big = picked.find((f) => f.size > 16 * 1024 * 1024);
+                if (big) setError(t("fileTooBig", { name: big.name }));
+                setFiles((cur) => [...cur, ...picked.filter((f) => f.size <= 16 * 1024 * 1024)].slice(0, 10));
+                e.target.value = "";
+              }}
+            />
           </label>
         )}
         <label className="flex min-h-11 flex-1 flex-col justify-center rounded-xl border border-line bg-surface px-3 py-1.5 focus-within:border-brand">
           <span className="sr-only">{t("write")}</span>
-          {fileName && <span className="truncate text-xs text-brand">📎 {fileName}</span>}
-          {!fileName && tplFile && (
+          {files.length > 0 && (
+            <span className="flex flex-wrap gap-1.5 py-0.5">
+              {files.map((f, i) => (
+                <span key={`${f.name}-${i}`} className="flex max-w-52 items-center gap-1 rounded-full bg-brand-soft py-0.5 pe-1 ps-2.5 text-xs text-brand">
+                  <span className="truncate">📎 {f.name}</span>
+                  <button type="button" aria-label={`${t("removeAttachment")}: ${f.name}`} onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))} className="flex h-5 w-5 items-center justify-center rounded-full text-subtle hover:bg-surface hover:text-danger">×</button>
+                </span>
+              ))}
+            </span>
+          )}
+          {files.length === 0 && tplFile && (
             <span className="flex items-center gap-1 truncate text-xs text-brand">
               📎 {tplFile.name}
               <input type="hidden" name="templateAttachment" value={tplFile.id} />
@@ -463,7 +517,7 @@ function Composer({
             <Icon name="clock" size={20} />
           </button>
         )}
-        <button disabled={pending || (!text.trim() && !fileName && !tplFile)} aria-label={when ? t("schedule") : t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50">
+        <button disabled={pending || (!text.trim() && !files.length && !tplFile)} aria-label={when ? t("schedule") : t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50">
           {when ? <Icon name="clock" size={20} /> : <Icon name="send" size={20} flip />}
         </button>
       </div>

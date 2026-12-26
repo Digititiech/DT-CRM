@@ -10,8 +10,10 @@ import { cancelScheduled, claimConversation, forwardMessage, notifyTyping, searc
 import { createContact } from "@/lib/work/service";
 import { redirect } from "next/navigation";
 import type { MediaKind } from "@/lib/messaging/types";
+import { conversationOn } from "@/lib/inbox/numbers";
 
 const MAX_BYTES = 16 * 1024 * 1024;
+const MAX_FILES = 10;
 
 function kindOf(mime: string): MediaKind {
   if (mime.startsWith("image/")) return "image";
@@ -20,7 +22,7 @@ function kindOf(mime: string): MediaKind {
   return "document";
 }
 
-export async function sendAction(conversationId: string, form: FormData): Promise<{ ok: boolean; error?: string }> {
+export async function sendAction(conversationId: string, form: FormData): Promise<{ ok: boolean; error?: string; conversationId?: string }> {
   let user;
   try {
     user = await assertFeature("inbox", "write");
@@ -33,24 +35,41 @@ export async function sendAction(conversationId: string, form: FormData): Promis
   const when = String(form.get("scheduleAt") ?? "");
   const scheduleAt = when ? new Date(when) : null;
   const mentions = String(form.get("mentions") ?? "").split(",").filter(Boolean);
-  const opts = { replyToId, scheduleAt, mentions };
+  const opts: { replyToId: string | null; scheduleAt: Date | null; mentions: string[] } = { replyToId, scheduleAt, mentions };
   try {
     if (scheduleAt) await assertFeature("scheduled", "write");
     if (asNote) await assertFeature("notes", "write");
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "forbidden" };
   }
-  const file = form.get("file");
+  const files = [...form.getAll("files"), form.get("file")].filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length > MAX_FILES) return { ok: false, error: `up to ${MAX_FILES} files at once` };
+  if (files.some((f) => f.size > MAX_BYTES)) return { ok: false, error: "a file is larger than 16 MB" };
+  // Sending from another of the user's numbers: the chat with this customer on that number.
+  const from = String(form.get("fromNumber") ?? "");
+  if (from && !asNote) {
+    const a = actorOf(user);
+    const [cur] = await withActor(a, (tx) => tx.select({ contactId: s.conversation.contactId, numberId: s.conversation.numberId }).from(s.conversation).where(eq(s.conversation.id, conversationId)));
+    if (!cur) return { ok: false, error: "not found" };
+    if (cur.numberId !== from) {
+      const target = await conversationOn(a, cur.contactId, from);
+      if (!target) return { ok: false, error: "you are not assigned to this number" };
+      conversationId = target;
+      opts.replyToId = null; // a quoted message belongs to the other chat
+    }
+  }
   try {
-    if (file instanceof File && file.size > 0) {
-      if (file.size > MAX_BYTES) return { ok: false, error: "file too large" };
-      await sendInConversation(actorOf(user), conversationId, {
-        kind: kindOf(file.type),
-        data: Buffer.from(await file.arrayBuffer()),
-        filename: file.name,
-        mime: file.type || "application/octet-stream",
-        caption: text || undefined,
-      }, opts);
+    if (files.length) {
+      // One WhatsApp message per file, in order; the text goes as the first file's caption.
+      for (const [i, file] of files.entries()) {
+        await sendInConversation(actorOf(user), conversationId, {
+          kind: kindOf(file.type),
+          data: Buffer.from(await file.arrayBuffer()),
+          filename: file.name,
+          mime: file.type || "application/octet-stream",
+          caption: i === 0 ? text || undefined : undefined,
+        }, i === 0 ? opts : { ...opts, replyToId: null, mentions: [] });
+      }
     } else if (!asNote && form.get("templateAttachment")) {
       // A template's file goes out with the (edited) text as its caption.
       const a = actorOf(user);
@@ -67,7 +86,7 @@ export async function sendAction(conversationId: string, form: FormData): Promis
       await sendInConversation(actorOf(user), conversationId, { kind: asNote ? "note" : "text", text }, opts);
     }
     revalidatePath(`/inbox/${conversationId}`);
-    return { ok: true };
+    return { ok: true, conversationId };
   } catch (e) {
     revalidatePath(`/inbox/${conversationId}`);
     return { ok: false, error: e instanceof Error ? e.message : "send failed" };

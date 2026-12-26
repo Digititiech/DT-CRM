@@ -303,6 +303,8 @@ export async function claimConversation(actor: Actor, conversationId: string) {
 
 /** Hand a customer (and so the conversation) to a colleague; they are notified. */
 export async function transferConversation(actor: Actor, conversationId: string, toUserId: string) {
+  // (owner, 2026-12-26) Moving a customer to another employee is a manager's decision.
+  if (actor.kind !== "user" || actor.role === "agent") throw new Error("only managers can transfer a customer");
   return withActor(actor, async (tx) => {
     const [c] = await tx.select({ contactId: s.conversation.contactId }).from(s.conversation).where(eq(s.conversation.id, conversationId));
     if (!c) throw new Error("conversation not found");

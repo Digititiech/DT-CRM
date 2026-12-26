@@ -82,6 +82,8 @@ export const user = pgTable("user", {
   platformRole: text("platform_role"),
   /** Feature key -> "hidden" | "read" | "write", plus extras (see lib/permissions). */
   permissions: jsonb("permissions").notNull().default({}),
+  /** The WhatsApp number this employee sends from unless they pick another. */
+  defaultNumberId: uuid("default_number_id").references((): AnyPgColumn => whatsappNumber.id, { onDelete: "set null" }),
   /** Platform staff: which platform areas they may use (see lib/platform/staff.ts). */
   platformPermissions: jsonb("platform_permissions").notNull().default({}),
   locale: text("locale").notNull().default("ar"),
@@ -217,6 +219,8 @@ export const contact = pgTable(
     /** Where consent to be contacted came from, e.g. { source: "form", formName, at }. */
     consent: jsonb("consent"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /** A WhatsApp group (phone holds its id, …@g.us). */
+    isGroup: boolean("is_group").notNull().default(false),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
     externalId: text("external_id"), // GoHighLevel id after import
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -328,6 +332,9 @@ export const message = pgTable(
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
     /** User ids mentioned with @ in an internal note. */
     mentions: jsonb("mentions").notNull().default([]),
+    /** In a WhatsApp group: who wrote the message. */
+    senderName: text("sender_name"),
+    senderPhone: text("sender_phone"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

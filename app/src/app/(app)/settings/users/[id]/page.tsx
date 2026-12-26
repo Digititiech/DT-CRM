@@ -9,7 +9,7 @@ import { PLATFORM_PERMS } from "@/lib/platform/staff";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { houseAccessAction, savePermissionsAction } from "../../permissions-actions";
-import { updateUserAction, reassignAllAction } from "../../actions";
+import { updateUserAction, reassignAllAction, userNumbersAction } from "../../actions";
 import { workloadOf } from "@/lib/admin/reassign";
 import { MatrixTools } from "./matrix-tools";
 import { asc, ne } from "drizzle-orm";
@@ -29,6 +29,11 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
     tx.select({ id: s.user.id, name: s.user.name, perms: s.user.permissions, role: s.user.role }).from(s.user).where(ne(s.user.id, id)).orderBy(asc(s.user.name)),
   );
   const load = await workloadOf(actorOf(me), id);
+  const nums = await withActor(actorOf(me), async (tx) => ({
+    all: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, phone: s.whatsappNumber.phone, ownerUserId: s.whatsappNumber.ownerUserId, status: s.whatsappNumber.status }).from(s.whatsappNumber).where(ne(s.whatsappNumber.status, "archive")).orderBy(asc(s.whatsappNumber.label)),
+    mine: new Set((await tx.select({ id: s.numberHandler.numberId }).from(s.numberHandler).where(eq(s.numberHandler.userId, id))).map((r) => r.id)),
+  }));
+  const tn = await getTranslations("settings.userNumbers");
   const tr = await getTranslations("settings.reassign");
   const sources = others.filter((o) => o.role === "agent").map((o) => ({ id: o.id, name: o.name, perms: (o.perms ?? {}) as Permissions }));
   const perms = (u.permissions ?? {}) as Permissions;
@@ -62,6 +67,37 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
           <button className={`${btnCls} sm:col-span-2 sm:justify-self-start`}>{t("save")}</button>
         </ActionForm>
       </section>
+      {nums.all.length > 0 && (
+        <section className="space-y-3 rounded-[14px] border border-line bg-surface p-4">
+          <div>
+            <h2 className="text-lg font-semibold">{tn("title")}</h2>
+            <p className="text-sm text-muted">{tn("help")}</p>
+          </div>
+          <ActionForm action={userNumbersAction.bind(null, u.id)} className="grid gap-3">
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {nums.all.map((n) => {
+                const owner = n.ownerUserId === u.id;
+                return (
+                  <li key={n.id} className="flex items-center gap-3 rounded-[10px] border border-line-soft px-3 py-2">
+                    <input type="checkbox" name="numbers" value={n.id} id={`n-${n.id}`} defaultChecked={owner || nums.mine.has(n.id)} disabled={owner} />
+                    {owner && <input type="hidden" name="numbers" value={n.id} />}
+                    <label htmlFor={`n-${n.id}`} className="flex flex-1 flex-col text-sm">
+                      <span className="font-medium">{n.label}{owner ? ` · ${tn("owner")}` : ""}</span>
+                      {n.phone && <bdi dir="ltr" className="text-xs text-subtle">+{n.phone}</bdi>}
+                    </label>
+                    <label className="flex items-center gap-1.5 text-xs text-muted">
+                      <input type="radio" name="defaultNumber" value={n.id} defaultChecked={u.defaultNumberId === n.id} />
+                      {tn("default")}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="text-xs text-subtle">{tn("note")}</p>
+            <button className={`${btnCls} justify-self-start`}>{t("save")}</button>
+          </ActionForm>
+        </section>
+      )}
       {me.companyIsOperator && me.platformRole === "admin" && u.id !== me.id && u.platformRole !== "admin" && (
         <section className="space-y-3 rounded-[14px] border border-gray-800/30 bg-gray-50 p-4">
           <div>

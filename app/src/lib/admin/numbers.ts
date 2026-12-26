@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
 import { messaging, webhookSecret, webhookUrl } from "@/lib/messaging";
@@ -111,4 +111,21 @@ export async function unlinkNumber(actor: Actor, id: string) {
   const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
   if (n?.deviceId) await messaging().deleteDevice(n.deviceId).catch(() => {});
   await withActor(actor, (tx) => tx.update(s.whatsappNumber).set({ deviceId: null, status: "disconnected" }).where(eq(s.whatsappNumber.id, id)));
+}
+
+/**
+ * Which numbers an employee works on (their chats are visible to them) and which one they
+ * send from by default. The default must be one of their numbers (or one they own).
+ */
+export async function setUserNumbers(actor: Actor, userId: string, numberIds: string[], defaultId: string | null) {
+  return withActor(actor, async (tx) => {
+    const live = await tx.select({ id: s.whatsappNumber.id, ownerUserId: s.whatsappNumber.ownerUserId }).from(s.whatsappNumber).where(ne(s.whatsappNumber.status, "archive"));
+    const ids = numberIds.filter((id) => live.some((n) => n.id === id));
+    await tx.delete(s.numberHandler).where(and(eq(s.numberHandler.userId, userId), inArray(s.numberHandler.numberId, live.map((n) => n.id).length ? live.map((n) => n.id) : ["00000000-0000-0000-0000-000000000000"])));
+    if (ids.length) await tx.insert(s.numberHandler).values(ids.map((numberId) => ({ numberId, userId }))).onConflictDoNothing();
+    const usable = new Set([...ids, ...live.filter((n) => n.ownerUserId === userId).map((n) => n.id)]);
+    const def = defaultId && usable.has(defaultId) ? defaultId : null;
+    await tx.update(s.user).set({ defaultNumberId: def }).where(eq(s.user.id, userId));
+    await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "user", entityId: userId, action: "numbers", data: { numbers: ids, default: def } });
+  });
 }

@@ -56,7 +56,7 @@ beforeEach(async () => {
   sent.length = 0;
   await resetData(owner.pool);
   const db = owner.db;
-  for (const id of ["ali", "sara"]) await db.insert(s.user).values({ id, name: id, email: `${id}@x.test` });
+  for (const id of ["ali", "sara", "boss"]) await db.insert(s.user).values({ id, name: id, email: `${id}@x.test` });
   const [sales] = await db.insert(s.whatsappNumber).values({ phone: "971500000001", label: "Sales", type: "sales", ownerUserId: "ali", deviceId: "d1" }).returning();
   const [cs] = await db.insert(s.whatsappNumber).values({ phone: "971500000002", label: "CS", type: "customer_service", deviceId: "d2" }).returning();
   // ali and sara both answer the CS number (team inbox)
@@ -129,10 +129,12 @@ describe("inbox features", () => {
   it("team inbox: an unowned customer is claimed once, then handed over", async () => {
     expect((await listConversations(sara, "unassigned")).map((c) => c.id)).toEqual([teamConv]);
     await claimConversation(sara, teamConv);
-    await expect(claimConversation(ali, teamConv)).rejects.toThrow("already taken");
+    await expect(claimConversation(ali, teamConv)).rejects.toThrow(/already taken|not found/); // once taken, it leaves the others' view
     const [c] = await owner.db.select().from(s.contact).where(eq(s.contact.id, teamContact));
     expect(c.ownerUserId).toBe("sara");
-    await transferConversation(sara, teamConv, "ali");
+    // Handing a customer over is a manager's call (owner, 2026-12-26).
+    await expect(transferConversation(sara, teamConv, "ali")).rejects.toThrow("only managers");
+    await transferConversation({ kind: "user", userId: "boss", role: "admin", companyId: CO }, teamConv, "ali");
     const [c2] = await owner.db.select().from(s.contact).where(eq(s.contact.id, teamContact));
     expect(c2.ownerUserId).toBe("ali");
     expect((await owner.db.select().from(s.notification).where(eq(s.notification.userId, "ali")))[0].kind).toBe("transfer");
@@ -142,7 +144,7 @@ describe("inbox features", () => {
     await expect(
       withActor(sara, (tx) => tx.update(s.contact).set({ ownerUserId: "sara" }).where(eq(s.contact.id, aliContact)).returning(), app.db),
     ).resolves.toEqual([]); // not visible to sara at all
-    await expect(transferConversation(sara, aliConv, "sara")).rejects.toThrow("conversation not found");
+    await expect(transferConversation(sara, aliConv, "sara")).rejects.toThrow("only managers");
   });
 
   it("unread filter", async () => {

@@ -154,7 +154,10 @@
     "addCustomer": "Add a new customer",
     "addPhone": "Customer's phone",
     "addName": "Customer's name (optional)",
-    "addAndChat": "Add and open chat"
+    "addAndChat": "Add and open chat",
+    "sendFrom": "Send from",
+    "numberOff": "offline",
+    "fileTooBig": "{name} is larger than 16 MB and was not added."
   },
   "settings": {
     "title": "Settings",
@@ -577,7 +580,14 @@
     "navAutomations": "Automations",
     "navLists": "Lists and tabs",
     "navIntegrations": "Integrations",
-    "navFinance": "Finance & VAT"
+    "navFinance": "Finance & VAT",
+    "userNumbers": {
+      "title": "WhatsApp numbers",
+      "help": "The employee sees only these numbers' chats and sends from them. The default is picked when sending; they can change it before each message.",
+      "owner": "number owner",
+      "default": "Default",
+      "note": "Customers: the employee sees those they own or follow, and these numbers' customers who have no owner yet."
+    }
   },
   "contacts": {
     "title": "Customers",

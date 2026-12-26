@@ -17,6 +17,7 @@ import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { ThreadHeaderActions } from "./header-actions";
+import { myNumbers } from "@/lib/inbox/numbers";
 import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 
 /** Middle pane (conversation) and end pane (customer) from the approved design. */
@@ -38,6 +39,9 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
     getDb().select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(eq(s.company.id, user.companyId)).then((r) => r[0]),
   ]);
   const cs = await withActor(actor, (tx) => getCompanySettings(tx));
+  const mine = await myNumbers(actor);
+  const sendFrom = mine.numbers.map((n) => ({ id: n.id, label: n.label, down: n.status !== "connected" }));
+  const fromId = sendFrom.some((n) => n.id === conv.numberId) ? conv.numberId : (mine.defaultId ?? conv.numberId);
   const tctx = {
     contact: { id: conv.contactId, name: conv.contactName, phone: conv.contactPhone, custom: (contact?.contact.custom ?? {}) as Record<string, unknown> },
     fields: await withActor(actor, (tx) => contactFieldDefs(tx)),
@@ -71,7 +75,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
             starred={conv.starred}
             unowned={!conv.ownerUserId}
             canClaim={a.can("team_inbox", "write")}
-            canTransfer={a.can("inbox", "write") && (conv.ownerUserId === user.id || user.role !== "agent")}
+            canTransfer={a.can("inbox", "write") && user.role !== "agent"}
             team={team.filter((p) => p.id !== conv.ownerUserId)}
             canDelete={user.role === "admin"}
             contactLabel={name}
@@ -86,6 +90,8 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         <Thread
           conversationId={conv.id}
           numberDown={conv.numberStatus !== "connected"}
+          numbers={sendFrom}
+          numberId={fromId}
           messages={messages.map((m) => ({
             id: m.id,
             direction: m.direction,

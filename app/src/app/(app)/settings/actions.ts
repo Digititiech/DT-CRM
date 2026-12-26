@@ -185,3 +185,16 @@ export async function testCompanyMailAction(): Promise<SectionResult> {
     return { ok: false, field: null, error: e instanceof Error ? e.message : "error" };
   }
 }
+
+export async function userNumbersAction(userId: string, f: FormData): Promise<Result> {
+  try {
+    const a = actorOf(await requireAdmin());
+    const { setUserNumbers } = await import("@/lib/admin/numbers");
+    await setUserNumbers(a, userId, f.getAll("numbers").map(String), String(f.get("defaultNumber") ?? "") || null);
+    revalidatePath(`/settings/users/${userId}`);
+    revalidatePath("/settings/numbers");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}

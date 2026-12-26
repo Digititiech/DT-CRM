@@ -57,7 +57,9 @@ describe("contact visibility", () => {
     expect(await visibleIds(ali)).toEqual([aliContact, saraContact].sort());
   });
 
-  it("a number handler sees contacts with a conversation on that number", async () => {
+  it("a number's team sees its unowned customers only (owned ones stay with their owner)", async () => {
+    expect(await visibleIds(cs)).toEqual([]);
+    await withActor(admin, (tx) => tx.update(s.contact).set({ ownerUserId: null }).where(eq(s.contact.id, csContact)), app.db);
     expect(await visibleIds(cs)).toEqual([csContact]);
   });
 
@@ -81,18 +83,30 @@ describe("contact visibility", () => {
     await owner.db.insert(s.message).values({ conversationId: cv.id, direction: "in", body: "hello" });
     const seen = await withActor(ali, (tx) => tx.select().from(s.message), app.db);
     expect(seen).toHaveLength(0);
-    const seenBySara = await withActor(sara, (tx) => tx.select().from(s.message), app.db);
-    expect(seenBySara).toHaveLength(1);
+    // Sara owns the customer but is not on number S: she does not see that number's chat.
+    expect(await withActor(sara, (tx) => tx.select().from(s.message), app.db)).toHaveLength(0);
+    await owner.db.insert(s.numberHandler).values({ numberId: n.id, userId: sara.userId });
+    expect(await withActor(sara, (tx) => tx.select().from(s.message), app.db)).toHaveLength(1);
+    // A follower sees the customer, but chats only on their own numbers.
+    await owner.db.insert(s.contactFollower).values({ contactId: saraContact, userId: ali.userId });
+    expect(await visibleIds(ali)).toContain(saraContact);
+    expect(await withActor(ali, (tx) => tx.select().from(s.conversation), app.db)).toHaveLength(0);
+    // The imported history (archive record) is readable with the customer.
+    const [log] = await owner.db.insert(s.whatsappNumber).values({ label: "GHL", type: "sales", status: "archive" }).returning();
+    await owner.db.insert(s.conversation).values({ contactId: aliContact, numberId: log.id });
+    expect(await withActor(ali, (tx) => tx.select().from(s.conversation), app.db)).toHaveLength(1);
   });
 });
 
 describe("ownership changes", () => {
-  it("an agent may hand their own customer to a colleague, but not clear the owner", async () => {
+  it("an agent cannot hand their customer to a colleague or clear the owner (managers only)", async () => {
     await expect(
       withActor(ali, (tx) => tx.update(s.contact).set({ ownerUserId: null }).where(eq(s.contact.id, aliContact)), app.db),
     ).rejects.toThrow();
-    await withActor(ali, (tx) => tx.update(s.contact).set({ ownerUserId: sara.userId }).where(eq(s.contact.id, aliContact)), app.db);
-    expect(await visibleIds(ali)).toEqual([]);
+    await expect(
+      withActor(ali, (tx) => tx.update(s.contact).set({ ownerUserId: sara.userId }).where(eq(s.contact.id, aliContact)), app.db),
+    ).rejects.toThrow();
+    expect(await visibleIds(ali)).toEqual([aliContact]);
   });
 
   it("a manager can reassign a contact", async () => {
