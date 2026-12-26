@@ -48,26 +48,35 @@ describe("deleting", () => {
     expect(await q(`SELECT id FROM contact`)).toHaveLength(1);
   });
 
-  it("a number becomes a past-number record (chats kept); the record itself can never be deleted", async () => {
-    expect(await del.deleteNumber(admin, num, "حذف")).toBe("archived");
-    expect((await q(`SELECT status, phone, device_id, label FROM whatsapp_number`))[0]).toEqual({ status: "archive", phone: null, device_id: null, label: "مبيعات (971500000001)" });
-    await expect(del.deleteNumber(admin, num, "حذف")).rejects.toThrow(/cannot be deleted/);
-    expect(await q(`SELECT id FROM conversation`)).toHaveLength(1);
+  it("a deleted number is gone for good; its chats move to the history record with the customer's responsible", async () => {
+    expect(await del.deleteNumber(admin, num, "حذف")).toBe("deleted");
+    const rows = await q(`SELECT id, status, phone, device_id, is_history, label FROM whatsapp_number`);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: "archive", phone: null, device_id: null, is_history: true, label: "سجل المحادثات السابقة" });
+    expect(await q(`SELECT number_id FROM conversation`)).toEqual([{ number_id: rows[0].id }]);
     expect(await q(`SELECT id FROM message`)).toHaveLength(1);
+    await expect(del.deleteNumber(admin, rows[0].id, "حذف")).rejects.toThrow(/history record cannot be deleted/);
+    // the customer's responsible reads it; another employee does not
+    const { withActor } = await import("../src/db/client");
+    const { conversation } = await import("../src/db/schema");
+    expect(await withActor(agent, (tx) => tx.select().from(conversation), app.db)).toHaveLength(1);
+    expect(await withActor({ ...agent, userId: "new" }, (tx) => tx.select().from(conversation), app.db)).toHaveLength(0);
   });
 
-  it("linking a removed number's phone again brings its chats back, merged per customer", async () => {
+  it("chats of two deleted numbers merge per customer, and linking the same phone again brings nothing back", async () => {
+    const [{ id: second }] = await q(`INSERT INTO whatsapp_number (company_id, phone, label, type, device_id, status) VALUES ($1,'971500000002','خدمة','customer_service','dev3','connected') RETURNING id`, [CO]);
+    const [{ id: c2 }] = await q(`INSERT INTO conversation (company_id, contact_id, number_id) VALUES ($1,$2,$3) RETURNING id`, [CO, contact, second]);
+    await q(`INSERT INTO message (company_id, conversation_id, direction, kind, body, status) VALUES ($1,$2,'out','text','later','sent')`, [CO, c2]);
     await del.deleteNumber(admin, num, "حذف");
-    expect((await q(`SELECT former_phone FROM whatsapp_number`))[0].former_phone).toBe("971500000001");
+    await del.deleteNumber(admin, second, "حذف");
+    const convs = await q(`SELECT id FROM conversation`);
+    expect(convs).toHaveLength(1);
+    expect((await q(`SELECT count(*)::int n FROM message WHERE conversation_id=$1`, [convs[0].id]))[0].n).toBe(2);
     const [{ id: fresh }] = await q(`INSERT INTO whatsapp_number (company_id, label, type, device_id, status) VALUES ($1,'جديد','sales','dev2','connected') RETURNING id`, [CO]);
-    const [{ id: liveConv }] = await q(`INSERT INTO conversation (company_id, contact_id, number_id, unread_count) VALUES ($1,$2,$3,2) RETURNING id`, [CO, contact, fresh]);
-    await q(`INSERT INTO message (company_id, conversation_id, direction, kind, body, status) VALUES ($1,$2,'in','text','again','received')`, [CO, liveConv]);
     const { recordLinkedPhone } = await import("../src/lib/admin/numbers");
     const { withSystem } = await import("../src/db/client");
     expect(await withSystem(CO, (tx) => recordLinkedPhone(tx, fresh, "971500000001"), app.db)).toBe(true);
-    expect(await q(`SELECT id FROM whatsapp_number`)).toEqual([{ id: fresh }]);
-    expect(await q(`SELECT id FROM conversation`)).toEqual([{ id: liveConv }]);
-    expect((await q(`SELECT count(*)::int n FROM message WHERE conversation_id=$1`, [liveConv]))[0].n).toBe(2);
+    expect(await q(`SELECT id FROM conversation WHERE number_id=$1`, [fresh])).toHaveLength(0);
   });
 
   it("the card's chat button opens the customer's chat, or starts one on the owner's number", async () => {

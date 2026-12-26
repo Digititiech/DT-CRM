@@ -199,7 +199,7 @@
       "finance": "finance",
       "unknown": "system"
     },
-    "pastNumbers": "Past numbers",
+    "pastNumbers": "Earlier chats",
     "pickMessage": "Pick message",
     "deleteMessages": "Delete messages",
     "pickedCount": "{n, plural, =0 {Tap messages to pick them} one {# message picked} other {# messages picked}}",
@@ -624,9 +624,8 @@
     },
     "navAudit": "Audit log",
     "deleteTitle": "Delete number “{name}”",
-    "deleteBody": "The device is signed out and the number is freed to add again. Conversations are never deleted: they stay as a past-number record and come back if the same phone is linked again. DT-CRM keeps working without numbers.",
-    "deleteLastBody": "This is the last linked number. After it goes, WhatsApp messages neither arrive nor send until you add a number and scan its QR; the rest of DT-CRM works as usual. Conversations are never deleted and come back if the same phone is linked again.",
-    "pastNote": "Removed number ({phone}). Its conversations stay readable and come back automatically when you add a number and link the same phone.",
+    "deleteBody": "The device is signed out and the number is removed from the company for good. Its chats are no longer tied to it: they move to «Earlier chats», read by each customer's responsible employee and managers. Linking the same phone later starts fresh. DT-CRM keeps working without numbers.",
+    "deleteLastBody": "This is the last linked number. After it goes, WhatsApp messages neither arrive nor send until you add a number and scan its QR. The number is removed for good; its chats move to «Earlier chats» with each customer's responsible.",
     "noLiveNumbers": "No WhatsApp number is linked right now: DT-CRM works, but WhatsApp messages neither arrive nor send. Add a number below and scan its QR.",
     "navAutomations": "Automations",
     "navLists": "Lists and tabs",
@@ -638,9 +637,7 @@
       "owner": "number owner",
       "default": "Default",
       "note": "Customers: the employee sees those they own or follow, and these numbers' customers who have no owner yet."
-    },
-    "pastTitle": "Past numbers ({n})",
-    "pastHelp": "Removed numbers or the imported GoHighLevel log. They neither receive nor send; they stay only because their old chats are kept with the customers. They can't be deleted so the history isn't lost; linking the same phone again brings its chats back."
+    }
   },
   "contacts": {
     "title": "Customers",

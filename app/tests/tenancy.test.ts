@@ -69,7 +69,7 @@ describe("company isolation", () => {
   });
 
   it("a past-number record in another company never takes a device's messages", async () => {
-    await withSystem(CO, (tx) => tx.insert(s.whatsappNumber).values({ type: "sales", label: "old A", status: "archive", deviceId: "dev-old", phone: null, formerPhone: "971533333333" }), app.db);
+    await withSystem(CO, (tx) => tx.insert(s.whatsappNumber).values({ type: "sales", label: "old A", status: "archive", deviceId: "dev-old", phone: null }), app.db);
     await withSystem(OTHER_CO, (tx) => tx.insert(s.whatsappNumber).values({ type: "sales", label: "new B", status: "connected", deviceId: "dev-new", phone: "971533333333" }), app.db);
     expect(await companyOfNumber("dev-old", null, app.db)).toBeNull();
     expect(await companyOfNumber("dev-new", "971533333333", app.db)).toBe(OTHER_CO);

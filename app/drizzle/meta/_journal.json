@@ -323,6 +323,13 @@
       "when": 1798310000000,
       "tag": "0045_strict_number_company",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798320000000,
+      "tag": "0046_delete_number_for_good",
+      "breakpoints": true
     }
   ]
 }

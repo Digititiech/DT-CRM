@@ -80,7 +80,7 @@ export default async function Numbers() {
                 />}
               </div>
             </div>
-            {n.status === "archive" ? <p className="text-sm text-muted">{n.formerPhone ? t("pastNote", { phone: `+${n.formerPhone}` }) : t("archiveNote")}</p> : <LinkPanel numberId={n.id} status={n.status} />}
+            <LinkPanel numberId={n.id} status={n.status} />
             {n.status === "connected" && (
               <form action={syncHistoryAction.bind(null, n.id)} className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
                 <span>
@@ -103,61 +103,7 @@ export default async function Numbers() {
           </li>
         ))}
       </ul>
-      {numbers.some((n) => n.status === "archive") && (
-        <details className="rounded-lg border border-dashed border-line bg-background p-4">
-          <summary className="cursor-pointer font-semibold text-muted">{t("pastTitle", { n: numbers.filter((n) => n.status === "archive").length })}</summary>
-          <p className="mb-3 mt-2 text-sm text-muted">{t("pastHelp")}</p>
-      <ul className="space-y-4">
-        {numbers.filter((n) => n.status === "archive").map((n) => (
-          <li key={n.id} className="rounded-lg border border-line bg-surface p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="font-semibold">{n.label}</div>
-                <div className="text-sm text-muted">
-                  {n.phone ? <bdi dir="ltr">+{n.phone}</bdi> : <span>{t("phoneAfterLink")}</span>} · {t(`types.${n.type}`)}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {n.status === "archive" ? (
-                  <span className="rounded-full bg-line-soft px-3 py-1 text-sm text-muted">{t("statuses.archive")}</span>
-                ) : (
-                  <span className={`rounded-full px-3 py-1 text-sm ${n.status === "connected" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                    {t(`statuses.${(["connected", "connecting", "disconnected", "logged_out"].includes(n.status) ? n.status : "disconnected") as "connected"}`)}
-                  </span>
-                )}
-                {n.status !== "archive" && <ConfirmDelete
-                  variant="icon"
-                  action={deleteNumberConfirmed.bind(null, n.id)}
-                  title={t("deleteTitle", { name: n.label })}
-                  body={liveCount === 1 ? t("deleteLastBody") : t("deleteBody")}
-                />}
-              </div>
-            </div>
-            {n.status === "archive" ? <p className="text-sm text-muted">{n.formerPhone ? t("pastNote", { phone: `+${n.formerPhone}` }) : t("archiveNote")}</p> : <LinkPanel numberId={n.id} status={n.status} />}
-            {n.status === "connected" && (
-              <form action={syncHistoryAction.bind(null, n.id)} className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
-                <span>
-                  {n.historyRequestedAt && (!n.historySyncedAt || n.historyRequestedAt > n.historySyncedAt)
-                    ? t("historyPending")
-                    : n.historySyncedAt
-                      ? t("historyDone", { at: n.historySyncedAt.toLocaleString("ar-AE", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) })
-                      : t("historyFirst")}
-                </span>
-                <button className="rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink">{t("historySync")}</button>
-              </form>
-            )}
-            <details className="mt-3">
-              <summary className="cursor-pointer text-sm text-brand">{t("edit")}</summary>
-              <ActionForm action={updateNumberAction.bind(null, n.id)} className="mt-3 grid max-w-xl gap-2">
-                {fields(n)}
-                <button className={btnCls}>{t("save")}</button>
-              </ActionForm>
-            </details>
-          </li>
-        ))}
-      </ul>
-        </details>
-      )}
+
       <section className="max-w-xl rounded-lg border border-line bg-surface p-4">
         <h2 className="mb-3 font-semibold">{t("addNumber")}</h2>
         <ActionForm action={createNumberAction} resetOnSuccess className="grid gap-2">

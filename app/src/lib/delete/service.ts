@@ -56,20 +56,16 @@ export async function deleteNumber(actor: Actor, id: string, word: string) {
   admin(actor);
   const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
   if (!n) throw new Error("not found");
-  if (n.status !== "archive") {
-    if (n.deviceId) await messaging().deleteDevice(n.deviceId).catch(() => undefined);
-    await withActor(actor, async (tx) => {
-      await tx.delete(s.numberHandler).where(eq(s.numberHandler.numberId, id));
-      await tx
-        .update(s.whatsappNumber)
-        .set({ status: "archive", deviceId: null, phone: null, formerPhone: n.phone, ownerUserId: null, label: `${n.label} (${n.phone ?? "—"})`, lastStatusAt: new Date() })
-        .where(eq(s.whatsappNumber.id, id));
-      await log(tx, actor, "whatsapp_number", id, { label: n.label, phone: n.phone, kept: "conversations" });
-    });
-    return "archived" as const;
-  }
-  // Past-number records are never deleted (owner, 2026-12-25): their chats stay for good.
-  throw new Error("past-number records are kept and cannot be deleted");
+  // The history record holds the chats of numbers already deleted; it is never removed.
+  if (n.isHistory) throw new Error("the history record cannot be deleted");
+  // (owner, 2026-12-27) A deleted number is gone for good: the device is signed out, the row is
+  // removed, and its chats move to the company's history record, read by each customer's responsible.
+  if (n.deviceId) await messaging().deleteDevice(n.deviceId).catch(() => undefined);
+  await withActor(actor, async (tx) => {
+    await log(tx, actor, "whatsapp_number", id, { label: n.label, phone: n.phone, chats: "moved to history" });
+    await tx.execute(sql`SELECT app.fold_number(${id}::uuid)`);
+  });
+  return "deleted" as const;
 }
 
 /** A public form; its submissions go with it (the customers and cards they made stay). */

@@ -61,40 +61,9 @@ export async function recordLinkedPhone(tx: Parameters<Parameters<typeof withAct
     return false;
   }
   await tx.update(s.whatsappNumber).set({ phone }).where(eq(s.whatsappNumber.id, numberId));
-  await reviveFormerChats(tx, numberId, phone);
   return true;
 }
 
-/**
- * Linking a phone that was removed before brings its chats back: the removed
- * record's conversations join this number (merged per customer) and the
- * empty record goes. Set-based, so it is quick even for large histories.
- */
-export async function reviveFormerChats(tx: Parameters<Parameters<typeof withActor>[1]>[0], numberId: string, phone: string) {
-  const past = await tx
-    .select({ id: s.whatsappNumber.id })
-    .from(s.whatsappNumber)
-    .where(and(eq(s.whatsappNumber.formerPhone, phone), eq(s.whatsappNumber.status, "archive"), isNull(s.whatsappNumber.deletingAt), ne(s.whatsappNumber.id, numberId)));
-  for (const p of past) {
-    await tx.execute(sql`
-      UPDATE message m SET conversation_id = live.id
-      FROM conversation old JOIN conversation live ON live.contact_id = old.contact_id AND live.number_id = ${numberId}
-      WHERE m.conversation_id = old.id AND old.number_id = ${p.id}`);
-    await tx.execute(sql`
-      UPDATE conversation live SET
-        last_message_at = greatest(live.last_message_at, old.last_message_at),
-        unread_count = live.unread_count + old.unread_count
-      FROM conversation old
-      WHERE old.number_id = ${p.id} AND live.number_id = ${numberId} AND live.contact_id = old.contact_id`);
-    await tx.execute(sql`
-      DELETE FROM conversation old USING conversation live
-      WHERE old.number_id = ${p.id} AND live.number_id = ${numberId} AND live.contact_id = old.contact_id`);
-    await tx.update(s.conversation).set({ numberId }).where(eq(s.conversation.numberId, p.id));
-    await tx.delete(s.whatsappNumber).where(eq(s.whatsappNumber.id, p.id));
-    await tx.insert(s.auditLog).values({ actorUserId: null, entity: "whatsapp_number", entityId: numberId, action: "chats_restored", data: { from: p.id, phone } });
-  }
-  return past.length;
-}
 
 /** Reads the provider status and records it. */
 export async function refreshStatus(actor: Actor, id: string) {

@@ -255,7 +255,7 @@ export async function importOpportunities(db: Db, ghl: GhlClient, fieldNames: Ma
 export async function ensureArchiveNumber(db: Db) {
   const [n] = await db
     .insert(s.whatsappNumber)
-    .values({ phone: ARCHIVE_NUMBER_PHONE, label: "سجل GoHighLevel", type: "customer_service", status: "archive" })
+    .values({ phone: ARCHIVE_NUMBER_PHONE, label: "سجل GoHighLevel", type: "customer_service", status: "archive", isHistory: true })
     .onConflictDoUpdate({ target: s.whatsappNumber.phone, set: { label: sql`${s.whatsappNumber.label}` } })
     .returning();
   return n.id;
