@@ -21,6 +21,7 @@ export async function GET(req: Request) {
     owner: p.get("owner"),
     number: p.get("number"),
     activeDays: p.get("days") ? Number(p.get("days")) : null,
+    rules: p.get("rules"),
   };
   const csv = await exportContactsCsv(actor, filter, (id) => (id ? (people.get(id) ?? "") : ""));
   await withActor(actor, (tx) => tx.insert(s.auditLog).values({ actorUserId: u.id, entity: "contact", entityId: "export", action: "exported", data: filter }));

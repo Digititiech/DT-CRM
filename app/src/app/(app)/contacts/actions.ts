@@ -195,3 +195,35 @@ export async function bulkAction(target: string[] | { query: string }, action: i
     return { ok: false, error: e instanceof Error ? e.message : "error" };
   }
 }
+
+/** Smart lists page: rename, share, show as a tab, reorder, duplicate. */
+export async function updateListAction(id: string, v: { name?: string; shared?: boolean; pinned?: boolean }): Promise<Result> {
+  try {
+    const { updateList } = await import("@/lib/contacts/lists");
+    await updateList(await actor(), id, v);
+    revalidatePath("/contacts");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+export async function reorderListsAction(ids: string[]): Promise<Result> {
+  try {
+    const { reorderLists } = await import("@/lib/contacts/lists");
+    await reorderLists(await actor(), ids);
+    revalidatePath("/contacts");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+export async function duplicateListAction(id: string, copyLabel: string): Promise<Result> {
+  try {
+    const { duplicateList } = await import("@/lib/contacts/lists");
+    await duplicateList(await actor(), id, copyLabel);
+    revalidatePath("/contacts");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}

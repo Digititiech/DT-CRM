@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { listSavedLists } from "@/lib/contacts/lists";
-import { deleteListConfirmed } from "../delete-actions";
-import { ConfirmDelete } from "@/components/confirm-delete";
 import { SaveList } from "./save-list";
 import { formatPhone } from "@/lib/ui/phone";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -18,6 +16,13 @@ import { AutoFilter } from "@/components/auto-filter";
 import { ClickRow } from "@/components/click-row";
 import { AddFromSearch } from "./add-from-search";
 import { CampaignPick, PickAll, PickRow } from "./campaign-pick";
+import { RuleBuilder, type RuleSources } from "./rule-builder";
+import { QuickAssign } from "./quick-assign";
+import { withActor } from "@/db/client";
+import * as s from "@/db/schema";
+import { asc, desc, eq } from "drizzle-orm";
+import { contactFieldDefs } from "@/lib/contacts/fields-admin";
+import { getLocale } from "next-intl/server";
 
 const VIEWS: ContactView[] = ["all", "mine", "unowned", "following", "archived"];
 
@@ -30,7 +35,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const t = await getTranslations("contacts");
   const fmt = await getFormatter();
   const view = (VIEWS.includes(sp.view as ContactView) ? sp.view : "all") as ContactView;
-  const currentQuery = new URLSearchParams(Object.entries(sp).filter(([k, v]) => ["view", "q", "tag", "owner", "number", "days", "sort"].includes(k) && v && !(k === "view" && v === "all")) as [string, string][]).toString();
+  const currentQuery = new URLSearchParams(Object.entries(sp).filter(([k, v]) => ["view", "q", "tag", "owner", "number", "days", "sort", "rules"].includes(k) && v && !(k === "view" && v === "all")) as [string, string][]).toString();
   const q: ContactQuery = {
     view,
     q: sp.q ?? "",
@@ -38,15 +43,32 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
     owner: sp.owner || null,
     number: sp.number || null,
     activeDays: sp.days ? Number(sp.days) || null : null,
+    rules: sp.rules || null,
     sort: (["recent", "added", "name"].includes(sp.sort ?? "") ? sp.sort : "recent") as ContactQuery["sort"],
     page: Number(sp.page) || 1,
     size: Number(sp.size) || 25,
   };
   const [list, counts, tags, numbers, people, lists] = await Promise.all([listContactsPage(actor, q), contactCounts(actor), listTags(actor), listNumbers(actor), userNames(actor), listSavedLists(actor)]);
   const name = new Map(people.map((p) => [p.id, p.name]));
+  // What the advanced filter can choose from.
+  const locale = await getLocale();
+  const lab = (ar: string, en: string) => (locale === "en" ? en || ar : ar);
+  const ruleSources: RuleSources = await withActor(actor, async (tx) => ({
+    people: people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name })),
+    tags: tags.map((tg) => ({ id: tg.id, name: tg.name })),
+    numbers: numbers.map((n) => ({ id: n.id, name: n.label })),
+    types: (await tx.select({ key: s.workItemType.key, nameAr: s.workItemType.nameAr, nameEn: s.workItemType.nameEn, stages: s.workItemType.stages }).from(s.workItemType).where(eq(s.workItemType.active, true)).orderBy(asc(s.workItemType.position))).map((x) => ({
+      key: x.key,
+      name: lab(x.nameAr, x.nameEn),
+      stages: (x.stages as { key: string; nameAr: string; nameEn: string }[]).map((st) => ({ id: st.key, name: lab(st.nameAr, st.nameEn) })),
+    })),
+    forms: (await tx.select({ id: s.form.id, name: s.form.name }).from(s.form).orderBy(asc(s.form.name))).map((x) => ({ id: x.id, name: x.name })),
+    campaigns: user.role === "agent" ? [] : (await tx.select({ id: s.campaign.id, name: s.campaign.name }).from(s.campaign).orderBy(desc(s.campaign.createdAt)).limit(50)),
+    fields: (await contactFieldDefs(tx)).filter((f) => f.type !== "file").map((f) => ({ key: f.key, label: lab(f.labelAr, f.labelEn), type: f.type, options: (f.options ?? []).map((o) => (typeof o === "string" ? { value: o, label: o } : { value: o.value, label: lab(o.labelAr ?? o.value, o.labelEn ?? o.value) })) })),
+  }));
   const link = (over: Record<string, string | number | null>) => {
     const p = new URLSearchParams();
-    const cur: Record<string, string | number | null | undefined> = { view, q: q.q, tag: q.tag, owner: q.owner, number: q.number, days: q.activeDays, sort: q.sort === "recent" ? null : q.sort, size: q.size === 25 ? null : q.size, ...over };
+    const cur: Record<string, string | number | null | undefined> = { view, q: q.q, tag: q.tag, owner: q.owner, number: q.number, days: q.activeDays, rules: q.rules, sort: q.sort === "recent" ? null : q.sort, size: q.size === 25 ? null : q.size, ...over };
     for (const [k, v] of Object.entries(cur)) if (v !== null && v !== undefined && v !== "" && !(k === "view" && v === "all")) p.set(k, String(v));
     const s = p.toString();
     return `/contacts${s ? `?${s}` : ""}`;
@@ -57,6 +79,9 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const to = Math.min(list.page * list.size, list.total);
   const sel = "h-9 rounded-[10px] border border-line bg-surface px-2 text-[13px]";
   const canCampaign = user.role !== "agent" && a.can("campaigns", "write");
+  // The old assignment page lives here now: customers with no owner get an employee picker in their row.
+  const canAssign = user.role !== "agent" && a.can("assignment", "write");
+  const activePeople = people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));
   // Picking customers is for anyone who can change them or send campaigns.
   const canPick = canCampaign || a.can("contacts", "write");
   const drafts = canCampaign ? await listDrafts(actor) : [];
@@ -68,7 +93,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="flex-1 text-[22px] font-bold">{t("title")}</h1>
           {canExport && (
-            <a href={`/api/contacts/export?${new URLSearchParams(Object.entries({ view, q: q.q ?? "", tag: q.tag ?? "", owner: q.owner ?? "", number: q.number ?? "", days: String(q.activeDays ?? "") }).filter(([, v]) => v)).toString()}`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] text-gray-700 hover:bg-background">
+            <a href={`/api/contacts/export?${new URLSearchParams(Object.entries({ view, q: q.q ?? "", tag: q.tag ?? "", owner: q.owner ?? "", number: q.number ?? "", days: String(q.activeDays ?? ""), rules: q.rules ?? "" }).filter(([, v]) => v)).toString()}`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] text-gray-700 hover:bg-background">
               <Icon name="download" size={16} />
               {t("export")}
             </a>
@@ -94,19 +119,23 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
               )}
             </Link>
           ))}
-          {lists.map((l) => {
+          {lists.filter((l) => l.pinned).map((l) => {
             const active = currentQuery === l.query;
             return (
               <span key={l.id} className={`flex h-[42px] items-center gap-1 whitespace-nowrap border-b-2 px-3 text-sm ${active ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600"}`}>
                 <Link href={`/contacts?${l.query}`} aria-current={active ? "page" : undefined}>
                   ★ {l.name}
                 </Link>
-                {(l.userId === user.id || user.role === "admin") && (
-                  <ConfirmDelete variant="icon" action={deleteListConfirmed.bind(null, l.id)} title={t("lists.delete", { name: l.name })} body={t("lists.deleteBody")} />
-                )}
+
               </span>
             );
           })}
+          {lists.length > 0 && (
+            <Link href="/contacts/lists" title={t("manage.title")} className="flex h-[42px] items-center gap-1 whitespace-nowrap px-2 text-xs text-muted hover:text-brand">
+              <Icon name="settings" size={14} />
+              {t("manage.short")}
+            </Link>
+          )}
           {tags.slice(0, 3).map((tg) => (
             <Link key={tg.id} href={link({ view: "all", tag: tg.id, page: null })} aria-current={q.tag === tg.id ? "page" : undefined} className={`flex h-[42px] items-center whitespace-nowrap border-b-2 px-3.5 text-sm ${q.tag === tg.id ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600"}`}>
               {tg.name}
@@ -130,8 +159,10 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
             </span>
           )}
         </div>
-        <AutoFilter className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+        <AutoFilter className="flex flex-1 flex-wrap items-center gap-2">
           {view !== "all" && <input type="hidden" name="view" value={view} />}
+          {q.rules && <input type="hidden" name="rules" value={q.rules} />}
           <label className="sr-only" htmlFor="f-tag">{t("filters.tag")}</label>
           <select id="f-tag" name="tag" defaultValue={q.tag ?? ""} className={sel}>
             <option value="">{t("filters.anyTag")}</option>
@@ -179,6 +210,8 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
             <input name="q" type="search" defaultValue={q.q} placeholder={t("search")} className="flex-1 bg-transparent text-foreground outline-none" />
           </label>
         </AutoFilter>
+        <RuleBuilder src={ruleSources} />
+        </div>
 
         <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
           <table className="w-full min-w-[980px] border-collapse text-[13px]">
@@ -210,9 +243,13 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                   </td>
                   <td className="px-2 py-2.5 text-gray-700" dir="ltr">{formatPhone(r.phone)}</td>
                   <td className="px-2 py-2.5">
-                    <span className={`inline-flex rounded-[14px] px-2.5 py-0.5 text-xs ${r.ownerUserId ? "bg-[#F0FDFA] text-brand-dark" : "bg-orange-100 text-orange-800"}`}>
-                      {r.ownerUserId ? (name.get(r.ownerUserId) ?? "—") : t("noOwner")}
-                    </span>
+                    {!r.ownerUserId && canAssign ? (
+                      <QuickAssign id={r.id} people={activePeople} label={t("assignTo")} />
+                    ) : (
+                      <span className={`inline-flex rounded-[14px] px-2.5 py-0.5 text-xs ${r.ownerUserId ? "bg-[#F0FDFA] text-brand-dark" : "bg-orange-100 text-orange-800"}`}>
+                        {r.ownerUserId ? (name.get(r.ownerUserId) ?? "—") : t("noOwner")}
+                      </span>
+                    )}
                   </td>
                   <td className="px-2 py-2.5 text-gray-600">{r.line ?? "—"}</td>
                   <td className="px-2 py-2.5">

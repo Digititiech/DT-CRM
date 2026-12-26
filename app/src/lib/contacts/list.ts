@@ -2,6 +2,7 @@ import { agentContactScope } from "@/lib/visibility";
 import { and, asc, desc, eq, exists, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
+import { decodeRules, rulesWhere } from "./rules";
 
 export type ContactView = "all" | "mine" | "unowned" | "following" | "archived";
 export type ContactQuery = {
@@ -12,6 +13,8 @@ export type ContactQuery = {
   number?: string | null;
   activeDays?: number | null;
   sort?: "recent" | "added" | "name";
+  /** Advanced rules (base64url JSON, see rules.ts). */
+  rules?: string | null;
   page?: number;
   size?: number;
 };
@@ -29,7 +32,7 @@ export function contactWhere(actor: Actor, v: ContactQuery): SQL | undefined {
 export function contactQueryFrom(qs: string): ContactQuery {
   const p = new URLSearchParams(qs);
   const view = (["all", "mine", "unowned", "following", "archived"].includes(p.get("view") ?? "") ? p.get("view") : "all") as ContactView;
-  return { view, q: p.get("q") ?? "", tag: p.get("tag") || null, owner: p.get("owner") || null, number: p.get("number") || null, activeDays: Number(p.get("days")) || null };
+  return { view, q: p.get("q") ?? "", tag: p.get("tag") || null, owner: p.get("owner") || null, number: p.get("number") || null, activeDays: Number(p.get("days")) || null, rules: p.get("rules") || null };
 }
 
 function where(actor: Actor, v: ContactQuery): SQL | undefined {
@@ -58,6 +61,7 @@ function where(actor: Actor, v: ContactQuery): SQL | undefined {
   else if (v.owner) c.push(eq(s.contact.ownerUserId, v.owner));
   if (v.number) c.push(exists(sql`(SELECT 1 FROM conversation cv WHERE cv.contact_id = ${CID} AND cv.number_id = ${v.number})`));
   if (v.activeDays) c.push(sql`${s.contact.lastActivityAt} >= now() - make_interval(days => ${v.activeDays})`);
+  if (v.rules) c.push(rulesWhere(decodeRules(v.rules)));
   return and(...c);
 }
 

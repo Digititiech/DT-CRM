@@ -121,7 +121,7 @@ export default async function Home() {
                 <span className="rounded-full bg-orange-600 px-2.5 text-sm font-bold text-white">{fmt.number(d.unowned)}</span>
               </div>
               <p className="text-[13px] text-orange-900/80">{t("unownedHelp")}</p>
-              <Link href="/assign" className="flex items-center gap-1 self-start rounded-lg bg-orange-600 px-3 py-1.5 text-sm font-semibold text-white">
+              <Link href="/contacts?view=unowned" className="flex items-center gap-1 self-start rounded-lg bg-orange-600 px-3 py-1.5 text-sm font-semibold text-white">
                 <Icon name="assign" size={14} />
                 {t("assignNow")}
               </Link>

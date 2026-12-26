@@ -799,6 +799,9 @@ export const contactList = pgTable(
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }), // null = shared with everyone
     name: text("name").notNull(),
     query: text("query").notNull(),
+    /** Shown as a tab on the customers page. */
+    pinned: boolean("pinned").notNull().default(true),
+    position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("contact_list_user_idx").on(t.companyId, t.userId)],
