@@ -16,6 +16,5 @@ export function agentContactScope(actor: Actor, contactIdCol: AnyColumn | SQL): 
     UNION SELECT cv.contact_id FROM conversation cv JOIN contact c2 ON c2.id = cv.contact_id AND c2.owner_user_id IS NULL
           WHERE cv.number_id IN (SELECT h.number_id FROM number_handler h WHERE h.user_id = ${me} UNION SELECT n.id FROM whatsapp_number n WHERE n.owner_user_id = ${me})
     UNION SELECT w.contact_id FROM work_item w WHERE w.assignee_user_id = ${me}
-    UNION SELECT w.contact_id FROM work_item w JOIN work_item_watcher ww ON ww.work_item_id = w.id WHERE ww.user_id = ${me}
   )`;
 }

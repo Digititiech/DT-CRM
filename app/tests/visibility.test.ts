@@ -72,6 +72,14 @@ describe("contact visibility", () => {
     expect(await visibleIds(ali)).toEqual([aliContact, saraContact].sort());
   });
 
+  it("watching a card does not open the customer (strict privacy; watchers who need it are managers)", async () => {
+    const [t] = await owner.db.insert(s.workItemType).values({ key: "complaint", nameAr: "شكوى", nameEn: "Complaint", stages: [{ key: "new" }] }).returning();
+    const [w] = await owner.db.insert(s.workItem).values({ typeId: t.id, contactId: saraContact, stage: "new", assigneeUserId: sara.userId }).returning();
+    await owner.db.insert(s.workItemWatcher).values({ workItemId: w.id, userId: ali.userId });
+    expect(await visibleIds(ali)).toEqual([aliContact]);
+    expect(await withActor(ali, (tx) => tx.select().from(s.workItem), app.db)).toHaveLength(0);
+  });
+
   it("no actor settings means no rows", async () => {
     const rows = await app.db.select().from(s.contact);
     expect(rows).toHaveLength(0);

@@ -274,6 +274,13 @@
       "when": 1798240000000,
       "tag": "0038_number_scope_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798250000000,
+      "tag": "0039_strict_visibility",
+      "breakpoints": true
     }
   ]
 }
