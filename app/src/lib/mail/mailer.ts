@@ -29,6 +29,13 @@ export async function sendMail(m: Mail, opts: { db?: Db; strict?: boolean } = {}
   const db = opts.db ?? getDb();
   const log = (status: string, error?: string) =>
     db.insert(s.mailLog).values({ to: m.to, kind: m.kind, status, error: error?.slice(0, 500) ?? null, companyId: m.companyId ?? null });
+  if (m.companyId) {
+    const { isDemoCompany } = await import("@/lib/platform/demo");
+    if (await isDemoCompany(m.companyId, db)) {
+      await log("skipped", "demo account: mail is never sent");
+      return "skipped" as const;
+    }
+  }
   const own = testTransport || !m.companyId ? null : await companySmtp(m.companyId, db).catch(() => null);
   const platform = testTransport ? null : await getSmtp(db);
   const send = async (smtp: Smtp | null) => {

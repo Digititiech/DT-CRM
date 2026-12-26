@@ -8,6 +8,7 @@ import { canPlatform } from "@/lib/platform/staff";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { createCompanyAction, enterCompanyAction } from "../actions";
+import { DemoCard } from "./demo-card";
 
 const STATUS: Record<string, string> = { active: "bg-green-100 text-green-800", trial: "bg-blue-100 text-blue-800", paused: "bg-amber-100 text-amber-900", suspended: "bg-orange-100 text-orange-900", cancelled: "bg-red-100 text-red-800", archived: "bg-gray-200 text-gray-700" };
 
@@ -45,6 +46,21 @@ export default async function Companies({ searchParams }: { searchParams: Promis
         </select>
         <button className="h-9 rounded-[10px] border border-line px-3 text-sm font-semibold">{t("apply")}</button>
       </form>
+
+      {canEdit && (await (async () => {
+        const { demoCompanyId, demoSettings } = await import("@/lib/platform/demo");
+        const { headers } = await import("next/headers");
+        const [id, st] = await Promise.all([demoCompanyId(), demoSettings()]);
+        let counts: { contacts: number; chats: number; cards: number } | null = null;
+        if (id) {
+          const { withSystem } = await import("@/db/client");
+          const { sql } = await import("drizzle-orm");
+          counts = await withSystem(id, async (tx) => (await tx.execute<{ contacts: number; chats: number; cards: number }>(sql`SELECT (SELECT count(*)::int FROM contact) contacts, (SELECT count(*)::int FROM conversation) chats, (SELECT count(*)::int FROM work_item) cards`)).rows[0]);
+        }
+        const h = await headers();
+        const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+        return <DemoCard id={id} isAdmin={me.platformRole === "admin"} canEnter={canEnter} linkOn={st.linkOn} link={st.linkToken ? `${origin}/demo/${st.linkToken}` : null} resetAt={st.resetAt} counts={counts} />;
+      })())}
 
       {sp.new && canEdit && (
         <section className="rounded-[14px] border border-brand bg-surface p-5">

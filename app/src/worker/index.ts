@@ -36,6 +36,8 @@ async function tick() {
     const [cfg, plans] = await Promise.all([getPlatformConfig(), getPlans()]);
     const ren = await sweepHouse(undefined, new Date(), { noticeDays: cfg.billing.renewNoticeDays, freePlans: PLAN_KEYS.filter((k) => plans[k].billing === "free") });
     if (ren) console.log(`${ren} renewal cards opened in the platform CRM`);
+    const { autoResetDemo } = await import("@/lib/platform/demo");
+    if (await autoResetDemo()) console.log("demo account reset with fresh sample data");
     if (res) console.log(`${res} paused companies resumed on their date`);
     for (const companyId of await activeCompanyIds()) {
       const n = await sendDueScheduled(companyId);

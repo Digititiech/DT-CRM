@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 
@@ -10,6 +10,6 @@ export async function companyOfNumber(deviceId: string | null, phone: string | n
 
 /** Companies the background worker serves: only active and trial ones (paused, suspended, stopped and archived are skipped). */
 export async function activeCompanyIds(db: Db = getDb()): Promise<string[]> {
-  const rows = await db.select({ id: s.company.id }).from(s.company).where(inArray(s.company.status, ["active", "trial"]));
+  const rows = await db.select({ id: s.company.id }).from(s.company).where(and(inArray(s.company.status, ["active", "trial"]), eq(s.company.isDemo, false)));
   return rows.map((r) => r.id);
 }

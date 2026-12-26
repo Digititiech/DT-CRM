@@ -13,6 +13,10 @@ import { assertWithinLimit } from "@/lib/platform/plans";
  * Either way they receive an email (never containing a password).
  */
 export async function createUser(actor: Actor, v: { name: string; email: string; role: "admin" | "manager" | "agent"; password?: string; phone?: string }) {
+  {
+    const { isDemoCompany, DEMO_REFUSED } = await import("@/lib/platform/demo");
+    if (await isDemoCompany(actor.companyId)) throw new Error(DEMO_REFUSED);
+  }
   const invite = !v.password;
   if (!invite && v.password!.length < 10) throw new Error("password must be at least 10 characters");
   if (invite && !(await mailReady())) throw new Error("set a password, or ask the platform admin to set up email so an invite can be sent");
@@ -77,6 +81,10 @@ export async function updateUser(actor: Actor, id: string, v: { role: "admin" | 
  * password creates it and switches the user on (they were imported inactive).
  */
 export async function resetPassword(actor: Actor, id: string, password: string) {
+  {
+    const { isDemoCompany, DEMO_REFUSED } = await import("@/lib/platform/demo");
+    if (await isDemoCompany(actor.companyId)) throw new Error(DEMO_REFUSED);
+  }
   if (password.length < 10) throw new Error("password must be at least 10 characters");
   const hash = await hashPassword(password);
   await withActor(actor, async (tx) => {

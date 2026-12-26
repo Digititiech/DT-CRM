@@ -117,6 +117,16 @@ async function deliver(actor: Actor, messageId: string) {
   });
   if (!row) throw new Error("message not found");
   const { m, phone, deviceId } = row;
+  const { isDemoCompany } = await import("@/lib/platform/demo");
+  if (await isDemoCompany(actor.companyId)) {
+    // Demo account: recorded as sent, never handed to WhatsApp.
+    await withActor(actor, async (tx) => {
+      await tx.update(s.message).set({ status: "sent", externalId: `demo-out-${messageId}`, createdAt: new Date() }).where(eq(s.message.id, messageId));
+      await tx.update(s.conversation).set({ lastMessageAt: new Date() }).where(eq(s.conversation.id, m.conversationId));
+      await notifyChange(tx, m.conversationId);
+    });
+    return { status: "sent" as const, externalId: `demo-out-${messageId}` };
+  }
   const fail = async () => withActor(actor, (tx) => tx.update(s.message).set({ status: "failed" }).where(eq(s.message.id, messageId)));
   if (!deviceId) {
     await fail();

@@ -1508,7 +1508,26 @@
       "stoppedBody": "Data is kept. Reactivate it, or delete it at the bottom of the page."
     },
     "houseBanner": "You're in the platform CRM: your subscribers and prospects. Subscriber companies update here automatically.",
-    "houseExit": "Back to the platform console"
+    "houseExit": "Back to the platform console",
+    "demo": {
+      "title": "Demo account",
+      "help": "A company with invented data for showing and trying the platform: customers, chats, cards, tasks and templates. No real number can be linked, messages are recorded as sent but never leave, and no campaigns or mail go out.",
+      "counts": "{contacts} customers · {chats} chats · {cards} cards",
+      "resetAt": "last reset {date}",
+      "create": "Create the demo account",
+      "working": "Creating…",
+      "enter": "Enter the demo",
+      "reset": "Reset the data",
+      "resetConfirm": "All demo data is deleted and fresh sample data created; visitors are signed out. Continue?",
+      "linkTitle": "Try-it link for prospects",
+      "linkOn": "On",
+      "linkOff": "Off",
+      "linkHelp": "Anyone who opens the link enters the demo as its admin for 8 hours, with no password. Share it only with people you choose, renew it to cancel the old link, and reset the data after demos.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "renew": "Renew link"
+    },
+    "demoBanner": "Demo account: the data is invented, messages are not really sent, and real numbers and campaigns can't be used."
   },
   "tasks": {
     "title": "Tasks",

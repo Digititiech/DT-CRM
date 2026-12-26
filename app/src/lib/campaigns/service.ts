@@ -130,6 +130,10 @@ export async function listCampaigns(actor: Actor) {
 export async function createCampaign(actor: Actor, v: { name: string; templateId?: string | null; numberId: string; audience: CampaignAudience; startAt?: Date | null; draft?: boolean; keepTemplateMedia?: boolean; schedule?: CampaignSchedule | null } & CampaignMessage) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   if (!v.name.trim()) throw new CampaignError("name required");
+  if (!v.draft) {
+    const { isDemoCompany, DEMO_REFUSED } = await import("@/lib/platform/demo");
+    if (await isDemoCompany(actor.companyId)) throw new CampaignError(DEMO_REFUSED);
+  }
   return withActor(actor, async (tx) => {
     const [n] = await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, v.numberId));
     // Any linked number may send (owner, 2026-12-26); the builder warns when it is not a promotion number.
@@ -170,6 +174,10 @@ export async function sendCampaignTest(
   v: { numberId: string; phone: string; audience: CampaignAudience; bodyAr: string; bodyEn: string; lang: "ar" | "en"; file?: { data: Buffer; mime: string; name: string } | null },
 ) {
   if (!privileged(actor) || actor.kind !== "user") throw new CampaignError("not allowed");
+  if (true) {
+    const { isDemoCompany, DEMO_REFUSED } = await import("@/lib/platform/demo");
+    if (await isDemoCompany(actor.companyId)) throw new CampaignError(DEMO_REFUSED);
+  }
   const phone = normalizePhone(v.phone)?.digits;
   if (!phone) throw new CampaignError("invalid phone");
   const p = await previewCampaign(actor, { audience: v.audience, bodyAr: v.bodyAr, bodyEn: v.bodyEn });
@@ -210,6 +218,10 @@ export async function updateDraft(
 ) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   if (!v.name.trim()) throw new CampaignError("name required");
+  if (v.launch) {
+    const { isDemoCompany, DEMO_REFUSED } = await import("@/lib/platform/demo");
+    if (await isDemoCompany(actor.companyId)) throw new CampaignError(DEMO_REFUSED);
+  }
   return withActor(actor, async (tx) => {
     const [c] = await tx.select().from(s.campaign).where(eq(s.campaign.id, id));
     if (!c) throw new CampaignError("not found");
@@ -273,6 +285,11 @@ export async function addToDraft(actor: Actor, id: string, target: string[] | { 
 /** running ⇄ paused, draft → running, anything open → cancelled. */
 export async function setCampaignStatus(actor: Actor, id: string, to: "running" | "paused" | "cancelled") {
   if (!privileged(actor)) throw new CampaignError("not allowed");
+  if (to === "running") {
+    const { isDemoCompany, DEMO_REFUSED } = await import("@/lib/platform/demo");
+    if (await isDemoCompany(actor.companyId)) throw new CampaignError(DEMO_REFUSED);
+  }
+
   return withActor(actor, async (tx) => {
     const [c] = await tx.select().from(s.campaign).where(eq(s.campaign.id, id));
     if (!c) throw new CampaignError("not found");

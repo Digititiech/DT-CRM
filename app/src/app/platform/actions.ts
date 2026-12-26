@@ -292,3 +292,39 @@ export async function convertProspectAction(workItemId: string, f: FormData): Pr
     return { ok: false, error: readable(e) };
   }
 }
+
+/* ---------- Demo account ---------- */
+
+export async function createDemoAction(): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { ensureDemo } = await import("@/lib/platform/demo");
+    await ensureDemo(p);
+    revalidatePath("/platform/companies");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}
+export async function resetDemoAction(): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { resetDemo } = await import("@/lib/platform/demo");
+    await resetDemo(p);
+    revalidatePath("/platform/companies");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}
+export async function demoLinkAction(on: boolean, renew: boolean): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { setDemoLink } = await import("@/lib/platform/demo");
+    await setDemoLink(p, on, renew);
+    revalidatePath("/platform/companies");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}

@@ -88,6 +88,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {ts(`notice_${notice.kind}`, { n: notice.days, date: notice.date.toLocaleDateString(locale === "en" ? "en-GB" : "ar-AE", { dateStyle: "medium", timeZone: "Asia/Dubai" }) })}
             </p>
           )}
+          {user.companyIsDemo && (
+            <p role="status" className="flex items-center justify-center gap-2 bg-violet-50 px-4 py-2 text-center text-sm text-violet-950">
+              <Icon name="shield" size={16} />
+              <span>{tp("demoBanner")}</span>
+            </p>
+          )}
           {news && (
             <p role="status" className={`flex items-center justify-center gap-2 px-4 py-2 text-center text-sm ${news.tone === "critical" ? "bg-red-600 text-white" : news.tone === "warning" ? "bg-amber-100 text-amber-950" : "bg-sky-50 text-sky-900"}`}>
               <Icon name={news.tone === "info" ? "bell" : "shield"} size={16} />

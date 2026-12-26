@@ -23,6 +23,8 @@ export type SessionUser = {
   companyBlocked: string | null;
   /** True inside the platform's own CRM. */
   companyIsOperator: boolean;
+  /** True inside the demo account (sample data; nothing leaves it). */
+  companyIsDemo: boolean;
 };
 
 /** Reads the user, their session's chosen company and that company's features. */
@@ -43,6 +45,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
   let companyFeatures: CompanyFeatures = {};
   let companyBlocked: string | null = null;
   let companyIsOperator = false;
+  let companyIsDemo = false;
   if (companyId) {
     const [c] = await db.select().from(schema.company).where(eq(schema.company.id, companyId));
     if (!c) companyId = null;
@@ -55,6 +58,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
       companyName = c.name;
       companyFeatures = c.features as CompanyFeatures;
       companyIsOperator = c.isOperator;
+      companyIsDemo = c.isDemo;
     }
   }
   return {
@@ -73,6 +77,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
     companyFeatures,
     companyBlocked,
     companyIsOperator,
+    companyIsDemo,
   };
 }
 

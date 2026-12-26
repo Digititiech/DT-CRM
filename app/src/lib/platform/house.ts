@@ -197,7 +197,7 @@ export async function ensureHouse(by: { platformRole?: string | null }, name: st
 /** Everything the house knows about one subscriber, read inside that subscriber's own scope. */
 async function tenantFacts(companyId: string, db: Db) {
   const [c] = await db.select().from(s.company).where(eq(s.company.id, companyId));
-  if (!c || c.isOperator) return null;
+  if (!c || c.isOperator || c.isDemo) return null;
   return withSystem(
     companyId,
     async (tx) => {
@@ -303,7 +303,7 @@ export async function syncTenant(companyId: string, event?: string, db: Db = get
 }
 
 export async function syncAllTenants(db: Db = getDb()) {
-  const rows = await db.select({ id: s.company.id }).from(s.company).where(eq(s.company.isOperator, false));
+  const rows = await db.select({ id: s.company.id }).from(s.company).where(and(eq(s.company.isOperator, false), eq(s.company.isDemo, false)));
   for (const r of rows) await syncTenant(r.id, undefined, db);
   return rows.length;
 }

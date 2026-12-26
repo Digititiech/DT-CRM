@@ -18,7 +18,7 @@ export type CompanyStats = { company_id: string; users: number; active_users: nu
 export async function companiesWithStats(by: PlatformActor, db: Db = getDb(), perm: PlatformPerm = "companies.view") {
   return asPlatform(by, perm, db, async (tx) => {
     // The platform's own CRM is not a subscriber: it never appears in tenant lists or totals.
-    const companies = (await tx.select().from(s.company).orderBy(s.company.name)).filter((c) => !c.isOperator);
+    const companies = (await tx.select().from(s.company).orderBy(s.company.name)).filter((c) => !c.isOperator && !c.isDemo);
     const stats = (await tx.execute<CompanyStats>(sql`select * from app.platform_company_stats()`)).rows;
     const by_id = new Map(stats.map((x) => [x.company_id, x]));
     return companies.map((c) => ({ ...c, stats: by_id.get(c.id) ?? null }));
