@@ -191,6 +191,7 @@ export async function financeSettingsAction(f: FormData): Promise<Result> {
         notes: g("notes"),
         terms: g("terms"),
         bankDetails: g("bankDetails"),
+        whatsappText: g("whatsappText"),
       }),
     );
     revalidatePath("/settings/finance");

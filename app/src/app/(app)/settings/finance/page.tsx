@@ -81,6 +81,11 @@ export default async function FinanceSettings() {
             <textarea name="terms" rows={4} defaultValue={fin.terms} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
+            {t("set_waText")}
+            <textarea name="whatsappText" rows={2} defaultValue={fin.whatsappText} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
+            <span className="text-xs text-subtle">{t("set_waTextHint")}</span>
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
             {t("set_bank")}
             <textarea name="bankDetails" rows={3} defaultValue={fin.bankDetails} dir="auto" className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
           </label>

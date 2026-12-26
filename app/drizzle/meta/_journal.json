@@ -316,6 +316,13 @@
       "when": 1798300000000,
       "tag": "0044_one_responsible",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798310000000,
+      "tag": "0045_strict_number_company",
+      "breakpoints": true
     }
   ]
 }

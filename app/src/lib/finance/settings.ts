@@ -16,6 +16,8 @@ export const financeSchema = z.object({
   notes: z.string().max(2000),
   terms: z.string().max(4000),
   bankDetails: z.string().max(1000),
+  /** The company's own words sent with a document link on WhatsApp; empty = the link alone. */
+  whatsappText: z.string().max(1000).default(""),
 });
 export type FinanceSettings = z.infer<typeof financeSchema>;
 export const FINANCE_DEFAULTS: FinanceSettings = {
@@ -30,6 +32,7 @@ export const FINANCE_DEFAULTS: FinanceSettings = {
   notes: "",
   terms: "",
   bankDetails: "",
+  whatsappText: "",
 };
 const KEY = "settings.finance";
 

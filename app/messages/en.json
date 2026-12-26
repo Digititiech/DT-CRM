@@ -1890,7 +1890,6 @@
       "add_note": "Add note to request",
       "wait": "Wait"
     },
-    "starter": "Add the ready GoHighLevel processes",
     "routing_byNumber": "New customer belongs to the number's owner",
     "routing_byNumber_help": "Someone writing for the first time to a sales number becomes that owner's customer. When off, they go to the default assignee.",
     "routing_follow": "Follow when writing to another number",
@@ -2716,7 +2715,9 @@
     "t_expense": "Expense",
     "einvoice": "E-invoicing (UAE 2027, Oman Fawtara): data is kept in the needed shape; an accredited provider will connect from Integrations when available.",
     "acceptedStaff": "Marked accepted {at}",
-    "ed_lineTotalVat": "Amount incl. VAT"
+    "ed_lineTotalVat": "Amount incl. VAT",
+    "set_waText": "WhatsApp text sent with a document link",
+    "set_waTextHint": "In your company's words; sent before the link. You may use '{{'contact.name'}}' and '{{'document.number'}}'. Leave empty to send the link alone."
   },
   "developers": {
     "title": "API reference",

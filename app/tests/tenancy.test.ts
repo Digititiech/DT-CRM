@@ -68,6 +68,15 @@ describe("company isolation", () => {
     expect(rows).toEqual([]);
   });
 
+  it("a past-number record in another company never takes a device's messages", async () => {
+    await withSystem(CO, (tx) => tx.insert(s.whatsappNumber).values({ type: "sales", label: "old A", status: "archive", deviceId: "dev-old", phone: null, formerPhone: "971533333333" }), app.db);
+    await withSystem(OTHER_CO, (tx) => tx.insert(s.whatsappNumber).values({ type: "sales", label: "new B", status: "connected", deviceId: "dev-new", phone: "971533333333" }), app.db);
+    expect(await companyOfNumber("dev-old", null, app.db)).toBeNull();
+    expect(await companyOfNumber("dev-new", "971533333333", app.db)).toBe(OTHER_CO);
+    // a known device that matches no live row does not fall back to the phone
+    expect(await companyOfNumber("dev-x", "971511111111", app.db)).toBeNull();
+  });
+
   it("an incoming message goes to the company that owns the number", async () => {
     expect(await companyOfNumber("dev-b", null, app.db)).toBe(OTHER_CO);
     expect(await companyOfNumber(null, "971511111111", app.db)).toBe(CO);

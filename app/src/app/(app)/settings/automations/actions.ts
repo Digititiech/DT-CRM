@@ -38,15 +38,6 @@ export async function deleteRuleAction(id: string): Promise<Result> {
   }
 }
 
-/** Adds the rebuilt GoHighLevel processes as switched-off rules (admin only). */
-export async function installStarterAction(): Promise<void> {
-  const { installStarterPack } = await import("@/lib/automation/starter");
-  await installStarterPack(actorOf(await assertFeature("automations", "write")));
-  revalidatePath("/settings/automations");
-  revalidatePath("/settings/templates");
-  revalidatePath("/settings/forms");
-}
-
 export async function setRoutingAction(which: "byNumber" | "follow", on: boolean): Promise<Result> {
   try {
     await setRouting(actorOf(await assertFeature("automations", "write")), which, on);

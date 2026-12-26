@@ -567,8 +567,13 @@ export async function sendDocWhatsApp(actor: Actor, id: string, base: string, te
     if (!d) throw new FinanceError("not found");
     if (d.status === "draft") throw new FinanceError("issue it first");
     if (!d.contactId) throw new FinanceError("the customer was deleted");
-    const kindAr = d.kind === "quote" ? "عرض السعر" : d.kind === "invoice" ? "الفاتورة" : "الإشعار الدائن";
-    const body = (text?.trim() || `مرحباً ${d.buyer.name ?? ""}، تجد ${kindAr} رقم ${d.number} على الرابط:`) + `\n${docLink(base, d.publicToken)}`;
+    // No built-in wording (owner, 2026-12-27): the company's own text from finance settings, or the link alone.
+    const { getFinanceSettings } = await import("./settings");
+    const words = (text?.trim() || (await getFinanceSettings(tx)).whatsappText.trim())
+      .replace(/\{\{\s*contact\.name\s*\}\}/g, d.buyer.name ?? "")
+      .replace(/\{\{\s*document\.number\s*\}\}/g, d.number ?? "");
+    const link = docLink(base, d.publicToken);
+    const body = words ? `${words}\n${link}` : link;
     const r = await queueTextToContact(tx, actor.companyId, d.contactId, body, new Date(), { origin: "finance", userId: uid(actor) });
     if (!d.sentAt) await tx.update(s.finDoc).set({ sentAt: new Date() }).where(eq(s.finDoc.id, id));
     return r;
