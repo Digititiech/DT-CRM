@@ -1,8 +1,9 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
+import { fieldValuesAction } from "./actions";
 
 type Rule = { f: string; op: string; v?: string; v2?: string };
 type RuleSet = { m: "all" | "any"; r: Rule[] };
@@ -71,7 +72,7 @@ export function RuleBuilder({ src }: { src: RuleSources }) {
       { f: "owner", label: t("f_owner"), group: "customer", kind: "user" },
       { f: "follower", label: t("f_follower"), group: "customer", kind: "follower" },
       { f: "tag", label: t("f_tag"), group: "customer", kind: "tag" },
-      { f: "source", label: t("f_source"), group: "customer", kind: "text" },
+      { f: "source", label: t("f_source"), group: "customer", kind: "select" },
       { f: "created", label: t("f_created"), group: "customer", kind: "date" },
       { f: "activity", label: t("f_activity"), group: "customer", kind: "date" },
       { f: "dnd", label: t("f_dnd"), group: "customer", kind: "bool" },
@@ -98,6 +99,25 @@ export function RuleBuilder({ src }: { src: RuleSources }) {
     return list;
   }, [src, t]);
   const byF = new Map(fields.map((x) => [x.f, x]));
+  // Values customers really have, fetched once per picked field: choice fields become a list, text fields get suggestions.
+  const [values, setValues] = useState<Record<string, { value: string; n: number }[]>>({});
+  const wanted = open ? [...new Set(set.r.map((r) => r.f).filter((f) => (f === "source" || f.startsWith("field.")) && byF.get(f)?.kind !== "number" && byF.get(f)?.kind !== "date"))] : [];
+  const missing = wanted.filter((f) => !(f in values)).join("|");
+  useEffect(() => {
+    if (!missing) return;
+    let live = true;
+    for (const f of missing.split("|"))
+      fieldValuesAction(f).then((v) => live && setValues((cur) => ({ ...cur, [f]: v }))).catch(() => live && setValues((cur) => ({ ...cur, [f]: [] })));
+    return () => { live = false; };
+  }, [missing]);
+  const choices = (f: string, defined: Opt[] = []) => {
+    const seen = values[f] ?? [];
+    const count = new Map(seen.map((x) => [x.value, x.n]));
+    const out: Opt[] = defined.map((o) => ({ id: o.id, name: count.has(o.id) ? `${o.name} (${count.get(o.id)!.toLocaleString("en")})` : o.name }));
+    const known = new Set(defined.map((o) => o.id));
+    for (const x of seen) if (!known.has(x.value)) out.push({ id: x.value, name: `${x.value} (${x.n.toLocaleString("en")})` });
+    return out;
+  };
   const groups = ["customer", "fields", "cards", "chats", "forms", "other"].filter((g) => fields.some((x) => x.group === g));
 
   const update = (i: number, patch: Partial<Rule>) => setSet((s) => ({ ...s, r: s.r.map((r, k) => (k === i ? { ...r, ...patch } : r)) }));
@@ -159,7 +179,12 @@ export function RuleBuilder({ src }: { src: RuleSources }) {
           )}
         </span>
       );
-    if (k === "select" || k === "multi") return optList(fd.options ?? [], r.v, (v) => update(i, { v }));
+    if (k === "select" || k === "multi") {
+      const opts = choices(r.f, fd.options ?? []);
+      if (!opts.length && !(r.f in values)) return <span className="text-xs text-muted">{t("loading")}</span>;
+      if (!opts.length) return <span className="text-xs text-muted">{t("noValues")}</span>;
+      return optList(opts, r.v, (v) => update(i, { v }));
+    }
     if (k === "user" || k === "follower" || k === "cardUser") return optList(src.people, r.v, (v) => update(i, { v }));
     if (k === "tag") return optList(src.tags, r.v, (v) => update(i, { v }));
     if (k === "chatNumber") return optList(src.numbers, r.v, (v) => update(i, { v }), t("anyNumber"));
@@ -193,7 +218,13 @@ export function RuleBuilder({ src }: { src: RuleSources }) {
         </span>
       );
     }
-    return <input value={r.v ?? ""} onChange={(e) => update(i, { v: e.target.value })} className={`${input} w-48`} aria-label={t("value")} dir={k === "phone" ? "ltr" : "auto"} />;
+    const hints = r.f.startsWith("field.") ? values[r.f] ?? [] : [];
+    return (
+      <>
+        <input value={r.v ?? ""} onChange={(e) => update(i, { v: e.target.value })} list={hints.length ? `vals-${i}` : undefined} placeholder={hints.length ? t("typeOrPick") : undefined} className={`${input} w-56`} aria-label={t("value")} dir={k === "phone" ? "ltr" : "auto"} />
+        {hints.length > 0 && <datalist id={`vals-${i}`}>{hints.map((x) => <option key={x.value} value={x.value}>{`${x.n.toLocaleString("en")}`}</option>)}</datalist>}
+      </>
+    );
   };
 
   const count = applied?.r.length ?? 0;

@@ -3,7 +3,8 @@ import { appDb, ownerDb, resetData, CO } from "./helpers";
 import { seedDefaults } from "../src/db/seed-defaults";
 import { getPool } from "../src/db/client";
 import { listContactsPage } from "../src/lib/contacts/list";
-import { decodeRules, encodeRules, type RuleSet } from "../src/lib/contacts/rules";
+import { decodeRules, encodeRules, fieldValues, type RuleSet } from "../src/lib/contacts/rules";
+import { withActor } from "../src/db/client";
 
 const owner = ownerDb();
 const app = appDb();
@@ -53,5 +54,17 @@ describe("advanced customer rules", () => {
     expect(await names({ m: "all", r: [{ f: "activity", op: "older", v: "30" }] })).toEqual(["بدر", "جمال"]);
     expect(await names({ m: "any", r: [{ f: "field.city", op: "is", v: "دبي" }, { f: "created", op: "older", v: "365" }] })).toEqual(["بدر", "جمال"]);
     expect(await names({ m: "all", r: [{ f: "unknown", op: "x" }] })).toEqual(["أحمد", "بدر", "جمال"]);
+  });
+  it("lists the values customers have in a field, most used first", async () => {
+    await owner.pool.query(`UPDATE contact SET source = CASE WHEN name = 'أحمد' THEN 'Facebook' ELSE 'Google' END WHERE company_id=$1`, [CO]);
+    await owner.pool.query(`UPDATE contact SET source = 'Facebook' WHERE company_id=$1 AND name = 'بدر'`, [CO]);
+    const src = await withActor(boss, (tx) => fieldValues(tx as never, "source"));
+    expect(src[0]).toEqual({ value: "Facebook", n: 2 });
+    const needs = await withActor(boss, (tx) => fieldValues(tx as never, "field.needs"));
+    expect(needs.map((x) => x.value).sort()).toEqual(["cook", "driver", "maid"]);
+    const city = await withActor(boss, (tx) => fieldValues(tx as never, "field.city"));
+    expect(city.map((x) => x.value)).toContain("دبي");
+    expect(await names({ m: "all", r: [{ f: "source", op: "is", v: "Facebook" }] })).toEqual(expect.arrayContaining(["أحمد", "بدر"]));
+    expect(await withActor(boss, (tx) => fieldValues(tx as never, "bogus"))).toEqual([]);
   });
 });

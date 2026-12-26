@@ -851,7 +851,10 @@
       "op_form_last": "خلال آخر",
       "op_form_never": "لم يرسل أبداً",
       "op_campaign_got": "وصلته",
-      "op_campaign_never": "لم تصله"
+      "op_campaign_never": "لم تصله",
+      "loading": "جارٍ تحميل القيم…",
+      "noValues": "لا توجد قيم مسجلة لهذا الحقل بعد",
+      "typeOrPick": "اكتب أو اختر من القائمة"
     },
     "assignTo": "تعيين",
     "manage": {

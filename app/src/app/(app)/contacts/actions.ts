@@ -227,3 +227,11 @@ export async function duplicateListAction(id: string, copyLabel: string): Promis
     return fail(e);
   }
 }
+
+/** Values customers have in a field (for the advanced filter's value list), most used first. */
+export async function fieldValuesAction(f: string): Promise<{ value: string; n: number }[]> {
+  if (f !== "source" && !/^field\.[\w-]{1,80}$/.test(f)) return [];
+  const a = actorOf(await assertFeature("contacts", "read"));
+  const { fieldValues } = await import("@/lib/contacts/rules");
+  return withActor(a, (tx) => fieldValues(tx as never, f));
+}

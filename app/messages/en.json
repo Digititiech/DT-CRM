@@ -851,7 +851,10 @@
       "op_form_last": "in the last",
       "op_form_never": "never",
       "op_campaign_got": "received",
-      "op_campaign_never": "never received"
+      "op_campaign_never": "never received",
+      "loading": "Loading values…",
+      "noValues": "No values recorded for this field yet",
+      "typeOrPick": "Type or pick from the list"
     },
     "assignTo": "Assign",
     "manage": {

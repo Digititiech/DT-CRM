@@ -188,3 +188,22 @@ export function rulesWhere(rs: RuleSet | null): SQL | undefined {
   if (!parts.length) return undefined;
   return rs.m === "any" ? or(...parts) : and(...parts);
 }
+
+/**
+ * The values customers actually have in a field, most used first, so the filter can offer
+ * a list instead of free typing (source, and any custom field). Scoped by the caller's RLS.
+ */
+export async function fieldValues(tx: { execute: (q: SQL) => Promise<{ rows: unknown[] }> }, f: string, limit = 200): Promise<{ value: string; n: number }[]> {
+  let q: SQL;
+  if (f === "source") q = sql`SELECT "source" AS value, count(*)::int AS n FROM contact WHERE coalesce("source", '') <> '' AND archived_at IS NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${limit}`;
+  else if (f.startsWith("field.")) {
+    const key = f.slice(6);
+    q = sql`SELECT value, count(*)::int AS n FROM (
+        SELECT CASE WHEN jsonb_typeof(custom -> ${key}) = 'array' THEN e.v ELSE custom ->> ${key} END AS value
+        FROM contact
+        LEFT JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(custom -> ${key}) = 'array' THEN custom -> ${key} ELSE '[]'::jsonb END) AS e(v) ON true
+        WHERE custom ? ${key} AND archived_at IS NULL
+      ) x WHERE coalesce(value, '') <> '' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${limit}`;
+  } else return [];
+  return (await tx.execute(q)).rows as { value: string; n: number }[];
+}
