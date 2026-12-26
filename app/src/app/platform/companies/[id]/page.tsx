@@ -5,6 +5,7 @@ import { getSessionUser } from "@/lib/auth";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { getPlans, serviceNotice, PLAN_KEYS, type Limits } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
+import { LifecyclePanel } from "./lifecycle-panel";
 import { canPlatform } from "@/lib/platform/staff";
 import { FEATURES, companyHas, type CompanyFeatures } from "@/lib/permissions/features";
 import { ActionForm } from "@/components/action-form";
@@ -28,7 +29,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   if (!c) notFound();
   const canEdit = canPlatform(me, "companies.edit");
   const lim = c.limits as Partial<Limits>;
-  const notice = serviceNotice(c, new Date(), cfg.billing);
+  const free = PLAN_KEYS.filter((k) => plans[k].billing === "free");
+  const isFree = free.includes(c.plan as "partner");
+  const notice = serviceNotice(c, new Date(), { ...cfg.billing, freePlans: free });
   const st = c.stats;
   const card = "rounded-[14px] border border-line bg-surface p-5";
   const meter = (n: number, max: number | null | undefined) => (
@@ -74,24 +77,42 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       </section>
 
       {canEdit && c.status !== "archived" && (
+        <LifecyclePanel
+          id={c.id}
+          name={c.name}
+          status={c.status}
+          pausedAt={c.pausedAt?.toISOString() ?? null}
+          resumeAt={c.resumeAt?.toISOString() ?? null}
+          pauseExtends={c.pauseExtends}
+          stoppedAt={c.stoppedAt?.toISOString() ?? null}
+        />
+      )}
+
+      {canEdit && c.status !== "archived" && (
         <div className="grid gap-4 md:grid-cols-2">
           <section className={card}>
             <h2 className="mb-1 font-bold">{t("service")}</h2>
             <p className="mb-3 text-sm text-muted">{t("serviceHelp")}</p>
             <ActionForm action={saveServiceAction.bind(null, c.id)} className="grid gap-3">
-              <fieldset className="flex flex-wrap gap-4 text-sm">
-                <legend className="sr-only">{tc("status")}</legend>
-                {(["active", "trial", "suspended"] as const).map((x) => (
-                  <label key={x} className="flex items-center gap-1.5">
-                    <input type="radio" name="status" value={x} defaultChecked={c.status === x} />
-                    {tc(`statuses.${x}`)}
-                  </label>
-                ))}
-              </fieldset>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="grid gap-1 text-sm">{t("trialEnds")}<input type="date" name="trialEndsAt" defaultValue={dateInput(c.trialEndsAt)} className={inputCls} /></label>
-                <label className="grid gap-1 text-sm">{t("paidUntil")}<input type="date" name="subscriptionEndsAt" defaultValue={dateInput(c.subscriptionEndsAt)} className={inputCls} /></label>
-              </div>
+              {["active", "trial", "suspended"].includes(c.status) && !isFree ? (
+                <fieldset className="flex flex-wrap gap-4 text-sm">
+                  <legend className="sr-only">{tc("status")}</legend>
+                  {(["active", "trial", "suspended"] as const).map((x) => (
+                    <label key={x} className="flex items-center gap-1.5">
+                      <input type="radio" name="status" value={x} defaultChecked={c.status === x} />
+                      {tc(`statuses.${x}`)}
+                    </label>
+                  ))}
+                </fieldset>
+              ) : (
+                <p className="rounded-[10px] bg-background px-3 py-2 text-sm">{isFree ? t("freePlan") : t("statusByPanel", { status: tc(`statuses.${c.status}`) })}</p>
+              )}
+              {!isFree && (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="grid gap-1 text-sm">{t("trialEnds")}<input type="date" name="trialEndsAt" defaultValue={dateInput(c.trialEndsAt)} className={inputCls} /></label>
+                  <label className="grid gap-1 text-sm">{t("paidUntil")}<input type="date" name="subscriptionEndsAt" defaultValue={dateInput(c.subscriptionEndsAt)} className={inputCls} /></label>
+                </div>
+              )}
               <label className="grid gap-1 text-sm">{t("notes")}<textarea name="notes" rows={3} defaultValue={c.notes ?? ""} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" /></label>
               <button className={`${btnCls} justify-self-start`}>{t("save")}</button>
             </ActionForm>

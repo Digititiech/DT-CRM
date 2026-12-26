@@ -22,7 +22,7 @@ export const company = pgTable("company", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
-  status: text("status").notNull().default("active"), // active | trial | suspended | archived
+  status: text("status").notNull().default("active"), // active | trial | paused | suspended | cancelled | archived
   /** Archived companies are deleted for good at purge_at (48 h), restorable until then. */
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   purgeAt: timestamp("purge_at", { withTimezone: true }),
@@ -31,6 +31,13 @@ export const company = pgTable("company", {
   trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
   /** Paid until; after a 7-day grace the company is suspended automatically. */
   subscriptionEndsAt: timestamp("subscription_ends_at", { withTimezone: true }),
+  /** A temporary pause: when it began, an optional automatic resume, whether the paid/trial clock is extended by the pause, and the status to go back to. */
+  pausedAt: timestamp("paused_at", { withTimezone: true }),
+  resumeAt: timestamp("resume_at", { withTimezone: true }),
+  pauseExtends: boolean("pause_extends").notNull().default(true),
+  statusBefore: text("status_before"),
+  /** Full stop (cancelled): sign-in and sending stop; data kept until the company is deleted. */
+  stoppedAt: timestamp("stopped_at", { withTimezone: true }),
   /** Platform team's own notes about the company (never shown to it). */
   notes: text("notes"),
   /** Feature key -> enabled. Missing key = enabled (see lib/permissions/features.ts). */

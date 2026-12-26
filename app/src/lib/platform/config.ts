@@ -40,13 +40,37 @@ const announcement = z.object({
   until: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).nullable(),
 });
 
-export const CONFIG_SCHEMA = { general, newCompany, billing, retention, announcement } as const;
+const brand = z.object({ logo: z.string().max(200).nullable() });
+const operator = z.object({
+  legalNameAr: z.string().trim().max(160),
+  legalNameEn: z.string().trim().max(160),
+  licenseNo: z.string().trim().max(60),
+  trn: z.string().trim().max(30),
+  country: z.string().trim().max(60),
+  address: z.string().trim().max(300),
+  email: z.union([z.literal(""), z.string().trim().email().max(120)]),
+  phone: z.string().trim().max(30),
+});
+const doc = z.string().max(60_000);
+const legal = z.object({
+  privacyAr: doc,
+  privacyEn: doc,
+  termsAr: doc,
+  termsEn: doc,
+  privacyUpdated: z.string().nullable(),
+  termsUpdated: z.string().nullable(),
+});
+
+export const CONFIG_SCHEMA = { general, brand, operator, legal, newCompany, billing, retention, announcement } as const;
 export type ConfigSection = keyof typeof CONFIG_SCHEMA;
 export const CONFIG_SECTIONS = Object.keys(CONFIG_SCHEMA) as ConfigSection[];
 export type PlatformConfig = { [K in ConfigSection]: z.infer<(typeof CONFIG_SCHEMA)[K]> };
 
 export const DEFAULT_CONFIG: PlatformConfig = {
   general: { name: "DT-CRM", supportEmail: "", supportPhone: "", website: "" },
+  brand: { logo: null },
+  operator: { legalNameAr: "", legalNameEn: "", licenseNo: "", trn: "", country: "", address: "", email: "", phone: "" },
+  legal: { privacyAr: "", privacyEn: "", termsAr: "", termsEn: "", privacyUpdated: null, termsUpdated: null },
   newCompany: { plan: "pro", trialDays: 14, timeZone: "Asia/Dubai", currency: "AED", defaultLocale: "ar", archiveDays: 90, campaignBatch: 10, campaignWaitMin: 5, campaignWaitMax: 10, campaignDailyCap: 200 },
   billing: { graceDays: 7, renewNoticeDays: 14 },
   retention: { companyPurgeHours: 48 },
@@ -78,9 +102,18 @@ export async function savePlatformSection<K extends ConfigSection>(by: { platfor
       throw new Error("timeZone");
     }
   }
+  const cur0 = await getPlatformConfig(db);
+  if (section === "legal") {
+    // The "last updated" date moves only when the text of that page changes.
+    const l = v as PlatformConfig["legal"];
+    const today = new Date().toISOString().slice(0, 10);
+    if (l.privacyAr !== cur0.legal.privacyAr || l.privacyEn !== cur0.legal.privacyEn) l.privacyUpdated = today;
+    else l.privacyUpdated = cur0.legal.privacyUpdated;
+    if (l.termsAr !== cur0.legal.termsAr || l.termsEn !== cur0.legal.termsEn) l.termsUpdated = today;
+    else l.termsUpdated = cur0.legal.termsUpdated;
+  }
   if (section === "announcement" && (v as PlatformConfig["announcement"]).active && !(v as PlatformConfig["announcement"]).text) throw new Error("text");
-  const cur = await getPlatformConfig(db);
-  const value = Object.fromEntries(CONFIG_SECTIONS.map((k) => [k, k === section ? v : cur[k]]));
+  const value = Object.fromEntries(CONFIG_SECTIONS.map((k) => [k, k === section ? v : cur0[k]]));
   await db.insert(s.platformSetting).values({ key: KEY, value }).onConflictDoUpdate({ target: s.platformSetting.key, set: { value, updatedAt: new Date() } });
   return v;
 }

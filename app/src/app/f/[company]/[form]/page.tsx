@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { publicForm } from "@/lib/forms/service";
 import type { FormFieldDef } from "@/db/schema";
 import { PublicForm } from "./public-form";
+import { getPlatformConfig } from "@/lib/platform/config";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false } };
@@ -22,6 +23,8 @@ export default async function FormPage({ params, searchParams }: { params: Promi
     );
   }
   const f = found.form;
+  const legal = (await getPlatformConfig()).legal;
+  const hasPrivacy = !!(legal.privacyAr || legal.privacyEn);
   const L = (ar: string, en: string) => (lang === "en" ? en || ar : ar || en);
   return (
     <main dir={lang === "en" ? "ltr" : "rtl"} lang={lang} className="min-h-screen bg-background px-4 py-8">
@@ -45,6 +48,11 @@ export default async function FormPage({ params, searchParams }: { params: Promi
             text={{ submit: t("submit"), required: t("required"), invalidPhone: t("invalidPhone"), invalidEmail: t("invalidEmail"), tooLarge: t("tooLarge"), failed: t("failed"), choose: t("choose") }}
           />
         </div>
+        {hasPrivacy && (
+          <p className="text-center text-xs text-gray-500">
+            {t("privacyNote")} <a href="/legal/privacy" target="_blank" rel="noopener" className="font-semibold text-brand">{t("privacyLink")}</a>
+          </p>
+        )}
       </div>
     </main>
   );

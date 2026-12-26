@@ -168,9 +168,9 @@ export async function saveServiceAction(companyId: string, f: FormData): Promise
     const { setCompanyService } = await import("@/lib/platform/plans");
     const status = String(f.get("status"));
     await setCompanyService(p, companyId, {
-      status: status === "trial" || status === "suspended" ? status : "active",
-      trialEndsAt: day(f.get("trialEndsAt")),
-      subscriptionEndsAt: day(f.get("subscriptionEndsAt")),
+      status: f.has("status") ? (status === "trial" || status === "suspended" ? status : "active") : undefined,
+      trialEndsAt: f.has("trialEndsAt") ? day(f.get("trialEndsAt")) : undefined,
+      subscriptionEndsAt: f.has("subscriptionEndsAt") ? day(f.get("subscriptionEndsAt")) : undefined,
       notes: String(f.get("notes") ?? ""),
     });
     revalidatePath(`/platform/companies/${companyId}`);
@@ -194,6 +194,7 @@ export async function savePlansAction(f: FormData): Promise<Result> {
           nameEn: String(f.get(`${k}_nameEn`) ?? ""),
           features: FEATURE_KEYS.filter((x) => f.get(`${k}_f_${x}`) === "on"),
           limits: { users: f.get(`${k}_users`), numbers: f.get(`${k}_numbers`), storageGb: f.get(`${k}_storage`) },
+          billing: String(f.get(`${k}_billing`) ?? ""),
         },
       ]),
     );
@@ -236,4 +237,36 @@ export async function updateStaffAction(userId: string, f: FormData): Promise<Re
   } catch (e) {
     return { ok: false, error: readable(e) };
   }
+}
+
+/* ---------- Lifecycle: pause / resume / full stop / reactivate ---------- */
+
+async function lifecycle(companyId: string, fn: (p: PlatformUser) => Promise<unknown>): Promise<Result> {
+  try {
+    const p = await platformUser();
+    await fn(p);
+    revalidatePath(`/platform/companies/${companyId}`);
+    revalidatePath("/platform/companies");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}
+
+export async function pauseCompanyAction(companyId: string, f: FormData): Promise<Result> {
+  const { pauseCompany } = await import("@/lib/platform/lifecycle");
+  const until = f.get("resumeAt");
+  return lifecycle(companyId, (p) => pauseCompany(p, companyId, { resumeAt: until ? new Date(`${until}T00:00:00+04:00`) : null, extend: f.get("extend") === "on" }));
+}
+export async function resumeCompanyAction(companyId: string): Promise<Result> {
+  const { resumeCompany } = await import("@/lib/platform/lifecycle");
+  return lifecycle(companyId, (p) => resumeCompany(p, companyId));
+}
+export async function stopCompanyAction(companyId: string): Promise<Result> {
+  const { stopCompany } = await import("@/lib/platform/lifecycle");
+  return lifecycle(companyId, (p) => stopCompany(p, companyId));
+}
+export async function reactivateCompanyAction(companyId: string): Promise<Result> {
+  const { reactivateCompany } = await import("@/lib/platform/lifecycle");
+  return lifecycle(companyId, (p) => reactivateCompany(p, companyId));
 }

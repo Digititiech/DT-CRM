@@ -41,8 +41,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           const s = await import("@/db/schema");
           const { eq } = await import("drizzle-orm");
           const { serviceNotice } = await import("@/lib/platform/plans");
-          const [c] = await getDb().select({ status: s.company.status, trialEndsAt: s.company.trialEndsAt, subscriptionEndsAt: s.company.subscriptionEndsAt }).from(s.company).where(eq(s.company.id, user.companyId!));
-          return c ? serviceNotice(c, new Date(), cfg.billing) : null;
+          const [c] = await getDb().select({ status: s.company.status, trialEndsAt: s.company.trialEndsAt, subscriptionEndsAt: s.company.subscriptionEndsAt, plan: s.company.plan }).from(s.company).where(eq(s.company.id, user.companyId!));
+          const { getPlans, PLAN_KEYS } = await import("@/lib/platform/plans");
+          const plans = await getPlans();
+          return c ? serviceNotice(c, new Date(), { ...cfg.billing, freePlans: PLAN_KEYS.filter((k) => plans[k].billing === "free") }) : null;
         })()
       : null;
   return (

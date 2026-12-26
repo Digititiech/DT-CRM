@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { inputCls } from "@/components/ui-classes";
 import type { PlatformConfig, ConfigSection } from "@/lib/platform/config";
-import { saveConfigAction } from "./actions";
+import { removePlatformLogoAction, saveConfigAction, uploadPlatformLogoAction } from "./actions";
+import { privacyTemplate, termsTemplate } from "@/lib/platform/legal-templates";
 
 const TIME_ZONES = ["Asia/Dubai", "Asia/Muscat", "Asia/Riyadh", "Asia/Qatar", "Asia/Bahrain", "Asia/Kuwait", "Africa/Cairo", "Asia/Amman", "Europe/London", "UTC"];
 
@@ -223,6 +224,134 @@ export function AnnouncementForm({ initial }: { initial: PlatformConfig["announc
           <div className="h-10 bg-surface" />
         </div>
       </div>
+      {bar}
+    </div>
+  );
+}
+
+export function LogoForm({ logo, name }: { logo: string | null; name: string }) {
+  const t = useTranslations("platform.config");
+  const router = useRouter();
+  const [cur, setCur] = useState(logo);
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const src = cur ? `/api/platform/logo?v=${encodeURIComponent(cur)}` : null;
+  return (
+    <Row label={t("l_logo")} help={t("l_logoHelp")}>
+      <div className="flex w-full flex-col gap-3">
+        <div className="grid grid-cols-2 gap-2">
+          {[["bg-white", "l_onLight"], ["bg-gray-900", "l_onDark"]].map(([bg, k]) => (
+            <div key={k} className={`flex h-24 flex-col items-center justify-center gap-1 rounded-[12px] border border-line ${bg}`}>
+              {src ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={src} alt={name} className="h-11 w-auto max-w-[80%] object-contain" />
+              ) : (
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand font-bold text-white">DT</span>
+              )}
+              <span className={`text-[11px] ${k === "l_onDark" ? "text-gray-400" : "text-gray-500"}`}>{t(k)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className={`flex h-10 cursor-pointer items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink ${pending ? "opacity-50" : ""}`}>
+            {pending ? t("saving") : cur ? t("l_change") : t("l_upload")}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              disabled={pending}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                const f = new FormData();
+                f.set("logo", file);
+                setErr(null);
+                start(async () => {
+                  const r = await uploadPlatformLogoAction(f);
+                  if (r.ok) { setCur(r.path); router.refresh(); } else setErr(t(`l_err_${["type", "size", "choose"].includes(r.error) ? r.error : "other"}`));
+                });
+              }}
+            />
+          </label>
+          {cur && (
+            <button type="button" disabled={pending} onClick={() => start(async () => { const r = await removePlatformLogoAction(); if (r.ok) { setCur(null); router.refresh(); } })} className="h-10 rounded-[10px] border border-line px-4 text-sm">
+              {t("l_remove")}
+            </button>
+          )}
+          <span className="text-xs text-muted">{t("l_rules")}</span>
+        </div>
+        {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+      </div>
+    </Row>
+  );
+}
+
+export function OperatorForm({ initial }: { initial: PlatformConfig["operator"] }) {
+  const { v, set, bar, t } = useSection("operator", initial);
+  const f = (k: keyof typeof v, label: string, o: { ltr?: boolean; type?: string; help?: string; ph?: string } = {}) => (
+    <Row label={label} help={o.help}>
+      <input type={o.type ?? "text"} dir={o.ltr ? "ltr" : undefined} value={v[k]} placeholder={o.ph} onChange={(e) => set(k, e.target.value)} className={inputCls} />
+    </Row>
+  );
+  return (
+    <div>
+      {f("legalNameAr", t("o_nameAr"), { help: t("o_nameHelp") })}
+      {f("legalNameEn", t("o_nameEn"), { ltr: true })}
+      {f("licenseNo", t("o_license"), { ltr: true })}
+      {f("trn", t("o_trn"), { ltr: true, help: t("o_trnHelp"), ph: "100xxxxxxxxxxx3" })}
+      {f("country", t("o_country"), { ph: t("o_countryPh") })}
+      <Row label={t("o_address")}>
+        <textarea rows={2} value={v.address} onChange={(e) => set("address", e.target.value)} className={`${inputCls} !h-auto py-2`} />
+      </Row>
+      {f("email", t("o_email"), { ltr: true, type: "email", help: t("o_emailHelp") })}
+      {f("phone", t("o_phone"), { ltr: true })}
+      {bar}
+    </div>
+  );
+}
+
+export function LegalForm({ initial, vars }: { initial: PlatformConfig["legal"]; vars: { name: string; owner: string; email: string; country: string } }) {
+  const { v, set, bar, t } = useSection("legal", initial);
+  const [page, setPage] = useState<"privacy" | "terms">("privacy");
+  const [lang, setLang] = useState<"Ar" | "En">("Ar");
+  const key = `${page}${lang}` as "privacyAr";
+  const updated = v[`${page}Updated`];
+  const fill = () => {
+    if (v[key] && !confirm(t("lg_replace"))) return;
+    set(key, (page === "privacy" ? privacyTemplate : termsTemplate)(lang === "Ar" ? "ar" : "en", vars));
+  };
+  const tab = (on: boolean) => `h-9 rounded-[10px] px-3 text-sm ${on ? "bg-foreground font-semibold text-white" : "text-muted hover:bg-background"}`;
+  return (
+    <div className="pt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-1 rounded-[12px] border border-line p-1">
+          {(["privacy", "terms"] as const).map((p) => <button key={p} type="button" onClick={() => setPage(p)} className={tab(page === p)}>{t(`lg_${p}`)}</button>)}
+        </div>
+        <div className="flex gap-1 rounded-[12px] border border-line p-1">
+          {(["Ar", "En"] as const).map((l) => (
+            <button key={l} type="button" onClick={() => setLang(l)} className={tab(lang === l)}>
+              {l === "Ar" ? "العربية" : "English"}
+              {!v[`${page}${l}`] && <span className="ms-1 text-[10px] opacity-60">({t("lg_empty")})</span>}
+            </button>
+          ))}
+        </div>
+        <span className="ms-auto text-xs text-subtle">{updated ? t("lg_updated", { date: updated }) : t("lg_never")}</span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
+        <button type="button" onClick={fill} className="h-8 rounded-[8px] border border-line px-3 font-semibold text-foreground hover:border-brand">{t("lg_template")}</button>
+        <span>{t("lg_format")}</span>
+        {initial[key] && <a href={`/legal/${page}`} target="_blank" rel="noopener" className="ms-auto font-semibold text-brand">{t("lg_open")}</a>}
+      </div>
+      <textarea
+        aria-label={t(`lg_${page}`)}
+        dir={lang === "En" ? "ltr" : "rtl"}
+        value={v[key]}
+        onChange={(e) => set(key, e.target.value)}
+        rows={22}
+        className="mt-3 w-full rounded-[12px] border border-line bg-surface p-4 font-[inherit] text-sm leading-7 outline-none focus:border-brand"
+      />
+      <p className="mb-2 rounded-[10px] bg-amber-50 px-3 py-2 text-xs text-amber-900">{t("lg_lawyer")}</p>
       {bar}
     </div>
   );

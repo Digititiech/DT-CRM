@@ -16,7 +16,7 @@ export default async function PlatformHome() {
   const live = list.filter((c) => c.status !== "archived");
   const by = (st: string) => live.filter((c) => c.status === st).length;
   const due = live
-    .map((c) => ({ c, n: serviceNotice(c, new Date(), cfg.billing) }))
+    .map((c) => ({ c, n: serviceNotice(c, new Date(), { ...cfg.billing, freePlans: PLAN_KEYS.filter((k) => plans[k].billing === "free") }) }))
     .filter((x) => x.n)
     .sort((a, b) => a.n!.days - b.n!.days);
   const down = live.filter((c) => (c.stats?.numbers_down ?? 0) > 0);
@@ -39,7 +39,7 @@ export default async function PlatformHome() {
         <div className={tile}>
           <div className="text-sm text-muted">{t("companies")}</div>
           <div className="mt-1 text-[26px] font-bold tabular-nums">{fmt.number(live.length)}</div>
-          <div className="text-xs text-muted">{t("byStatus", { active: by("active"), trial: by("trial"), suspended: by("suspended") })}</div>
+          <div className="text-xs text-muted">{t("byStatus", { active: by("active"), trial: by("trial"), suspended: by("suspended") + by("paused") + by("cancelled") })}</div>
         </div>
         <div className={tile}>
           <div className="text-sm text-muted">{t("numbers")}</div>

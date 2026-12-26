@@ -43,6 +43,6 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 export async function requireUser(): Promise<SessionUser & { companyId: string }> {
   const u = await getSessionUser();
   if (!u) redirect("/login");
-  if (!u.companyId) redirect(u.platformRole ? "/platform" : "/login");
+  if (!u.companyId) redirect(u.platformRole ? "/platform" : u.companyBlocked ? "/unavailable" : "/login");
   return u as SessionUser & { companyId: string };
 }

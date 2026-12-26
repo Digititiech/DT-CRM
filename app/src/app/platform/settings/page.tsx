@@ -13,13 +13,13 @@ import { Icon } from "@/components/icons";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { testSmtpAction } from "../actions";
 import { PlatformMailForm } from "./mail-form";
-import { AnnouncementForm, BillingForm, GeneralForm, NewCompanyForm } from "./config-forms";
+import { AnnouncementForm, BillingForm, GeneralForm, LegalForm, LogoForm, NewCompanyForm, OperatorForm } from "./config-forms";
 
 export const dynamic = "force-dynamic";
 
-const TABS = ["general", "companies", "billing", "announcement", "mail", "system"] as const;
+const TABS = ["general", "operator", "legal", "companies", "billing", "announcement", "mail", "system"] as const;
 type Tab = (typeof TABS)[number];
-const ICONS: Record<Tab, string> = { general: "settings", companies: "contacts", billing: "reports", announcement: "campaigns", mail: "inbox", system: "shield" };
+const ICONS: Record<Tab, string> = { general: "settings", operator: "work", legal: "forms", companies: "contacts", billing: "reports", announcement: "campaigns", mail: "inbox", system: "shield" };
 
 /** Platform → Settings: everything the platform admin sets once for all companies. Platform admin only. */
 export default async function PlatformSettings({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -57,6 +57,7 @@ export default async function PlatformSettings({ searchParams }: { searchParams:
                 <span className="hidden text-xs font-normal text-subtle md:block">{t(`tab_${k}_sub`)}</span>
               </span>
               {k === "announcement" && cfg.announcement.active && <span className="ms-auto mt-1 h-2 w-2 rounded-full bg-ok" aria-label={t("a_on")} />}
+              {k === "legal" && !cfg.legal.privacyAr && !cfg.legal.termsAr && <span className="ms-auto mt-1 h-2 w-2 rounded-full bg-warn" aria-label={t("lg_empty")} />}
               {k === "mail" && !smtp && <span className="ms-auto mt-1 h-2 w-2 rounded-full bg-danger" aria-label={t("m_missing")} />}
             </Link>
           ))}
@@ -67,7 +68,19 @@ export default async function PlatformSettings({ searchParams }: { searchParams:
             <h2 className="text-lg font-bold">{t(`tab_${tab}`)}</h2>
             <p className="text-sm text-muted">{t(`tab_${tab}_desc`)}</p>
           </header>
-          {tab === "general" && <GeneralForm initial={cfg.general} />}
+          {tab === "general" && (
+            <>
+              <LogoForm logo={cfg.brand.logo} name={cfg.general.name} />
+              <GeneralForm initial={cfg.general} />
+            </>
+          )}
+          {tab === "operator" && <OperatorForm initial={cfg.operator} />}
+          {tab === "legal" && (
+            <LegalForm
+              initial={cfg.legal}
+              vars={{ name: cfg.general.name, owner: cfg.operator.legalNameAr || cfg.operator.legalNameEn, email: cfg.operator.email || cfg.general.supportEmail, country: cfg.operator.country }}
+            />
+          )}
           {tab === "companies" && <NewCompanyForm initial={cfg.newCompany} plans={PLAN_KEYS.map((k) => ({ key: k, name: plans[k].nameAr }))} />}
           {tab === "billing" && <BillingForm initial={cfg.billing} retention={cfg.retention} />}
           {tab === "announcement" && <AnnouncementForm initial={cfg.announcement} />}

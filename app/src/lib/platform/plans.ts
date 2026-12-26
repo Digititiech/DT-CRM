@@ -10,18 +10,20 @@ import { getPlatformConfig } from "./config";
  * Changing a company's package rewrites its feature switches and limits; data
  * of a feature that is switched off is kept and comes back on upgrade.
  */
-export const PLAN_KEYS = ["basic", "pro", "full"] as const;
+export const PLAN_KEYS = ["basic", "pro", "full", "partner"] as const;
 export type PlanKey = (typeof PLAN_KEYS)[number];
 export type Limits = { users: number | null; numbers: number | null; storageGb: number | null };
-export type Plan = { nameAr: string; nameEn: string; features: string[]; limits: Limits };
+/** billing "free": no subscription and no end date (partners); such companies are never suspended for non-payment. */
+export type Plan = { nameAr: string; nameEn: string; features: string[]; limits: Limits; billing: "paid" | "free" };
 export const GRACE_DAYS = 7;
 
 const BASIC = ["inbox", "team_inbox", "notes", "templates", "contacts", "assignment", "tags", "tasks", "work", "forms", "numbers", "users", "company", "pipelines_setup"];
 const PRO = [...BASIC, "scheduled", "automations", "reports", "campaigns"];
 export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
-  basic: { nameAr: "الأساسية", nameEn: "Basic", features: BASIC, limits: { users: 5, numbers: 2, storageGb: 5 } },
-  pro: { nameAr: "الاحترافية", nameEn: "Professional", features: PRO, limits: { users: 20, numbers: 5, storageGb: 25 } },
-  full: { nameAr: "الكاملة", nameEn: "Complete", features: [...FEATURE_KEYS], limits: { users: null, numbers: null, storageGb: 100 } },
+  basic: { nameAr: "الأساسية", nameEn: "Basic", features: BASIC, limits: { users: 5, numbers: 2, storageGb: 5 }, billing: "paid" },
+  pro: { nameAr: "الاحترافية", nameEn: "Professional", features: PRO, limits: { users: 20, numbers: 5, storageGb: 25 }, billing: "paid" },
+  full: { nameAr: "الكاملة", nameEn: "Complete", features: [...FEATURE_KEYS], limits: { users: null, numbers: null, storageGb: 100 }, billing: "paid" },
+  partner: { nameAr: "الشركاء", nameEn: "Partners", features: [...FEATURE_KEYS], limits: { users: null, numbers: null, storageGb: 100 }, billing: "free" },
 };
 
 export async function getPlans(db: Db = getDb()): Promise<Record<PlanKey, Plan>> {
@@ -32,7 +34,7 @@ export async function getPlans(db: Db = getDb()): Promise<Record<PlanKey, Plan>>
 
 const limit = (v: unknown) => (v === null || v === "" || v === undefined ? null : Math.max(0, Math.floor(Number(v)) || 0));
 
-export async function savePlans(by: PlatformActor, plans: Record<string, { nameAr?: string; nameEn?: string; features?: string[]; limits?: Partial<Record<keyof Limits, unknown>> }>, db: Db = getDb()) {
+export async function savePlans(by: PlatformActor, plans: Record<string, { nameAr?: string; nameEn?: string; features?: string[]; limits?: Partial<Record<keyof Limits, unknown>>; billing?: string }>, db: Db = getDb()) {
   if (!canPlatform(by, "plans")) throw new Error("forbidden");
   const cur = await getPlans(db);
   const value = Object.fromEntries(
@@ -45,6 +47,7 @@ export async function savePlans(by: PlatformActor, plans: Record<string, { nameA
           nameEn: p.nameEn?.trim() || cur[k].nameEn,
           features: (p.features ?? cur[k].features).filter((f) => (FEATURE_KEYS as readonly string[]).includes(f)),
           limits: { users: limit(p.limits?.users ?? cur[k].limits.users), numbers: limit(p.limits?.numbers ?? cur[k].limits.numbers), storageGb: limit(p.limits?.storageGb ?? cur[k].limits.storageGb) },
+          billing: p.billing === "free" || p.billing === "paid" ? p.billing : cur[k].billing,
         },
       ];
     }),
@@ -54,7 +57,7 @@ export async function savePlans(by: PlatformActor, plans: Record<string, { nameA
 }
 
 const featureMap = (features: string[]) => Object.fromEntries(FEATURE_KEYS.map((k) => [k, features.includes(k)]));
-const audit = (db: Db, companyId: string, by: PlatformActor | null, action: string, data: Record<string, unknown>) =>
+export const audit = (db: Db, companyId: string, by: PlatformActor | null, action: string, data: Record<string, unknown>) =>
   withSystem(companyId, (tx) => tx.insert(s.auditLog).values({ actorUserId: by?.id ?? null, entity: "company", entityId: companyId, action, data }), db);
 
 /** Upgrade or downgrade: the company gets the package's features and limits. */
@@ -64,7 +67,11 @@ export async function setCompanyPlan(by: PlatformActor, companyId: string, plan:
   const p = (await getPlans(db))[plan];
   const [prev] = await db.select({ plan: s.company.plan }).from(s.company).where(eq(s.company.id, companyId));
   if (!prev) throw new Error("not found");
-  await db.update(s.company).set({ plan, features: featureMap(p.features), limits: p.limits }).where(eq(s.company.id, companyId));
+  const free = p.billing === "free";
+  await db
+    .update(s.company)
+    .set({ plan, features: featureMap(p.features), limits: p.limits, ...(free ? { trialEndsAt: null, subscriptionEndsAt: null, status: sql`CASE WHEN ${s.company.status} IN ('trial','suspended') THEN 'active' ELSE ${s.company.status} END` } : {}) })
+    .where(eq(s.company.id, companyId));
   await audit(db, companyId, by, "platform.plan", { from: prev.plan, to: plan });
 }
 
@@ -79,6 +86,7 @@ export async function setCompanyService(
   const [c] = await db.select().from(s.company).where(eq(s.company.id, companyId));
   if (!c) throw new Error("not found");
   if (c.status === "archived") throw new Error("restore the company first");
+  if (v.status && (c.status === "paused" || c.status === "cancelled")) throw new Error("resume or reactivate the company first");
   const set: Partial<typeof s.company.$inferInsert> = {};
   if (v.status) set.status = v.status;
   if (v.trialEndsAt !== undefined) set.trialEndsAt = v.trialEndsAt;
@@ -93,12 +101,15 @@ export async function setCompanyService(
 export async function sweepSubscriptions(db: Db = getDb(), now = new Date()) {
   const { graceDays } = (await getPlatformConfig(db)).billing;
   const graceEdge = new Date(now.getTime() - graceDays * 86_400_000);
+  const plans = await getPlans(db);
+  const free = PLAN_KEYS.filter((k) => plans[k].billing === "free");
+  const freeSql = free.length ? sql`AND ${s.company.plan} NOT IN (${sql.join(free.map((k) => sql`${k}`), sql`, `)})` : sql``;
   const due = await db
     .select({ id: s.company.id, status: s.company.status })
     .from(s.company)
     .where(
-      sql`(${s.company.status} = 'trial' AND ${s.company.trialEndsAt} IS NOT NULL AND ${s.company.trialEndsAt} <= ${now})
-       OR (${s.company.status} = 'active' AND ${s.company.subscriptionEndsAt} IS NOT NULL AND ${s.company.subscriptionEndsAt} <= ${graceEdge})`,
+      sql`((${s.company.status} = 'trial' AND ${s.company.trialEndsAt} IS NOT NULL AND ${s.company.trialEndsAt} <= ${now})
+       OR (${s.company.status} = 'active' AND ${s.company.subscriptionEndsAt} IS NOT NULL AND ${s.company.subscriptionEndsAt} <= ${graceEdge})) ${freeSql}`,
     );
   for (const c of due) {
     await db.update(s.company).set({ status: "suspended" }).where(eq(s.company.id, c.id));
@@ -109,10 +120,11 @@ export async function sweepSubscriptions(db: Db = getDb(), now = new Date()) {
 
 /** What a company admin should be told in the app: trial ending, renewal due, or in grace. */
 export function serviceNotice(
-  c: { status: string; trialEndsAt: Date | null; subscriptionEndsAt: Date | null },
+  c: { status: string; trialEndsAt: Date | null; subscriptionEndsAt: Date | null; plan?: string },
   now = new Date(),
-  opts: { graceDays: number; renewNoticeDays: number } = { graceDays: GRACE_DAYS, renewNoticeDays: 14 },
+  opts: { graceDays: number; renewNoticeDays: number; freePlans?: string[] } = { graceDays: GRACE_DAYS, renewNoticeDays: 14 },
 ) {
+  if (c.plan && opts.freePlans?.includes(c.plan)) return null;
   const days = (d: Date) => Math.ceil((d.getTime() - now.getTime()) / 86_400_000);
   if (c.status === "trial" && c.trialEndsAt) return { kind: "trial" as const, days: Math.max(0, days(c.trialEndsAt)), date: c.trialEndsAt };
   if (c.status === "active" && c.subscriptionEndsAt) {

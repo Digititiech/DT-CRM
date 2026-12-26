@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { authClient } from "@/lib/auth-client";
+import { ClientBrandMark } from "@/components/brand/brand-context";
 
 export default function LoginPage() {
   const t = useTranslations("login");
@@ -31,10 +32,7 @@ export default function LoginPage() {
     <main className="flex min-h-screen flex-wrap bg-white">
       <section className="flex min-w-0 flex-[1_1_420px] items-center justify-center px-6 py-10">
         <form onSubmit={onSubmit} className="flex w-full max-w-[380px] flex-col gap-[18px]">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand font-bold text-white">DT</span>
-            <span className="text-sm text-gray-600">DT-CRM</span>
-          </div>
+          <ClientBrandMark />
           <div>
             <h1 className="text-[26px] font-bold">{t("welcome")}</h1>
             <p className="text-gray-600">{t("sub")}</p>

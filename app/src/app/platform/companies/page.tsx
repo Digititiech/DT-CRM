@@ -9,7 +9,7 @@ import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { createCompanyAction, enterCompanyAction } from "../actions";
 
-const STATUS: Record<string, string> = { active: "bg-green-100 text-green-800", trial: "bg-blue-100 text-blue-800", suspended: "bg-amber-100 text-amber-900", archived: "bg-gray-200 text-gray-700" };
+const STATUS: Record<string, string> = { active: "bg-green-100 text-green-800", trial: "bg-blue-100 text-blue-800", paused: "bg-amber-100 text-amber-900", suspended: "bg-orange-100 text-orange-900", cancelled: "bg-red-100 text-red-800", archived: "bg-gray-200 text-gray-700" };
 
 /** All companies with their package, state and usage against limits. */
 export default async function Companies({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; plan?: string; new?: string }> }) {
@@ -37,7 +37,7 @@ export default async function Companies({ searchParams }: { searchParams: Promis
         <input name="q" defaultValue={sp.q} placeholder={t("search")} aria-label={t("search")} className={`${inputCls} !h-9 !w-64`} />
         <select name="status" defaultValue={sp.status ?? ""} aria-label={t("status")} className={sel}>
           <option value="">{t("allStatuses")}</option>
-          {["active", "trial", "suspended"].map((x) => <option key={x} value={x}>{t(`statuses.${x}`)}</option>)}
+          {["active", "trial", "paused", "suspended", "cancelled"].map((x) => <option key={x} value={x}>{t(`statuses.${x}`)}</option>)}
         </select>
         <select name="plan" defaultValue={sp.plan ?? ""} aria-label={t("plan")} className={sel}>
           <option value="">{t("allPlans")}</option>

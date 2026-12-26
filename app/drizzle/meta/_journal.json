@@ -232,6 +232,13 @@
       "when": 1798226188842,
       "tag": "0032_list_tabs",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798226189842,
+      "tag": "0033_company_lifecycle",
+      "breakpoints": true
     }
   ]
 }

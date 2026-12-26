@@ -4,6 +4,8 @@ import { getSessionUser } from "@/lib/auth";
 import { canPlatform, type PlatformPerm } from "@/lib/platform/staff";
 import { SignOutButton } from "@/components/sign-out-button";
 import { PlatformNav } from "./platform-nav";
+import { getPlatformConfig } from "@/lib/platform/config";
+import { BrandMark } from "@/components/brand/brand";
 
 /** The platform console: its own dark side bar, so it is never mistaken for a company's app. */
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
@@ -11,6 +13,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   if (!u) redirect("/login");
   if (!u.platformRole) redirect("/");
   const t = await getTranslations("platform.nav");
+  const cfg = await getPlatformConfig();
   const tn = await getTranslations("nav");
   const items: { href: string; label: string; perm: PlatformPerm }[] = [
     { href: "/platform", label: t("home"), perm: "companies.view" },
@@ -27,7 +30,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     <div className="flex min-h-screen flex-col bg-background md:flex-row">
       <aside className="flex shrink-0 flex-col gap-1 bg-gray-900 text-gray-200 md:sticky md:top-0 md:h-screen md:w-56">
         <div className="flex items-center gap-2 px-4 py-4">
-          <span className="rounded-md bg-teal-400 px-2 py-1 text-sm font-bold text-teal-950">DT</span>
+          {cfg.brand.logo ? <span className="rounded-md bg-white px-2 py-1"><BrandMark cfg={cfg} size={24} /></span> : <span className="rounded-md bg-teal-400 px-2 py-1 text-sm font-bold text-teal-950">DT</span>}
           <span className="font-semibold text-white">{t("title")}</span>
         </div>
         <PlatformNav items={items.filter((i) => canPlatform(me, i.perm)).map(({ href, label }) => ({ href, label }))} />

@@ -19,6 +19,8 @@ export type SessionUser = {
   platformPermissions: Record<string, boolean>;
   permissions: Permissions;
   companyFeatures: CompanyFeatures;
+  /** Set when the user's company cannot be used now (paused, suspended, cancelled, archived). */
+  companyBlocked: string | null;
 };
 
 /** Reads the user, their session's chosen company and that company's features. */
@@ -37,9 +39,15 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
   }
   let companyName: string | null = null;
   let companyFeatures: CompanyFeatures = {};
+  let companyBlocked: string | null = null;
   if (companyId) {
     const [c] = await db.select().from(schema.company).where(eq(schema.company.id, companyId));
-    if (!c || ((c.status === "suspended" || c.status === "archived") && !platformRole)) companyId = null;
+    if (!c) companyId = null;
+    else if (c.status !== "active" && c.status !== "trial" && !platformRole) {
+      companyBlocked = c.status;
+      companyName = c.name;
+      companyId = null;
+    }
     else {
       companyName = c.name;
       companyFeatures = c.features as CompanyFeatures;
@@ -59,6 +67,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
     platformPermissions: (u.platformPermissions ?? {}) as Record<string, boolean>,
     permissions: (u.permissions ?? {}) as Permissions,
     companyFeatures,
+    companyBlocked,
   };
 }
 

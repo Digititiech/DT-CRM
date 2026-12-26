@@ -38,6 +38,20 @@ export default async function Plans() {
               </tr>
             </thead>
             <tbody>
+              <tr className="border-b-2 border-line bg-brand-soft/40">
+                <td className="px-4 py-2.5">
+                  <div className="font-semibold">{t("billing")}</div>
+                  <div className="text-xs text-muted">{t("billingHelp")}</div>
+                </td>
+                {PLAN_KEYS.map((k) => (
+                  <td key={k} className="px-3 py-2.5 text-center">
+                    <select name={`${k}_billing`} defaultValue={plans[k].billing} aria-label={`${plans[k].nameAr}: ${t("billing")}`} className="h-9 rounded-lg border border-line bg-surface px-2 text-xs">
+                      <option value="paid">{t("billing_paid")}</option>
+                      <option value="free">{t("billing_free")}</option>
+                    </select>
+                  </td>
+                ))}
+              </tr>
               {FEATURES.map((f) => (
                 <tr key={f.key} className="border-t border-line-soft">
                   <td className="px-4 py-2">{locale === "en" ? f.labelEn : f.labelAr}</td>
