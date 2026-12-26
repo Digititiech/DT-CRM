@@ -269,6 +269,8 @@ export async function setCampaignStatus(actor: Actor, id: string, to: "running" 
     const [c] = await tx.select().from(s.campaign).where(eq(s.campaign.id, id));
     if (!c) throw new CampaignError("not found");
     if (c.status === "done" || c.status === "cancelled") throw new CampaignError("campaign has ended");
+    // Sending starts only from the builder's preview (owner, 2026-12-26): a draft is launched there.
+    if (c.status === "draft" && to === "running") throw new CampaignError("launch a draft from its preview");
     const patch: Partial<typeof s.campaign.$inferInsert> = { status: to };
     if (to === "cancelled") {
       patch.finishedAt = new Date();

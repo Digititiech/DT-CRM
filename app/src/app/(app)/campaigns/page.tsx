@@ -50,9 +50,9 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
                 <span className="text-[15px] font-semibold">{c.name}</span>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs ${BADGE[c.status] ?? ""}`}>{t(`status_${c.status}`)}</span>
                 <span className="flex-1" />
-                {canWrite && c.status === "running" && <form action={campaignStatusAction.bind(null, c.id, "paused")}><button className="text-sm text-muted underline">{t("pause")}</button></form>}
-                {canWrite && c.status === "draft" && <Link href={`/campaigns/${c.id}/edit`} className="text-sm font-semibold text-brand underline">{t("edit")}</Link>}
-                {canWrite && (c.status === "paused" || c.status === "draft") && <form action={campaignStatusAction.bind(null, c.id, "running")}><button className="text-sm text-brand underline">{c.status === "draft" ? t("launchNow") : t("resume")}</button></form>}
+                {canWrite && c.status === "running" && <form action={campaignStatusAction.bind(null, c.id, "paused")}><button className="h-8 rounded-lg border border-line px-3 text-sm hover:bg-background">{t("disable")}</button></form>}
+                {canWrite && c.status === "draft" && <Link href={`/campaigns/${c.id}/edit`} className="flex h-8 items-center rounded-lg bg-brand px-3 text-sm font-semibold text-brand-ink">{t("openPreview")}</Link>}
+                {canWrite && c.status === "paused" && <form action={campaignStatusAction.bind(null, c.id, "running")}><button className="h-8 rounded-lg border border-brand px-3 text-sm font-semibold text-brand hover:bg-brand-soft">{t("enable")}</button></form>}
                 {canWrite && ["running", "paused", "draft"].includes(c.status) && <form action={campaignStatusAction.bind(null, c.id, "cancelled")}><button className="text-sm text-danger underline">{t("cancel")}</button></form>}
               </div>
               {(c.bodyAr || c.attachmentName) && (

@@ -127,6 +127,7 @@ describe("campaigns", () => {
   it("a draft can be edited, gets picked customers added, and launches", async () => {
     const d = await createCampaign(admin, { name: "مسودة", templateId: tpl, numberId: promo, audience: { tags: ["vip"] }, draft: true });
     expect((await listDrafts(admin)).map((x) => x.name)).toEqual(["مسودة"]);
+    await expect(setCampaignStatus(admin, d.id, "running")).rejects.toThrow(/preview/);
     const [{ id: untagged }] = (await owner.pool.query(`SELECT id FROM contact WHERE name = 'عميل 24'`)).rows;
     expect(await addToDraft(admin, d.id, [untagged])).toMatchObject({ added: 1, total: 22 });
     const [{ audience }] = (await owner.pool.query(`SELECT audience FROM campaign WHERE id=$1`, [d.id])).rows;

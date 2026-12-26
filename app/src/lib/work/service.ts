@@ -261,8 +261,10 @@ export async function setStatus(actor: Actor, id: string, status: "open" | "won"
     if (!type.rules.statuses.includes(status)) throw new RuleError("status not allowed for this type");
     const r = reason?.trim() || null;
     if (status === "lost" && type.rules.lostNeedsReason && !r) throw new RuleError("a lost reason is required");
-    if (status === "lost" && r && type.rules.lostReasons?.length && type.rules.lostNeedsReason && !type.rules.lostReasons.some((x) => r.startsWith(x))) throw new RuleError("pick a lost reason");
-    if (status === "abandoned" && (!r || !(type.rules.abandonedReasons ?? []).some((x) => r.startsWith(x)))) throw new RuleError("pick an abandoned reason");
+    // A listed reason, or "Other — <written reason>".
+    const isOther = /^(أخرى|Other) — \S/.test(r ?? "");
+    if (status === "lost" && r && type.rules.lostReasons?.length && type.rules.lostNeedsReason && !isOther && !type.rules.lostReasons.some((x) => r.startsWith(x))) throw new RuleError("pick a lost reason");
+    if (status === "abandoned" && (!r || (!isOther && !(type.rules.abandonedReasons ?? []).some((x) => r.startsWith(x))))) throw new RuleError("pick an abandoned reason");
     await tx
       .update(s.workItem)
       .set({ status, statusReason: status === "open" ? null : r, lastActivityAt: new Date(), updatedAt: new Date() })

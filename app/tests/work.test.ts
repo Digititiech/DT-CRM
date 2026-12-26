@@ -109,6 +109,9 @@ describe("work items", () => {
     await expect(moveStage(ali, item.id, "nowhere")).rejects.toThrow();
     await expect(setStatus(ali, item.id, "lost")).rejects.toThrow("reason");
     await expect(setStatus(ali, item.id, "abandoned", "سبب آخر")).rejects.toThrow();
+    await expect(setStatus(ali, item.id, "abandoned", "أخرى — ")).rejects.toThrow();
+    await setStatus(ali, item.id, "abandoned", "أخرى — العميل مسافر");
+    await setStatus(ali, item.id, "open");
     await setStatus(ali, item.id, "abandoned", "انتظار اختيار العمالة");
     const { items } = await board(ali, "sales_request");
     expect(items).toHaveLength(0); // closed items leave the open board

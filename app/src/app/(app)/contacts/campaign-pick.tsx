@@ -76,6 +76,7 @@ export function CampaignPick({
     return (
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         {msg && <span role="status" className={msg.ok ? "text-emerald-700" : "text-danger"}>{msg.text}</span>}
+        {can.campaign && drafts.length > 0 && <span className="text-muted">{t("draftsHint", { n: drafts.length })}</span>}
         {can.campaign && total > 0 && (
           <button type="button" onClick={() => router.push(`/campaigns/new?filter=${encodeURIComponent(filter)}`)} className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-gray-700 hover:border-brand hover:text-brand">
             <Icon name="campaigns" size={15} />

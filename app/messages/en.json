@@ -741,7 +741,8 @@
       "deleteTitle": "Delete {n} customers for good",
       "deleteBody": "Their data, chats, cards and tasks are removed from DT-CRM for good. This can't be undone. To only hide them, archive instead.",
       "addToDraft": "Add to a saved campaign",
-      "addedToDraft": "{n} added; the campaign now has {total} customers"
+      "addedToDraft": "{n} added; the campaign now has {total} customers",
+      "draftsHint": "☐ Tick customers in the table to add them to a saved campaign ({n})"
     },
     "notFound": "No customer matches “{q}”.",
     "addFromSearch": "Add as a new customer"
@@ -856,7 +857,7 @@
       "assignee": "Assignee",
       "watchers": "Watchers",
       "created": "Created",
-      "otherReason": "Other reason",
+      "otherReason": "Other",
       "archived": "This request was archived for inactivity.",
       "restore": "Restore",
       "audit": {
@@ -869,7 +870,9 @@
         "stage_changed": "Stage changed"
       },
       "deleteTitle": "Delete card “{title}”",
-      "deleteBody": "The card and its notes are removed for good. The customer and their conversations stay. To only close it, use the close buttons."
+      "deleteBody": "The card and its notes are removed for good. The customer and their conversations stay. To only close it, use the close buttons.",
+      "otherReasonPick": "Other (write the reason)",
+      "otherReasonWrite": "Write the reason"
     },
     "panel": {
       "label": "Card {title}",
@@ -1535,8 +1538,8 @@
     "none": "No campaigns yet.",
     "noPromotionNumber": "There's no promotion number. Campaigns never send from sales or customer-service numbers, to protect them from bans.",
     "addNumber": "Add a promotion number",
-    "status_running": "Running",
-    "status_paused": "Paused",
+    "status_running": "Active",
+    "status_paused": "Disabled",
     "status_done": "Done",
     "status_cancelled": "Cancelled",
     "status_draft": "Draft",
@@ -1682,7 +1685,9 @@
     "until": "until {at}",
     "editDraft": "Edit campaign: {name}",
     "edit": "Edit",
-    "launchNow": "Launch now"
+    "disable": "Disable",
+    "enable": "Enable",
+    "openPreview": "Open and preview"
   },
   "reports": {
     "title": "Reports",

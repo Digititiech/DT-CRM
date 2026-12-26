@@ -38,6 +38,8 @@ export function StageStepper({ id, stages, current, canMove }: { id: string; sta
   );
 }
 
+const OTHER = "__other__";
+
 /** Won / lost / abandoned buttons; lost and abandoned open a dialog with the required reason. */
 export function CloseButtons({
   id,
@@ -73,7 +75,10 @@ export function CloseButtons({
       </button>
     );
   const needReason = open === "abandoned" || (open === "lost" && lostNeedsReason);
-  const reason = open === "abandoned" ? [pick, details].filter(Boolean).join(" — ") : [pick, details].filter(Boolean).join(" — ");
+  // "Other" keeps the list short: the employee writes the reason itself.
+  const other = pick === OTHER;
+  const reason = [other ? t("otherReason") : pick, details.trim()].filter(Boolean).join(" — ");
+  const list = open === "abandoned" ? abandonedReasons : lostReasons;
   return (
     <>
       {err && !open && <span role="alert" className="self-center text-xs text-danger">{err}</span>}
@@ -94,22 +99,26 @@ export function CloseButtons({
             {(open === "abandoned" ? abandonedReasons : lostReasons).length > 0 && (
               <fieldset className="space-y-2">
                 <legend className="mb-1 text-sm font-semibold">{t("reason")} <span className="text-danger">*</span></legend>
-                {(open === "abandoned" ? abandonedReasons : lostReasons).map((r) => (
+                {list.map((r) => (
                   <label key={r} className="flex items-center gap-2 text-sm">
                     <input type="radio" name="reason" value={r} checked={pick === r} onChange={() => setPick(r)} />
                     {r}
                   </label>
                 ))}
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="radio" name="reason" value={OTHER} checked={other} onChange={() => setPick(OTHER)} />
+                  {t("otherReasonPick")}
+                </label>
               </fieldset>
             )}
             <label className="block space-y-1.5 text-sm">
-              <span className="font-semibold">{open === "lost" && !lostReasons.length ? t("reason") : t("details")}{open === "lost" && lostNeedsReason && !lostReasons.length && <span className="text-danger"> *</span>}</span>
-              <textarea value={details} onChange={(e) => setDetails(e.target.value)} rows={3} className="w-full rounded-xl border border-line px-3 py-2 outline-none focus:border-brand" />
+              <span className="font-semibold">{other ? t("otherReasonWrite") : open === "lost" && !lostReasons.length ? t("reason") : t("details")}{(other || (open === "lost" && lostNeedsReason && !lostReasons.length)) && <span className="text-danger"> *</span>}</span>
+              <textarea autoFocus={other} value={details} onChange={(e) => setDetails(e.target.value)} rows={3} className="w-full rounded-xl border border-line px-3 py-2 outline-none focus:border-brand" />
             </label>
             {err && <p role="alert" className="text-sm text-danger">{err}</p>}
             <div className="flex gap-2">
               <button
-                disabled={pending || (open === "abandoned" && !pick) || (open === "lost" && lostNeedsReason && (lostReasons.length ? !pick : !details.trim()))}
+                disabled={pending || (other && !details.trim()) || (open === "abandoned" && !pick) || (open === "lost" && lostNeedsReason && (lostReasons.length ? !pick : !details.trim()))}
                 onClick={() => run(open, reason)}
                 className="h-11 flex-1 rounded-xl bg-brand font-semibold text-brand-ink disabled:opacity-50"
               >
