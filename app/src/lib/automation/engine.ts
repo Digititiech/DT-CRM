@@ -129,10 +129,38 @@ async function conversationFor(tx: Tx, ctx: Ctx) {
 }
 
 /** When the next automated message on this number may go: after the last queued one, plus 20–60 s. */
+/**
+ * Automatic messages waiting in the slow-send queue (automations, API, finance). Messages an
+ * employee scheduled for later are not part of the queue and never hold it back.
+ */
+const AUTO_QUEUED = sql`(m.origin IN ('automation', 'api', 'finance') OR (m.origin IS NULL AND m.sent_by_user_id IS NULL))`;
+
+/**
+ * Re-times the company's waiting automatic messages after the sending hours or the
+ * "working hours only" switch change: each number's queue starts again from now, paced
+ * 20–60 s apart, inside the hours only when the switch is on.
+ */
+export async function retimeAutoQueue(tx: Tx, settings: CompanySettings, now = new Date(), random: () => number = Math.random) {
+  const rows = await tx.execute<{ id: string; number_id: string }>(sql`
+    SELECT m.id, c.number_id FROM message m JOIN conversation c ON c.id = m.conversation_id
+    WHERE m.status = 'scheduled' AND ${AUTO_QUEUED}
+    ORDER BY c.number_id, m.scheduled_at, m.created_at`).then((x) => x.rows);
+  const wh = { ...settings.region };
+  const last = new Map<string, Date>();
+  for (const r of rows) {
+    const prev = last.get(r.number_id) ?? now;
+    const at = inHours(wh, new Date(prev.getTime() + (20 + Math.floor(random() * 41)) * 1000));
+    last.set(r.number_id, at);
+    await tx.update(s.message).set({ scheduledAt: at }).where(eq(s.message.id, r.id));
+  }
+  return rows.length;
+}
+
 async function nextSlot(tx: Tx, conversationId: string, now: Date, random: () => number) {
   const [r] = await tx.execute<{ last: Date | null }>(sql`
     SELECT max(m.scheduled_at) AS last FROM message m JOIN conversation c ON c.id = m.conversation_id
-    WHERE c.number_id = (SELECT number_id FROM conversation WHERE id = ${conversationId}) AND m.status = 'scheduled'`).then((x) => x.rows);
+    WHERE c.number_id = (SELECT number_id FROM conversation WHERE id = ${conversationId}) AND m.status = 'scheduled'
+      AND ${AUTO_QUEUED}`).then((x) => x.rows);
   const base = r?.last && new Date(r.last) > now ? new Date(r.last) : now;
   return new Date(base.getTime() + (20 + Math.floor(random() * 41)) * 1000);
 }

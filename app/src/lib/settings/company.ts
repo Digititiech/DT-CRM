@@ -179,6 +179,11 @@ export async function saveSection(actor: Actor, section: Section, input: unknown
       await put(tx, DUPLICATE_RULE_KEY, c.duplicateRule);
     }
     if (section === "complaints") await put(tx, COMPLAINT_WATCHERS_KEY, value);
+    if (section === "region") {
+      // New hours or switch: waiting automatic messages follow them at once.
+      const { retimeAutoQueue } = await import("@/lib/automation/engine");
+      await retimeAutoQueue(tx, await getCompanySettings(tx));
+    }
     await tx.insert(s.auditLog).values({
       actorUserId: actor.kind === "user" ? actor.userId : null,
       entity: "setting",

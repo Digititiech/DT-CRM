@@ -95,6 +95,29 @@ describe("engine", () => {
     expect(new Date(m.scheduled_at).getTime() - night.getTime()).toBeLessThan(120_000);
   });
 
+  it("turning the hours switch off re-times messages already waiting; an employee's scheduled message never holds the queue", async () => {
+    const night = new Date("2026-12-24T19:30:00Z");
+    await rule({ name: "n", trigger: "form.submitted", actions: [{ type: "send_text", text: "hi" }] });
+    await job("form.submitted", { contactId: contact }, night);
+    await run(night);
+    expect(new Date((await owner.pool.query(`SELECT scheduled_at FROM message`)).rows[0].scheduled_at).toISOString()).toBe("2026-12-26T04:00:00.000Z");
+    process.env.DATABASE_URL = app.pool.options.connectionString;
+    const { saveSection, getCompanySettings } = await import("../src/lib/settings/company");
+    const { withSystem } = await import("../src/db/client");
+    const region = (await withSystem(CO, (tx) => getCompanySettings(tx), app.db)).region;
+    const before = Date.now();
+    await saveSection({ kind: "system", companyId: CO }, "region", { ...region, sendInHoursOnly: false });
+    const at = new Date((await owner.pool.query(`SELECT scheduled_at FROM message`)).rows[0].scheduled_at).getTime();
+    expect(at - before).toBeLessThan(120_000);
+    // a message an employee scheduled for next week does not push new automatic messages back
+    const [{ id: conv }] = (await owner.pool.query(`SELECT conversation_id AS id FROM message`)).rows;
+    await owner.pool.query(`INSERT INTO message (company_id, conversation_id, direction, kind, body, status, scheduled_at, sent_by_user_id) VALUES ($1,$2,'out','text','later','scheduled', now() + interval '7 days', 'boss')`, [CO, conv]);
+    await job("form.submitted", { contactId: contact });
+    await run();
+    const auto = (await owner.pool.query(`SELECT max(scheduled_at) t FROM message WHERE sent_by_user_id IS NULL`)).rows[0].t;
+    expect(new Date(auto).getTime() - Date.now()).toBeLessThan(5 * 60_000);
+  });
+
   it("do-not-disturb customers get no automated messages", async () => {
     await owner.pool.query(`UPDATE contact SET dnd = true`);
     await rule({ name: "x", trigger: "form.submitted", actions: [{ type: "send_text", text: "hi" }, { type: "add_tag", tag: "seen" }] });
