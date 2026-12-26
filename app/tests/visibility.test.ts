@@ -81,6 +81,15 @@ describe("contact visibility", () => {
     expect(await withActor(ali, (tx) => tx.select().from(s.workItem), app.db)).toHaveLength(0);
   });
 
+  it("in the workflows an employee sees only the cards assigned to them, even on their own customer", async () => {
+    const [t] = await owner.db.insert(s.workItemType).values({ key: "sales2", nameAr: "مبيعات", nameEn: "Sales", stages: [{ key: "new" }] }).returning();
+    const [mine] = await owner.db.insert(s.workItem).values({ typeId: t.id, contactId: aliContact, stage: "new", assigneeUserId: ali.userId }).returning();
+    await owner.db.insert(s.workItem).values({ typeId: t.id, contactId: aliContact, stage: "new", assigneeUserId: sara.userId });
+    const seen = await withActor(ali, (tx) => tx.select({ id: s.workItem.id }).from(s.workItem), app.db);
+    expect(seen.map((r) => r.id)).toEqual([mine.id]);
+    expect(await withActor(admin, (tx) => tx.select().from(s.workItem), app.db)).toHaveLength(2);
+  });
+
   it("no actor settings means no rows", async () => {
     const rows = await app.db.select().from(s.contact);
     expect(rows).toHaveLength(0);
