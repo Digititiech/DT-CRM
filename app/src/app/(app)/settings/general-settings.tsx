@@ -32,7 +32,7 @@ export function GeneralSettings({ initial, people }: { initial: CompanySettings;
         <h1 className="text-[22px] font-bold">{t("title")}</h1>
         <p className="text-sm text-muted">{t("help")}</p>
       </div>
-      <nav aria-label={t("jump")} className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-background/95 px-1 py-2 backdrop-blur">
+      <nav aria-label={t("jump")} className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto md:top-14 bg-background/95 px-1 py-2 backdrop-blur">
         {sections.map((s) => (
           <a key={s.id} href={`#${s.id}`} className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-foreground hover:border-brand hover:text-brand">
             {s.title}

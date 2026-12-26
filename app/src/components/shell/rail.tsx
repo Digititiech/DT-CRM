@@ -48,30 +48,10 @@ export function Rail({
         <Link href="/" className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500 text-[15px] font-bold text-teal-950">
           DT
         </Link>
-        {items.map(link)}
+        {/* Notifications and the account menu live in the top bar on desktop. */}
+        {items.filter((i) => i.href !== "/notifications").map(link)}
         <span className="flex-1" />
         {settings && link(settings)}
-        <details className="relative mt-1">
-          <summary
-            aria-label={labels.account}
-            className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full bg-brand-tint text-[13px] font-semibold text-brand-dark"
-          >
-            {user.name.charAt(0)}
-          </summary>
-          <div className="absolute bottom-0 start-12 z-50 w-60 rounded-xl border border-line bg-surface p-2 text-sm shadow-xl">
-            <div className="px-3 py-2">
-              <div className="font-semibold">{user.name}</div>
-              {user.company && <div className="text-subtle">{user.company}</div>}
-            </div>
-            {localeToggle}
-            {user.platform && (
-              <Link href="/platform" className="block rounded-md px-3 py-1.5 hover:bg-background">
-                {labels.platform}
-              </Link>
-            )}
-            <SignOutButton label={labels.signOut} />
-          </div>
-        </details>
       </nav>
       <PhoneBar items={items} settings={settings} user={user} labels={labels} localeToggle={localeToggle} path={path} />
     </>

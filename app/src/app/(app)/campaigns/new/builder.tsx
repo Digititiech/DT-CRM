@@ -605,7 +605,7 @@ export function CampaignBuilder({
       </div>
 
       {/* The customer's phone: exactly what one real customer of this audience will receive. */}
-      <aside aria-label={b("previewTitle")} className="lg:sticky lg:top-4">
+      <aside aria-label={b("previewTitle")} className="lg:sticky lg:top-[4.5rem]">
         <div className="mx-auto w-[320px] overflow-hidden rounded-[34px] border-[10px] border-[#1F2937] bg-[#1F2937] shadow-xl">
           <div className="flex items-center gap-2.5 bg-[#075E54] px-3 py-2.5 text-white">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-sm font-bold">{company.slice(0, 1)}</span>

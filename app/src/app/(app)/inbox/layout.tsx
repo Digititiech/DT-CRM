@@ -9,7 +9,7 @@ export default async function InboxLayout({ children }: { children: React.ReactN
   const user = await requireFeature("inbox");
   const conversations = await listConversations(actorOf(user));
   return (
-    <div className="flex h-[calc(100vh-4rem)] md:h-screen">
+    <div className="flex h-[calc(100vh-4rem)] md:h-[calc(100vh-3.5rem)]">
       <LiveRefresh />
       <section aria-label="المحادثات" className="flex w-full shrink-0 flex-col border-e border-line bg-surface md:w-[340px]">
         <ConversationList items={conversations} userId={user.id} showTeam={abilities(user).can("team_inbox")} />

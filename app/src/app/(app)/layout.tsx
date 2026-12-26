@@ -7,6 +7,7 @@ import { unreadCount } from "@/lib/work/service";
 import { myOpenCounts } from "@/lib/tasks/service";
 import { Rail, type RailItem } from "@/components/shell/rail";
 import { Icon } from "@/components/icons";
+import { TopBar } from "@/components/shell/top-bar";
 
 /** App shell from the approved design: icon rail, platform banner, content. Items follow the user's permissions. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -68,6 +69,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           }
         />
         <main className="min-w-0 flex-1 pb-16 md:pb-0">
+          <TopBar
+            user={{ name: user.name, company: user.companyName, platform: !!user.platformRole }}
+            unread={unread}
+            labels={{ notifications: t("notifications"), signOut: t("signOut"), platform: tp("title"), account: t("account") }}
+            localeToggle={
+              <form action={setLocale}>
+                <input type="hidden" name="locale" value={locale === "en" ? "ar" : "en"} />
+                <button className="w-full rounded-md px-3 py-1.5 text-start hover:bg-background">{t("language")}</button>
+              </form>
+            }
+          />
           {notice && (
             <p role="status" className={`px-4 py-2 text-center text-sm ${notice.kind === "grace" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
               {ts(`notice_${notice.kind}`, { n: notice.days, date: notice.date.toLocaleDateString(locale === "en" ? "en-GB" : "ar-AE", { dateStyle: "medium", timeZone: "Asia/Dubai" }) })}
