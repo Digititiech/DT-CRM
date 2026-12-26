@@ -48,14 +48,15 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
     return [...m.entries()];
   }, [items]);
   const counts = {
-    unread: items.filter((c) => c.unread > 0).length,
+    unread: items.filter((c) => c.unread > 0 && !c.isGroup).length,
     unassigned: items.filter((c) => !c.ownerUserId && !c.isGroup).length,
   };
   const needle = q.trim().toLowerCase();
   const shown = items.filter((c) => {
     if (tab === "unread" && c.unread === 0) return false;
     if (tab === "unassigned" && (c.ownerUserId || c.isGroup)) return false;
-    if (tab === "groups" && !c.isGroup) return false;
+    // Groups show only in their own tab (owner, 2026-12-26).
+    if (tab === "groups" ? !c.isGroup : c.isGroup) return false;
     if (tab === "starred" && !c.starred) return false;
     if (tab === "mine" && c.ownerUserId !== userId) return false;
     if (num && c.numberId !== num) return false;
@@ -141,7 +142,7 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
       )}
       {tab === "unread" && counts.unread > 0 && (
         <div className="flex justify-end px-4 py-1.5">
-          <button onClick={() => start(() => void readAction("all", true))} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-soft">
+          <button onClick={() => start(() => void readAction(shown.filter((c) => c.unread > 0).map((c) => c.id), true))} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-soft">
             <Icon name="check" size={14} />
             {t("markAllRead")}
           </button>

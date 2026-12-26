@@ -57,10 +57,11 @@ describe("contact visibility", () => {
     expect(await visibleIds(ali)).toEqual([aliContact, saraContact].sort());
   });
 
-  it("a number's team sees its unowned customers only (owned ones stay with their owner)", async () => {
+  it("being on a number opens no customer: owned ones stay with their owner, unowned ones wait for a manager", async () => {
     expect(await visibleIds(cs)).toEqual([]);
     await withActor(admin, (tx) => tx.update(s.contact).set({ ownerUserId: null }).where(eq(s.contact.id, csContact)), app.db);
-    expect(await visibleIds(cs)).toEqual([csContact]);
+    expect(await visibleIds(cs)).toEqual([]);
+    expect(await withActor(cs, (tx) => tx.select().from(s.conversation), app.db)).toHaveLength(0);
   });
 
   it("an agent assigned a work item on a contact sees that contact", async () => {

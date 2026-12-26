@@ -12,6 +12,8 @@ export async function chatForContact(actor: Actor, contactId: string): Promise<s
   return withActor(actor, async (tx) => {
     const [c] = await tx.select({ id: s.contact.id, ownerUserId: s.contact.ownerUserId, phone: s.contact.phone }).from(s.contact).where(eq(s.contact.id, contactId));
     if (!c || c.phone.startsWith("tenant-")) return null; // a platform-CRM record with no phone yet: nothing to message
+    // An employee opens chats only with customers they are responsible for (owner, 2026-12-26).
+    if (actor.kind === "user" && actor.role === "agent" && c.ownerUserId !== actor.userId) return null;
     const [live] = await tx
       .select({ id: s.conversation.id })
       .from(s.conversation)

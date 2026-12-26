@@ -62,7 +62,8 @@ beforeEach(async () => {
   // ali and sara both answer the CS number (team inbox)
   await db.insert(s.numberHandler).values([{ numberId: cs.id, userId: "ali" }, { numberId: cs.id, userId: "sara" }]);
   [{ id: aliContact }] = await db.insert(s.contact).values({ phone: "971509990001", name: "A", ownerUserId: "ali" }).returning();
-  [{ id: teamContact }] = await db.insert(s.contact).values({ phone: "971509990002", name: "New" }).returning();
+  // ali's customer who wrote to the shared CS number (ali works on it too)
+  [{ id: teamContact }] = await db.insert(s.contact).values({ phone: "971509990002", name: "New", ownerUserId: "ali" }).returning();
   [{ id: aliConv }] = await db.insert(s.conversation).values({ contactId: aliContact, numberId: sales.id, lastMessageAt: new Date() }).returning();
   [{ id: teamConv }] = await db.insert(s.conversation).values({ contactId: teamContact, numberId: cs.id, lastMessageAt: new Date(), unreadCount: 2 }).returning();
   [{ id: inbound }] = await db.insert(s.message).values({ conversationId: aliConv, direction: "in", body: "hello", externalId: "wa-1" }).returning();
@@ -126,18 +127,21 @@ describe("inbox features", () => {
     expect(await toggleStar(ali, aliConv)).toBe(false);
   });
 
-  it("team inbox: an unowned customer is claimed once, then handed over", async () => {
-    expect((await listConversations(sara, "unassigned")).map((c) => c.id)).toEqual([teamConv]);
-    await claimConversation(sara, teamConv);
-    await expect(claimConversation(ali, teamConv)).rejects.toThrow(/already taken|not found/); // once taken, it leaves the others' view
-    const [c] = await owner.db.select().from(s.contact).where(eq(s.contact.id, teamContact));
-    expect(c.ownerUserId).toBe("sara");
-    // Handing a customer over is a manager's call (owner, 2026-12-26).
-    await expect(transferConversation(sara, teamConv, "ali")).rejects.toThrow("only managers");
-    await transferConversation({ kind: "user", userId: "boss", role: "admin", companyId: CO }, teamConv, "ali");
-    const [c2] = await owner.db.select().from(s.contact).where(eq(s.contact.id, teamContact));
-    expect(c2.ownerUserId).toBe("ali");
-    expect((await owner.db.select().from(s.notification).where(eq(s.notification.userId, "ali")))[0].kind).toBe("transfer");
+  it("unowned customers wait for a manager: employees never see them; only managers hand customers over", async () => {
+    const boss = { kind: "user", userId: "boss", role: "admin", companyId: CO } as const;
+    const cs = (await owner.db.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.label, "CS")))[0];
+    const [nc] = await owner.db.insert(s.contact).values({ phone: "971509990003", name: "Unowned" }).returning();
+    const [conv] = await owner.db.insert(s.conversation).values({ contactId: nc.id, numberId: cs.id, lastMessageAt: new Date() }).returning();
+    expect(await listConversations(sara, "unassigned")).toEqual([]);
+    await expect(claimConversation(sara, conv.id)).rejects.toThrow("not found");
+    expect((await listConversations(boss, "unassigned")).map((c) => c.id)).toEqual([conv.id]);
+    await expect(transferConversation(sara, conv.id, "ali")).rejects.toThrow("only managers");
+    await transferConversation(boss, conv.id, "sara");
+    expect((await owner.db.select().from(s.contact).where(eq(s.contact.id, nc.id)))[0].ownerUserId).toBe("sara");
+    expect((await owner.db.select().from(s.notification).where(eq(s.notification.userId, "sara")))[0].kind).toBe("transfer");
+    // now sara (responsible, and on the CS number) sees that chat; ali (on the number, not responsible) does not
+    expect((await listConversations(sara, "all")).map((c) => c.id)).toEqual([conv.id]);
+    expect((await listConversations(ali, "all")).map((c) => c.id)).not.toContain(conv.id);
   });
 
   it("an employee cannot take a customer owned by someone else", async () => {
