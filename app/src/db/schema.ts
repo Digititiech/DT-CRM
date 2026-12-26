@@ -718,6 +718,8 @@ export type CampaignAudience = {
   contactQuery?: string;
   /** Customers added on top of the filters ("add to a saved campaign" on the customers page). */
   extraIds?: string[];
+  /** Whole customers-page filters added on top ("all N results"). */
+  extraQueries?: string[];
 };
 /**
  * How a campaign sends. "now" and "scheduled" send to everyone as one steady

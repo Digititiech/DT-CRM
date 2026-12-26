@@ -30,9 +30,12 @@ function audienceWhere(a: CampaignAudience, actor?: Actor): SQL | undefined {
   if (a.activeDays) c.push(sql`${s.contact.lastActivityAt} >= now() - make_interval(days => ${a.activeDays})`);
   if (a.numberIds?.length) c.push(exists(sql`(SELECT 1 FROM conversation cv WHERE cv.contact_id = ${CID} AND cv.number_id IN (${sql.join(a.numberIds.map((x) => sql`${x}`), sql`, `)}))`));
   const filters = c.length ? and(...c) : undefined;
-  if (!a.extraIds?.length) return and(...base, filters);
-  // Customers added by hand count even when they don't match the filters.
-  return and(...base, or(filters ?? sql`false`, inArray(s.contact.id, a.extraIds.slice(0, 5000))));
+  const extra: SQL[] = [];
+  if (a.extraIds?.length) extra.push(inArray(s.contact.id, a.extraIds.slice(0, 5000)));
+  if (actor) for (const q of a.extraQueries ?? []) { const w = contactWhere(actor, contactQueryFrom(q)); if (w) extra.push(w); }
+  if (!extra.length) return and(...base, filters);
+  // Customers added from the customers page count even when they don't match the filters.
+  return and(...base, or(filters ?? sql`false`, ...extra));
 }
 
 export async function previewAudience(actor: Actor, a: CampaignAudience) {
@@ -248,17 +251,21 @@ export async function listDrafts(actor: Actor) {
 }
 
 /** Adds picked customers to a saved draft (opted-out and archived ones are left out). */
-export async function addToDraft(actor: Actor, id: string, contactIds: string[]) {
+export async function addToDraft(actor: Actor, id: string, target: string[] | { query: string }) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   return withActor(actor, async (tx) => {
     const [c] = await tx.select().from(s.campaign).where(eq(s.campaign.id, id));
     if (!c) throw new CampaignError("not found");
     if (c.status !== "draft") throw new CampaignError("only a draft can be changed");
-    const extraIds = [...new Set([...(c.audience.extraIds ?? []), ...contactIds])].slice(0, 5000);
+    // Picked customers are remembered by id; "all N results" by the customers page's filter.
+    const audience = Array.isArray(target)
+      ? { ...c.audience, extraIds: [...new Set([...(c.audience.extraIds ?? []), ...target])].slice(0, 5000) }
+      : { ...c.audience, extraQueries: [...new Set([...(c.audience.extraQueries ?? []), target.query])].slice(0, 20) };
+    const who = Array.isArray(target) ? inArray(s.contact.id, target.slice(0, 5000)) : contactWhere(actor, contactQueryFrom(target.query));
     const r = await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
-      SELECT company_id, ${id}, id FROM contact WHERE ${and(eq(s.contact.dnd, false), isNull(s.contact.archivedAt), inArray(s.contact.id, contactIds.slice(0, 5000)))} ON CONFLICT DO NOTHING`);
+      SELECT company_id, ${id}, id FROM contact WHERE ${and(eq(s.contact.dnd, false), isNull(s.contact.archivedAt), who)} ON CONFLICT DO NOTHING`);
     const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, id));
-    await tx.update(s.campaign).set({ total, audience: { ...c.audience, extraIds } }).where(eq(s.campaign.id, id));
+    await tx.update(s.campaign).set({ total, audience }).where(eq(s.campaign.id, id));
     return { added: Number((r as { rowCount?: number }).rowCount ?? 0), total };
   });
 }

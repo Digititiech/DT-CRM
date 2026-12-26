@@ -32,6 +32,8 @@ export function CardBulkBar({
   statuses,
   archived,
   can,
+  filter,
+  total,
 }: {
   exportHref: string;
   stages: { key: string; name: string }[];
@@ -41,6 +43,9 @@ export function CardBulkBar({
   statuses: string[];
   archived: boolean;
   can: { write: boolean; assign: boolean; close: boolean; export: boolean; delete: boolean };
+  /** The board's filters, for "pick all N" (every matching card, not only those shown). */
+  filter: import("@/lib/work/board").BoardQuery;
+  total: number;
 }) {
   const t = useTranslations("work.bulk");
   const tw = useTranslations("work");
@@ -48,6 +53,11 @@ export function CardBulkBar({
   const query = useSearchParams().toString();
   const [picked, setPicked] = useState<{ query: string; ids: string[] }>({ query, ids: [] });
   const ids = picked.query === query ? picked.ids : [];
+  const [allOf, setAllOf] = useState<string | null>(null);
+  const all = allOf === query;
+  const pageAll = ids.length > 0 && ids.length === boxes().length;
+  const target = all ? { filter } : ids;
+  const count = all ? total : ids.length;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [closing, setClosing] = useState<"lost" | "abandoned" | null>(null);
   const [pick, setPick] = useState("");
@@ -57,17 +67,21 @@ export function CardBulkBar({
     for (const b of boxes()) b.checked = false;
   }, [query]);
   useEffect(() => {
-    const read = () => setPicked({ query: new URLSearchParams(location.search).toString(), ids: boxes().filter((b) => b.checked).map((b) => b.value) });
+    const read = () => {
+      setPicked({ query: new URLSearchParams(location.search).toString(), ids: boxes().filter((b) => b.checked).map((b) => b.value) });
+      setAllOf(null);
+    };
     document.addEventListener("cardpick-change", read);
     return () => document.removeEventListener("cardpick-change", read);
   }, []);
   const clear = () => {
     for (const b of boxes()) b.checked = false;
     setPicked({ query, ids: [] });
+    setAllOf(null);
   };
   const run = (action: CardBulkAction) =>
     start(async () => {
-      const r = await bulkCardsAction(ids, action);
+      const r = await bulkCardsAction(target, action);
       if (r.ok) {
         setMsg({ ok: !r.failed, text: r.failed ? t("doneSome", { n: r.done, f: r.failed, why: r.errors.join("، ") }) : t("done", { n: r.done }) });
         clear();
@@ -95,7 +109,12 @@ export function CardBulkBar({
 
   return (
     <div role="toolbar" aria-label={t("bar")} aria-busy={pending} className="flex flex-wrap items-center gap-2 rounded-[12px] border border-brand/40 bg-brand-soft px-3 py-2 text-[13px]">
-      <span className="font-semibold">{t("picked", { n: ids.length })}</span>
+      <span className="font-semibold">{t("picked", { n: count })}</span>
+      {pageAll && !all && total > ids.length && (
+        <button type="button" onClick={() => setAllOf(query)} className="rounded-lg bg-surface px-2.5 py-1 font-semibold text-brand underline">{t("pickAllN", { n: total })}</button>
+      )}
+      {all && <button type="button" onClick={() => setAllOf(null)} className="text-xs text-muted underline">{t("pickPageOnly", { n: ids.length })}</button>}
+      {all && <span className="text-xs text-gray-600">{t("noAutomations")}</span>}
       {can.assign && (
         <select aria-label={t("assign")} value="" disabled={pending} onChange={(e) => e.target.value && run({ kind: "assign", userId: e.target.value === "none" ? null : e.target.value })} className={sel}>
           <option value="">{t("assign")}…</option>
@@ -128,7 +147,7 @@ export function CardBulkBar({
       )}
       {can.write && <button type="button" disabled={pending} onClick={() => run({ kind: archived ? "unarchive" : "archive" })} className="h-9 rounded-[10px] border border-line bg-surface px-3">{archived ? t("unarchive") : t("archive")}</button>}
       {can.export && (
-        <a href={`/api/work/export?${new URLSearchParams([...new URLSearchParams(exportHref.split("?")[1] ?? ""), ["ids", ids.join(",")]])}`} className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3">
+        <a href={all ? exportHref : `/api/work/export?${new URLSearchParams([...new URLSearchParams(exportHref.split("?")[1] ?? ""), ["ids", ids.join(",")]])}`} className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3">
           <Icon name="download" size={15} />
           {t("export")}
         </a>
@@ -136,14 +155,14 @@ export function CardBulkBar({
       {can.delete && (
         <ConfirmDelete
           action={async (word) => {
-            const r = await bulkCardsAction(ids, { kind: "delete", word });
+            const r = await bulkCardsAction(target, { kind: "delete", word });
             if (!r.ok) return r;
             clear();
             setMsg({ ok: !r.failed, text: t("deleted", { n: r.done }) });
             router.refresh();
             return { ok: true as const };
           }}
-          title={t("deleteTitle", { n: ids.length })}
+          title={t("deleteTitle", { n: count })}
           body={t("deleteBody")}
         />
       )}
@@ -153,7 +172,7 @@ export function CardBulkBar({
       {closing && (
         <div role="dialog" aria-modal="true" aria-labelledby="bulk-close" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setClosing(null)}>
           <div className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <h2 id="bulk-close" className="text-lg font-bold">{t("closeTitle", { n: ids.length, status: tw(`item.close.${closing}`) })}</h2>
+            <h2 id="bulk-close" className="text-lg font-bold">{t("closeTitle", { n: count, status: tw(`item.close.${closing}`) })}</h2>
             {reasons.length > 0 && (
               <fieldset className="space-y-2">
                 <legend className="mb-1 text-sm font-semibold">{tw("item.reason")}</legend>
@@ -175,7 +194,7 @@ export function CardBulkBar({
                 onClick={() => run({ kind: "status", status: closing, reason: reasons.length ? reason : details.trim() })}
                 className="h-11 flex-1 rounded-xl bg-brand font-semibold text-brand-ink disabled:opacity-50"
               >
-                {t("closeConfirm", { n: ids.length })}
+                {t("closeConfirm", { n: count })}
               </button>
               <button onClick={() => setClosing(null)} className="h-11 rounded-xl border border-line px-4 text-sm">{tw("item.cancel")}</button>
             </div>

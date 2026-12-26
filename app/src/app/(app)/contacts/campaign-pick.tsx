@@ -49,22 +49,32 @@ export function CampaignPick({
   const [pending, start] = useTransition();
   // New results show other rows: what was picked before no longer counts.
   const ids = picked.query === query ? picked.ids : [];
+  // "Pick all N": every customer matching the filter, not just this page.
+  const [allOf, setAllOf] = useState<string | null>(null);
+  const all = allOf === query;
+  const pageAll = ids.length > 0 && ids.length === boxes().length;
+  const target = all ? { query: filter } : ids;
+  const count = all ? total : ids.length;
   const setIds = (next: string[]) => setPicked({ query, ids: next });
   useEffect(() => {
     for (const b of boxes()) b.checked = false;
   }, [query]);
   useEffect(() => {
-    const read = () => setPicked({ query: new URLSearchParams(location.search).toString(), ids: boxes().filter((b) => b.checked).map((b) => b.value) });
+    const read = () => {
+      setPicked({ query: new URLSearchParams(location.search).toString(), ids: boxes().filter((b) => b.checked).map((b) => b.value) });
+      setAllOf(null);
+    };
     document.addEventListener("pick-change", read);
     return () => document.removeEventListener("pick-change", read);
   }, []);
   const clear = () => {
     for (const b of boxes()) b.checked = false;
     setIds([]);
+    setAllOf(null);
   };
   const run = (action: BulkAction) =>
     start(async () => {
-      const r = await bulkAction(ids, action);
+      const r = await bulkAction(target, action);
       setMsg(r.ok ? { ok: true, text: r.failed ? t("doneSome", { n: r.done, f: r.failed }) : t("done", { n: r.done }) } : { ok: false, text: r.error });
       if (r.ok) {
         clear();
@@ -87,9 +97,15 @@ export function CampaignPick({
     );
   return (
     <div role="toolbar" aria-label={t("bar")} aria-busy={pending} className="flex flex-wrap items-center gap-2 rounded-[12px] border border-brand/40 bg-brand-soft px-3 py-2 text-[13px]">
-      <span className="font-semibold">{t("picked", { n: ids.length })}</span>
+      <span className="font-semibold">{t("picked", { n: count })}</span>
+      {pageAll && !all && total > ids.length && (
+        <button type="button" onClick={() => setAllOf(query)} className="rounded-lg bg-surface px-2.5 py-1 font-semibold text-brand underline">
+          {t("pickAllN", { n: total })}
+        </button>
+      )}
+      {all && <button type="button" onClick={() => setAllOf(null)} className="text-xs text-muted underline">{t("pickPageOnly", { n: ids.length })}</button>}
       {can.campaign && (
-        <button type="button" onClick={() => router.push(`/campaigns/new?ids=${ids.join(",")}`)} className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3 font-semibold text-brand-ink">
+        <button type="button" onClick={() => router.push(all ? `/campaigns/new?filter=${encodeURIComponent(filter)}` : `/campaigns/new?ids=${ids.join(",")}`)} className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3 font-semibold text-brand-ink">
           <Icon name="campaigns" size={15} />
           {t("campaignPicked")}
         </button>
@@ -103,7 +119,7 @@ export function CampaignPick({
             const id = e.target.value;
             if (!id) return;
             start(async () => {
-              const r = await addToDraftAction(id, ids);
+              const r = await addToDraftAction(id, target);
               setMsg(r.ok ? { ok: true, text: t("addedToDraft", { n: r.added, total: r.total }) } : { ok: false, text: r.error });
               if (r.ok) clear();
             });
@@ -140,7 +156,7 @@ export function CampaignPick({
       {can.delete && (
         <ConfirmDelete
           action={async (word) => {
-            const r = await deleteContactsConfirmed(ids, word);
+            const r = await deleteContactsConfirmed(target, word);
             if (r.ok) {
               clear();
               setMsg({ ok: true, text: r.failed ? t("doneSome", { n: r.done, f: r.failed }) : t("deleted", { n: r.done }) });
@@ -148,7 +164,7 @@ export function CampaignPick({
             }
             return r;
           }}
-          title={t("deleteTitle", { n: ids.length })}
+          title={t("deleteTitle", { n: count })}
           body={t("deleteBody")}
         />
       )}

@@ -13,6 +13,7 @@ import { Board, type Card, type Column } from "./board";
 import { CardPanel } from "./card-panel";
 import { newTodayByType } from "@/lib/work/fresh";
 import { AutoFilter } from "@/components/auto-filter";
+import { ClickRow } from "@/components/click-row";
 import { CardBulkBar, PickAllCards, PickCard } from "./bulk-bar";
 
 const DOTS = ["#3B82F6", "#14B8A6", "#F59E0B", "#8B5CF6", "#EC4899", "#10B981", "#6366F1", "#EF4444"];
@@ -45,7 +46,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
     archived: sp.archived === "1",
   };
   const list = sp.view === "list";
-  const [{ type, money, items, totals }, counts, users, fresh] = await Promise.all([boardView(a, q), openCountsByType(a), userNames(a), newTodayByType(a)]);
+  const [{ type, money, items, totals, matching }, counts, users, fresh] = await Promise.all([boardView(a, q), openCountsByType(a), userNames(a), newTodayByType(a)]);
   const highlight = sp.fresh === "1";
   const name = new Map(users.map((u) => [u.id, u.name]));
   const label = (ar: string, en: string) => (locale === "en" ? en : ar);
@@ -179,6 +180,8 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
           abandonedReasons={type.rules.abandonedReasons ?? []}
           statuses={type.rules.statuses}
           archived={!!q.archived}
+          filter={q}
+          total={matching}
           can={{ write: ab.can("work", "write"), assign: user.role === "admin" || ab.extra("work", "reassign"), close: user.role === "admin" || ab.extra("work", "close"), export: user.role === "admin" || ab.extra("work", "export"), delete: user.role === "admin" }}
         />
       </div>
@@ -202,7 +205,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
                   <tr><td colSpan={9} className="p-8 text-center text-muted">{t("noItems")}</td></tr>
                 )}
                 {cards.map((c, i) => (
-                  <tr key={c.id} className={`border-t ${c.status === "lost" ? "border-red-100 bg-red-50 text-red-900 hover:bg-red-100" : "border-line-soft hover:bg-background"}`}>
+                  <ClickRow key={c.id} href={cardHref(c.id)} className={`border-t ${c.status === "lost" ? "border-red-100 bg-red-50 text-red-900 hover:bg-red-100" : "border-line-soft hover:bg-background"}`}>
                     {ab.can("work", "write") && <td className="ps-3"><PickCard id={c.id} label={t("pickCard", { ref: c.ref })} /></td>}
                     <td className="px-3 py-2.5" dir="ltr"><Link href={cardHref(c.id)} scroll={false}>#{c.ref}</Link></td>
                     <td className="px-3 py-2.5 font-medium"><Link href={cardHref(c.id)} scroll={false} className="text-foreground">{c.title}</Link></td>
@@ -211,7 +214,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
                     {money && <td className="px-3 py-2.5">{c.amount ?? "—"}</td>}
                     <td className="px-3 py-2.5">{c.status === "lost" ? <span className="rounded-md bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">{tw("statuses.lost")}</span> : tw(`statuses.${items[i].status}`)}</td>
                     <td className={`px-3 py-2.5 ${c.lateDays >= 3 ? "text-amber-700" : "text-gray-600"}`}>{c.lateDays >= 3 ? t("late", { n: c.lateDays }) : c.ago}</td>
-                  </tr>
+                  </ClickRow>
                 ))}
               </tbody>
             </table>

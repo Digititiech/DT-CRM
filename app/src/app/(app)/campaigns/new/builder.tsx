@@ -16,7 +16,7 @@ export type Draft = {
   bodyAr: string;
   bodyEn: string;
   media: { mime: string; name: string } | null;
-  audience: { tags?: string[]; ownerUserId?: string | null; activeDays?: number | null; contactIds?: string[]; contactQuery?: string; extraIds?: string[] };
+  audience: { tags?: string[]; ownerUserId?: string | null; activeDays?: number | null; contactIds?: string[]; contactQuery?: string; extraIds?: string[]; extraQueries?: string[] };
   numberId: string | null;
   startAt: string | null;
   schedule: { mode: "now" | "scheduled" | "drip"; endAt?: string | null; days?: string[]; from?: string; to?: string; batchSize?: number; waitMin?: number; waitMax?: number; gapMin?: number; gapMax?: number; dailyCap?: number } | null;
@@ -127,13 +127,14 @@ export function CampaignBuilder({
   );
   // Customers added to a saved draft from the customers page stay in it.
   const extraIds = draft?.audience.extraIds;
+  const extraQueries = draft?.audience.extraQueries;
   // "Nobody yet": an empty draft that customers are added to from the customers page.
   const emptyAudience = !!preset && Array.isArray(preset.contactIds) && preset.contactIds.length === 0 && !preset.contactQuery;
   const [testPhone, setTestPhone] = useState<string | null>(null);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const audience = useMemo(
-    () => ({ ...(preset ? { ...preset } : { tags: picked, ownerUserId: owner || null, activeDays: activeDays ? Number(activeDays) : null }), ...(extraIds?.length ? { extraIds } : {}) }),
-    [preset, picked, owner, activeDays, extraIds],
+    () => ({ ...(preset ? { ...preset } : { tags: picked, ownerUserId: owner || null, activeDays: activeDays ? Number(activeDays) : null }), ...(extraIds?.length ? { extraIds } : {}), ...(extraQueries?.length ? { extraQueries } : {}) }),
+    [preset, picked, owner, activeDays, extraIds, extraQueries],
   );
 
   // The preview and the count follow every change, a moment after typing stops.
@@ -437,7 +438,7 @@ export function CampaignBuilder({
           </div>
           {emptyAudience ? (
             <p className="rounded-xl bg-background px-3 py-3 text-sm text-gray-700">
-              {(extraIds?.length ?? 0) > 0 ? b("audienceLaterSome", { n: count ?? extraIds!.length }) : b("audienceLaterHelp")}
+              {(extraIds?.length ?? 0) + (extraQueries?.length ?? 0) > 0 ? b("audienceLaterSome", { n: count ?? 0 }) : b("audienceLaterHelp")}
             </p>
           ) : preset ? (
             <div className="grid gap-3">

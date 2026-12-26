@@ -742,7 +742,9 @@
       "deleteBody": "Their data, chats, cards and tasks are removed from DT-CRM for good. This can't be undone. To only hide them, archive instead.",
       "addToDraft": "Add to a saved campaign",
       "addedToDraft": "{n} added; the campaign now has {total} customers",
-      "draftsHint": "☐ Tick customers in the table to add them to a saved campaign ({n})"
+      "draftsHint": "☐ Tick customers in the table to add them to a saved campaign ({n})",
+      "pickAllN": "Pick all {n} results",
+      "pickPageOnly": "Only this page ({n})"
     },
     "notFound": "No customer matches “{q}”.",
     "addFromSearch": "Add as a new customer"
@@ -914,7 +916,10 @@
       "deleteTitle": "Delete {n} cards for good",
       "deleteBody": "The cards and their notes are removed for good; customers stay. This can't be undone. To only hide them, archive instead.",
       "closeTitle": "Close {n} cards: {status}",
-      "closeConfirm": "Close {n} cards"
+      "closeConfirm": "Close {n} cards",
+      "pickAllN": "Pick all {n} matching cards",
+      "pickPageOnly": "Only those shown ({n})",
+      "noAutomations": "Changing all results at once does not run automations."
     },
     "export": {
       "ref": "Ref",

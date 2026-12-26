@@ -103,6 +103,18 @@ describe("deleting", () => {
     expect(await q(`SELECT id FROM contact`)).toHaveLength(0);
   });
 
+  it("bulk by the customers filter: tag, owner, DND and delete every match", async () => {
+    const { bulkContactsByQuery } = await import("../src/lib/contacts/bulk");
+    await q(`INSERT INTO contact (company_id, phone, name) VALUES ($1,'971501110021','زيد أ'), ($1,'971501110022','زيد ب')`, [CO]);
+    const qs = "q=" + encodeURIComponent("زيد");
+    expect(await bulkContactsByQuery(admin, qs, { kind: "tag_add", tag: "جملة" })).toMatchObject({ done: 2 });
+    expect(await bulkContactsByQuery(admin, qs, { kind: "owner", userId: "new" })).toMatchObject({ done: 2 });
+    expect(await bulkContactsByQuery(admin, qs, { kind: "dnd_on" })).toMatchObject({ done: 2 });
+    await expect(bulkContactsByQuery(agent, qs, { kind: "delete" })).rejects.toThrow();
+    expect(await bulkContactsByQuery(admin, qs, { kind: "delete" })).toMatchObject({ done: 2 });
+    expect(await q(`SELECT count(*)::int n FROM contact WHERE name LIKE 'زيد%'`)).toEqual([{ n: 0 }]);
+  });
+
   it("a workflow with cards and an employee with records cannot be deleted", async () => {
     await expect(del.deleteWorkType(admin, "complaint", "حذف")).rejects.toThrow(/1 cards/);
     await expect(del.deleteEmployee(admin, "ali", "حذف")).rejects.toThrow(/records/);

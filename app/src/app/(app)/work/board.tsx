@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { moveAction, reassignCardAction } from "./actions";
@@ -35,6 +36,7 @@ export type Column = { key: string; name: string; dot: string; total: string | n
 /** Kanban from the design. Native drag and drop (mouse) plus a stage menu on each card (keyboard/touch). */
 export function Board({ columns, cards, canMove, canReassign = false, canChat = true, canPick = false, people = [], highlight = false }: { columns: Column[]; cards: Card[]; canMove: boolean; canReassign?: boolean; canChat?: boolean; canPick?: boolean; people?: { id: string; name: string }[]; highlight?: boolean }) {
   const t = useTranslations("work.board");
+  const router = useRouter();
   const [, start] = useTransition();
   const [over, setOver] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -99,7 +101,12 @@ export function Board({ columns, cards, canMove, canReassign = false, canChat = 
                     draggable={canMove}
                     data-fresh={c.fresh ? "1" : undefined}
                     onDragStart={(e) => e.dataTransfer.setData("text/plain", c.id)}
-                    className={`group rounded-xl border bg-surface p-3 shadow-[0_1px_2px_rgba(0,0,0,.04)] ${canMove ? "cursor-grab active:cursor-grabbing" : ""} ${c.status === "lost" ? "lost-card" : c.lateDays >= 3 ? "border-amber-300" : "border-line"} ${highlight && c.fresh ? "fresh-card" : ""}`}
+                    // A click anywhere on the card opens it; its buttons, links and boxes keep their own job.
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("a,button,input,select,summary,label,[role=listbox],[role=option]")) return;
+                      router.push(c.href ?? `/work/item/${c.id}`, { scroll: false });
+                    }}
+                    className={`group rounded-xl border bg-surface p-3 shadow-[0_1px_2px_rgba(0,0,0,.04)] cursor-pointer hover:border-brand/50 ${canMove ? "active:cursor-grabbing" : ""} ${c.status === "lost" ? "lost-card" : c.lateDays >= 3 ? "border-amber-300" : "border-line"} ${highlight && c.fresh ? "fresh-card" : ""}`}
                   >
                     <div className="flex items-center justify-between text-xs text-gray-500">
                       <span className="flex items-center gap-1.5">

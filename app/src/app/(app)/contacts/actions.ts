@@ -184,10 +184,11 @@ export async function deleteListAction(id: string) {
 }
 
 /** One action (owner, tag, archive, do-not-disturb) on the picked customers. */
-export async function bulkAction(ids: string[], action: import("@/lib/contacts/bulk").BulkAction): Promise<{ ok: true; done: number; failed: number } | { ok: false; error: string }> {
+export async function bulkAction(target: string[] | { query: string }, action: import("@/lib/contacts/bulk").BulkAction): Promise<{ ok: true; done: number; failed: number } | { ok: false; error: string }> {
   try {
     if (action.kind === "delete") throw new Error("use the delete confirmation");
-    const r = await (await import("@/lib/contacts/bulk")).bulkContacts(await actor(), ids, action);
+    const bulk = await import("@/lib/contacts/bulk");
+    const r = Array.isArray(target) ? await bulk.bulkContacts(await actor(), target, action) : await bulk.bulkContactsByQuery(await actor(), target.query, action);
     revalidatePath("/contacts");
     return { ok: true, ...r };
   } catch (e) {

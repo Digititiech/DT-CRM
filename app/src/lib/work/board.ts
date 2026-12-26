@@ -102,6 +102,8 @@ export async function boardView(actor: Actor, v: BoardQuery) {
     const fileCount = (d: unknown) => files.reduce((n, k) => n + (Array.isArray((d as Record<string, unknown>)?.[k]) ? ((d as Record<string, unknown[]>)[k]).length : 0), 0);
     const totals = new Map<string, number>();
     for (const i of items) totals.set(i.stage, (totals.get(i.stage) ?? 0) + amountOf(i.data));
-    return { type, money, items: items.map((i) => ({ ...i, amount: amountOf(i.data), files: fileCount(i.data) })), totals };
+    // Every matching card (the board shows at most 1,500), for "pick all N".
+    const [{ matching }] = await tx.select({ matching: sql<number>`count(*)::int` }).from(s.workItem).innerJoin(s.contact, eq(s.contact.id, s.workItem.contactId)).where(and(...c));
+    return { type, money, items: items.map((i) => ({ ...i, amount: amountOf(i.data), files: fileCount(i.data) })), totals, matching };
   });
 }

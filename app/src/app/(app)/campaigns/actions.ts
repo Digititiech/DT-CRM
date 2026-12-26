@@ -97,7 +97,7 @@ export async function updateDraftAction(id: string, launch: boolean, f: FormData
 }
 
 /** "Add to a saved campaign" on the customers page. */
-export async function addToDraftAction(id: string, contactIds: string[]): Promise<{ ok: true; added: number; total: number } | { ok: false; error: string }> {
+export async function addToDraftAction(id: string, contactIds: string[] | { query: string }): Promise<{ ok: true; added: number; total: number } | { ok: false; error: string }> {
   try {
     const r = await addToDraft(await writer(), id, contactIds);
     revalidatePath("/campaigns");

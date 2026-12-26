@@ -74,3 +74,69 @@ export async function exportCards(actor: Actor, typeKey: string, ids: string[] |
     return { type, rows };
   });
 }
+
+/**
+ * The same actions on every card matching the board's filters ("pick all N"),
+ * set-based so thousands finish at once. Close rules (reasons) are checked
+ * once for the workflow. Automations are not run for these mass changes, so a
+ * clean-up never sends thousands of messages; one audit entry records it.
+ */
+export async function bulkCardsByFilter(actor: Actor, q: import("./board").BoardQuery, action: CardBulkAction, opts: { granted?: boolean } = {}) {
+  const { boardWhere } = await import("./board");
+  const { checkCloseReason } = await import("./service");
+  const { sql, ne } = await import("drizzle-orm");
+  const uid = actor.kind === "user" ? actor.userId : null;
+  const privileged = actor.kind === "system" || actor.role === "admin" || actor.role === "manager";
+  const run = (fn: (tx: Parameters<Parameters<typeof withActor>[1]>[0], ids: import("drizzle-orm").SQL) => Promise<number>) =>
+    withActor(actor, async (tx) => {
+      const [type] = await tx.select().from(s.workItemType).where(eq(s.workItemType.key, q.typeKey));
+      if (!type) throw new Error("unknown type");
+      const ids = sql`(SELECT w.id FROM (${tx.select({ id: s.workItem.id }).from(s.workItem).innerJoin(s.contact, eq(s.contact.id, s.workItem.contactId)).where(and(...boardWhere(actor, type.id, q)))}) w)`;
+      const n = await fn(tx, ids);
+      await tx.insert(s.auditLog).values({ actorUserId: uid, entity: "work_item", entityId: "bulk", action: `bulk.${action.kind}`, data: { type: q.typeKey, n, filter: { ...q } } });
+      return n;
+    });
+  const now = new Date();
+  if (action.kind === "delete") {
+    const { assertConfirmed } = await import("@/lib/delete/service");
+    assertConfirmed(action.word);
+    if (actor.kind === "user" && actor.role !== "admin") throw new Error("only a company admin can delete");
+    let done = 0;
+    for (let round = 0; round < 500; round++) {
+      const n = await run(async (tx, ids) => (await tx.execute(sql`DELETE FROM work_item WHERE id IN (SELECT id FROM ${ids} x LIMIT 200)`) as { rowCount?: number }).rowCount ?? 0);
+      if (!n) break;
+      done += n;
+    }
+    return { done, failed: 0, errors: [] };
+  }
+  const done = await run(async (tx, ids) => {
+    const where = sql`${s.workItem.id} IN ${ids}`;
+    const [type] = await tx.select().from(s.workItemType).where(eq(s.workItemType.key, q.typeKey));
+    if (action.kind === "assign") {
+      if (!privileged && !opts.granted) throw new Error("only managers reassign");
+      if (action.userId) {
+        const [u] = await tx.select({ id: s.user.id }).from(s.user).where(and(eq(s.user.id, action.userId), eq(s.user.active, true)));
+        if (!u) throw new Error("employee not found or inactive");
+      }
+      return (await tx.update(s.workItem).set({ assigneeUserId: action.userId, lastActivityAt: now, updatedAt: now }).where(where).returning({ id: s.workItem.id })).length;
+    }
+    if (action.kind === "stage") {
+      if (!(type.stages as { key: string }[]).some((x) => x.key === action.stage)) throw new Error("unknown stage");
+      return (await tx.update(s.workItem).set({ stage: action.stage, lastActivityAt: now, updatedAt: now }).where(and(where, eq(s.workItem.status, "open"))).returning({ id: s.workItem.id })).length;
+    }
+    if (action.kind === "status") {
+      const r = checkCloseReason(type as never, action.status, action.reason);
+      return (
+        await tx
+          .update(s.workItem)
+          .set({ status: action.status, statusReason: action.status === "open" ? null : r, closedAt: action.status === "open" ? null : now, lastActivityAt: now, updatedAt: now })
+          .where(and(where, ne(s.workItem.status, action.status)))
+          .returning({ id: s.workItem.id })
+      ).length;
+    }
+    if (action.kind === "archive") return (await tx.update(s.workItem).set({ archivedAt: now }).where(and(where, isNull(s.workItem.archivedAt))).returning({ id: s.workItem.id })).length;
+    if (action.kind === "unarchive") return (await tx.update(s.workItem).set({ archivedAt: null, lastActivityAt: now }).where(where).returning({ id: s.workItem.id })).length;
+    return 0;
+  });
+  return { done, failed: 0, errors: [] };
+}

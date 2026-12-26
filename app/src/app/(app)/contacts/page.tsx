@@ -15,6 +15,7 @@ import { Icon } from "@/components/icons";
 import { NewContact } from "./new-contact";
 import { listDrafts } from "@/lib/campaigns/service";
 import { AutoFilter } from "@/components/auto-filter";
+import { ClickRow } from "@/components/click-row";
 import { AddFromSearch } from "./add-from-search";
 import { CampaignPick, PickAll, PickRow } from "./campaign-pick";
 
@@ -198,7 +199,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                 </tr>
               )}
               {list.rows.map((r) => (
-                <tr key={r.id} className="border-t border-line-soft hover:bg-background">
+                <ClickRow key={r.id} href={`/contacts/${r.id}`} className="border-t border-line-soft hover:bg-background">
                   {canPick && <td className="ps-4"><PickRow id={r.id} label={t("pick.one", { name: r.name ?? formatPhone(r.phone) })} /></td>}
                   <td className={`px-2 py-2.5 ${canPick ? "" : "ps-4"}`}>
                     <Link href={`/contacts/${r.id}`} className="flex items-center gap-2.5 text-foreground">
@@ -231,7 +232,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                       </span>
                     )}
                   </td>
-                </tr>
+                </ClickRow>
               ))}
             </tbody>
           </table>

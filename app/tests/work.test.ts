@@ -138,6 +138,18 @@ describe("work items", () => {
     expect((await bulkCards(ali, [a2.id], { kind: "delete", word: "حذف" })).failed).toBe(1);
   });
 
+  it("bulk by filter: all matching cards at once, with the workflow's close rules", async () => {
+    const { bulkCardsByFilter } = await import("../src/lib/work/bulk");
+    const boss = { kind: "user", userId: "mgr", role: "admin", companyId: CO } as const;
+    for (let i = 0; i < 3; i++) await createWorkItem(ali, { typeKey: "general_inquiry", contactId: aliCustomer });
+    const q = { typeKey: "general_inquiry" } as const;
+    expect(await bulkCardsByFilter(boss, q, { kind: "assign", userId: "sara" })).toMatchObject({ done: 3 });
+    expect(await bulkCardsByFilter(boss, { ...q, assignee: "sara" }, { kind: "archive" })).toMatchObject({ done: 3 });
+    expect(await bulkCardsByFilter(boss, { ...q, archived: true }, { kind: "unarchive" })).toMatchObject({ done: 3 });
+    await expect(bulkCardsByFilter(ali, q, { kind: "assign", userId: "ali" })).rejects.toThrow(/managers/);
+    await expect(bulkCardsByFilter(boss, q, { kind: "delete", word: "حذف" })).resolves.toMatchObject({ done: 3 });
+  });
+
   it("archives inactive items and keeps them on the customer", async () => {
     const item = await createWorkItem(ali, { typeKey: "general_inquiry", contactId: aliCustomer });
     await owner.pool.query(`update work_item set last_activity_at = now() - interval '120 days' where id = $1`, [item.id]);

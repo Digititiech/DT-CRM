@@ -24,10 +24,12 @@ export async function deleteContactConfirmed(id: string, word: string) {
   return run(word, async (a) => (await import("@/lib/contacts/profile")).deleteContactData(a, id), ["/contacts"]);
 }
 /** Deletes many picked customers (each as a data-protection deletion). */
-export async function deleteContactsConfirmed(ids: string[], word: string): Promise<{ ok: true; done: number; failed: number } | { ok: false; error: string }> {
+export async function deleteContactsConfirmed(target: string[] | { query: string }, word: string): Promise<{ ok: true; done: number; failed: number } | { ok: false; error: string }> {
   try {
     assertConfirmed(word);
-    const r = await (await import("@/lib/contacts/bulk")).bulkContacts(actorOf(await requireUser()), ids, { kind: "delete" });
+    const bulk = await import("@/lib/contacts/bulk");
+    const a = actorOf(await requireUser());
+    const r = Array.isArray(target) ? await bulk.bulkContacts(a, target, { kind: "delete" }) : await bulk.bulkContactsByQuery(a, target.query, { kind: "delete" });
     revalidatePath("/contacts");
     return { ok: true, ...r };
   } catch (e) {

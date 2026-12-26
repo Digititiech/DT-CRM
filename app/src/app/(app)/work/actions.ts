@@ -109,12 +109,12 @@ export async function reassignCardAction(id: string, userId: string | null): Pro
 }
 
 /** One action on the picked cards; each card is checked as if done by hand. */
-export async function bulkCardsAction(ids: string[], action: import("@/lib/work/bulk").CardBulkAction): Promise<{ ok: true; done: number; failed: number; errors: string[] } | { ok: false; error: string }> {
+export async function bulkCardsAction(target: string[] | { filter: import("@/lib/work/board").BoardQuery }, action: import("@/lib/work/bulk").CardBulkAction): Promise<{ ok: true; done: number; failed: number; errors: string[] } | { ok: false; error: string }> {
   try {
-    const { bulkCards } = await import("@/lib/work/bulk");
+    const { bulkCards, bulkCardsByFilter } = await import("@/lib/work/bulk");
     const need = action.kind === "assign" ? "reassign" : action.kind === "status" ? "close" : undefined;
     const u = need ? await assertExtra("work", need) : await assertFeature("work", "write");
-    const r = await bulkCards(actorOf(u), ids, action, { granted: need === "reassign" });
+    const r = Array.isArray(target) ? await bulkCards(actorOf(u), target, action, { granted: need === "reassign" }) : await bulkCardsByFilter(actorOf(u), target.filter, action, { granted: need === "reassign" });
     revalidatePath("/work");
     return { ok: true, ...r };
   } catch (e) {

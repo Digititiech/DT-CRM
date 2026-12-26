@@ -255,16 +255,23 @@ export async function moveStage(actor: Actor, id: string, stage: string) {
   });
 }
 
+/** The close rules of a workflow: which reason a status needs. Returns the cleaned reason. */
+export function checkCloseReason(type: WorkType, status: "open" | "won" | "lost" | "abandoned", reason?: string | null) {
+  if (!type.rules.statuses.includes(status)) throw new RuleError("status not allowed for this type");
+  const r = reason?.trim() || null;
+  if (status === "lost" && type.rules.lostNeedsReason && !r) throw new RuleError("a lost reason is required");
+  // A listed reason, or "Other — <written reason>".
+  const isOther = /^(أخرى|Other) — \S/.test(r ?? "");
+  if (status === "lost" && r && type.rules.lostReasons?.length && type.rules.lostNeedsReason && !isOther && !type.rules.lostReasons.some((x) => r.startsWith(x))) throw new RuleError("pick a lost reason");
+  if (status === "abandoned" && (!r || (!isOther && !(type.rules.abandonedReasons ?? []).some((x) => r.startsWith(x))))) throw new RuleError("pick an abandoned reason");
+  return r;
+}
+
 export async function setStatus(actor: Actor, id: string, status: "open" | "won" | "lost" | "abandoned", reason?: string) {
   return withActor(actor, async (tx) => {
     const { item, type } = await loadItem(tx, id);
     if (!type.rules.statuses.includes(status)) throw new RuleError("status not allowed for this type");
-    const r = reason?.trim() || null;
-    if (status === "lost" && type.rules.lostNeedsReason && !r) throw new RuleError("a lost reason is required");
-    // A listed reason, or "Other — <written reason>".
-    const isOther = /^(أخرى|Other) — \S/.test(r ?? "");
-    if (status === "lost" && r && type.rules.lostReasons?.length && type.rules.lostNeedsReason && !isOther && !type.rules.lostReasons.some((x) => r.startsWith(x))) throw new RuleError("pick a lost reason");
-    if (status === "abandoned" && (!r || (!isOther && !(type.rules.abandonedReasons ?? []).some((x) => r.startsWith(x))))) throw new RuleError("pick an abandoned reason");
+    const r = checkCloseReason(type, status, reason);
     await tx
       .update(s.workItem)
       .set({ status, statusReason: status === "open" ? null : r, closedAt: status === "open" ? null : new Date(), lastActivityAt: new Date(), updatedAt: new Date() })
