@@ -744,7 +744,13 @@
       "addedToDraft": "{n} added; the campaign now has {total} customers",
       "draftsHint": "☐ Tick customers in the table to add them to a saved campaign ({n})",
       "pickAllN": "Pick all {n} results",
-      "pickPageOnly": "Only this page ({n})"
+      "pickPageOnly": "Only this page ({n})",
+      "campaign": "Promotion campaign",
+      "campaignNew": "New campaign for these customers",
+      "campaignNewHelp": "Write, preview, then launch",
+      "campaignSaved": "Add them to a saved campaign",
+      "campaignNoSaved": "No saved campaigns. Save one as a draft to see it here.",
+      "openCampaign": "Open and preview the campaign"
     },
     "notFound": "No customer matches “{q}”.",
     "addFromSearch": "Add as a new customer",
