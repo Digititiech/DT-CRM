@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicBase } from "@/lib/public-url";
 import { makeSignature } from "better-auth/crypto";
 import { auth } from "@/lib/auth";
 import { visitorForToken } from "@/lib/platform/demo";
@@ -13,12 +14,12 @@ const HOURS = 8;
 export async function GET(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const userId = await visitorForToken(token);
-  if (!userId) return NextResponse.redirect(new URL("/login?demo=off", req.url), 303);
+  if (!userId) return NextResponse.redirect(new URL("/login?demo=off", publicBase(req)), 303);
   const ctx = await auth.$context;
   const session = await ctx.internalAdapter.createSession(userId, false, { expiresAt: new Date(Date.now() + HOURS * 3600e3) });
-  if (!session) return NextResponse.redirect(new URL("/login", req.url), 303);
+  if (!session) return NextResponse.redirect(new URL("/login", publicBase(req)), 303);
   const signature = await makeSignature(session.token, ctx.secret);
-  const res = NextResponse.redirect(new URL("/", req.url), 303);
+  const res = NextResponse.redirect(new URL("/", publicBase(req)), 303);
   const c = ctx.authCookies.sessionToken;
   res.cookies.set(c.name, `${session.token}.${signature}`, {
     httpOnly: true,

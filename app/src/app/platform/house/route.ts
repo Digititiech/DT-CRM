@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicBase } from "@/lib/public-url";
 import { getSessionIds, getSessionUser } from "@/lib/auth";
 import { canPlatform } from "@/lib/platform/staff";
 import { ensureHouse, houseId } from "@/lib/platform/house";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const u = await getSessionUser();
   const ids = await getSessionIds();
-  const to = (p: string) => NextResponse.redirect(new URL(p, req.url), 303);
+  const to = (p: string) => NextResponse.redirect(new URL(p, publicBase(req)), 303);
   if (!u || !ids) return to("/login");
   const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   if (!u.platformRole || !canPlatform(me, "companies.enter")) return to("/platform");
