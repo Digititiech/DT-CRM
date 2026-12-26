@@ -12,6 +12,7 @@ import { withSystem } from "@/db/client";
 import { deliverPush } from "@/lib/push/service";
 import { purgeArchivedCompanies } from "@/lib/delete/service";
 import { sweepSubscriptions } from "@/lib/platform/plans";
+import { deliverWebhooks, pruneDeliveries } from "@/lib/integrations/service";
 import { resumeDuePauses } from "@/lib/platform/lifecycle";
 import { getCompanySettings } from "@/lib/settings/company";
 import { numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
@@ -46,6 +47,8 @@ async function tick() {
       if (cq) console.log(`company ${companyId}: ${cq} campaign messages queued`);
       const a = await processAutomations(companyId);
       if (a) console.log(`company ${companyId}: ${a} automation jobs`);
+      const w = await deliverWebhooks(companyId);
+      if (w) console.log(`company ${companyId}: ${w} webhooks delivered`);
       const r = await sendTaskReminders(companyId);
       if (r) console.log(`company ${companyId}: ${r} task reminders`);
     }
@@ -72,6 +75,7 @@ async function pushLoop() {
 async function nightly() {
   try {
     for (const companyId of await activeCompanyIds()) {
+      await pruneDeliveries(companyId).catch(() => null);
       const c = (await withSystem(companyId, (tx) => getCompanySettings(tx))).customers;
       if (!c.autoArchive) continue;
       const n = await archiveInactive({ kind: "system", companyId }, c.archiveDays);

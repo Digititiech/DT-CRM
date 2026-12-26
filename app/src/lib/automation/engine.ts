@@ -324,6 +324,10 @@ export async function processAutomations(companyId: string, db?: Db, options: Ru
               if (rule) await runRule(rule, (job.branch as "then" | "else") ?? "then", job.step);
               else log.push("rule off or deleted");
             } else {
+              // A new event also goes to the company's outgoing webhooks.
+              const { queueWebhooks } = await import("@/lib/integrations/service");
+              const n = await queueWebhooks(sp, job.event, job.payload as Record<string, unknown>);
+              if (n) log.push(`webhooks: ${n} queued`);
               const rules = await sp
                 .select()
                 .from(s.automationRule)
@@ -353,3 +357,19 @@ export async function processAutomations(companyId: string, db?: Db, options: Ru
   return ran;
 }
 
+
+/**
+ * Queues a text to a customer the way automations do: on their conversation (owner's number
+ * first), inside working hours, spaced out like every automated send. Used by the public API.
+ */
+export async function queueTextToContact(tx: Tx, companyId: string, contactId: string, text: string, now = new Date()) {
+  const ctx = await loadCtx(tx, companyId, { contactId } as Payload);
+  if (!ctx.contact) throw new Error("customer not found");
+  if (ctx.contact.dnd) throw new Error("the customer asked not to be contacted");
+  const conv = await conversationFor(tx, ctx);
+  if (!conv) throw new Error("no WhatsApp number to send from");
+  const wh = ctx.settings.region;
+  const at = nextOpenAt(wh.workingHours, wh.timeZone, await nextSlot(tx, conv, now, Math.random));
+  const [m] = await tx.insert(s.message).values({ conversationId: conv, direction: "out", kind: "text", body: text, status: "scheduled", scheduledAt: at }).returning({ id: s.message.id });
+  return { messageId: m.id, scheduledAt: at };
+}

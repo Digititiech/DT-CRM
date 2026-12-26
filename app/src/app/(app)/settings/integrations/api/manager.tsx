@@ -1,0 +1,82 @@
+"use client";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { inputCls } from "@/components/ui-classes";
+import { createApiKeyAction, revokeApiKeyAction } from "../actions";
+
+type Key = { id: string; name: string; prefix: string; scopes: string[]; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
+
+export function ApiKeysManager({ scopes, keys, demo }: { scopes: string[]; keys: Key[]; demo: boolean }) {
+  const t = useTranslations("integrations");
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const [made, setMade] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [picked, setPicked] = useState<string[]>(["contacts:read", "contacts:write", "cards:read", "cards:write"]);
+  const d = (iso: string | null) => (iso ? new Date(iso).toLocaleString("ar-AE", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) : "—");
+  return (
+    <div className="flex flex-col gap-4">
+      {made && (
+        <div role="status" className="rounded-[14px] border border-green-300 bg-green-50 p-4 text-sm">
+          <div className="font-semibold text-green-900">{t("api_made")}</div>
+          <p className="text-green-900/80">{t("api_madeHelp")}</p>
+          <code dir="ltr" className="mt-2 block select-all break-all rounded-[8px] bg-white px-2 py-1.5 text-xs">{made}</code>
+          <button type="button" onClick={() => setMade(null)} className="mt-2 text-xs font-semibold text-green-900">{t("done")}</button>
+        </div>
+      )}
+      <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
+        <table className="w-full text-sm">
+          <thead className="bg-background text-xs text-muted">
+            <tr><th className="px-3 py-2 text-start font-normal">{t("api_name")}</th><th className="text-start font-normal">{t("api_key")}</th><th className="text-start font-normal">{t("api_scopes")}</th><th className="text-start font-normal">{t("api_used")}</th><th /></tr>
+          </thead>
+          <tbody>
+            {keys.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-muted">{t("api_none")}</td></tr>}
+            {keys.map((k) => (
+              <tr key={k.id} className={`border-t border-line-soft ${k.revokedAt ? "opacity-50" : ""}`}>
+                <td className="px-3 py-2 font-semibold">{k.name}</td>
+                <td dir="ltr" className="pe-4 text-start font-mono text-xs">{k.prefix}…</td>
+                <td className="text-xs">{k.scopes.map((x) => t(`sc_${x.replace(":", "_")}`)).join("، ")}</td>
+                <td className="text-xs text-muted">{k.revokedAt ? t("api_revoked") : d(k.lastUsedAt)}</td>
+                <td className="px-3 text-end">
+                  {!k.revokedAt && (
+                    <button disabled={pending} onClick={() => confirm(t("api_revokeConfirm")) && start(async () => { const r = await revokeApiKeyAction(k.id); if (r.ok) router.refresh(); else setErr(r.error); })} className="text-xs font-semibold text-danger">
+                      {t("api_revoke")}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <form
+        className="grid gap-3 rounded-[14px] border border-line bg-surface p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          start(async () => {
+            setErr(null);
+            const r = await createApiKeyAction(name, picked);
+            if (r.ok && r.value) { setMade(r.value as string); setName(""); router.refresh(); } else if (!r.ok) setErr(r.error);
+          });
+        }}
+      >
+        <h3 className="font-semibold">{t("api_new")}</h3>
+        <label className="grid gap-1 text-sm sm:max-w-sm">{t("api_name")}<input required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("api_namePh")} className={inputCls} /></label>
+        <fieldset className="grid gap-1.5 text-sm sm:grid-cols-2">
+          <legend className="mb-1 font-semibold">{t("api_scopes")}</legend>
+          {scopes.map((x) => (
+            <label key={x} className="flex items-center gap-2">
+              <input type="checkbox" checked={picked.includes(x)} onChange={() => setPicked(picked.includes(x) ? picked.filter((y) => y !== x) : [...picked, x])} />
+              {t(`sc_${x.replace(":", "_")}`)}
+              {x === "messages:send" && <span className="text-xs text-amber-700">({t("sc_sendWarn")})</span>}
+            </label>
+          ))}
+        </fieldset>
+        <button disabled={pending || demo} className="h-10 justify-self-start rounded-[10px] bg-brand px-5 text-sm font-semibold text-brand-ink disabled:opacity-50">{t("api_create")}</button>
+        {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+      </form>
+    </div>
+  );
+}

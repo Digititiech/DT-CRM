@@ -846,3 +846,77 @@ export const notificationPref = pgTable("notification_pref", {
   push: text("push").notNull().default("all"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ---------------------------------------------------------------- integrations */
+
+/** A company's API key (only its SHA-256 is stored; the key is shown once). */
+export const apiKey = pgTable(
+  "api_key",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    name: text("name").notNull(),
+    prefix: text("prefix").notNull(),
+    hash: text("hash").notNull().unique(),
+    scopes: text("scopes").array().notNull().default(sql`'{}'`),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("api_key_company_idx").on(t.companyId), index("api_key_created_by_idx").on(t.createdBy)],
+);
+
+/** An outgoing webhook: events are POSTed to url, signed with its secret. */
+export const webhookEndpoint = pgTable(
+  "webhook_endpoint",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    events: text("events").array().notNull().default(sql`'{}'`),
+    secretSealed: text("secret_sealed").notNull(),
+    active: boolean("active").notNull().default(true),
+    failures: integer("failures").notNull().default(0),
+    lastStatus: integer("last_status"),
+    lastAt: timestamp("last_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("webhook_endpoint_company_idx").on(t.companyId)],
+);
+
+export const webhookDelivery = pgTable(
+  "webhook_delivery",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    endpointId: uuid("endpoint_id")
+      .notNull()
+      .references(() => webhookEndpoint.id, { onDelete: "cascade" }),
+    event: text("event").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAt: timestamp("next_at", { withTimezone: true }).notNull().defaultNow(),
+    responseCode: integer("response_code"),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  },
+  (t) => [index("webhook_delivery_due_idx").on(t.status, t.nextAt), index("webhook_delivery_endpoint_idx").on(t.endpointId, t.createdAt), index("webhook_delivery_company_idx").on(t.companyId)],
+);
+
+/** A company asking for an integration that isn't built yet (demand signal for the platform). */
+export const integrationRequest = pgTable(
+  "integration_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    key: text("key").notNull(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("integration_request_company_id_key_key").on(t.companyId, t.key), index("integration_request_user_idx").on(t.userId)],
+);

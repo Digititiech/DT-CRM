@@ -17,9 +17,9 @@ import { AnnouncementForm, BillingForm, GeneralForm, LegalForm, LogoForm, NewCom
 
 export const dynamic = "force-dynamic";
 
-const TABS = ["general", "operator", "legal", "companies", "billing", "announcement", "mail", "system"] as const;
+const TABS = ["general", "operator", "legal", "companies", "billing", "announcement", "integrations", "mail", "system"] as const;
 type Tab = (typeof TABS)[number];
-const ICONS: Record<Tab, string> = { general: "settings", operator: "work", legal: "forms", companies: "contacts", billing: "reports", announcement: "campaigns", mail: "inbox", system: "shield" };
+const ICONS: Record<Tab, string> = { general: "settings", operator: "work", legal: "forms", integrations: "settings", companies: "contacts", billing: "reports", announcement: "campaigns", mail: "inbox", system: "shield" };
 
 /** Platform → Settings: everything the platform admin sets once for all companies. Platform admin only. */
 export default async function PlatformSettings({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -84,6 +84,7 @@ export default async function PlatformSettings({ searchParams }: { searchParams:
           {tab === "companies" && <NewCompanyForm initial={cfg.newCompany} plans={PLAN_KEYS.map((k) => ({ key: k, name: plans[k].nameAr }))} />}
           {tab === "billing" && <BillingForm initial={cfg.billing} retention={cfg.retention} />}
           {tab === "announcement" && <AnnouncementForm initial={cfg.announcement} />}
+          {tab === "integrations" && <DemandTab />}
           {tab === "mail" && <MailTab email={u.email} smtp={smtp} />}
           {tab === "system" && <SystemTab />}
         </section>
@@ -186,6 +187,36 @@ async function SystemTab() {
       <p className="flex items-center gap-2 rounded-[10px] bg-background px-3 py-2 text-xs text-muted">
         <Icon name="shield" size={14} /> {t("s_backup")}
       </p>
+    </div>
+  );
+}
+
+/** What subscribers ask for among the integrations not built yet, most wanted first. */
+async function DemandTab() {
+  const t = await getTranslations("platform.config");
+  const fmt = await getFormatter();
+  const { integrationDemand } = await import("@/lib/integrations/service");
+  const { INTEGRATIONS } = await import("@/lib/integrations/catalog");
+  const rows = await integrationDemand();
+  const live = INTEGRATIONS.filter((i) => i.status !== "soon");
+  return (
+    <div className="mt-4 space-y-5">
+      <div className="overflow-hidden rounded-[12px] border border-line">
+        <table className="w-full text-sm">
+          <thead className="bg-background text-xs text-muted"><tr><th className="px-3 py-2 text-start font-normal">{t("i_name")}</th><th className="text-start font-normal">{t("i_companies")}</th><th className="text-start font-normal">{t("i_last")}</th></tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={3} className="px-3 py-4 text-muted">{t("i_none")}</td></tr>}
+            {rows.map((r) => (
+              <tr key={r.key} className="border-t border-line-soft">
+                <td className="px-3 py-2 font-semibold">{INTEGRATIONS.find((i) => i.key === r.key)?.nameAr ?? r.key}</td>
+                <td className="tabular-nums">{fmt.number(r.companies)}</td>
+                <td className="text-muted">{fmt.relativeTime(new Date(r.last_at))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted">{t("i_live", { list: live.map((i) => i.nameAr).join("، ") })}</p>
     </div>
   );
 }
