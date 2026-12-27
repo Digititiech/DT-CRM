@@ -118,7 +118,7 @@ export async function contactCounts(actor: Actor) {
         archived: sql<number>`count(*) filter (where archived_at is not null)::int`,
       })
       .from(s.contact)
-      .where(agentContactScope(actor, s.contact.id));
+      .where(and(eq(s.contact.isGroup, false), agentContactScope(actor, s.contact.id))); // groups are not customers
     return r;
   });
 }

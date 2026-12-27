@@ -57,7 +57,7 @@ export async function homeData(actor: Actor, now = new Date()) {
       .from(s.whatsappNumber)
       .where(ne(s.whatsappNumber.status, "archive"))
       .orderBy(s.whatsappNumber.label);
-    const [unowned] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(and(isNull(s.contact.ownerUserId), isNull(s.contact.archivedAt), agentContactScope(actor, s.contact.id)));
+    const [unowned] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(and(isNull(s.contact.ownerUserId), isNull(s.contact.archivedAt), eq(s.contact.isGroup, false), agentContactScope(actor, s.contact.id)));
     return {
       stats: { unread: unread.n, unreadOld: unread.old, mine: mine.n, mineLate: mine.late, today: fresh.today, yesterday: fresh.yesterday, complaints: complaints.n },
       waiting: waiting.filter((w) => w.lastIn !== false).slice(0, 6),
