@@ -2268,7 +2268,14 @@
       "h_gap": "The wait between one message and the next inside a batch, random within the range, so sending does not look automated.",
       "h_hours": "Nothing is sent on unticked days or outside these hours; what is left waits for the next opening.",
       "h_example": "With these values: batches of {batch}, {gapMin}–{gapMax} seconds between messages, then {waitMin}–{waitMax} minutes before the next batch; about {perHour} messages an hour.",
-      "h_safe": "Smaller batches and longer waits mean less risk of the number being banned, especially for customers who never wrote to this number."
+      "h_safe": "Smaller batches and longer waits mean less risk of the number being banned, especially for customers who never wrote to this number.",
+      "carryTitle": "Employee numbers that carry the campaign",
+      "carryHelp": "Messages go out only from the ticked numbers. A customer whose responsible is on an unticked number gets it from the fallback number, unless you turn on the option below.",
+      "carryAll": "Tick all",
+      "carryNone": "Untick all",
+      "needCarry": "Pick at least one employee number to carry the campaign.",
+      "ownerOnly": "Only the customers of these numbers",
+      "ownerOnlyHelp": "Customers who can't be reached on the ticked numbers are skipped instead of getting it from the fallback number. The final number of recipients shows once the campaign is saved as a draft."
     },
     "ownMessage": "campaign's own message",
     "noNumber": "No WhatsApp number is linked. Add one to send campaigns.",

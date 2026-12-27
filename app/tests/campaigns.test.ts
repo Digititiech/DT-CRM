@@ -84,6 +84,30 @@ describe("campaigns", () => {
     expect((await owner.pool.query(`SELECT number_id FROM campaign_recipient WHERE campaign_id=$1`, [c2.id])).rows[0].number_id).toBe(promo);
   });
 
+  it("only the ticked employees' numbers carry it; 'only their customers' skips the rest", async () => {
+    await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ('ali','علي','ali@x.test','agent',$1), ('sara','سارة','s@x.test','agent',$1)`, [CO]);
+    const [{ id: saraNo }] = (await owner.pool.query(`INSERT INTO whatsapp_number (company_id, phone, label, type, status, owner_user_id) VALUES ($1,'971500000002','سارة','sales','connected','sara') RETURNING id`, [CO])).rows;
+    await owner.pool.query(`UPDATE whatsapp_number SET owner_user_id='ali' WHERE id=$1`, [sales]);
+    const ids = (await owner.pool.query(`SELECT id FROM contact WHERE NOT dnd ORDER BY phone LIMIT 3`)).rows.map((r) => r.id);
+    const cl = await owner.pool.connect();
+    await cl.query(`SELECT set_config('app.owner_sync', '1', false)`);
+    await cl.query(`UPDATE contact SET owner_user_id='ali' WHERE id=$1`, [ids[0]]);
+    await cl.query(`UPDATE contact SET owner_user_id='sara' WHERE id=$1`, [ids[1]]);
+    cl.release();
+    for (const [i, n] of [[0, sales], [1, saraNo]] as const) {
+      const [{ id: cv }] = (await owner.pool.query(`INSERT INTO conversation (company_id, contact_id, number_id) VALUES ($1,$2,$3) RETURNING id`, [CO, ids[i], n])).rows;
+      await owner.pool.query(`INSERT INTO message (company_id, conversation_id, direction, kind, body, status) VALUES ($1,$2,'in','text','hi','received')`, [CO, cv]);
+    }
+    // only Ali's number ticked: Sara's customer goes from the fallback
+    const a = await createCampaign(admin, { name: "a", templateId: tpl, numberId: promo, sendFrom: "owner", ownerNumbers: [sales], audience: { contactIds: ids } });
+    await run(SUN_NOON);
+    const via = Object.fromEntries((await owner.pool.query(`SELECT contact_id, number_id FROM campaign_recipient WHERE campaign_id=$1`, [a.id])).rows.map((r) => [r.contact_id, r.number_id]));
+    expect([via[ids[0]], via[ids[1]], via[ids[2]]]).toEqual([sales, promo, promo]);
+    // only their customers: the audience keeps Ali's customer alone
+    const b = await createCampaign(admin, { name: "b", templateId: tpl, numberId: promo, sendFrom: "owner", ownerNumbers: [sales], ownerOnly: true, audience: { contactIds: ids } });
+    expect(b.total).toBe(1);
+  });
+
   it("respects the daily cap and working hours", async () => {
     await saveSection(admin, "campaigns", { ...DEFAULTS.campaigns, dailyCap: 15 });
     await createCampaign(admin, { name: "c", templateId: tpl, numberId: promo, audience: {} });

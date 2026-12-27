@@ -32,6 +32,8 @@ export async function BuilderPage({ preset, draftId }: { preset: { contactIds?: 
         audience: c.audience,
         numberId: c.numberId,
         sendFrom: c.sendFrom === "owner" ? "owner" : "number",
+        ownerNumbers: c.ownerNumbers,
+        ownerOnly: c.ownerOnly,
         startAt: c.startAt?.toISOString() ?? null,
         schedule: (c.schedule as Draft["schedule"]) ?? null,
       }

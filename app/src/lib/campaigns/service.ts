@@ -126,8 +126,21 @@ export async function listCampaigns(actor: Actor) {
   );
 }
 
+/**
+ * "Only the customers of these numbers": keeps the recipients who wrote to one of their
+ * responsible's numbers (the ticked ones, or any when none is ticked), so the count is real.
+ */
+async function keepOwnersCustomers(tx: Tx, campaignId: string, numbers: string[]) {
+  await tx.execute(sql`DELETE FROM campaign_recipient r USING contact ct WHERE r.campaign_id = ${campaignId} AND ct.id = r.contact_id AND NOT EXISTS (
+    SELECT 1 FROM conversation cv JOIN whatsapp_number n ON n.id = cv.number_id
+    WHERE cv.contact_id = ct.id AND NOT n.is_history AND n.status <> 'archive'
+      AND (n.owner_user_id = ct.owner_user_id OR EXISTS (SELECT 1 FROM number_handler h WHERE h.number_id = n.id AND h.user_id = ct.owner_user_id))
+      AND EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = cv.id AND m.direction = 'in')
+      ${numbers.length ? sql`AND cv.number_id IN (${sql.join(numbers.map((x) => sql`${x}::uuid`), sql`, `)})` : sql``})`);
+}
+
 /** Creates a campaign and freezes its audience (who matches now). Starts it unless `draft`. */
-export async function createCampaign(actor: Actor, v: { name: string; templateId?: string | null; numberId: string; sendFrom?: "number" | "owner"; audience: CampaignAudience; startAt?: Date | null; draft?: boolean; keepTemplateMedia?: boolean; schedule?: CampaignSchedule | null } & CampaignMessage) {
+export async function createCampaign(actor: Actor, v: { name: string; templateId?: string | null; numberId: string; sendFrom?: "number" | "owner"; ownerNumbers?: string[]; ownerOnly?: boolean; audience: CampaignAudience; startAt?: Date | null; draft?: boolean; keepTemplateMedia?: boolean; schedule?: CampaignSchedule | null } & CampaignMessage) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   if (!v.name.trim()) throw new CampaignError("name required");
   if (!v.draft) {
@@ -151,10 +164,11 @@ export async function createCampaign(actor: Actor, v: { name: string; templateId
     if (!msg.bodyAr && !msg.bodyEn && !msg.attachmentPath) throw new CampaignError("write the message");
     const [c] = await tx
       .insert(s.campaign)
-      .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, numberId: v.numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", audience: v.audience, schedule: v.schedule ?? null, endAt, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
+      .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, numberId: v.numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", ownerNumbers: v.sendFrom === "owner" ? (v.ownerNumbers ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x)) : [], ownerOnly: v.sendFrom === "owner" && !!v.ownerOnly, audience: v.audience, schedule: v.schedule ?? null, endAt, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
       .returning();
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
       SELECT company_id, ${c.id}, id FROM contact WHERE ${audienceWhere(v.audience, actor)} ON CONFLICT DO NOTHING`);
+    if (v.sendFrom === "owner" && v.ownerOnly) await keepOwnersCustomers(tx, c.id, v.ownerNumbers ?? []);
     const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, c.id));
     // A draft may start empty: customers are added later from the customers page.
     if (!total && !v.draft) throw new CampaignError("no customers match");
@@ -214,7 +228,7 @@ export async function getCampaign(actor: Actor, id: string) {
 export async function updateDraft(
   actor: Actor,
   id: string,
-  v: { name: string; templateId?: string | null; numberId: string; sendFrom?: "number" | "owner"; audience: CampaignAudience; startAt?: Date | null; schedule?: CampaignSchedule | null; launch?: boolean; keepTemplateMedia?: boolean; keepMedia?: boolean } & CampaignMessage,
+  v: { name: string; templateId?: string | null; numberId: string; sendFrom?: "number" | "owner"; ownerNumbers?: string[]; ownerOnly?: boolean; audience: CampaignAudience; startAt?: Date | null; schedule?: CampaignSchedule | null; launch?: boolean; keepTemplateMedia?: boolean; keepMedia?: boolean } & CampaignMessage,
 ) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   if (!v.name.trim()) throw new CampaignError("name required");
@@ -243,11 +257,12 @@ export async function updateDraft(
     if (!bodyAr && !bodyEn && !media.attachmentPath) throw new CampaignError("write the message");
     await tx
       .update(s.campaign)
-      .set({ name: v.name.trim(), templateId: v.templateId ?? null, bodyAr, bodyEn, ...media, numberId: v.numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", audience: v.audience, schedule: v.schedule ?? null, endAt, startAt: v.startAt ?? new Date(), status: v.launch ? "running" : "draft", nextBatchAt: null })
+      .set({ name: v.name.trim(), templateId: v.templateId ?? null, bodyAr, bodyEn, ...media, numberId: v.numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", ownerNumbers: v.sendFrom === "owner" ? (v.ownerNumbers ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x)) : [], ownerOnly: v.sendFrom === "owner" && !!v.ownerOnly, audience: v.audience, schedule: v.schedule ?? null, endAt, startAt: v.startAt ?? new Date(), status: v.launch ? "running" : "draft", nextBatchAt: null })
       .where(eq(s.campaign.id, id));
     await tx.delete(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, id));
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
       SELECT company_id, ${id}, id FROM contact WHERE ${audienceWhere(v.audience, actor)} ON CONFLICT DO NOTHING`);
+    if (v.sendFrom === "owner" && v.ownerOnly) await keepOwnersCustomers(tx, id, v.ownerNumbers ?? []);
     const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, id));
     if (!total && v.launch) throw new CampaignError("no customers match");
     await tx.update(s.campaign).set({ total }).where(eq(s.campaign.id, id));
@@ -410,6 +425,7 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             WHERE cv.contact_id = ${contactId} AND n.status = 'connected' AND NOT n.is_history
               AND (n.owner_user_id = ${ownerId} OR EXISTS (SELECT 1 FROM number_handler h WHERE h.number_id = n.id AND h.user_id = ${ownerId}))
               AND EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = cv.id AND m.direction = 'in')
+              ${c.ownerNumbers.length ? sql`AND cv.number_id IN (${sql.join(c.ownerNumbers.map((x) => sql`${x}::uuid`), sql`, `)})` : sql``}
             ORDER BY cv.last_message_at DESC NULLS LAST LIMIT 1`);
           return r.rows[0]?.number_id ?? null;
         };
@@ -440,7 +456,16 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
           let via = num.id;
           if (ownerMode) {
             const mine = await ownerNumber(contact.id, contact.ownerUserId);
+            if (!mine && c.ownerOnly) {
+              await done({ status: "skipped", reason: "not a customer of the chosen numbers" });
+              skipped++;
+              continue;
+            }
             if (mine && (await today(mine)) < sc.dailyCap) via = mine;
+            else if (mine && c.ownerOnly) {
+              waiting++; // its number is full today; it waits rather than going out from another number
+              continue;
+            }
             if (via === num.id && (await today(num.id)) >= sc.dailyCap) {
               waiting++; // every number this customer could get it from is full today: next pass
               continue;

@@ -780,6 +780,10 @@ export const campaign = pgTable(
     numberId: uuid("number_id").references(() => whatsappNumber.id, { onDelete: "set null" }),
     /** "number": everyone from numberId. "owner": each customer from their responsible's number they wrote to; numberId is the fallback. */
     sendFrom: text("send_from").notNull().default("number"),
+    /** Owner mode: the employees' numbers allowed to carry it (empty = any of them). */
+    ownerNumbers: uuid("owner_numbers").array().notNull().default(sql`'{}'::uuid[]`),
+    /** Owner mode: only customers reachable on those numbers; the others are skipped instead of using the fallback. */
+    ownerOnly: boolean("owner_only").notNull().default(false),
     audience: jsonb("audience").$type<CampaignAudience>().notNull().default({}),
     schedule: jsonb("schedule").$type<CampaignSchedule>(),
     endAt: timestamp("end_at", { withTimezone: true }),

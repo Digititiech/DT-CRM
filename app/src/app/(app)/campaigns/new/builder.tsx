@@ -19,6 +19,8 @@ export type Draft = {
   audience: { tags?: string[]; ownerUserId?: string | null; activeDays?: number | null; contactIds?: string[]; contactQuery?: string; extraIds?: string[]; extraQueries?: string[] };
   numberId: string | null;
   sendFrom?: "number" | "owner";
+  ownerNumbers?: string[];
+  ownerOnly?: boolean;
   startAt: string | null;
   schedule: { mode: "now" | "scheduled" | "drip"; endAt?: string | null; days?: string[]; from?: string; to?: string; batchSize?: number; waitMin?: number; waitMax?: number; gapMin?: number; gapMax?: number; dailyCap?: number } | null;
 };
@@ -104,6 +106,10 @@ export function CampaignBuilder({
   const [activeDays, setActiveDays] = useState(draft?.audience.activeDays ? String(draft.audience.activeDays) : "");
   const [numberId, setNumber] = useState((draft?.numberId && numbers.some((n) => n.id === draft.numberId) ? draft.numberId : null) ?? (numbers.find((n) => n.type === "promotion") ?? numbers[0])?.id ?? "");
   const [sendFrom, setSendFrom] = useState<"number" | "owner">(draft?.sendFrom ?? "number");
+  // Owner mode: which employees' numbers carry it (all ticked = any of them).
+  const staffNumbers = numbers.filter((n) => n.type !== "promotion");
+  const [carry, setCarry] = useState<string[]>(draft?.ownerNumbers?.length ? draft.ownerNumbers : staffNumbers.map((n) => n.id));
+  const [ownerOnly, setOwnerOnly] = useState(draft?.ownerOnly ?? false);
   const sc = draft?.schedule;
   const [mode, setMode] = useState<"now" | "scheduled" | "drip">(sc?.mode ?? "drip");
   const [startAt, setStartAt] = useState(draft && sc?.mode !== "now" ? localInput(draft.startAt) : "");
@@ -211,6 +217,7 @@ export function CampaignBuilder({
     if (!name.trim()) return setError(b("needName"));
     if (!bodyAr.trim() && !bodyEn.trim() && !media) return setError(b("needMessage"));
     if (!numberId) return setError(t("err_number"));
+    if (sendFrom === "owner" && staffNumbers.length && !carry.length) return setError(b("needCarry"));
     if (mode === "scheduled" && !startAt) return setError(b("needTime"));
     if (!companyHours && (!days.length || from >= to)) return setError(b("needHours"));
     if (endAt && new Date(endAt) <= (startAt ? new Date(startAt) : new Date())) return setError(b("endBeforeStart"));
@@ -225,6 +232,8 @@ export function CampaignBuilder({
         keepTemplateMedia,
         numberId,
         sendFrom,
+        ownerNumbers: sendFrom === "owner" && carry.length < staffNumbers.length ? carry : [],
+        ownerOnly: sendFrom === "owner" && ownerOnly,
         audience,
         bodyAr,
         bodyEn,
@@ -526,6 +535,35 @@ export function CampaignBuilder({
                 ))}
               </div>
             </fieldset>
+            {sendFrom === "owner" && (
+              <fieldset className="grid gap-2 rounded-xl border border-line p-3">
+                <legend className="px-1 text-sm font-semibold">{b("carryTitle")}</legend>
+                <p className="text-xs text-muted">{b("carryHelp")}</p>
+                <div className="flex flex-wrap gap-2">
+                  {staffNumbers.map((n) => {
+                    const on = carry.includes(n.id);
+                    return (
+                      <label key={n.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${on ? "border-brand bg-brand-soft/40" : "border-line"}`}>
+                        <input type="checkbox" checked={on} onChange={() => setCarry(on ? carry.filter((x) => x !== n.id) : [...carry, n.id])} />
+                        {n.label}
+                        {n.status !== "connected" && <span className="text-xs text-amber-800">({t("notConnected")})</span>}
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-3 text-xs">
+                  <button type="button" onClick={() => setCarry(staffNumbers.map((n) => n.id))} className="text-brand underline">{b("carryAll")}</button>
+                  <button type="button" onClick={() => setCarry([])} className="text-muted underline">{b("carryNone")}</button>
+                </div>
+                <label className="mt-1 flex items-start gap-2 text-sm">
+                  <input type="checkbox" checked={ownerOnly} onChange={(e) => setOwnerOnly(e.target.checked)} className="mt-1" />
+                  <span>
+                    <span className="font-medium">{b("ownerOnly")}</span>
+                    <span className="block text-xs text-muted">{b("ownerOnlyHelp")}</span>
+                  </span>
+                </label>
+              </fieldset>
+            )}
             <label className="grid gap-1 text-sm sm:max-w-sm">
               <span className="font-semibold">{sendFrom === "owner" ? b("fallbackNumber") : b("sendFromNumber")}</span>
               <select value={numberId} onChange={(e) => setNumber(e.target.value)} className={input}>
