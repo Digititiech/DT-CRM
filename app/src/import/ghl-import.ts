@@ -7,6 +7,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import * as s from "@/db/schema";
 import { CONTACT_FIELDS_KEY, type FieldDef } from "@/lib/work/defaults";
+import { docLinks } from "@/lib/platform/ghl-documents";
 import type { GhlClient } from "./ghl-client";
 import {
   abandonedReasonOf,
@@ -429,4 +430,109 @@ export async function importMessages(db: Db, ghl: GhlClient, log: Log, opts: { s
     cursor = r.nextCursor;
   }
   return { total, unmatched };
+}
+
+/* ---------------- documents (file fields) ---------------- */
+
+export const documentsKey = (locationId: string) => `ghl_import_documents:${locationId}`;
+
+/**
+ * GoHighLevel's search leaves file fields out, so the steps above never see them. This opens every
+ * imported customer and card one by one and keeps the links found there under "ghl:<field name>".
+ * Slow by nature (about 9 records a second, within GoHighLevel's limit), so it remembers its place.
+ */
+export async function importDocuments(db: Db, ghl: GhlClient, log: Log, opts: { paceMs?: number; batch?: number } = {}) {
+  const r = await ghl.request<{ customFields?: { id: string; name: string; dataType?: string }[] }>("GET", `/locations/${ghl.locationId}/customFields`, { query: { model: "all" } });
+  const fields = new Map((r.customFields ?? []).filter((f) => f.dataType === "FILE_UPLOAD" || f.dataType === "SIGNATURE").map((f) => [f.id, f.name]));
+  const out = { checked: 0, records: 0, files: 0, knownMB: 0, unreadable: 0 };
+  if (!fields.size) {
+    log("documents: this location has no file fields");
+    return out;
+  }
+  const key = documentsKey(ghl.locationId);
+  const pace = opts.paceMs ?? 110;
+  const batch = opts.batch ?? 200;
+  type Place = { kind: "contact" | "card"; after: string; out: typeof out };
+  const [saved] = await db.select().from(s.setting).where(eq(s.setting.key, key));
+  let place: Place = (saved?.value as Place | undefined) ?? { kind: "contact", after: "", out };
+  Object.assign(out, place.out);
+  let bytes = out.knownMB * 1048576;
+  let next = 0;
+  let tested = false;
+  const mine = (col: typeof s.contact.custom | typeof s.workItem.data, many: boolean) =>
+    many
+      ? sql`(${col} -> ${LOCATION_FIELD}::text IS NULL OR ${col} -> ${LOCATION_FIELD}::text ? ${ghl.locationId}::text)`
+      : sql`(${col} -> ${LOCATION_FIELD}::text IS NULL OR ${col} ->> ${LOCATION_FIELD}::text = ${ghl.locationId}::text)`;
+
+  for (;;) {
+    const contact = place.kind === "contact";
+    const rows: { ext: string; id: string }[] = contact
+      ? await db
+          .select({ ext: s.importMap.externalId, id: sql<string>`${s.contact.id}::text` })
+          .from(s.importMap)
+          .innerJoin(s.contact, sql`${s.contact.id}::text = ${s.importMap.internalId}`)
+          .where(and(eq(s.importMap.source, SRC), eq(s.importMap.kind, "contact"), sql`${s.importMap.externalId} COLLATE "C" > ${place.after}`, mine(s.contact.custom, true)))
+          .orderBy(sql`${s.importMap.externalId} COLLATE "C"`)
+          .limit(batch)
+      : (
+          await db
+            .select({ ext: s.workItem.externalId, id: sql<string>`${s.workItem.id}::text` })
+            .from(s.workItem)
+            .where(and(sql`${s.workItem.externalId} LIKE 'ghl:%'`, sql`${s.workItem.externalId} COLLATE "C" > ${place.after}`, mine(s.workItem.data, false)))
+            .orderBy(sql`${s.workItem.externalId} COLLATE "C"`)
+            .limit(batch)
+        ).map((x) => ({ ext: x.ext!, id: x.id }));
+    await Promise.all(
+      rows.map(async (row) => {
+        const at = Math.max(Date.now(), next);
+        next = at + pace;
+        await new Promise((ok) => setTimeout(ok, at - Date.now()));
+        let values: GhlCustomValue[] = [];
+        try {
+          const id = row.ext.replace(/^ghl:/, "");
+          const j = contact
+            ? (await ghl.request<{ contact?: { customFields?: GhlCustomValue[] } }>("GET", `/contacts/${id}`)).contact
+            : (await ghl.request<{ opportunity?: { customFields?: GhlCustomValue[] } }>("GET", `/opportunities/${id}`)).opportunity;
+          values = j?.customFields ?? [];
+        } catch (e) {
+          // Deleted there since, or it belongs to another location. A refused token or an outage stops the job.
+          if (!/ (400|403|404|422): /.test(e instanceof Error ? e.message : "")) throw e;
+          out.unreadable++;
+          return;
+        }
+        const found: Record<string, unknown> = {};
+        for (const v of values) {
+          const name = fields.get(v.id);
+          const raw = v.value ?? v.field_value ?? v.fieldValue ?? (v as { fieldValueFiles?: unknown }).fieldValueFiles;
+          const links = name ? docLinks(raw) : [];
+          if (!links.length) continue;
+          found[`ghl:${name}`] = raw;
+          out.files += links.length;
+          bytes += links.reduce((a, l) => a + (l.size ?? 0), 0);
+          if (!tested) {
+            tested = true;
+            log(`documents: the first link answers ${await ghl.probe(links[0].url, false)} without the token, ${await ghl.probe(links[0].url, true)} with it`);
+          }
+        }
+        if (!Object.keys(found).length) return;
+        out.records++;
+        const add = JSON.stringify(found);
+        if (contact) await db.update(s.contact).set({ custom: sql`${add}::jsonb || ${s.contact.custom}` }).where(eq(s.contact.id, row.id));
+        else await db.update(s.workItem).set({ data: sql`${add}::jsonb || ${s.workItem.data}` }).where(eq(s.workItem.id, row.id));
+      }),
+    );
+    out.checked += rows.length;
+    out.knownMB = Math.round((bytes / 1048576) * 10) / 10;
+    const done = rows.length < batch;
+    if (done && !contact) break;
+    place = done ? { kind: "card", after: "", out } : { kind: place.kind, after: rows[rows.length - 1].ext, out };
+    await db
+      .insert(s.setting)
+      .values({ key, value: place })
+      .onConflictDoUpdate({ target: [s.setting.companyId, s.setting.key], set: { value: place, updatedAt: new Date() } });
+    log(`documents: ${out.checked} records opened, ${out.files} files (${out.knownMB} MB) in ${out.records} of them`);
+  }
+  await db.delete(s.setting).where(eq(s.setting.key, key)); // done: the next run looks at everything again
+  log(`documents: finished, ${out.files} files (${out.knownMB} MB); links only, nothing downloaded`);
+  return out;
 }

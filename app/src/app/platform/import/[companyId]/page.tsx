@@ -58,10 +58,11 @@ export default async function ImportPage({ params }: { params: Promise<{ company
                 <legend className="mb-1 font-medium">{t("steps")}</legend>
                 {IMPORT_STEPS.map((s) => (
                   <label key={s} className="flex items-center gap-2">
-                    <input type="checkbox" name="steps" value={s} defaultChecked />
+                    <input type="checkbox" name="steps" value={s} defaultChecked={s !== "documents"} />
                     {t(`step.${s}`)}
                   </label>
                 ))}
+                <span className="text-xs text-subtle">{t("stepsHelp")}</span>
               </fieldset>
               <label className="grid gap-1 text-sm">
                 <span className="font-medium">{t("since")}</span>

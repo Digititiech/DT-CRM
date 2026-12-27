@@ -7,6 +7,17 @@ export class GhlClient {
     private base = "https://services.leadconnectorhq.com",
   ) {}
 
+  /** Whether a document link opens (its status code only; the file is not read). */
+  async probe(url: string, withToken: boolean) {
+    try {
+      const r = await this.fetchImpl(url, { headers: { range: "bytes=0-0", ...(withToken ? { Authorization: `Bearer ${this.token}`, Version: "2021-07-28" } : {}) } });
+      await r.body?.cancel();
+      return r.status;
+    } catch {
+      return 0;
+    }
+  }
+
   async request<T = Record<string, unknown>>(method: "GET" | "POST", path: string, opts: { query?: Record<string, string | number | undefined>; body?: unknown } = {}): Promise<T> {
     const url = new URL(path, this.base);
     for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));

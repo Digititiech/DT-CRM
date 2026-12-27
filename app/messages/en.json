@@ -1910,7 +1910,8 @@
       "users": "Users",
       "contacts": "Contacts",
       "opportunities": "Opportunities (requests)",
-      "messages": "Conversations"
+      "messages": "Conversations",
+      "documents": "Documents (slow: can take hours)"
     },
     "since": "Conversations since (optional)",
     "sinceHelp": "Leave empty for all conversations.",
@@ -1933,7 +1934,8 @@
       "sample": "We tried to open {tried} of them: {opened} opened.",
       "contact": "customer",
       "card": "card"
-    }
+    },
+    "stepsHelp": "Run Documents on its own at the end, after every company is imported. It collects links only and downloads no file."
   },
   "password": {
     "inviteTitle": "Hello {name}, choose your password",

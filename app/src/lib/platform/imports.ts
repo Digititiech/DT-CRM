@@ -11,11 +11,11 @@ import { Pool } from "pg";
 import { getDb, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import { GhlClient } from "@/import/ghl-client";
-import { importContacts, importMessages, importOpportunities, importUsers, loadFieldNames, loadLocation } from "@/import/ghl-import";
+import { importContacts, importDocuments, importMessages, importOpportunities, importUsers, loadFieldNames, loadLocation } from "@/import/ghl-import";
 import type { PlatformUser } from "./companies";
 import { canPlatform } from "./staff";
 
-export const IMPORT_STEPS = ["users", "contacts", "opportunities", "messages"] as const;
+export const IMPORT_STEPS = ["users", "contacts", "opportunities", "messages", "documents"] as const;
 export type ImportStep = (typeof IMPORT_STEPS)[number];
 
 export const sealToken = (token: string) => seal(token, "ghl-import");
@@ -122,6 +122,7 @@ export async function runNextImport(opts: { db?: Db; databaseUrl?: string; clien
     if (steps.includes("contacts")) report.contacts = await importContacts(idb, ghl, fieldNames, log, loc);
     if (steps.includes("opportunities")) report.opportunities = await importOpportunities(idb, ghl, fieldNames, log, undefined, loc);
     if (steps.includes("messages")) report.messages = await importMessages(idb, ghl, log, { since: job.since ?? undefined });
+    if (steps.includes("documents")) report.documents = await importDocuments(idb, ghl, log);
     log(`done in ${Math.round((Date.now() - t0) / 1000)}s`);
     await db
       .update(s.importJob)
