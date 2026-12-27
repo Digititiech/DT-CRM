@@ -6,8 +6,6 @@ import { IMPORT_STEPS, listImports } from "@/lib/platform/imports";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { startImportAction } from "../../actions";
-import { Suspense } from "react";
-import { estimatedBytes, ghlDocumentInventory } from "@/lib/platform/ghl-documents";
 import { Refresher } from "./refresher";
 
 export const dynamic = "force-dynamic";
@@ -58,11 +56,10 @@ export default async function ImportPage({ params }: { params: Promise<{ company
                 <legend className="mb-1 font-medium">{t("steps")}</legend>
                 {IMPORT_STEPS.map((s) => (
                   <label key={s} className="flex items-center gap-2">
-                    <input type="checkbox" name="steps" value={s} defaultChecked={s !== "documents"} />
+                    <input type="checkbox" name="steps" value={s} defaultChecked />
                     {t(`step.${s}`)}
                   </label>
                 ))}
-                <span className="text-xs text-subtle">{t("stepsHelp")}</span>
               </fieldset>
               <label className="grid gap-1 text-sm">
                 <span className="font-medium">{t("since")}</span>
@@ -73,11 +70,6 @@ export default async function ImportPage({ params }: { params: Promise<{ company
             </ActionForm>
         </section>
         <section className="space-y-3">
-          {jobs.length > 0 && !active && (
-            <Suspense fallback={<p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">{t("docs.counting")}</p>}>
-              <Documents companyId={companyId} />
-            </Suspense>
-          )}
           <h2 className="font-semibold">{t("history")}</h2>
           {jobs.length === 0 && <p className="text-sm text-muted">{t("none")}</p>}
           {jobs.map((j) => (
@@ -99,35 +91,6 @@ export default async function ImportPage({ params }: { params: Promise<{ company
           ))}
         </section>
       </main>
-    </div>
-  );
-}
-
-/** Documents this company still has only as links into GoHighLevel. */
-async function Documents({ companyId }: { companyId: string }) {
-  const t = await getTranslations("import.docs");
-  const fmt = await getFormatter();
-  const d = await ghlDocumentInventory(companyId);
-  const mb = estimatedBytes(d) / 1048576;
-  return (
-    <div className="space-y-2 rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">{t("title")}</h2>
-      {d.files === 0 ? (
-        <p className="text-sm text-muted">{t("none")}</p>
-      ) : (
-        <>
-          <p className="text-sm">{t("summary", { files: d.files, size: mb >= 1024 ? `${fmt.number(mb / 1024, { maximumFractionDigits: 1 })} GB` : `${fmt.number(Math.max(1, Math.round(mb)))} MB` })}</p>
-          <p className={`text-sm ${d.sample.opened < d.sample.tried ? "text-amber-800" : "text-muted"}`}>{t("sample", { opened: d.sample.opened, tried: d.sample.tried })}</p>
-          <ul className="divide-y divide-line-soft text-sm">
-            {d.fields.map((f) => (
-              <li key={f.of + f.name} className="flex justify-between gap-3 py-1.5">
-                <span><bdi>{f.name}</bdi> <span className="text-muted">· {t(f.of)}</span></span>
-                <span className="tabular-nums">{fmt.number(f.files)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </div>
   );
 }

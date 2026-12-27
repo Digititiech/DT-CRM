@@ -6,7 +6,7 @@ import { appUrl, ownerDb, resetData, CO, OTHER_CO } from "./helpers";
 import * as s from "../src/db/schema";
 import { seedDefaults } from "../src/db/seed-defaults";
 import { GhlClient } from "../src/import/ghl-client";
-import { documentsKey, importContacts, importDocuments, importMessages, importOpportunities, importUsers, loadFieldNames, loadLocation } from "../src/import/ghl-import";
+import { importContacts, importMessages, importOpportunities, importUsers, loadFieldNames, loadLocation } from "../src/import/ghl-import";
 import { mapCustomValues, mapMessage, mapPipelineStage, normPhone } from "../src/import/ghl-map";
 import { contactFields } from "../src/import/ghl-map";
 
@@ -265,51 +265,5 @@ describe("several GoHighLevel companies into one company", () => {
     } finally {
       await pool.end();
     }
-  });
-});
-
-describe("documents in file fields", () => {
-  it("opens each customer and card, keeps the links, and picks up where it stopped", async () => {
-    const link = (x: string) => ({ [x]: { url: `https://services.leadconnectorhq.com/documents/download/${x}`, meta: { size: 1048576 } } });
-    const opened: string[] = [];
-    let down = false;
-    const f: typeof fetch = async (input) => {
-      const { hostname, pathname: p } = new URL(String(input));
-      const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
-      if (hostname === "services.leadconnectorhq.com") return new Response("x", { status: 206 });
-      if (p.endsWith("/customFields")) return json({ customFields: [{ id: "doc", name: "Sponsor Documents", dataType: "FILE_UPLOAD" }, { id: "txt", name: "Note", dataType: "TEXT" }] });
-      opened.push(p);
-      if (down && p === "/contacts/c3") return json({ message: "bad token" }, 401);
-      if (p === "/contacts/c1") return json({ contact: { customFields: [{ id: "doc", value: link("d1") }, { id: "txt", value: "https://services.leadconnectorhq.com/x" }] } });
-      if (p === "/contacts/c2") return json({ message: "gone" }, 404);
-      if (p === "/opportunities/o1") return json({ opportunity: { customFields: [{ id: "doc", fieldValueFiles: [link("d2")] }] } });
-      return json({ contact: {} });
-    };
-    const ghl = new GhlClient("tok", "loc1", f, "https://ghl.test");
-    const ids: string[] = [];
-    for (const [i, x] of ["c1", "c2", "c3", "zz"].entries()) {
-      const [c] = await db.insert(s.contact).values({ phone: `97150000000${i}`, custom: x === "zz" ? { ghl_company: ["other"] } : { "ghl:Kept": 1 } }).returning();
-      ids.push(c.id);
-      await db.insert(s.importMap).values({ source: "ghl", kind: "contact", externalId: x, internalId: c.id });
-    }
-    const [type] = await db.select().from(s.workItemType).limit(1);
-    await db.insert(s.workItem).values({ typeId: type.id, contactId: ids[0], stage: "new", externalId: "ghl:o1", data: {} });
-
-    down = true;
-    await expect(importDocuments(db, ghl, quiet, { paceMs: 0, batch: 2 })).rejects.toThrow(/401/);
-    expect(await db.$count(s.setting, eq(s.setting.key, documentsKey("loc1")))).toBe(1);
-    down = false;
-    opened.length = 0;
-    const lines: string[] = [];
-    const r = await importDocuments(db, ghl, (m) => lines.push(m), { paceMs: 0, batch: 2 });
-    expect(r).toEqual({ checked: 4, records: 2, files: 2, knownMB: 2, unreadable: 1 });
-    expect(opened).toEqual(["/contacts/c3", "/opportunities/o1"]); // not c1, c2 again, nor another location's customer
-    const [c1] = await db.select().from(s.contact).where(eq(s.contact.id, ids[0]));
-    expect(c1.custom).toMatchObject({ "ghl:Kept": 1, "ghl:Sponsor Documents": link("d1") });
-    expect(c1.custom).not.toHaveProperty("ghl:Note");
-    const [card] = await db.select().from(s.workItem);
-    expect(card.data).toEqual({ "ghl:Sponsor Documents": [link("d2")] });
-    expect(await db.$count(s.setting, eq(s.setting.key, documentsKey("loc1")))).toBe(0);
-    expect(lines.join()).not.toContain("documents/download");
   });
 });
