@@ -126,7 +126,7 @@ describe("deleting", () => {
 
   it("a workflow with cards and an employee with records cannot be deleted", async () => {
     await expect(del.deleteWorkType(admin, "complaint", "حذف")).rejects.toThrow(/1 cards/);
-    await expect(del.deleteEmployee(admin, "ali", "حذف")).rejects.toThrow(/records/);
+    await expect(del.deleteEmployee(admin, "ali", "حذف")).rejects.toThrow(/لا يمكن حذفه.*1 عميل/);
     await expect(del.deleteEmployee(admin, "boss", "حذف")).rejects.toThrow(/yourself/);
     await del.deleteEmployee(admin, "new", "حذف");
     expect(await q(`SELECT id FROM "user" WHERE id='new'`)).toHaveLength(0);
