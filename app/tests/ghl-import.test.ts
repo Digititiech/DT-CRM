@@ -1,10 +1,12 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
-import { ownerDb, resetData, CO } from "./helpers";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { appUrl, ownerDb, resetData, CO, OTHER_CO } from "./helpers";
 import * as s from "../src/db/schema";
 import { seedDefaults } from "../src/db/seed-defaults";
 import { GhlClient } from "../src/import/ghl-client";
-import { importContacts, importMessages, importOpportunities, importUsers, loadFieldNames } from "../src/import/ghl-import";
+import { importContacts, importMessages, importOpportunities, importUsers, loadFieldNames, loadLocation } from "../src/import/ghl-import";
 import { mapCustomValues, mapMessage, mapPipelineStage, normPhone } from "../src/import/ghl-map";
 import { contactFields } from "../src/import/ghl-map";
 
@@ -160,7 +162,7 @@ describe("ghl import", () => {
       ["in", "text", null],
       ["out", "audio", "url:https://cdn.test/a.ogg"],
     ]);
-    const [prog] = await db.select().from(s.setting).where(eq(s.setting.key, "ghl_import_messages"));
+    const [prog] = await db.select().from(s.setting).where(eq(s.setting.key, "ghl_import_messages:loc1"));
     expect(prog.value).toEqual({ lastDate: "2026-12-01T10:02:00Z" });
 
     await run(); // second run: nothing duplicated
@@ -178,5 +180,90 @@ describe("ghl import", () => {
     expect(c.name).toBe("Edited name");
     expect(c.custom).toMatchObject({ profession: "driver", "ghl:Something Else": "keep me" });
     expect(c.externalId).toBe("gc1");
+  });
+});
+
+/** A second GoHighLevel company with its own pipelines, sharing one customer and one user with the first. */
+function otherLocation(id: string, name: string | null) {
+  const f: typeof fetch = async (input, init) => {
+    const { pathname: p } = new URL(String(input));
+    const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
+    if (p === `/locations/${id}`) return name ? json({ location: { name } }) : new Response("no scope", { status: 403 });
+    if (p.endsWith("/customFields")) return json({ customFields: [{ id: "x1", name: "Profession" }] });
+    if (p === "/users/") return json({ users: [{ id: `${id}-U`, name: "Shared Person", email: "agent1@x.test" }] });
+    if (p === "/contacts/search")
+      return JSON.parse(String(init?.body)).searchAfter
+        ? json({ contacts: [] })
+        : json({
+            contacts: [
+              { id: `${id}-c1`, contactName: "Same customer", phone: "+971501112222", assignedTo: `${id}-U`, customFields: [{ id: "x1", value: "Maid" }] },
+              { id: `${id}-c2`, contactName: "Mail only", email: "Buyer@Shop.test" },
+            ],
+          });
+    if (p === "/opportunities/pipelines") return json({ pipelines: [{ id: "PX", name: "Projects", stages: [{ id: "a", name: "Lead" }, { id: "b", name: "Site visit" }] }] });
+    if (p === "/opportunities/search") return json({ opportunities: [{ id: `${id}-o1`, name: "Villa", pipelineId: "PX", pipelineStageId: "b", contactId: `${id}-c1`, status: "open", updatedAt: recent }], meta: {} });
+    if (p === "/conversations/messages/export") return json({ messages: [{ id: `${id}-m1`, contactId: `${id}-c1`, direction: "inbound", body: "older", dateAdded: "2025-01-01T10:00:00Z" }] });
+    return new Response("not found", { status: 404 });
+  };
+  return new GhlClient("tok", id, f, "https://ghl.test");
+}
+
+describe("several GoHighLevel companies into one company", () => {
+  const all = async (d: typeof db, ghl: GhlClient, typed?: string) => {
+    const loc = await loadLocation(ghl, typed, quiet);
+    const names = await loadFieldNames(ghl);
+    await importUsers(d, ghl, quiet);
+    await importContacts(d, ghl, names, quiet, loc);
+    const o = await importOpportunities(d, ghl, names, quiet, undefined, loc);
+    await importMessages(d, ghl, quiet);
+    return { loc, o };
+  };
+
+  it("labels every record with its company, mirrors its pipelines and never skips its messages", async () => {
+    await all(db, fakeGhl().ghl, "First Co");
+    const { loc, o } = await all(db, otherLocation("loc2", "Second Co"));
+    expect(loc).toEqual({ id: "loc2", name: "Second Co", known: false });
+    expect(o).toMatchObject({ imported: 1, skippedPipeline: 0 });
+
+    const contacts = await db.select().from(s.contact);
+    const shared = contacts.find((c) => c.phone === "971501112222")!;
+    expect((shared.custom as { ghl_company: string[] }).ghl_company).toEqual(["loc1", "loc2"]);
+    expect(contacts.find((c) => c.phone === "email:buyer@shop.test")).toMatchObject({ dnd: true, custom: { ghl_company: ["loc2"] } });
+
+    const [type] = await db.select().from(s.workItemType).where(eq(s.workItemType.key, "ghl_px"));
+    expect(type.nameAr).toBe("Projects - Second Co");
+    const card = (await db.select().from(s.workItem)).find((w) => w.externalId === "ghl:loc2-o1")!;
+    expect(card).toMatchObject({ typeId: type.id, stage: "b", data: { ghl_company: "loc2" } });
+
+    // dated before the first company's last message: still imported
+    const m = (await db.select().from(s.message)).find((x) => x.externalId === "ghl:loc2-m1");
+    expect(m?.origin).toBe("ghl:loc2");
+    const [fields] = await db.select().from(s.setting).where(eq(s.setting.key, "contact_fields"));
+    const f = (fields.value as { key: string; options?: { labelAr: string }[] }[]).find((x) => x.key === "ghl_company")!;
+    expect(f.options?.map((x) => x.labelAr)).toEqual(["First Co", "Second Co"]);
+
+    const n = [await db.$count(s.contact), await db.$count(s.workItem), await db.$count(s.message), await db.$count(s.user)];
+    await all(db, otherLocation("loc2", "Second Co"));
+    expect([await db.$count(s.contact), await db.$count(s.workItem), await db.$count(s.message), await db.$count(s.user)]).toEqual(n);
+  });
+
+  it("imports into a second company whose history and users collide with the first (as the restricted role)", async () => {
+    await all(db, fakeGhl().ghl);
+    const pool = new Pool({ connectionString: appUrl, max: 2, options: `-c app.role=system -c app.company_id=${OTHER_CO}` });
+    const other = drizzle(pool, { schema: s }) as unknown as typeof db;
+    try {
+      const { loc, o } = await all(other, otherLocation("loc3", null));
+      expect(loc.name).toBe("loc3");
+      expect(o.imported).toBe(1);
+      const [u] = await other.select().from(s.user);
+      expect(u).toMatchObject({ name: "Shared Person", email: "loc3-u@import.invalid", active: false });
+      expect((await other.select().from(s.contact)).find((c) => c.phone === "971501112222")?.ownerUserId).toBe(u.id);
+      expect(await other.$count(s.message)).toBe(1);
+      const before = await other.$count(s.user);
+      await all(other, otherLocation("loc3", null));
+      expect(await other.$count(s.user)).toBe(before);
+    } finally {
+      await pool.end();
+    }
   });
 });

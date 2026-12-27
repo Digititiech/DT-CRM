@@ -36,13 +36,16 @@ export default async function ImportPage({ params }: { params: Promise<{ company
         <section className="h-fit space-y-3 rounded-lg border border-line bg-surface p-4">
           <h2 className="font-semibold">{t("start")}</h2>
           <p className="text-sm text-muted">{t("help")}</p>
-          {active ? (
-            <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-800">{t("busy")}</p>
-          ) : (
+          {active && <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-800">{t("busy")}</p>}
             <ActionForm action={startImportAction.bind(null, companyId)} resetOnSuccess className="grid gap-3">
               <label className="grid gap-1 text-sm">
                 <span className="font-medium">{t("locationId")}</span>
                 <input name="locationId" required dir="ltr" autoComplete="off" className={inputCls} />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className="font-medium">{t("locationName")}</span>
+                <input name="locationName" maxLength={120} autoComplete="off" className={inputCls} />
+                <span className="text-xs text-subtle">{t("locationNameHelp")}</span>
               </label>
               <label className="grid gap-1 text-sm">
                 <span className="font-medium">{t("token")}</span>
@@ -65,7 +68,6 @@ export default async function ImportPage({ params }: { params: Promise<{ company
               </label>
               <button className={btnCls}>{t("run")}</button>
             </ActionForm>
-          )}
         </section>
         <section className="space-y-3">
           <h2 className="font-semibold">{t("history")}</h2>
@@ -74,6 +76,7 @@ export default async function ImportPage({ params }: { params: Promise<{ company
             <article key={j.id} className="space-y-2 rounded-lg border border-line bg-surface p-4">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className={`rounded px-2 py-0.5 text-xs font-semibold ${badge[j.status]}`}>{t(`status.${j.status}`)}</span>
+                <b>{j.locationName ?? j.locationId}</b>
                 <span className="text-muted">{(j.steps as string[]).map((s) => t(`step.${s}`)).join(" · ")}</span>
                 <span className="ms-auto text-xs text-subtle">{fmt.dateTime(j.createdAt, { dateStyle: "medium", timeStyle: "short" })}</span>
               </div>

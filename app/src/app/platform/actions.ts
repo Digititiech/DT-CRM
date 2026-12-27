@@ -98,6 +98,7 @@ export async function startImportAction(companyId: string, f: FormData): Promise
     await startImport(p, {
       companyId,
       locationId: String(f.get("locationId") ?? ""),
+      locationName: String(f.get("locationName") ?? ""),
       token: String(f.get("token") ?? ""),
       steps: f.getAll("steps").map(String),
       since: String(f.get("since") ?? "") || null,

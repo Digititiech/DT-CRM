@@ -6,6 +6,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import * as s from "@/db/schema";
+import { CONTACT_FIELDS_KEY, type FieldDef } from "@/lib/work/defaults";
 import type { GhlClient } from "./ghl-client";
 import {
   abandonedReasonOf,
@@ -18,14 +19,23 @@ import {
   normPhone,
   statusOf,
   typeFields,
+  type StageTarget,
   type GhlCustomValue,
   type GhlMessage,
 } from "./ghl-map";
 
 type Log = (msg: string) => void;
+/**
+ * The GoHighLevel location (company) records come from. Several locations can be imported into one
+ * company; every customer, card and message keeps which one it came from.
+ * `known`: the location runs the pipelines this importer has a hand-made mapping for; any other
+ * location gets a workflow per pipeline, with its own names and stages.
+ */
+export type Loc = { id: string; name: string; known: boolean };
+export const LOCATION_FIELD = "ghl_company";
+export const locationOrigin = (id: string) => `ghl:${id}`;
 type J = Record<string, unknown>;
 const SRC = "ghl";
-export const ARCHIVE_NUMBER_PHONE = "000000000000";
 
 async function mapIds(db: Db, kind: string, externalIds: string[]) {
   const ids = [...new Set(externalIds.filter(Boolean))];
@@ -48,6 +58,44 @@ async function remember(db: Db, kind: string, pairs: [string, string][]) {
     });
 }
 
+/* ---------------- the location itself ---------------- */
+
+type Pipeline = { id: string; name: string; stages?: { id: string; name: string }[] };
+const loadPipelines = async (ghl: GhlClient) =>
+  (await ghl.request<{ pipelines?: Pipeline[] }>("GET", "/opportunities/pipelines", { query: { locationId: ghl.locationId } })).pipelines ?? [];
+
+/** The location's name (typed by the admin, else read from GoHighLevel, else its id) and whether its pipelines are the mapped ones. */
+export async function loadLocation(ghl: GhlClient, typed: string | null | undefined, log: Log): Promise<Loc> {
+  let name = typed?.trim() || "";
+  if (!name) {
+    try {
+      const r = await ghl.request<{ location?: { name?: string } }>("GET", `/locations/${ghl.locationId}`);
+      name = r.location?.name?.trim() || "";
+    } catch {
+      log("location name could not be read (the token has no locations.readonly scope); using the location id");
+    }
+  }
+  const known = (await loadPipelines(ghl)).some((p) => p.name.trim().toLowerCase() === "call center");
+  return { id: ghl.locationId, name: name || ghl.locationId, known };
+}
+
+/** Adds this location as an option of the "GoHighLevel company" field in a list of fields. */
+function withLocationOption(fields: FieldDef[], loc: Loc, type: "select" | "multiselect"): FieldDef[] {
+  const option = { value: loc.id, labelAr: loc.name, labelEn: loc.name };
+  const cur = fields.find((f) => f.key === LOCATION_FIELD);
+  if (!cur) return [...fields, { key: LOCATION_FIELD, labelAr: "الشركة في GoHighLevel", labelEn: "GoHighLevel company", type, options: [option], pinned: true }];
+  return fields.map((f) => (f === cur ? { ...f, options: [...(f.options ?? []).filter((o) => o.value !== loc.id), option] } : f));
+}
+
+async function saveContactLocationField(db: Db, loc: Loc) {
+  const [row] = await db.select().from(s.setting).where(eq(s.setting.key, CONTACT_FIELDS_KEY));
+  const value = withLocationOption((row?.value as FieldDef[] | undefined) ?? [], loc, "multiselect");
+  await db
+    .insert(s.setting)
+    .values({ key: CONTACT_FIELDS_KEY, value })
+    .onConflictDoUpdate({ target: [s.setting.companyId, s.setting.key], set: { value, updatedAt: new Date() } });
+}
+
 /* ---------------- custom field names ---------------- */
 
 export async function loadFieldNames(ghl: GhlClient) {
@@ -66,34 +114,45 @@ export async function importUsers(db: Db, ghl: GhlClient, log: Log) {
     { query: { locationId: ghl.locationId } },
   );
   let created = 0;
+  let placeholders = 0;
+  const before = await mapIds(db, "user", (r.users ?? []).map((u) => u.id));
   const pairs: [string, string][] = [];
   for (const u of r.users ?? []) {
     const email = (u.email ?? "").trim().toLowerCase();
     if (!email) continue;
     const [existing] = await db.select({ id: s.user.id }).from(s.user).where(eq(s.user.email, email));
-    let id = existing?.id;
+    let id = existing?.id ?? before.get(u.id);
     if (!id) {
       id = crypto.randomUUID();
       // Created inactive and without a password: an admin activates them and sets one.
-      await db.insert(s.user).values({
+      const v = {
         id,
-        name: u.name ?? [u.firstName, u.lastName].filter(Boolean).join(" ") ?? email,
+        name: u.name || [u.firstName, u.lastName].filter(Boolean).join(" ") || email,
         email,
-        role: u.roles?.role === "admin" ? "admin" : "agent", // GHL admins manage the company here too
+        role: u.roles?.role === "admin" ? ("admin" as const) : ("agent" as const), // GHL admins manage the company here too
         active: false,
-      });
+      };
+      const [made] = await db.insert(s.user).values(v).onConflictDoNothing().returning({ id: s.user.id });
+      if (!made) {
+        // The email signs in to another company here. Keep the person (and what they own) under a
+        // placeholder address; an admin gives them another email before activating them.
+        await db.insert(s.user).values({ ...v, email: `${u.id.toLowerCase()}@import.invalid` });
+        placeholders++;
+      }
       created++;
     }
     pairs.push([u.id, id]);
   }
   await remember(db, "user", pairs);
-  log(`users: ${pairs.length} mapped, ${created} created (inactive until an admin sets a password)`);
+  log(`users: ${pairs.length} mapped, ${created} created (inactive until an admin sets a password)${placeholders ? `, ${placeholders} with an email already used in another company (set a new email before activating)` : ""}`);
   return pairs.length;
 }
 
 /* ---------------- contacts ---------------- */
 
-export async function importContacts(db: Db, ghl: GhlClient, fieldNames: Map<string, string>, log: Log) {
+export async function importContacts(db: Db, ghl: GhlClient, fieldNames: Map<string, string>, log: Log, loc?: Loc) {
+  if (loc) await saveContactLocationField(db, loc);
+  const ours = loc && !loc.known ? [] : contactFields;
   let searchAfter: unknown[] | undefined;
   let total = 0;
   let skipped = 0;
@@ -114,14 +173,21 @@ export async function importContacts(db: Db, ghl: GhlClient, fieldNames: Map<str
       page.flatMap((c) => [String(c.assignedTo ?? ""), ...((c.followers as string[]) ?? [])]),
     );
     const pairs: [string, string][] = [];
+    // Imported before: keep to the same record even if its phone was edited here since.
+    const known = await mapIds(db, "contact", page.map((c) => String(c.id)));
+    const phones = known.size ? new Map((await db.select({ id: s.contact.id, phone: s.contact.phone }).from(s.contact).where(inArray(s.contact.id, [...known.values()]))).map((x) => [x.id, x.phone])) : new Map<string, string>();
     for (const c of page) {
-      const phone = normPhone(c.phone);
+      const email = String(c.email ?? "").trim().toLowerCase();
+      const real = normPhone(c.phone);
+      // No phone but an email: kept, like a customer who only ever wrote by email.
+      const phone = phones.get(known.get(String(c.id)) ?? "") ?? real ?? (/^[^\s@]+@[^\s@]+$/.test(email) ? `email:${email}` : null);
       if (!phone) {
         skipped++;
         continue;
       }
       const tags = ((c.tags as string[]) ?? []).map((t) => String(t).trim()).filter(Boolean);
-      const custom = mapCustomValues(c.customFields as GhlCustomValue[], fieldNames, contactFields);
+      const custom = mapCustomValues(c.customFields as GhlCustomValue[], fieldNames, ours);
+      if (loc) custom[LOCATION_FIELD] = [loc.id];
       const numberTags = tags.filter(isPhoneTag);
       if (numberTags.length) custom["ghl:whatsapp_numbers"] = numberTags;
       const name =
@@ -133,6 +199,7 @@ export async function importContacts(db: Db, ghl: GhlClient, fieldNames: Map<str
         .insert(s.contact)
         .values({
           phone,
+          dnd: phone.startsWith("email:"),
           name: name && name !== phone ? name : null,
           email: (c.email as string) || null,
           source: (c.source as string) || "gohighlevel",
@@ -150,7 +217,11 @@ export async function importContacts(db: Db, ghl: GhlClient, fieldNames: Map<str
             name: sql`coalesce(${s.contact.name}, excluded.name)`,
             email: sql`coalesce(${s.contact.email}, excluded.email)`,
             ownerUserId: sql`coalesce(${s.contact.ownerUserId}, excluded.owner_user_id)`,
-            custom: sql`excluded.custom || ${s.contact.custom}`,
+            custom: loc
+              ? sql`excluded.custom || ${s.contact.custom} || jsonb_build_object(${LOCATION_FIELD}::text,
+                  CASE WHEN coalesce(${s.contact.custom} -> ${LOCATION_FIELD}::text, '[]'::jsonb) ? ${loc.id}::text THEN ${s.contact.custom} -> ${LOCATION_FIELD}::text
+                       ELSE coalesce(${s.contact.custom} -> ${LOCATION_FIELD}::text, '[]'::jsonb) || to_jsonb(${loc.id}::text) END)`
+              : sql`excluded.custom || ${s.contact.custom}`,
           },
         })
         .returning({ id: s.contact.id });
@@ -169,7 +240,7 @@ export async function importContacts(db: Db, ghl: GhlClient, fieldNames: Map<str
     }
     await remember(db, "contact", pairs);
     total += pairs.length;
-    log(`contacts: ${total} imported${skipped ? `, ${skipped} without a usable phone skipped` : ""}`);
+    log(`contacts: ${total} imported${skipped ? `, ${skipped} without a usable phone or email skipped` : ""}`);
     const last = page[page.length - 1];
     searchAfter = last.searchAfter as unknown[] | undefined;
     if (!searchAfter || page.length < 500) break;
@@ -179,13 +250,36 @@ export async function importContacts(db: Db, ghl: GhlClient, fieldNames: Map<str
 
 /* ---------------- opportunities → tickets ---------------- */
 
-export async function importOpportunities(db: Db, ghl: GhlClient, fieldNames: Map<string, string>, log: Log, now = new Date()) {
-  const p = await ghl.request<{ pipelines?: { id: string; name: string; stages: { id: string; name: string }[] }[] }>("GET", "/opportunities/pipelines", {
-    query: { locationId: ghl.locationId },
-  });
-  const pipeName = new Map((p.pipelines ?? []).map((x) => [x.id, x.name]));
-  const stageName = new Map((p.pipelines ?? []).flatMap((x) => x.stages.map((st) => [st.id, st.name] as const)));
+export async function importOpportunities(db: Db, ghl: GhlClient, fieldNames: Map<string, string>, log: Log, now = new Date(), loc?: Loc) {
+  const pipelines = await loadPipelines(ghl);
+  const pipeName = new Map(pipelines.map((x) => [x.id, x.name]));
+  const stageName = new Map(pipelines.flatMap((x) => (x.stages ?? []).map((st) => [st.id, st.name] as const)));
   const types = new Map((await db.select().from(s.workItemType)).map((t) => [t.key, t.id]));
+  const labelled = new Set<string>(); // workflows that already list this location
+  const labelType = async (typeId: string) => {
+    if (!loc || labelled.has(typeId)) return;
+    labelled.add(typeId);
+    const [t] = await db.select({ fields: s.workItemType.fields }).from(s.workItemType).where(eq(s.workItemType.id, typeId));
+    await db.update(s.workItemType).set({ fields: withLocationOption(t.fields as FieldDef[], loc, "select") }).where(eq(s.workItemType.id, typeId));
+  };
+  /** A pipeline without a hand-made mapping becomes a workflow of its own, with its own stages. */
+  const mirror = async (pipelineId: string, stageId: string): Promise<StageTarget> => {
+    const p = pipelines.find((x) => x.id === pipelineId);
+    if (!loc || !p) return null;
+    if (loc.known && p.name.trim().toLowerCase().startsWith("client with owner")) return null; // the owner/follower relation
+    const key = `ghl_${p.id.toLowerCase()}`;
+    const stages = p.stages?.length ? p.stages.map((x) => ({ key: x.id, nameAr: x.name, nameEn: x.name })) : [{ key: "new", nameAr: "جديد", nameEn: "New" }];
+    if (!types.has(key)) {
+      const name = `${p.name} - ${loc.name}`;
+      const [t] = await db
+        .insert(s.workItemType)
+        .values({ key, nameAr: name, nameEn: name, stages, fields: [], rules: { statuses: ["open", "won", "lost", "abandoned"] }, position: 100 + types.size })
+        .returning({ id: s.workItemType.id });
+      types.set(key, t.id);
+      log(`workflow added: ${name} (${stages.length} stages)`);
+    }
+    return { typeKey: key, stage: stages.some((x) => x.key === stageId) ? stageId : stages[0].key };
+  };
 
   let startAfter: string | undefined;
   let startAfterId: string | undefined;
@@ -199,7 +293,9 @@ export async function importOpportunities(db: Db, ghl: GhlClient, fieldNames: Ma
     const contacts = await mapIds(db, "contact", page.map((o) => String(o.contactId ?? "")));
     const users = await mapIds(db, "user", page.map((o) => String(o.assignedTo ?? "")));
     for (const o of page) {
-      const target = mapPipelineStage(pipeName.get(String(o.pipelineId)) ?? "", stageName.get(String(o.pipelineStageId)) ?? "");
+      const target =
+        (!loc || loc.known ? mapPipelineStage(pipeName.get(String(o.pipelineId)) ?? "", stageName.get(String(o.pipelineStageId)) ?? "") : null) ??
+        (await mirror(String(o.pipelineId), String(o.pipelineStageId)));
       if (!target) {
         counts.skippedPipeline++;
         continue;
@@ -210,7 +306,8 @@ export async function importOpportunities(db: Db, ghl: GhlClient, fieldNames: Ma
         counts.skippedNoContact++;
         continue;
       }
-      const data = { ...mapCustomValues(o.customFields as GhlCustomValue[], fieldNames, typeFields(target.typeKey)), ...(target.data ?? {}) };
+      await labelType(typeId);
+      const data: Record<string, unknown> = { ...mapCustomValues(o.customFields as GhlCustomValue[], fieldNames, loc && !loc.known ? [] : typeFields(target.typeKey)), ...(target.data ?? {}), ...(loc ? { [LOCATION_FIELD]: loc.id } : {}) };
       const status = statusOf(o.status);
       const reason =
         status === "abandoned"
@@ -239,7 +336,11 @@ export async function importOpportunities(db: Db, ghl: GhlClient, fieldNames: Ma
           createdAt: o.createdAt ? new Date(String(o.createdAt)) : last,
           updatedAt: last,
         })
-        .onConflictDoNothing({ target: [s.workItem.companyId, s.workItem.externalId] });
+        .onConflictDoUpdate({
+          // Imported before: only the source company is filled in; everything else stays as it is here.
+          target: [s.workItem.companyId, s.workItem.externalId],
+          set: { data: loc ? sql`${s.workItem.data} || ${JSON.stringify({ [LOCATION_FIELD]: loc.id })}::jsonb` : sql`${s.workItem.data}` },
+        });
       counts.imported++;
     }
     log(`opportunities: ${counts.imported} imported (${counts.active} active, ${counts.archived} archived)`);
@@ -253,19 +354,19 @@ export async function importOpportunities(db: Db, ghl: GhlClient, fieldNames: Ma
 /* ---------------- messages (history archive) ---------------- */
 
 export async function ensureArchiveNumber(db: Db) {
-  const [n] = await db
-    .insert(s.whatsappNumber)
-    .values({ phone: ARCHIVE_NUMBER_PHONE, label: "سجل GoHighLevel", type: "customer_service", status: "archive", isHistory: true })
-    .onConflictDoUpdate({ target: s.whatsappNumber.phone, set: { label: sql`${s.whatsappNumber.label}` } })
-    .returning();
+  // One history record per company. It carries no phone: phones are unique across all companies.
+  const [have] = await db.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(eq(s.whatsappNumber.isHistory, true)).orderBy(s.whatsappNumber.createdAt).limit(1);
+  if (have) return have.id;
+  const [n] = await db.insert(s.whatsappNumber).values({ label: "سجل GoHighLevel", type: "customer_service", status: "archive", isHistory: true }).returning();
   return n.id;
 }
 
-const PROGRESS_KEY = "ghl_import_messages";
+/** How far the message export got, per location (one location must never start where another stopped). */
+export const progressKey = (locationId: string) => `ghl_import_messages:${locationId}`;
 
 export async function importMessages(db: Db, ghl: GhlClient, log: Log, opts: { since?: string } = {}) {
   const archiveId = await ensureArchiveNumber(db);
-  const [prog] = await db.select().from(s.setting).where(eq(s.setting.key, PROGRESS_KEY));
+  const [prog] = await db.select().from(s.setting).where(eq(s.setting.key, progressKey(ghl.locationId)));
   let startDate = opts.since ?? ((prog?.value as { lastDate?: string } | undefined)?.lastDate || undefined);
   let cursor: string | undefined;
   const convByContact = new Map<string, string>();
@@ -309,7 +410,7 @@ export async function importMessages(db: Db, ghl: GhlClient, log: Log, opts: { s
         convByContact.set(contactId, conv);
       }
       for (const row of mapMessage(m)) {
-        rows.push({ ...row, conversationId: conv, sentByUserId: senders.get(m.userId ?? "") ?? null });
+        rows.push({ ...row, conversationId: conv, sentByUserId: senders.get(m.userId ?? "") ?? null, origin: locationOrigin(ghl.locationId) });
         const prev = lastAt.get(conv);
         if (!prev || prev < row.createdAt) lastAt.set(conv, row.createdAt);
       }
@@ -321,7 +422,7 @@ export async function importMessages(db: Db, ghl: GhlClient, log: Log, opts: { s
     startDate = page[page.length - 1].dateAdded ?? startDate;
     await db
       .insert(s.setting)
-      .values({ key: PROGRESS_KEY, value: { lastDate: startDate } })
+      .values({ key: progressKey(ghl.locationId), value: { lastDate: startDate } })
       .onConflictDoUpdate({ target: [s.setting.companyId, s.setting.key], set: { value: { lastDate: startDate }, updatedAt: new Date() } });
     log(`messages: ${total} read${unmatched ? `, ${unmatched} without an imported contact` : ""} (up to ${startDate})`);
     if (!r.nextCursor) break;

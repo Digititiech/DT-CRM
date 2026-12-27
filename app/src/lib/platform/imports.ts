@@ -11,7 +11,7 @@ import { Pool } from "pg";
 import { getDb, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import { GhlClient } from "@/import/ghl-client";
-import { importContacts, importMessages, importOpportunities, importUsers, loadFieldNames } from "@/import/ghl-import";
+import { importContacts, importMessages, importOpportunities, importUsers, loadFieldNames, loadLocation } from "@/import/ghl-import";
 import type { PlatformUser } from "./companies";
 import { canPlatform } from "./staff";
 
@@ -25,7 +25,7 @@ const mask = (s: string) => s.replace(/Bearer\s+\S+/g, "Bearer ***").replace(/pi
 
 export async function startImport(
   by: PlatformUser,
-  v: { companyId: string; locationId: string; token: string; steps: string[]; since?: string | null },
+  v: { companyId: string; locationId: string; locationName?: string | null; token: string; steps: string[]; since?: string | null },
   db: Db = getDb(),
 ) {
   if (!canPlatform(by, "import")) throw new Error("forbidden");
@@ -41,11 +41,11 @@ export async function startImport(
   const [busy] = await db
     .select({ id: s.importJob.id })
     .from(s.importJob)
-    .where(and(eq(s.importJob.companyId, v.companyId), sql`${s.importJob.status} in ('queued','running')`));
-  if (busy) throw new Error("an import is already running for this company");
+    .where(and(eq(s.importJob.companyId, v.companyId), eq(s.importJob.locationId, locationId), sql`${s.importJob.status} in ('queued','running')`));
+  if (busy) throw new Error("an import is already running for this location");
   const [job] = await db
     .insert(s.importJob)
-    .values({ companyId: v.companyId, createdByUserId: by.id, steps, since: v.since || null, locationId, tokenEnc: sealToken(token) })
+    .values({ companyId: v.companyId, createdByUserId: by.id, steps, since: v.since || null, locationId, locationName: v.locationName?.trim().slice(0, 120) || null, tokenEnc: sealToken(token) })
     .returning({ id: s.importJob.id });
   return job.id;
 }
@@ -56,6 +56,8 @@ export async function listImports(by: PlatformUser, companyId: string, db: Db = 
     .select({
       id: s.importJob.id,
       status: s.importJob.status,
+      locationId: s.importJob.locationId,
+      locationName: s.importJob.locationName,
       steps: s.importJob.steps,
       since: s.importJob.since,
       log: s.importJob.log,
@@ -68,7 +70,7 @@ export async function listImports(by: PlatformUser, companyId: string, db: Db = 
     .from(s.importJob)
     .where(eq(s.importJob.companyId, companyId))
     .orderBy(desc(s.importJob.createdAt))
-    .limit(10);
+    .limit(30);
 }
 
 type ClientFactory = (token: string, locationId: string) => GhlClient;
@@ -111,11 +113,14 @@ export async function runNextImport(opts: { db?: Db; databaseUrl?: string; clien
     const needsFields = steps.includes("contacts") || steps.includes("opportunities");
     const fieldNames = needsFields ? await loadFieldNames(ghl) : new Map<string, string>();
     if (needsFields) log(`custom fields: ${fieldNames.size}`);
-    // The GoHighLevel client's workflows and customer fields, added only to the company being imported into.
-    if (needsFields) await (await import("@/db/seed-defaults")).seedDefaults(pool, job.companyId, "ghl");
+    const loc = await loadLocation(ghl, job.locationName, log);
+    log(`location: ${loc.name}`);
+    await db.update(s.importJob).set({ locationName: loc.name }).where(eq(s.importJob.id, id));
+    // The first client's workflows and customer fields, only for a location that runs those pipelines.
+    if (needsFields && loc.known) await (await import("@/db/seed-defaults")).seedDefaults(pool, job.companyId, "ghl");
     if (steps.includes("users")) report.users = await importUsers(idb, ghl, log);
-    if (steps.includes("contacts")) report.contacts = await importContacts(idb, ghl, fieldNames, log);
-    if (steps.includes("opportunities")) report.opportunities = await importOpportunities(idb, ghl, fieldNames, log);
+    if (steps.includes("contacts")) report.contacts = await importContacts(idb, ghl, fieldNames, log, loc);
+    if (steps.includes("opportunities")) report.opportunities = await importOpportunities(idb, ghl, fieldNames, log, undefined, loc);
     if (steps.includes("messages")) report.messages = await importMessages(idb, ghl, log, { since: job.since ?? undefined });
     log(`done in ${Math.round((Date.now() - t0) / 1000)}s`);
     await db

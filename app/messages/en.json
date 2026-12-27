@@ -1791,8 +1791,8 @@
     "back": "Platform",
     "title": "GoHighLevel import into {company}",
     "start": "Start an import",
-    "help": "Pulls data straight from GoHighLevel into this company on the server: users, contacts with custom fields and owner, opportunities and conversations. Running it again is safe: nothing is duplicated.",
-    "busy": "An import is running. This page refreshes itself.",
+    "help": "Pulls data straight from GoHighLevel into this company on the server: users, contacts with custom fields and owner, opportunities and conversations. Several GoHighLevel companies can be imported here, and each pipeline comes with its stages. Running it again is safe: nothing is duplicated.",
+    "busy": "An import is running. You can add another company; it waits its turn.",
     "locationId": "Location ID",
     "token": "Private Integration Token",
     "tokenHelp": "Stored encrypted and deleted when the import ends. Never paste it into a chat.",
@@ -1813,7 +1813,9 @@
       "running": "Running",
       "done": "Done",
       "failed": "Failed"
-    }
+    },
+    "locationName": "Company name in GoHighLevel (optional)",
+    "locationNameHelp": "Leave empty to read it from GoHighLevel. It is saved on every customer and card in the \"GoHighLevel company\" field, to filter by later."
   },
   "password": {
     "inviteTitle": "Hello {name}, choose your password",

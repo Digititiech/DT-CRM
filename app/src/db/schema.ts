@@ -541,6 +541,8 @@ export const importJob = pgTable(
     steps: jsonb("steps").$type<string[]>().notNull(),
     since: text("since"),
     locationId: text("location_id").notNull(),
+    /** The company's name in GoHighLevel: typed, or read from there when the job runs. */
+    locationName: text("location_name"),
     tokenEnc: text("token_enc"),
     log: text("log").notNull().default(""),
     report: jsonb("report"),

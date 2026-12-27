@@ -11,7 +11,7 @@ import { Pool } from "pg";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
 import { GhlClient } from "./ghl-client";
-import { importContacts, importMessages, importOpportunities, importUsers, loadFieldNames } from "./ghl-import";
+import { importContacts, importMessages, importOpportunities, importUsers, loadFieldNames, loadLocation } from "./ghl-import";
 
 const ALL = ["users", "contacts", "opportunities", "messages"] as const;
 
@@ -59,12 +59,14 @@ async function main() {
     const needsFields = steps.includes("contacts") || steps.includes("opportunities");
     const fieldNames = needsFields ? await loadFieldNames(ghl) : new Map<string, string>();
     if (needsFields) log(`custom fields: ${fieldNames.size}`);
-    // The GoHighLevel client's workflows and customer fields, added only to the company being imported into.
-    if (needsFields) await (await import("@/db/seed-defaults")).seedDefaults(pool, companyId, "ghl");
+    const loc = await loadLocation(ghl, arg("location-name"), log);
+    log(`location: ${loc.name}`);
+    // The first client's workflows and customer fields, only for a location that runs those pipelines.
+    if (needsFields && loc.known) await (await import("@/db/seed-defaults")).seedDefaults(pool, companyId, "ghl");
     const report: Record<string, unknown> = {};
     if (steps.includes("users")) report.users = await importUsers(db, ghl, log);
-    if (steps.includes("contacts")) report.contacts = await importContacts(db, ghl, fieldNames, log);
-    if (steps.includes("opportunities")) report.opportunities = await importOpportunities(db, ghl, fieldNames, log);
+    if (steps.includes("contacts")) report.contacts = await importContacts(db, ghl, fieldNames, log, loc);
+    if (steps.includes("opportunities")) report.opportunities = await importOpportunities(db, ghl, fieldNames, log, undefined, loc);
     if (steps.includes("messages")) report.messages = await importMessages(db, ghl, log, { since: arg("since") });
     log(`done in ${Math.round((Date.now() - t0) / 1000)}s`);
     console.log(JSON.stringify(report, null, 2));
