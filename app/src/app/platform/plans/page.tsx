@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
-import { getPlans, PLAN_KEYS } from "@/lib/platform/plans";
+import { getPlans, PLAN_CURRENCIES, PLAN_KEYS } from "@/lib/platform/plans";
 import { canPlatform } from "@/lib/platform/staff";
 import { FEATURES } from "@/lib/permissions/features";
 import { ActionForm } from "@/components/action-form";
@@ -68,6 +68,54 @@ export default async function Plans() {
                   {PLAN_KEYS.map((k) => (
                     <td key={k} className="px-3 py-2.5 text-center">
                       <input name={`${k}_${field}`} type="number" min={0} defaultValue={plans[k].limits[key] ?? ""} placeholder="∞" aria-label={`${plans[k].nameAr}: ${t(`limit_${field}`)}`} className={num} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr className="border-t-2 border-line bg-brand-soft/40">
+                <td className="px-4 py-2.5">
+                  <div className="font-semibold">{t("prices")}</div>
+                  <div className="text-xs text-muted">{t("pricesHelp")}</div>
+                </td>
+                <td colSpan={PLAN_KEYS.length} className="px-3 py-2.5 text-start">
+                  <label className="inline-flex items-center gap-2 text-xs">
+                    {t("currency")}
+                    <select name="currency" defaultValue={plans.full.pricing.currency} className="h-9 rounded-lg border border-line bg-surface px-2 text-xs">
+                      {PLAN_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </label>
+                </td>
+              </tr>
+              {(["monthly", "yearly", "extraNumber", "extraUser"] as const).map((x) => (
+                <tr key={x} className="border-t border-line-soft">
+                  <td className="px-4 py-2">{t(`price_${x}`)}</td>
+                  {PLAN_KEYS.map((k) => (
+                    <td key={k} className="px-3 py-2 text-center">
+                      <input name={`${k}_${x}`} type="number" min={0} step="any" defaultValue={plans[k].pricing[x] ?? ""} aria-label={`${plans[k].nameAr}: ${t(`price_${x}`)}`} className={num} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr className="border-t-2 border-line bg-amber-50">
+                <td className="px-4 py-2.5">
+                  <div className="font-semibold">{t("offer")}</div>
+                  <div className="text-xs text-muted">{t("offerHelp")}</div>
+                </td>
+                {PLAN_KEYS.map((k) => (
+                  <td key={k} className="px-3 py-2.5 text-center">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                      <input type="checkbox" name={`${k}_offerOn`} defaultChecked={plans[k].pricing.offer.on} className="h-4 w-4 accent-[var(--brand)]" />
+                      {t("offerOn")}
+                    </label>
+                  </td>
+                ))}
+              </tr>
+              {([["offerLabel", "label", "text"], ["offerMonthly", "monthly", "number"], ["offerYearly", "yearly", "number"], ["offerEnds", "endsOn", "date"]] as const).map(([field, key, type]) => (
+                <tr key={field} className="border-t border-line-soft">
+                  <td className="px-4 py-2">{t(field)}</td>
+                  {PLAN_KEYS.map((k) => (
+                    <td key={k} className="px-3 py-2 text-center">
+                      <input name={`${k}_${field}`} type={type} min={type === "number" ? 0 : undefined} step={type === "number" ? "any" : undefined} maxLength={type === "text" ? 80 : undefined} defaultValue={plans[k].pricing.offer[key] ?? ""} aria-label={`${plans[k].nameAr}: ${t(field)}`} className={num.replace("w-24", type === "number" ? "w-24" : "w-32")} />
                     </td>
                   ))}
                 </tr>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { companiesWithStats } from "@/lib/platform/stats";
-import { getPlans, PLAN_KEYS, type Limits } from "@/lib/platform/plans";
+import { getPlans, PLAN_KEYS, totalLimit } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
 import { canPlatform } from "@/lib/platform/staff";
 import { ActionForm } from "@/components/action-form";
@@ -98,7 +98,7 @@ export default async function Companies({ searchParams }: { searchParams: Promis
           <tbody>
             {list.length === 0 && <tr><td colSpan={9} className="p-8 text-center text-muted">{t("none")}</td></tr>}
             {list.map((c) => {
-              const lim = c.limits as Partial<Limits>;
+              const lim = { users: totalLimit(c.limits, "users"), numbers: totalLimit(c.limits, "numbers") };
               return (
                 <tr key={c.id} className="border-t border-line-soft hover:bg-background">
                   <td className="px-3 py-2.5">

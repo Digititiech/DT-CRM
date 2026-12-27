@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { appDb, ownerDb, resetData, CO } from "./helpers";
-import { getPlans, savePlans, setCompanyPlan, setCompanyService, sweepSubscriptions, serviceNotice, assertWithinLimit } from "../src/lib/platform/plans";
+import { getPlans, savePlans, setCompanyExtras, subscriptionPrice, setCompanyPlan, setCompanyService, sweepSubscriptions, serviceNotice, assertWithinLimit } from "../src/lib/platform/plans";
 import { canPlatform } from "../src/lib/platform/staff";
 import { withSystem } from "../src/db/client";
 import { companiesWithStats, platformAudit } from "../src/lib/platform/stats";
@@ -40,7 +40,7 @@ describe("packages and service", () => {
     expect(c.plan).toBe("basic");
     expect(c.features.campaigns).toBe(false);
     expect(c.features.inbox).toBe(true);
-    expect(c.limits).toEqual({ users: 5, numbers: 2, storageGb: 5 });
+    expect(c.limits).toMatchObject({ users: 5, numbers: 2, storageGb: 5 });
     await expect(savePlans(staff, {}, app.db)).rejects.toThrow(/forbidden/);
     await savePlans(admin, { basic: { features: ["inbox", "campaigns"], limits: { users: 3 } } }, app.db);
     expect((await getPlans(app.db)).basic.limits.users).toBe(3);
@@ -48,6 +48,27 @@ describe("packages and service", () => {
     [c] = await q(`SELECT features FROM company WHERE id=$1`, [CO]);
     expect(c.features.campaigns).toBe(true);
     expect((await q(`SELECT action FROM audit_log WHERE action='platform.plan'`)).length).toBe(2);
+  });
+
+  it("prices, a timed offer, and paid extras that raise the limit and survive a package change", async () => {
+    expect((await getPlans(app.db)).full.limits).toMatchObject({ users: 20, numbers: 5 });
+    await savePlans(admin, { basic: { pricing: { currency: "AED", monthly: "100", yearly: "1000", extraNumber: "25", extraUser: "", offer: { on: true, label: "x", monthly: "70", yearly: "", endsOn: "2026-12-31" } } } }, app.db);
+    const { basic, partner } = await getPlans(app.db);
+    const during = new Date("2026-12-31T12:00:00Z");
+    const after = new Date("2027-01-01T00:00:00Z");
+    expect(subscriptionPrice(basic, { extraNumbers: 2 }, "monthly", during)).toMatchObject({ total: 120, offer: true });
+    expect(subscriptionPrice(basic, { extraNumbers: 2 }, "monthly", after)).toMatchObject({ total: 150, offer: false });
+    expect(subscriptionPrice(basic, { extraNumbers: 2 }, "yearly", during)).toMatchObject({ total: 1600, offer: false }); // no yearly offer price
+    expect(subscriptionPrice(partner, {}, "monthly")).toBeNull();
+
+    await expect(setCompanyExtras(viewer, CO, { extraUsers: 1 }, app.db)).rejects.toThrow(/forbidden/);
+    await q(`UPDATE company SET limits='{"users":1}' WHERE id=$1`, [CO]);
+    await q(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ('a','a','a@x.test','admin',$1)`, [CO]);
+    await setCompanyExtras(staff, CO, { extraUsers: "1", extraNumbers: "3" }, app.db);
+    await withSystem(CO, (tx) => assertWithinLimit(tx, CO, "users"), app.db); // 1 + 1 bought
+    await setCompanyPlan(admin, CO, "basic", app.db);
+    const [c] = await q(`SELECT limits FROM company WHERE id=$1`, [CO]);
+    expect(c.limits).toMatchObject({ users: 5, extraUsers: 1, extraNumbers: 3 });
   });
 
   it("limits block a new employee past the package", async () => {

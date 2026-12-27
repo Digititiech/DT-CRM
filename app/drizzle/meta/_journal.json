@@ -393,6 +393,13 @@
       "when": 1798500000000,
       "tag": "0055_import_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0056_two_factor_and_plan_caps",
+      "breakpoints": true
     }
   ]
 }

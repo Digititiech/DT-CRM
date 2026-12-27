@@ -36,7 +36,16 @@
       "Requests and complaints move through clear stages",
       "Automations follow up for you"
     ],
-    "supportLine": "Need help? Contact support:"
+    "supportLine": "Need help? Contact support:",
+    "codeTitle": "Verification code",
+    "codeSub": "Type the code shown in your authenticator app.",
+    "code": "Code",
+    "trust": "Don't ask on this device for 30 days",
+    "codeError": "The code is wrong or expired.",
+    "useBackup": "Use a backup code",
+    "useCode": "Use the app code",
+    "backupCode": "Backup code",
+    "backupSub": "Type one of the codes you saved when you turned this on."
   },
   "home": {
     "welcome": "Hello {name}",
@@ -1319,7 +1328,9 @@
       "mail": "Settings",
       "roleAdmin": "Platform admin",
       "roleStaff": "Platform staff",
-      "house": "Platform CRM"
+      "house": "Platform CRM",
+      "security": "Security",
+      "securityNotice": "Your account reaches every company with only a password. Turn on two-step sign-in."
     },
     "home": {
       "title": "Overview",
@@ -1417,7 +1428,14 @@
       "archive": "Delete company",
       "archiveConfirm": "Delete company {name}",
       "freePlan": "No-subscription plan: no end date and no automatic suspension for non-payment.",
-      "statusByPanel": "The status is now {status}; change it from Service status above."
+      "statusByPanel": "The status is now {status}; change it from Service status above.",
+      "extras": "Extras on top of the package",
+      "extrasHelp": "Paid numbers and users above the package limit. They stay when the package changes.",
+      "extraNumbers": "Extra numbers",
+      "extraUsers": "Extra users",
+      "due_monthly": "Due per month",
+      "due_yearly": "Due per year",
+      "onOffer": "Offer price"
     },
     "plans": {
       "title": "Packages",
@@ -1432,7 +1450,21 @@
       "billing": "Subscription",
       "billingHelp": "No subscription is for partners: no end date and no automatic suspension.",
       "billing_paid": "Paid subscription",
-      "billing_free": "No subscription"
+      "billing_free": "No subscription",
+      "prices": "Prices",
+      "pricesHelp": "Without VAT. Leave empty if not priced yet.",
+      "currency": "Currency",
+      "price_monthly": "Monthly price",
+      "price_yearly": "Yearly price",
+      "price_extraNumber": "Extra WhatsApp number (per month)",
+      "price_extraUser": "Extra user (per month)",
+      "offer": "Offer price",
+      "offerHelp": "Replaces the package price while it is on and not past its end date.",
+      "offerOn": "On",
+      "offerLabel": "Offer name",
+      "offerMonthly": "Monthly price in the offer",
+      "offerYearly": "Yearly price in the offer",
+      "offerEnds": "Last day of the offer (optional)"
     },
     "staff": {
       "title": "Platform team & permissions",
@@ -1711,7 +1743,27 @@
       "copied": "Copied",
       "renew": "Renew link"
     },
-    "demoBanner": "Demo account: the data is invented, messages are not really sent, and real numbers and campaigns can't be used."
+    "demoBanner": "Demo account: the data is invented, messages are not really sent, and real numbers and campaigns can't be used.",
+    "security": {
+      "title": "Two-step sign-in",
+      "help": "After your password, sign-in asks for a code from an authenticator app such as Google Authenticator.",
+      "isOn": "Two-step sign-in is on for your account.",
+      "isOff": "Two-step sign-in is off for your account.",
+      "password": "Current password",
+      "turnOn": "Turn on two-step sign-in",
+      "turnOff": "Turn off two-step sign-in",
+      "scan": "Open your authenticator app, scan the code, then type the number it shows.",
+      "qrAlt": "QR code for the authenticator app",
+      "manual": "If you can't scan, enter this key by hand:",
+      "code": "Code from the app",
+      "confirm": "Confirm and turn on",
+      "backupTitle": "Backup codes",
+      "backupHelp": "Save them somewhere safe now; they are not shown again. Each one signs you in once if you lose your phone.",
+      "saved": "I saved the codes",
+      "wrongPassword": "The password is wrong.",
+      "wrongCode": "The code is wrong. Check that your phone sets its time automatically, then try again.",
+      "failed": "Could not connect. Try again."
+    }
   },
   "tasks": {
     "title": "Tasks",
@@ -3037,6 +3089,37 @@
       "failed": "Failed",
       "pending": "Waiting",
       "customer": "Customer"
+    }
+  },
+  "gettingStarted": {
+    "title": "Set up your company",
+    "progress": "{n} of {all} done",
+    "hide": "Hide this list",
+    "done": "Done",
+    "go": "Start",
+    "company": {
+      "title": "Complete the company details",
+      "help": "Legal name and logo, shown on invoices and forms."
+    },
+    "hours": {
+      "title": "Set working hours and currency",
+      "help": "Automatic messages keep to these hours."
+    },
+    "number": {
+      "title": "Link a WhatsApp number",
+      "help": "Scan the QR code from your phone. This link is not official WhatsApp, so avoid bulk messages to people who never wrote to you."
+    },
+    "team": {
+      "title": "Add your employees",
+      "help": "Each one gets an account, permissions and the numbers they work on."
+    },
+    "contacts": {
+      "title": "Import your customers",
+      "help": "From a CSV file, using the template."
+    },
+    "template": {
+      "title": "Write your first message template",
+      "help": "A ready reply the team uses in chats."
     }
   }
 }

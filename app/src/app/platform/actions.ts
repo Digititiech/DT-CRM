@@ -163,6 +163,18 @@ export async function setPlanAction(companyId: string, f: FormData): Promise<Res
   }
 }
 
+export async function saveExtrasAction(companyId: string, f: FormData): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { setCompanyExtras } = await import("@/lib/platform/plans");
+    await setCompanyExtras(p, companyId, { extraUsers: f.get("extraUsers"), extraNumbers: f.get("extraNumbers") });
+    revalidatePath(`/platform/companies/${companyId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}
+
 export async function saveServiceAction(companyId: string, f: FormData): Promise<Result> {
   try {
     const p = await platformUser();
@@ -196,6 +208,14 @@ export async function savePlansAction(f: FormData): Promise<Result> {
           features: FEATURE_KEYS.filter((x) => f.get(`${k}_f_${x}`) === "on"),
           limits: { users: f.get(`${k}_users`), numbers: f.get(`${k}_numbers`), storageGb: f.get(`${k}_storage`) },
           billing: String(f.get(`${k}_billing`) ?? ""),
+          pricing: {
+            currency: f.get("currency"),
+            monthly: f.get(`${k}_monthly`),
+            yearly: f.get(`${k}_yearly`),
+            extraUser: f.get(`${k}_extraUser`),
+            extraNumber: f.get(`${k}_extraNumber`),
+            offer: { on: f.get(`${k}_offerOn`) === "on", label: f.get(`${k}_offerLabel`), monthly: f.get(`${k}_offerMonthly`), yearly: f.get(`${k}_offerYearly`), endsOn: f.get(`${k}_offerEnds`) },
+          },
         },
       ]),
     );

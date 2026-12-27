@@ -1,4 +1,8 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import * as s from "@/db/schema";
 import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { canPlatform, type PlatformPerm } from "@/lib/platform/staff";
@@ -26,6 +30,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     { href: "/platform/bin", label: t("bin"), perm: "companies.edit" },
     { href: "/platform/settings", label: t("mail"), perm: "mail" },
   ];
+  const [twoFa] = await getDb().select({ on: s.user.twoFactorEnabled }).from(s.user).where(eq(s.user.id, u.id));
   const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   return (
     <div className="flex min-h-screen flex-col bg-background md:flex-row">
@@ -34,14 +39,19 @@ export default async function PlatformLayout({ children }: { children: React.Rea
           {cfg.brand.logo ? <span className="rounded-md bg-white px-2 py-1"><BrandMark cfg={cfg} size={24} /></span> : <span className="rounded-md bg-teal-400 px-2 py-1 text-sm font-bold text-teal-950">DT</span>}
           <span className="font-semibold text-white">{t("title")}</span>
         </div>
-        <PlatformNav items={items.filter((i) => canPlatform(me, i.perm)).map(({ href, label }) => ({ href, label }))} />
+        <PlatformNav items={items.filter((i) => canPlatform(me, i.perm)).map(({ href, label }) => ({ href, label })).concat({ href: "/platform/security", label: t("security") })} />
         <div className="mt-auto hidden flex-col gap-2 border-t border-gray-800 px-4 py-4 text-sm md:flex">
           <span className="truncate text-gray-400">{u.name}</span>
           <span className="text-xs text-gray-500">{u.platformRole === "admin" ? t("roleAdmin") : t("roleStaff")}</span>
           <div className="w-full"><SignOutButton label={tn("signOut")} /></div>
         </div>
       </aside>
-      <main className="min-w-0 flex-1">{children}</main>
+      <main className="min-w-0 flex-1">
+        {!twoFa?.on && (
+          <Link href="/platform/security" className="block bg-amber-50 px-4 py-2.5 text-sm text-amber-900 md:px-8">{t("securityNotice")}</Link>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

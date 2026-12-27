@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { companiesWithStats } from "@/lib/platform/stats";
-import { getPlans, serviceNotice, PLAN_KEYS, type Limits } from "@/lib/platform/plans";
+import { extrasOf, getPlans, serviceNotice, subscriptionPrice, totalLimit, PLAN_KEYS } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
 import { LifecyclePanel } from "./lifecycle-panel";
 import { canPlatform } from "@/lib/platform/staff";
@@ -11,7 +11,7 @@ import { FEATURES, companyHas, type CompanyFeatures } from "@/lib/permissions/fe
 import { ActionForm } from "@/components/action-form";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { btnCls, inputCls } from "@/components/ui-classes";
-import { archiveCompanyAction, enterCompanyAction, saveFeaturesAction, saveServiceAction, setPlanAction } from "../../actions";
+import { archiveCompanyAction, enterCompanyAction, saveExtrasAction, saveFeaturesAction, saveServiceAction, setPlanAction } from "../../actions";
 
 const dateInput = (d: Date | null) => (d ? new Date(d.getTime() + 4 * 3_600_000).toISOString().slice(0, 10) : "");
 
@@ -28,7 +28,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const c = all.find((x) => x.id === id);
   if (!c) notFound();
   const canEdit = canPlatform(me, "companies.edit");
-  const lim = c.limits as Partial<Limits>;
+  const lim = { users: totalLimit(c.limits, "users"), numbers: totalLimit(c.limits, "numbers") };
+  const extras = extrasOf(c.limits);
+  const due = plans[c.plan as "full"] ? (["monthly", "yearly"] as const).map((x) => [x, subscriptionPrice(plans[c.plan as "full"], extras, x)] as const) : [];
   const free = PLAN_KEYS.filter((k) => plans[k].billing === "free");
   const isFree = free.includes(c.plan as "partner");
   const notice = serviceNotice(c, new Date(), { ...cfg.billing, freePlans: free });
@@ -132,6 +134,25 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
               ))}
               <button className={`${btnCls} justify-self-start`}>{t("changePlan")}</button>
             </ActionForm>
+            <h3 className="mb-1 mt-5 font-bold">{t("extras")}</h3>
+            <p className="mb-3 text-sm text-muted">{t("extrasHelp")}</p>
+            <ActionForm action={saveExtrasAction.bind(null, c.id)} className="grid gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="grid gap-1 text-sm">{t("extraNumbers")}<input type="number" name="extraNumbers" min={0} defaultValue={extras.extraNumbers} className={inputCls} /></label>
+                <label className="grid gap-1 text-sm">{t("extraUsers")}<input type="number" name="extraUsers" min={0} defaultValue={extras.extraUsers} className={inputCls} /></label>
+              </div>
+              <button className={`${btnCls} justify-self-start`}>{t("save")}</button>
+            </ActionForm>
+            {due.some(([, d]) => d) && (
+              <dl className="mt-4 grid gap-1 rounded-[10px] bg-background px-3 py-2 text-sm">
+                {due.map(([x, d]) => d && (
+                  <div key={x} className="flex justify-between gap-2">
+                    <dt>{t(`due_${x}`)}{d.offer && <span className="ms-1.5 rounded bg-amber-100 px-1.5 text-xs text-amber-900">{t("onOffer")}</span>}</dt>
+                    <dd className="font-bold tabular-nums">{fmt.number(d.total)} {d.currency}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </section>
         </div>
       )}

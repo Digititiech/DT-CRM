@@ -8,6 +8,8 @@ import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { formatPhone } from "@/lib/ui/phone";
 import { nowMs } from "@/lib/ui/time";
 import { Icon } from "@/components/icons";
+import { setupProgress } from "@/lib/getting-started";
+import { SetupCard } from "./setup-card";
 import { freshHref, newTodayByType } from "@/lib/work/fresh";
 
 /** Home from the approved design: what needs attention today. */
@@ -18,7 +20,7 @@ export default async function Home() {
   const t = await getTranslations("home");
   const fmt = await getFormatter();
   const now = new Date(nowMs());
-  const [d, people, fresh] = await Promise.all([homeData(actor, now), userNames(actor), newTodayByType(actor, now)]);
+  const [d, people, fresh, setup] = await Promise.all([homeData(actor, now), userNames(actor), newTodayByType(actor, now), user.role === "admin" && !user.companyIsDemo ? setupProgress(actor) : null]);
   const name = new Map(people.map((p) => [p.id, p.name]));
   const dubaiHour = (now.getUTCHours() + 4) % 24;
   const first = user.name.split(" ")[0];
@@ -49,6 +51,8 @@ export default async function Home() {
           </Link>
         )}
       </div>
+
+      {setup && <SetupCard done={setup} open={(f) => ab.can(f, "write")} />}
 
       {down.map((n) => (
         <div key={n.id} role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">

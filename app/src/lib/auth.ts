@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
@@ -12,7 +13,7 @@ import * as schema from "@/db/schema";
 export const auth = betterAuth({
   database: drizzleAdapter(getDb(), {
     provider: "pg",
-    schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification },
+    schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification, twoFactor: schema.twoFactor },
   }),
   // Accounts are created by admins only; there is no public sign-up.
   emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 10 },
@@ -24,7 +25,8 @@ export const auth = betterAuth({
       active: { type: "boolean", input: false, defaultValue: true },
     },
   },
-  plugins: [nextCookies()],
+  // Two-step sign-in with an authenticator app; turned on per account (platform accounts are urged to).
+  plugins: [twoFactor({ issuer: "DT-CRM" }), nextCookies()],
 });
 
 /** The raw ids of the current sign-in (for actions that change the session itself). */
