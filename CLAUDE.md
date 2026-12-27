@@ -201,6 +201,11 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
 - **Talk to the owner in Arabic** (owner, 2026-12-24), unless he asks otherwise. Code, commits and this file stay in English.
 
 - Plan before code: spec → plan → small tested tasks.
+- **Definition of done (owner, 2026-12-28): every new feature or change also updates, in the same work,
+  (1) automation: its events, actions and variables; (2) the public API: endpoints, scopes and reference
+  (`lib/integrations/reference.ts`); (3) the knowledge base / help center: an Arabic and English explanation;**
+  plus the permission and package matrices and tests. The help center is not built yet: until it is, write each
+  feature's help text under `docs/help/<feature>.md` so it is ready to publish.
 - Write tests with each feature; run them before calling anything done.
 - Small, focused commits with clear messages.
 - Use the repository's own patterns once they exist; keep this file updated
@@ -269,5 +274,10 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
   - Decision (owner, 2026-12-28): import NOTHING related to files from GoHighLevel (no documents, no links, no counting). The documents step and counter built that night were removed. Do not bring it up again.
   - File storage plan (owner agreed, 2026-12-28): important files (customer, card, form, receipt) stay on our server; WhatsApp media deleted after 90 days once «احفظ في ملف العميل» exists; files backed up once each instead of a full copy daily; storage limit per package; companies may link their own Google Drive (optional, later). Backblaze B2 is postponed (5 companies, Drive nearly full, or server disk at 70%). January, after the GoHighLevel cut-over.
   - Next (owner, 2026-12-28): automatic subscription invoices, payment collection and receipts built as automation elements every company can use; outside monitoring shown in the platform. Marketing never says "on your own server".
+  - Decisions (owner, 2026-12-28): advanced automation built inside the program (not n8n), covering every feature, with an
+    API and an assistant that drafts a flow from plain words. Integrations (webhook, Drive, Zoho, payments) appear as steps.
+    Spec for his review: https://claude.ai/artifact/BDFE12JnqubdKThio9WBgf . Build in January after the GoHighLevel import and
+    the simple monitoring page (services, resources, traffic, numbers, last backup); on a separate branch and a staging copy,
+    never straight on main. Uptime is watched from outside by UptimeRobot (health keyword "db":true, and /login).
   - [ ] Auto-reply menu tree (owner: not now); WhatsApp alerts to employees; push for each new customer message
 - [ ] v1 features
