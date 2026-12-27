@@ -1924,7 +1924,16 @@
       "failed": "فشل"
     },
     "locationName": "اسم الشركة في GoHighLevel (اختياري)",
-    "locationNameHelp": "اتركه فارغاً ليُقرأ من GoHighLevel. يُسجَّل على كل عميل وبطاقة في حقل «الشركة في GoHighLevel» لتصفيتها لاحقاً."
+    "locationNameHelp": "اتركه فارغاً ليُقرأ من GoHighLevel. يُسجَّل على كل عميل وبطاقة في حقل «الشركة في GoHighLevel» لتصفيتها لاحقاً.",
+    "docs": {
+      "title": "مستندات ما زالت في GoHighLevel",
+      "counting": "نحسب المستندات…",
+      "none": "لا توجد مستندات محفوظة كروابط على GoHighLevel.",
+      "summary": "{files} ملف، والحجم التقريبي {size}. محفوظة هنا كروابط فقط، وقد تتوقف بعد إلغاء حساب GoHighLevel.",
+      "sample": "جرّبنا فتح {tried} منها: فُتح {opened}.",
+      "contact": "العميل",
+      "card": "البطاقة"
+    }
   },
   "password": {
     "inviteTitle": "مرحباً {name}، اختر كلمة المرور",

@@ -1924,7 +1924,16 @@
       "failed": "Failed"
     },
     "locationName": "Company name in GoHighLevel (optional)",
-    "locationNameHelp": "Leave empty to read it from GoHighLevel. It is saved on every customer and card in the \"GoHighLevel company\" field, to filter by later."
+    "locationNameHelp": "Leave empty to read it from GoHighLevel. It is saved on every customer and card in the \"GoHighLevel company\" field, to filter by later.",
+    "docs": {
+      "title": "Documents still in GoHighLevel",
+      "counting": "Counting documents…",
+      "none": "No documents are kept as GoHighLevel links.",
+      "summary": "{files} files, about {size}. They are kept here as links only, and may stop working once the GoHighLevel account is closed.",
+      "sample": "We tried to open {tried} of them: {opened} opened.",
+      "contact": "customer",
+      "card": "card"
+    }
   },
   "password": {
     "inviteTitle": "Hello {name}, choose your password",

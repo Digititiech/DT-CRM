@@ -190,6 +190,21 @@ void (async () => {
   }
 })();
 void imports();
+/** Documents still kept only as GoHighLevel links, per imported company (counts only), before that account closes. */
+void (async () => {
+  await new Promise((r) => setTimeout(r, 30_000));
+  try {
+    const { getDb } = await import("@/db/client");
+    const s = await import("@/db/schema");
+    const { ghlDocumentInventory, estimatedBytes } = await import("@/lib/platform/ghl-documents");
+    for (const { id } of await getDb().selectDistinct({ id: s.importJob.companyId }).from(s.importJob)) {
+      const d = await ghlDocumentInventory(id);
+      console.log(`ghl documents ${id}: ${JSON.stringify({ ...d, estimatedMB: Math.round(estimatedBytes(d) / 1048576) })}`);
+    }
+  } catch (e) {
+    console.error("ghl document inventory failed", e instanceof Error ? e.message : e);
+  }
+})();
 void history();
 void catchUp();
 void pollEmail();
