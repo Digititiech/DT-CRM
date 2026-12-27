@@ -32,11 +32,12 @@ export function Rail({
       aria-label={i.label}
       title={i.label}
       aria-current={i.active ? "page" : undefined}
-      className={`relative flex h-11 w-12 items-center justify-center rounded-xl ${i.active ? "bg-rail-active text-white" : "text-rail-ink hover:bg-rail-active/60 hover:text-white"}`}
+      className={`relative flex w-[68px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 ${i.active ? "bg-rail-active text-white" : "text-rail-ink hover:bg-rail-active/60 hover:text-white"}`}
     >
-      <Icon name={i.icon} size={22} />
+      <Icon name={i.icon} size={21} />
+      <span className="w-full truncate text-center text-[11px] leading-tight">{i.label}</span>
       {!!i.badge && (
-        <span className="absolute -top-0.5 start-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-700 px-1 text-[11px] font-bold text-white">
+        <span className="absolute top-0.5 start-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-700 px-1 text-[11px] font-bold text-white">
           {i.badge > 99 ? "99+" : i.badge}
         </span>
       )}
@@ -44,8 +45,8 @@ export function Rail({
   );
   return (
     <>
-      <nav aria-label="القائمة" className="sticky top-0 hidden h-screen w-[72px] shrink-0 flex-col items-center gap-1 bg-rail py-4 md:flex">
-        <Link href="/" className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500 text-[15px] font-bold text-teal-950">
+      <nav aria-label="القائمة" className="sticky top-0 hidden h-screen w-[80px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto bg-rail py-3 md:flex">
+        <Link href="/" className="mb-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-500 text-[15px] font-bold text-teal-950">
           DT
         </Link>
         {/* Notifications and the account menu live in the top bar on desktop. */}
