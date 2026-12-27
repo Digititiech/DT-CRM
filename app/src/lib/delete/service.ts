@@ -101,24 +101,18 @@ export async function deleteEmployee(actor: Actor, userId: string, word: string)
   await withActor(actor, async (tx) => {
     const [u] = await tx.select().from(s.user).where(eq(s.user.id, userId));
     if (!u) throw new Error("not found");
-    const used = await tx.execute<{ customers: number; open: number; closed: number; messages: number; numbers: number }>(sql`
+    // Live work must be handed over first; history (sent messages, closed cards) keeps their name.
+    const used = await tx.execute<{ customers: number; open: number; numbers: number }>(sql`
       SELECT (SELECT count(*)::int FROM contact WHERE owner_user_id = ${userId}) AS customers,
              (SELECT count(*)::int FROM work_item WHERE assignee_user_id = ${userId} AND status = 'open') AS open,
-             (SELECT count(*)::int FROM work_item WHERE assignee_user_id = ${userId} AND status <> 'open') AS closed,
-             (SELECT count(*)::int FROM message WHERE sent_by_user_id = ${userId}) AS messages,
              (SELECT count(*)::int FROM whatsapp_number WHERE owner_user_id = ${userId}) AS numbers`);
-    const c = used.rows[0] ?? { customers: 0, open: 0, closed: 0, messages: 0, numbers: 0 };
-    if (c.customers + c.open + c.closed + c.messages + c.numbers > 0) {
-      // Say exactly what still points at them, so the admin sees why (owner, 2026-12-27).
-      const parts = [
-        c.customers && `${c.customers} عميل`,
-        c.open && `${c.open} بطاقة مفتوحة`,
-        c.closed && `${c.closed} بطاقة مغلقة`,
-        c.messages && `${c.messages} رسالة أرسلها`,
-        c.numbers && `${c.numbers} رقم واتساب`,
-      ].filter(Boolean);
-      throw new Error(`لا يمكن حذفه لأن له سجلاً: ${parts.join("، ")}. عطّله بدلاً من الحذف، فيبقى سجله محفوظاً ولا يستطيع الدخول.`);
+    const c = used.rows[0] ?? { customers: 0, open: 0, numbers: 0 };
+    if (c.customers + c.open + c.numbers > 0) {
+      const parts = [c.customers && `${c.customers} عميل`, c.open && `${c.open} بطاقة مفتوحة`, c.numbers && `${c.numbers} رقم واتساب`].filter(Boolean);
+      throw new Error(`لا يمكن حذفه وما زال مسؤولاً عن: ${parts.join("، ")}. انقل عمله إلى زميل من الأسفل أولاً، ثم احذفه.`);
     }
+    await tx.update(s.message).set({ senderName: u.name, sentByUserId: null }).where(eq(s.message.sentByUserId, userId));
+    await tx.update(s.workItem).set({ formerAssigneeName: u.name, assigneeUserId: null }).where(eq(s.workItem.assigneeUserId, userId));
     await tx.delete(s.user).where(eq(s.user.id, userId));
     await log(tx, actor, "user", userId, { name: u.name, email: u.email });
   });

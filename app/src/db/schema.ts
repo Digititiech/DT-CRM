@@ -385,6 +385,7 @@ export const workItem = pgTable(
     /** When it was won, lost or abandoned (null while open): for time-to-close reports. */
     closedAt: timestamp("closed_at", { withTimezone: true }),
     assigneeUserId: text("assignee_user_id").references(() => user.id),
+    formerAssigneeName: text("former_assignee_name"), // set when the assignee (a closed card) was deleted
     data: jsonb("data").notNull().default({}),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),

@@ -190,6 +190,7 @@
       "left": "The number left the group",
       "cancel": "Back"
     },
+    "formerStaff": "Former employee: {name}",
     "sentVia": "Sent from {number} · {who}",
     "origin": {
       "phone": "from the phone",
@@ -451,7 +452,7 @@
       "editTitle": "Sign-in and role",
       "none": "—",
       "deleteTitle": "Delete employee {name}",
-      "deleteBody": "Only possible when they have no customers, cards or messages. Otherwise deactivate them and hand over their work below; their history stays.",
+      "deleteBody": "Before deleting, hand over their customers, open cards and numbers below. Their sent messages and closed cards stay in the history as “Former employee: name”.",
       "console": {
         "title": "Platform console access",
         "help": "An employee of the platform CRM can also use the platform console with the same account, with the permissions you pick here.",
@@ -1173,7 +1174,8 @@
       "deleteBody": "The card and its notes are removed for good. The customer and their conversations stay. To only close it, use the close buttons.",
       "otherReasonPick": "Other (write the reason)",
       "otherReasonWrite": "Write the reason",
-      "openTenant": "Open the company in the platform console"
+      "openTenant": "Open the company in the platform console",
+      "formerStaff": "Former employee: {name}"
     },
     "panel": {
       "label": "Card {title}",

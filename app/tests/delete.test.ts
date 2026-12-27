@@ -132,6 +132,19 @@ describe("deleting", () => {
     expect(await q(`SELECT id FROM "user" WHERE id='new'`)).toHaveLength(0);
   });
 
+  it("an employee with only history can be deleted; their name stays on it", async () => {
+    await q(`INSERT INTO "user" (id, company_id, name, email, role) VALUES ('gone', $1, 'سالم القديم', 'gone@x.test', 'agent')`, [CO]);
+    const [c] = await q(`INSERT INTO contact (company_id, phone, name) VALUES ($1,'971501110099','عميل') RETURNING id`, [CO]);
+    const [n] = await q(`INSERT INTO whatsapp_number (company_id, label, type) VALUES ($1,'x','sales') RETURNING id`, [CO]);
+    const [cv] = await q(`INSERT INTO conversation (company_id, contact_id, number_id) VALUES ($1,$2,$3) RETURNING id`, [CO, c.id, n.id]);
+    await q(`INSERT INTO message (company_id, conversation_id, direction, kind, body, status, sent_by_user_id) VALUES ($1,$2,'out','text','مرحبا','sent','gone')`, [CO, cv.id]);
+    const [t] = await q(`SELECT id FROM work_item_type LIMIT 1`);
+    await q(`INSERT INTO work_item (company_id, type_id, contact_id, stage, status, assignee_user_id) VALUES ($1,$2,$3,'done','won','gone')`, [CO, t.id, c.id]);
+    await del.deleteEmployee(admin, "gone", "حذف");
+    expect(await q(`SELECT sender_name, sent_by_user_id FROM message WHERE body='مرحبا'`)).toEqual([{ sender_name: "سالم القديم", sent_by_user_id: null }]);
+    expect(await q(`SELECT former_assignee_name FROM work_item WHERE contact_id=$1`, [c.id])).toEqual([{ former_assignee_name: "سالم القديم" }]);
+  });
+
   it("companies are archived, restorable for 48 hours, then purged", async () => {
     const t0 = new Date("2026-12-25T00:00:00Z");
     const purgeAt = await del.archiveCompany(platform, CO, "حذف", owner.db, t0);

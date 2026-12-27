@@ -120,7 +120,7 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
             forwarded: m.forwarded,
             mine: m.sentByUserId === user.id,
             cancellable: m.sentByUserId === user.id || !m.sentByUserId || user.role !== "agent",
-            senderName: m.sentByUserId ? (nameOf.get(m.sentByUserId) ?? null) : null,
+            senderName: m.sentByUserId ? (nameOf.get(m.sentByUserId) ?? null) : m.direction === "out" && m.senderName ? t("formerStaff", { name: m.senderName }) : null,
             origin: m.origin,
             author: conv.isGroup && m.direction === "in" ? (m.senderName ?? (m.senderPhone ? `+${m.senderPhone}` : null)) : null,
           }))}

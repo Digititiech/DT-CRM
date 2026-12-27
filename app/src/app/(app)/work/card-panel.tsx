@@ -99,7 +99,7 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
         <dl className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-0.5">
             <dt className={dt}>{t("assignee")}</dt>
-            <dd className="font-medium">{item.assigneeUserId ? name.get(item.assigneeUserId) : "—"}</dd>
+            <dd className="font-medium">{item.assigneeUserId ? name.get(item.assigneeUserId) : item.formerAssigneeName ? t("formerStaff", { name: item.formerAssigneeName }) : "—"}</dd>
           </div>
           <div className="flex flex-col gap-0.5">
             <dt className={dt}>{t("created")}</dt>

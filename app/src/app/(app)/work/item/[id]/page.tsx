@@ -135,7 +135,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
                       <span className="flex h-6 w-6 items-center justify-center rounded-full text-[11px]" style={avatarColors(name.get(item.assigneeUserId) ?? "")}>{initialOf(name.get(item.assigneeUserId))}</span>
                       {name.get(item.assigneeUserId)}
                     </>
-                  ) : "—"}
+                  ) : item.formerAssigneeName ? <span className="text-subtle">{t("formerStaff", { name: item.formerAssigneeName })}</span> : "—"}
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5">

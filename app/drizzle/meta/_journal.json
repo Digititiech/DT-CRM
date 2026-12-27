@@ -372,6 +372,13 @@
       "when": 1798380000000,
       "tag": "0052_admin_permissions_apply",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798390000000,
+      "tag": "0053_former_staff_name",
+      "breakpoints": true
     }
   ]
 }
