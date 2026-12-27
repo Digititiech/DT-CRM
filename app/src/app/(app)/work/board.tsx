@@ -4,6 +4,7 @@ import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
+import { ChatDrawerButton } from "@/components/chat-drawer";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { moveAction, reassignCardAction } from "./actions";
 
@@ -136,18 +137,15 @@ export function Board({ columns, cards, canMove, canReassign = false, canChat = 
                           <span>{c.ago}</span>
                         )}
                         {canChat && c.contactId && (
-                          // A plain link: the route opens (or starts) the customer's chat, so it must not be prefetched.
-                          <a
-                            href={`/inbox/start/${c.contactId}`}
-                            draggable={false}
-                            onClick={(e) => e.stopPropagation()}
-                            title={t("openChat")}
-                            aria-label={`${t("openChat")}: ${c.title}`}
+                          // Opens the customer's chat in a side drawer, on the same page.
+                          <ChatDrawerButton
+                            contactId={c.contactId}
+                            title={`${t("openChat")}: ${c.title}`}
                             className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm hover:bg-[#1DA851] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                           >
                             <Icon name="chat" size={16} />
                             {(c.unread ?? 0) > 0 && <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white ring-2 ring-surface">{c.unread}</span>}
-                          </a>
+                          </ChatDrawerButton>
                         )}
                       </span>
                     </div>

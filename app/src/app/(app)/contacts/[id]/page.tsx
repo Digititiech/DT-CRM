@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChatDrawerButton } from "@/components/chat-drawer";
 import { formatPhone } from "@/lib/ui/phone";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -149,10 +150,10 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
           </div>
           <div className="flex flex-wrap gap-2">
             {ab.can("inbox") && (
-              <a href={`/inbox/start/${id}`} className="flex h-10 items-center gap-1.5 rounded-[10px] bg-brand px-3.5 font-semibold text-brand-ink">
+              <ChatDrawerButton contactId={id} title={contact.name ?? formatPhone(contact.phone)} ariaLabel={tp("chat")} className="flex h-10 items-center gap-1.5 rounded-[10px] bg-brand px-3.5 font-semibold text-brand-ink">
                 <Icon name="inbox" size={16} />
                 {tp("chat")}
-              </a>
+              </ChatDrawerButton>
             )}
             {canWrite && !editing && (
               <Link href={`/contacts/${id}?edit=1`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line px-3 text-[13px] font-semibold hover:bg-background">

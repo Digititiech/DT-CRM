@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChatDrawerButton } from "@/components/chat-drawer";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf, type SessionUser } from "@/lib/auth";
 import { abilities } from "@/lib/guard";
@@ -74,10 +75,10 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
             <bdi dir="ltr" className="text-xs text-gray-500">{formatPhone(contact.phone)}</bdi>
           </div>
           {ab.can("inbox") && (
-            <a href={`/inbox/start/${contact.id}`} className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-ink">
+            <ChatDrawerButton contactId={contact.id} title={contact.name ?? formatPhone(contact.phone)} ariaLabel={tp("chat")} className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-ink">
               <Icon name="inbox" size={15} />
               {tp("chat")}
-            </a>
+            </ChatDrawerButton>
           )}
         </div>
       </header>

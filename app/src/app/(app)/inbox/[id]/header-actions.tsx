@@ -16,7 +16,9 @@ export function ThreadHeaderActions({
   team,
   canDelete = false,
   contactLabel = "",
+  afterDelete = "/inbox",
 }: {
+  afterDelete?: string;
   conversationId: string;
   starred: boolean;
   unowned: boolean;
@@ -71,7 +73,7 @@ export function ThreadHeaderActions({
         </label>
       )}
       {canDelete && (
-        <ConfirmDelete variant="icon" action={deleteConversationConfirmed.bind(null, conversationId)} title={t("deleteTitle", { name: contactLabel })} body={t("deleteBody")} redirectTo="/inbox" />
+        <ConfirmDelete variant="icon" action={deleteConversationConfirmed.bind(null, conversationId)} title={t("deleteTitle", { name: contactLabel })} body={t("deleteBody")} redirectTo={afterDelete} />
       )}
     </div>
   );

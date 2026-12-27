@@ -24,6 +24,14 @@ import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 /** Middle pane (conversation) and end pane (customer) from the approved design. */
 export default async function ThreadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  return <ThreadView id={id} />;
+}
+
+/**
+ * One conversation. `embed`: shown in the side drawer of a card or customer page (/chat/<id>):
+ * no back link to the inbox, and switching numbers stays in the drawer.
+ */
+export async function ThreadView({ id, embed = false }: { id: string; embed?: boolean }) {
   const user = await requireFeature("inbox");
   const actor = actorOf(user);
   const a = abilities(user);
@@ -56,12 +64,14 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const openItems = (contact?.items ?? []).filter((i) => i.status === "open" && !i.archivedAt);
   const name = conv.contactName ?? (conv.isGroup ? t("group") : `+${conv.contactPhone}`);
   return (
-    <div className="fixed inset-0 z-50 flex bg-surface md:static md:z-auto md:flex-1">
+    <div className={embed ? "flex h-full bg-surface" : "fixed inset-0 z-50 flex bg-surface md:static md:z-auto md:flex-1"}>
       <section aria-label={name} className="flex min-w-0 flex-1 flex-col bg-chat">
         <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
-          <Link href="/inbox" aria-label={t("title")} className="rounded-lg p-2 text-brand md:hidden">
-            <Icon name="chevron" size={20} className="rotate-90 rtl:-rotate-90" />
-          </Link>
+          {!embed && (
+            <Link href="/inbox" aria-label={t("title")} className="rounded-lg p-2 text-brand md:hidden">
+              <Icon name="chevron" size={20} className="rotate-90 rtl:-rotate-90" />
+            </Link>
+          )}
           <span className="flex h-10 w-10 items-center justify-center rounded-full font-semibold" style={avatarColors(conv.contactPhone)}>
             {initialOf(conv.contactName)}
           </span>
@@ -73,6 +83,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           </div>
           {conv.isGroup && <GroupButton conversationId={conv.id} canWrite={a.can("inbox", "write")} />}
           <ThreadHeaderActions
+            afterDelete={embed ? "/chat/none" : "/inbox"}
             conversationId={conv.id}
             starred={conv.starred}
             unowned={!conv.ownerUserId}
@@ -90,6 +101,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           </div>
         )}
         <Thread
+          base={embed ? "/chat" : "/inbox"}
           conversationId={conv.id}
           numberDown={conv.numberStatus !== "connected"}
           numbers={sendFrom}

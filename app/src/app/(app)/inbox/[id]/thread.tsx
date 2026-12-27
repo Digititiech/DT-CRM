@@ -71,6 +71,7 @@ function Media({ m, label }: { m: Msg; label: string }) {
 }
 
 export function Thread({
+  base = "/inbox",
   conversationId,
   messages,
   contactName,
@@ -83,6 +84,8 @@ export function Thread({
   numberLabel,
   can,
 }: {
+  /** Where a conversation opens: the inbox, or the side drawer (/chat). */
+  base?: string;
   conversationId: string;
   numbers: SendFrom[];
   numberId: string;
@@ -248,8 +251,8 @@ export function Thread({
           <button type="button" onClick={() => { setPicked(null); setForEveryone(false); }} className="h-9 rounded-[10px] border border-line bg-surface px-3">{t("cancel")}</button>
           {picked.size > 0 && (
             <ConfirmDelete
-              title={t("deleteTitle", { n: picked.size })}
-              body={forEveryone ? t("deleteBodyEveryone") : t("deleteBody")}
+              title={t("delMsgTitle", { n: picked.size })}
+              body={forEveryone ? t("deleteBodyEveryone") : t("delMsgBody")}
               refresh={false}
               action={async (word) => {
                 const r = await deleteMessagesAction(conversationId, [...picked], word, forEveryone);
@@ -265,7 +268,7 @@ export function Thread({
         </div>
       )}
       {can.write && !picked && (
-        <Composer conversationId={conversationId} numbers={numbers} numberId={numberId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} templates={templates} can={can} />
+        <Composer base={base} conversationId={conversationId} numbers={numbers} numberId={numberId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} templates={templates} can={can} />
       )}
       {forwarding && <ForwardDialog msg={forwarding} targets={targets} onClose={() => setForwarding(null)} />}
     </>
@@ -346,6 +349,7 @@ function ForwardDialog({ msg, targets, onClose }: { msg: Msg; targets: { id: str
 }
 
 function Composer({
+  base,
   conversationId,
   replyTo,
   onClearReply,
@@ -356,6 +360,7 @@ function Composer({
   numbers,
   numberId,
 }: {
+  base: string;
   conversationId: string;
   numbers: SendFrom[];
   numberId: string;
@@ -429,7 +434,7 @@ function Composer({
     start(async () => {
       const r = await sendAction(conversationId, fd);
       if (r.ok && r.conversationId && r.conversationId !== conversationId) {
-        router.push(`/inbox/${r.conversationId}`);
+        router.push(`${base}/${r.conversationId}`);
         return;
       }
       if (r.ok) {
