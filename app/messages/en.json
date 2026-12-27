@@ -214,7 +214,8 @@
     "drawerWide": "Wider",
     "drawerNarrow": "Narrower",
     "delMsgTitle": "Delete {n, plural, one {# message} other {# messages}} from the chat",
-    "delMsgBody": "Removed from the CRM only; they stay on the customer's WhatsApp. The rest of the chat is untouched."
+    "delMsgBody": "Removed from the CRM only; they stay on the customer's WhatsApp. The rest of the chat is untouched.",
+    "download": "Download"
   },
   "settings": {
     "title": "Settings",

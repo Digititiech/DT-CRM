@@ -54,14 +54,36 @@ function Ticks({ status }: { status: string }) {
   );
 }
 
-function Media({ m, label }: { m: Msg; label: string }) {
+function Media({ m, label, dl }: { m: Msg; label: string; dl: string }) {
   if (!m.hasMedia) return null;
   const src = `/api/media/${m.id}`;
+  const save = (
+    <a href={`${src}?download=1`} download className="text-[11px] text-muted underline hover:text-brand">
+      {"⬇"} {dl}
+    </a>
+  );
   if (m.kind === "image")
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={label} className="mb-1 max-h-72 rounded-lg" />;
-  if (m.kind === "audio") return <audio controls src={src} className="mb-1 w-64 max-w-full" />;
-  if (m.kind === "video") return <video controls src={src} className="mb-1 max-h-72 rounded-lg" />;
+    return (
+      <span className="mb-1 flex flex-col items-start gap-0.5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={label} className="max-h-72 rounded-lg" />
+        {save}
+      </span>
+    );
+  if (m.kind === "audio")
+    return (
+      <span className="mb-1 flex flex-col items-start gap-0.5">
+        <audio controls src={src} className="w-64 max-w-full" />
+        {save}
+      </span>
+    );
+  if (m.kind === "video")
+    return (
+      <span className="mb-1 flex flex-col items-start gap-0.5">
+        <video controls preload="metadata" src={src} className="max-h-72 rounded-lg" />
+        {save}
+      </span>
+    );
   return (
     <a href={src} target="_blank" className="mb-1 flex items-center gap-2 rounded-lg bg-black/5 p-2 text-[13px] font-semibold">
       <span className="flex h-9 w-8 items-center justify-center rounded bg-red-600 text-[10px] font-bold text-white">PDF</span>
@@ -182,7 +204,7 @@ export function Thread({
                       <div className="line-clamp-2 text-muted">{quoted.body ?? t(`media.${quoted.kind}` as "media.image")}</div>
                     </div>
                   )}
-                  <Media m={m} label={m.body ?? t(`media.${m.kind}` as "media.image")} />
+                  <Media m={m} label={m.body ?? t(`media.${m.kind}` as "media.image")} dl={t("download")} />
                   {m.body && (
                     <p className="whitespace-pre-wrap break-words leading-relaxed">
                       <Wa text={m.body} />
