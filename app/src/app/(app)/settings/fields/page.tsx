@@ -1,5 +1,6 @@
+import { requireSettings } from "@/lib/guard";
 import { getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
 import { listContactFields, listTagsForAdmin } from "@/lib/contacts/fields-admin";
 import { ContactFields } from "./contact-fields";
 import { createTagAction, renameTagAction } from "./actions";
@@ -10,7 +11,7 @@ import { listTypesForAdmin } from "@/lib/work/types-admin";
 
 /** Customer fields and tags. */
 export default async function Fields() {
-  const u = await requireUser();
+  const u = await requireSettings("pipelines_setup");
   const a = actorOf(u);
   const t = await getTranslations("settings.fieldsPage");
   const [{ fields, usage, hidden }, tags, types] = await Promise.all([listContactFields(a), listTagsForAdmin(a), listTypesForAdmin(a)]);

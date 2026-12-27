@@ -1,7 +1,8 @@
+import { requireSettings } from "@/lib/guard";
 import Link from "next/link";
 import { inArray } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
 import { getDb, withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { hasExtra, type Permissions } from "@/lib/permissions/features";
@@ -13,7 +14,7 @@ import { PhoneInput } from "@/components/phone-input";
 
 /** Team table from the design; editing and the permission matrix live on each employee's page. */
 export default async function Users() {
-  const me = await requireUser();
+  const me = await requireSettings("users");
   const t = await getTranslations("settings");
   const tt = await getTranslations("settings.team");
   const actor = actorOf(me);

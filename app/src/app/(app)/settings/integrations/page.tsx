@@ -1,5 +1,6 @@
+import { requireSettings } from "@/lib/guard";
 import { getLocale, getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
 import { CATEGORIES, INTEGRATIONS } from "@/lib/integrations/catalog";
 import { listApiKeys, listWebhooks, myIntegrationRequests } from "@/lib/integrations/service";
 import { IntegrationsGrid } from "./grid";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** Settings → Integrations: every connection the company can make, live or coming. */
 export default async function IntegrationsPage() {
-  const u = await requireUser();
+  const u = await requireSettings("api");
   const a = actorOf(u);
   const t = await getTranslations("integrations");
   const locale = await getLocale();

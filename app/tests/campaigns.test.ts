@@ -8,7 +8,7 @@ const app = appDb();
 const owner = ownerDb();
 const admin = { kind: "user", userId: "boss", role: "admin", companyId: CO } as const;
 let promo: string, sales: string, tpl: string;
-const SUN_NOON = new Date("2026-12-27T08:00:00Z"); // Sunday 12:00 Dubai
+const SUN_NOON = new Date("2027-12-26T08:00:00Z"); // Sunday 12:00 Dubai
 const run = (at: Date, r = 0) => processCampaigns(CO, app.db, { now: () => at, random: () => r, baseUrl: "https://x" });
 
 beforeEach(async () => {
@@ -115,8 +115,8 @@ describe("campaigns", () => {
     expect(await run(new Date(SUN_NOON.getTime() + 15 * 60_000))).toBe(5);
     expect(await run(new Date(SUN_NOON.getTime() + 30 * 60_000))).toBe(0); // cap reached for today
     const [{ next_batch_at }] = (await owner.pool.query(`SELECT next_batch_at FROM campaign`)).rows;
-    expect(new Date(next_batch_at).toISOString()).toBe("2026-12-28T04:00:00.000Z"); // Monday 08:00 Dubai
-    expect(await run(new Date("2026-12-27T19:00:00Z"))).toBe(0); // 23:00, closed anyway
+    expect(new Date(next_batch_at).toISOString()).toBe("2027-12-27T04:00:00.000Z"); // Monday 08:00 Dubai
+    expect(await run(new Date("2027-12-26T19:00:00Z"))).toBe(0); // 23:00, closed anyway
   });
 
   it("its own message with a customer field and a video, frozen; live preview for a real customer", async () => {
@@ -125,12 +125,12 @@ describe("campaigns", () => {
     const p = await previewCampaign(admin, { audience: { tags: ["vip"] }, bodyAr: "يا {{contact.first_name}} من {{field.city}}", bodyEn: "" });
     expect(p).toMatchObject({ count: 21, sample: { name: "عميل 3", real: true }, ar: "يا عميل من العين", en: "يا عميل من العين" });
     await expect(createCampaign(admin, { name: "x", numberId: promo, audience: {} })).rejects.toThrow(/write the message/);
-    const c = await createCampaign(admin, { name: "فيديو", numberId: promo, audience: { tags: ["vip"] }, bodyAr: "عرض {{field.city}}", attachment: { path: "2026-12-26/v.mp4", mime: "video/mp4", name: "v.mp4" } });
+    const c = await createCampaign(admin, { name: "فيديو", numberId: promo, audience: { tags: ["vip"] }, bodyAr: "عرض {{field.city}}", attachment: { path: "2027-12-25/v.mp4", mime: "video/mp4", name: "v.mp4" } });
     await owner.pool.query(`UPDATE message_template SET body_ar = 'changed'`);
     await run(SUN_NOON);
     const rows = (await owner.pool.query(`SELECT m.kind, m.body, m.media_path FROM message m JOIN campaign_recipient r ON r.message_id = m.id WHERE r.campaign_id = $1`, [c.id])).rows;
     expect(rows).toHaveLength(10);
-    expect(rows.every((r) => r.kind === "video" && r.media_path === "file:2026-12-26/v.mp4")).toBe(true);
+    expect(rows.every((r) => r.kind === "video" && r.media_path === "file:2027-12-25/v.mp4")).toBe(true);
     expect(rows.some((r) => r.body === "عرض العين")).toBe(true);
   });
 
@@ -144,12 +144,12 @@ describe("campaigns", () => {
     // Sunday 12:00 Dubai is outside Mon 09:00–11:00: it waits for Monday 09:00.
     const c = await createCampaign(admin, {
       name: "stream", templateId: tpl, numberId: sales, audience: { tags: ["vip"] },
-      schedule: { mode: "now", companyHours: false, days: ["mon"], from: "09:00", to: "11:00", gapMin: 30, gapMax: 30, endAt: "2026-12-28T06:00:30Z" },
+      schedule: { mode: "now", companyHours: false, days: ["mon"], from: "09:00", to: "11:00", gapMin: 30, gapMax: 30, endAt: "2027-12-27T06:00:30Z" },
     });
     expect(await run(SUN_NOON)).toBe(0);
     const [{ next_batch_at }] = (await owner.pool.query(`SELECT next_batch_at FROM campaign WHERE id=$1`, [c.id])).rows;
-    expect(new Date(next_batch_at).toISOString()).toBe("2026-12-28T05:00:00.000Z");
-    const MON_9 = new Date("2026-12-28T05:00:00Z");
+    expect(new Date(next_batch_at).toISOString()).toBe("2027-12-27T05:00:00.000Z");
+    const MON_9 = new Date("2027-12-27T05:00:00Z");
     expect(await run(MON_9)).toBe(21); // all at once, one every 30 s
     const times = (await owner.pool.query(`SELECT scheduled_at FROM message ORDER BY scheduled_at`)).rows.map((r) => new Date(r.scheduled_at).getTime());
     expect(times[1] - times[0]).toBe(30_000);
@@ -159,15 +159,15 @@ describe("campaigns", () => {
   it("a drip campaign uses its own batch size and waits; past its end the rest is left out", async () => {
     const c = await createCampaign(admin, {
       name: "drip", templateId: tpl, numberId: promo, audience: { tags: ["vip"] },
-      schedule: { mode: "drip", batchSize: 4, waitMin: 30, waitMax: 30, endAt: "2026-12-27T09:00:00Z" },
+      schedule: { mode: "drip", batchSize: 4, waitMin: 30, waitMax: 30, endAt: "2027-12-26T09:00:00Z" },
     });
     expect(await run(SUN_NOON)).toBe(4);
     const [{ next_batch_at }] = (await owner.pool.query(`SELECT next_batch_at FROM campaign WHERE id=$1`, [c.id])).rows;
     expect(new Date(next_batch_at).getTime()).toBe(SUN_NOON.getTime() + 4 * 20_000 + 30 * 60_000);
     expect(await run(new Date(next_batch_at))).toBe(4);
-    expect(await run(new Date("2026-12-27T09:00:00Z"))).toBe(0);
+    expect(await run(new Date("2027-12-26T09:00:00Z"))).toBe(0);
     expect((await owner.pool.query(`SELECT status, sent, skipped FROM campaign WHERE id=$1`, [c.id])).rows[0]).toEqual({ status: "done", sent: 8, skipped: 13 });
-    await expect(createCampaign(admin, { name: "bad", templateId: tpl, numberId: promo, audience: {}, startAt: new Date("2026-12-28T00:00:00Z"), schedule: { mode: "scheduled", endAt: "2026-12-27T00:00:00Z" } })).rejects.toThrow(/end must be after start/);
+    await expect(createCampaign(admin, { name: "bad", templateId: tpl, numberId: promo, audience: {}, startAt: new Date("2027-12-27T00:00:00Z"), schedule: { mode: "scheduled", endAt: "2027-12-26T00:00:00Z" } })).rejects.toThrow(/end must be after start/);
   });
 
   it("an audience of picked customers or of the customers page's filter", async () => {

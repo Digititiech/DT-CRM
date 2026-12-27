@@ -46,6 +46,18 @@ describe("permission matrix", () => {
     expect(levelOf(agent({ campaigns: { level: "write" } }), { campaigns: false }, "campaigns")).toBe("hidden");
   });
 
+  it("a company admin's own matrix limits them, except staff & permissions; extras too", () => {
+    const limited: Subject = { role: "admin", permissions: { finance: { level: "hidden" }, contacts: { level: "write", extras: { export: true } }, users: { level: "hidden" } } };
+    expect(can(limited, {}, "finance", "read")).toBe(false);
+    expect(hasExtra(limited, {}, "finance", "expenses")).toBe(false);
+    expect(hasExtra(limited, {}, "contacts", "export")).toBe(true);
+    expect(hasExtra(limited, {}, "contacts", "delete")).toBe(false);
+    expect(can(limited, {}, "users", "write")).toBe(true); // never locked out
+    expect(can(limited, {}, "inbox", "write")).toBe(true); // not limited: full
+    const platform: Subject = { role: "admin", platformRole: "admin", permissions: { finance: { level: "hidden" } } };
+    expect(can(platform, {}, "finance", "write")).toBe(true);
+  });
+
   it("sanitizes posted matrices and presets only use known features", () => {
     expect(sanitizePermissions({ inbox: { level: "admin" }, tasks: { level: "write", extras: { team: true, x: true } }, foo: { level: "read" } })).toEqual({
       tasks: { level: "write", extras: { team: true } },

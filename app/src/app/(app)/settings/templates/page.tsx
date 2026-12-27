@@ -1,6 +1,7 @@
+import { requireSettings } from "@/lib/guard";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
 import { listTemplates } from "@/lib/templates/service";
 import { render } from "@/lib/templates/render";
 import { getCompanySettings } from "@/lib/settings/company";
@@ -16,7 +17,7 @@ import { ConfirmDelete } from "@/components/confirm-delete";
 /** Templates from the design: grouped list and an editor with a live-filled preview. */
 export default async function Templates({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireSettings("templates");
   const t = await getTranslations("templates");
   const list = await listTemplates(actorOf(user));
   const tv = await getTranslations("variables");

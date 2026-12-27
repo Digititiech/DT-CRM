@@ -8,7 +8,7 @@ export type TypeResult = { ok: true; key: string } | { ok: false; field: string 
 
 export async function saveTypeAction(key: string | null, v: TypeInput): Promise<TypeResult> {
   try {
-    const k = await saveType(actorOf(await requireAdmin()), key, v);
+    const k = await saveType(actorOf(await requireAdmin("pipelines_setup")), key, v);
     revalidatePath("/settings/types");
     revalidatePath("/work");
     return { ok: true, key: k };
@@ -19,13 +19,13 @@ export async function saveTypeAction(key: string | null, v: TypeInput): Promise<
 }
 
 export async function setTypeActiveAction(key: string, active: boolean) {
-  await setTypeActive(actorOf(await requireAdmin()), key, active);
+  await setTypeActive(actorOf(await requireAdmin("pipelines_setup")), key, active);
   revalidatePath("/settings/types");
   revalidatePath("/work");
 }
 
 export async function moveTypeAction(keys: string[]) {
-  await reorderTypes(actorOf(await requireAdmin()), keys);
+  await reorderTypes(actorOf(await requireAdmin("pipelines_setup")), keys);
   revalidatePath("/settings/types");
   revalidatePath("/work");
 }

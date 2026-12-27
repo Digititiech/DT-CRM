@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { SettingsNav, type NavGroup, type NavItem } from "./settings-nav";
 import { companyHas } from "@/lib/permissions/features";
+import { abilities } from "@/lib/guard";
 
 /**
  * Settings shell: a searchable, grouped menu (pages and the sections inside them) + the page.
@@ -13,7 +14,13 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   if (u?.role !== "admin") redirect("/");
   const t = await getTranslations("settings");
   const m = await getTranslations("settings.menu");
-  const item = (href: string, key: string, icon: NavItem["icon"]): NavItem => ({ href, label: m(`${key}`), desc: m(`${key}_d`), icon, keywords: m(`${key}_k`) });
+  const FEATURE: Record<string, string> = { general: "company", region: "company", mail: "company", customers: "company", complaints: "company", rating: "company", campaigns: "company", audit: "company", users: "users", numbers: "numbers", types: "pipelines_setup", fields: "pipelines_setup", lists: "tags", templates: "templates", forms: "forms", automations: "automations", finance: "finance", design: "finance", integrations: "api" };
+  const ab = abilities(u);
+  const featureOf = new Map<string, string>();
+  const item = (href: string, key: string, icon: NavItem["icon"]): NavItem => {
+    featureOf.set(href, FEATURE[key] ?? "users");
+    return { href, label: m(`${key}`), desc: m(`${key}_d`), icon, keywords: m(`${key}_k`) };
+  };
   const finance = companyHas(u.companyFeatures, "finance");
   const groups: NavGroup[] = [
     {
@@ -54,9 +61,11 @@ export default async function SettingsLayout({ children }: { children: React.Rea
       items: [item("/settings/integrations", "integrations", "plug"), item("/settings/audit", "audit", "clock")],
     },
   ];
+  // Only what this admin's own permissions open (an admin can be limited like an employee).
+  const visible = groups.map((g) => ({ ...g, items: g.items.filter((i) => ab.can(featureOf.get(i.href) ?? "users")) })).filter((g) => g.items.length);
   return (
     <div className="flex min-h-screen min-w-0 flex-col md:flex-row">
-      <SettingsNav title={t("title")} groups={groups} labels={{ search: m("search"), none: m("none"), browse: m("browse"), hint: m("hint") }} />
+      <SettingsNav title={t("title")} groups={visible} labels={{ search: m("search"), none: m("none"), browse: m("browse"), hint: m("hint") }} />
       <div className="min-w-0 flex-1 px-4 py-6 md:px-8">{children}</div>
     </div>
   );

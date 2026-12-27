@@ -10,7 +10,7 @@ const fail = (e: unknown): R => ({ ok: false, field: e && typeof e === "object" 
 
 export async function saveContactFieldsAction(fields: TypeInput["fields"]): Promise<R> {
   try {
-    await saveContactFields(actorOf(await requireAdmin()), fields);
+    await saveContactFields(actorOf(await requireAdmin("pipelines_setup")), fields);
     revalidatePath("/settings/fields");
     revalidatePath("/contacts");
     return { ok: true };
@@ -20,14 +20,14 @@ export async function saveContactFieldsAction(fields: TypeInput["fields"]): Prom
 }
 
 export async function createTagAction(f: FormData) {
-  await createTag(actorOf(await requireAdmin()), String(f.get("name") ?? ""));
+  await createTag(actorOf(await requireAdmin("pipelines_setup")), String(f.get("name") ?? ""));
   revalidatePath("/settings/fields");
 }
 export async function renameTagAction(id: string, f: FormData) {
-  await renameTag(actorOf(await requireAdmin()), id, String(f.get("name") ?? ""));
+  await renameTag(actorOf(await requireAdmin("pipelines_setup")), id, String(f.get("name") ?? ""));
   revalidatePath("/settings/fields");
 }
 export async function deleteTagAction(id: string) {
-  await deleteTag(actorOf(await requireAdmin()), id);
+  await deleteTag(actorOf(await requireAdmin("pipelines_setup")), id);
   revalidatePath("/settings/fields");
 }

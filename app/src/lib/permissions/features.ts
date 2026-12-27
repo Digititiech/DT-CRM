@@ -150,7 +150,14 @@ export function companyHas(features: CompanyFeatures, key: string) {
 export function levelOf(subject: Subject, company: CompanyFeatures, key: string): Level {
   const def = byKey.get(key);
   if (!def || !companyHas(company, key)) return "hidden";
-  if (subject.platformRole === "admin" || subject.role === "admin") return "write";
+  if (subject.platformRole === "admin") return "write";
+  if (subject.role === "admin") {
+    // A company admin has everything unless their own matrix limits it (owner, 2026-12-27).
+    // Staff & permissions always stays, so a company is never locked out of its own settings.
+    if (key === "users") return "write";
+    const p = permsOf(subject)[key];
+    return p && rank[p.level] !== undefined ? p.level : "write";
+  }
   if (subject.role === "manager") return key === "users" || key === "company" || key === "api" ? "read" : "write";
   const p = permsOf(subject)[key];
   return p && rank[p.level] !== undefined ? p.level : "hidden";
@@ -163,7 +170,11 @@ export function can(subject: Subject, company: CompanyFeatures, key: string, nee
 /** An extra switch (export, delete…). Needs at least read on the feature. */
 export function hasExtra(subject: Subject, company: CompanyFeatures, key: string, extra: string) {
   if (!can(subject, company, key, "read")) return false;
-  if (subject.platformRole === "admin" || subject.role === "admin") return true;
+  if (subject.platformRole === "admin") return true;
+  if (subject.role === "admin") {
+    const p = permsOf(subject)[key];
+    return !p || key === "users" || p.extras?.[extra] === true;
+  }
   if (subject.role === "manager") return true;
   return permsOf(subject)[key]?.extras?.[extra] === true;
 }

@@ -10,7 +10,7 @@ type Result = { ok: true } | { ok: false; error: string };
 /** Reads the matrix form: lvl_<feature> = hidden|read|write, ex_<feature>_<extra> = on. */
 export async function savePermissionsAction(userId: string, f: FormData): Promise<Result> {
   try {
-    const a = actorOf(await requireAdmin());
+    const a = actorOf(await requireAdmin("users"));
     const preset = String(f.get("preset") ?? "");
     let perms: Permissions;
     const all = { ...PRESETS, ...HOUSE_PRESETS };

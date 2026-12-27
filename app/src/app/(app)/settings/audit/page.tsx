@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { getTranslations, getFormatter } from "next-intl/server";
-import { getSessionUser, actorOf } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
+import { requireSettings } from "@/lib/guard";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { auditEntries } from "@/lib/reports/service";
@@ -9,7 +10,7 @@ import { auditEntries } from "@/lib/reports/service";
 
 /** Audit log: who did what and when, newest first, with filters. Company admins only (layout). */
 export default async function Audit({ searchParams }: { searchParams: Promise<{ entity?: string; user?: string; before?: string }> }) {
-  const u = (await getSessionUser())!;
+  const u = await requireSettings("company");
   const a = actorOf(u);
   const t = await getTranslations("settings.audit");
   const fmt = await getFormatter();

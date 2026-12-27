@@ -1,8 +1,9 @@
+import { requireSettings } from "@/lib/guard";
 import Link from "next/link";
 import { EmbedCode } from "../../forms/embed-code";
 import { embedCode } from "@/lib/forms/embed";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
 import { listForms } from "@/lib/forms/service";
 import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
@@ -13,7 +14,7 @@ import { deleteFormConfirmed } from "../../delete-actions";
 
 /** Forms list from the design. */
 export default async function Forms() {
-  const user = await requireUser();
+  const user = await requireSettings("forms");
   const t = await getTranslations("forms");
   const fmt = await getFormatter();
   const forms = await listForms(actorOf(user));

@@ -1,6 +1,7 @@
+import { requireSettings } from "@/lib/guard";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
 import { listTypesForAdmin } from "@/lib/work/types-admin";
 import { moveTypeAction, setTypeActiveAction } from "./actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
@@ -8,7 +9,7 @@ import { deleteWorkTypeConfirmed } from "../../delete-actions";
 
 /** Request types: what the boards show, in which order. */
 export default async function Types() {
-  const u = await requireUser();
+  const u = await requireSettings("pipelines_setup");
   const t = await getTranslations("settings.workTypes");
   const locale = await getLocale();
   const types = await listTypesForAdmin(actorOf(u));

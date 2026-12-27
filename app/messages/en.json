@@ -716,7 +716,8 @@
       "audit": "Audit log",
       "audit_d": "Everything that changed and who changed it",
       "audit_k": "audit log history"
-    }
+    },
+    "adminLimits": "A company admin has everything except what you limit here: any feature set to hidden or read, or an extra unticked, is really taken away in the app and settings. Staff & permissions always stays, so the company can never be locked out."
   },
   "contacts": {
     "title": "Customers",

@@ -1,6 +1,7 @@
+import { requireSettings } from "@/lib/guard";
 import { eq } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { actorOf, requireUser } from "@/lib/auth";
+import { actorOf } from "@/lib/auth";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { ActionForm } from "@/components/action-form";
@@ -11,7 +12,7 @@ import { deleteNumberConfirmed } from "../../delete-actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 
 export default async function Numbers() {
-  const u = (await requireUser());
+  const u = (await requireSettings("numbers"));
   const t = await getTranslations("settings");
   const { numbers, users, handlers } = await withActor(actorOf(u), async (tx) => ({
     numbers: await tx.select().from(s.whatsappNumber).orderBy(s.whatsappNumber.createdAt),

@@ -36,7 +36,13 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
   const tn = await getTranslations("settings.userNumbers");
   const tr = await getTranslations("settings.reassign");
   const sources = others.filter((o) => o.role === "agent").map((o) => ({ id: o.id, name: o.name, perms: (o.perms ?? {}) as Permissions }));
-  const perms = (u.permissions ?? {}) as Permissions;
+  const saved = (u.permissions ?? {}) as Permissions;
+  // A company admin with nothing saved has everything: show it that way, so saving limits only what is unticked.
+  const isAdmin = u.role === "admin";
+  const perms: Permissions =
+    isAdmin && !Object.keys(saved).length
+      ? Object.fromEntries(FEATURES.map((f) => [f.key, { level: "write" as const, extras: Object.fromEntries((f.extras ?? []).map((e) => [e.key, true])) }]))
+      : saved;
   const groups = ["communication", "contacts", "work", "admin"] as const;
   const L = (x: { labelAr: string; labelEn: string }) => (locale === "en" ? x.labelEn : x.labelAr);
   const roles = ["agent", "admin"] as const;
@@ -151,7 +157,7 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
         <h2 className="text-lg font-semibold">
           {t("permissions")}: {u.name}
         </h2>
-        <p className="text-sm text-muted">{u.role === "agent" ? t("permissionsHelp") : t("fullAccess")}</p>
+        <p className="text-sm text-muted">{u.role === "agent" ? t("permissionsHelp") : t("adminLimits")}</p>
       </div>
       <ActionForm action={savePermissionsAction.bind(null, u.id)} className="space-y-4">
         <label className="flex items-center gap-2 text-sm">
@@ -172,7 +178,8 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
             <table className="w-full text-sm">
               <tbody>
                 {FEATURES.filter((f) => f.group === g).map((f) => {
-                  const on = companyHas(me.companyFeatures, f.key);
+                  // Staff & permissions always stays with a company admin (no lock-out).
+                  const on = companyHas(me.companyFeatures, f.key) && !(isAdmin && f.key === "users");
                   const cur = perms[f.key]?.level ?? "hidden";
                   return (
                     <tr key={f.key} className={`border-t border-line ${on ? "" : "opacity-50"}`}>

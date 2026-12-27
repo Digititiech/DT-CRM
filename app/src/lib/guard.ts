@@ -36,3 +36,11 @@ export function abilities(u: SessionUser) {
     extra: (feature: string, extra: string) => hasExtra(u, f, feature, extra),
   };
 }
+
+/** A settings page: company admins whose permissions include that feature; others go to the first settings page they may open. */
+export async function requireSettings(feature: string): Promise<CompanyUser> {
+  const u = await requireUser();
+  if (u.role !== "admin") redirect("/");
+  if (!can(u, u.companyFeatures, feature, "read")) redirect("/settings/users?denied=" + encodeURIComponent(feature));
+  return u;
+}
