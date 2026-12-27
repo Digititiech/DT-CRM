@@ -198,7 +198,7 @@ export async function listConversationsApi(tx: Tx, u: URL) {
     .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
     .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
     .where(and(contact && isUuid(contact) ? eq(s.conversation.contactId, contact) : undefined, number && isUuid(number) ? eq(s.conversation.numberId, number) : undefined, u.searchParams.get("unread") === "true" ? sql`${s.conversation.unreadCount} > 0` : undefined))
-    .orderBy(desc(s.conversation.lastMessageAt))
+    .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`)
     .limit(limit)
     .offset(offset);
   return {

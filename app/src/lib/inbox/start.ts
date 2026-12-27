@@ -1,4 +1,4 @@
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
 import { sendableNumbers } from "./numbers";
@@ -19,7 +19,7 @@ export async function chatForContact(actor: Actor, contactId: string): Promise<s
       .from(s.conversation)
       .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
       .where(and(eq(s.conversation.contactId, c.id), ne(s.whatsappNumber.status, "archive")))
-      .orderBy(desc(s.conversation.lastMessageAt))
+      .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`)
       .limit(1);
     if (live) return live.id;
     // The user's own numbers only (an employee never starts a chat on someone else's number); their default first.
@@ -36,7 +36,7 @@ export async function chatForContact(actor: Actor, contactId: string): Promise<s
       const [again] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(and(eq(s.conversation.contactId, c.id), eq(s.conversation.numberId, pick.id)));
       if (again) return again.id;
     }
-    const [past] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.contactId, c.id)).orderBy(desc(s.conversation.lastMessageAt)).limit(1);
+    const [past] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.contactId, c.id)).orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`).limit(1);
     return past?.id ?? null;
   });
 }

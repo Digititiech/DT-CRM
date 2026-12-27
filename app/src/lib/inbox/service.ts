@@ -51,7 +51,7 @@ export async function listConversations(actor: Actor, filter: InboxFilter = "all
       .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
       .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
       .where(conds.length ? and(...conds) : undefined)
-      .orderBy(desc(s.conversation.lastMessageAt))
+      .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`)
       .limit(limit);
   });
 }
@@ -101,6 +101,9 @@ async function notifyChange(tx: Tx, conversationId: string, extra: Record<string
   await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId, ...extra })})`);
 }
 
+/** Sends that never reorder the inbox: campaigns and automations. */
+const quiet = (origin: string | null) => origin === "campaign" || origin === "automation";
+
 /**
  * Hands one stored outgoing message to WhatsApp and records the result.
  * Used for immediate sends and by the worker for scheduled ones.
@@ -125,7 +128,7 @@ async function deliver(actor: Actor, messageId: string) {
     // Demo account: recorded as sent, never handed to WhatsApp.
     await withActor(actor, async (tx) => {
       await tx.update(s.message).set({ status: "sent", externalId: `demo-out-${messageId}`, createdAt: new Date() }).where(eq(s.message.id, messageId));
-      await tx.update(s.conversation).set({ lastMessageAt: new Date() }).where(eq(s.conversation.id, m.conversationId));
+      if (!quiet(m.origin)) await tx.update(s.conversation).set({ lastMessageAt: new Date() }).where(eq(s.conversation.id, m.conversationId));
       await notifyChange(tx, m.conversationId);
     });
     return { status: "sent" as const, externalId: `demo-out-${messageId}` };
@@ -151,7 +154,9 @@ async function deliver(actor: Actor, messageId: string) {
     }
     await withActor(actor, async (tx) => {
       await tx.update(s.message).set({ status: "sent", externalId: r.externalId, createdAt: new Date() }).where(eq(s.message.id, messageId));
-      await tx.update(s.conversation).set({ lastMessageAt: new Date() }).where(eq(s.conversation.id, m.conversationId));
+      // Bulk and automatic sends do not lift a chat to the top of the inbox: a stream of campaign
+      // messages would push customers' new replies down (owner, 2026-12-27). Replies and staff messages do.
+      if (!quiet(m.origin)) await tx.update(s.conversation).set({ lastMessageAt: new Date() }).where(eq(s.conversation.id, m.conversationId));
       await notifyChange(tx, m.conversationId);
     });
     return { status: "sent" as const, externalId: r.externalId };

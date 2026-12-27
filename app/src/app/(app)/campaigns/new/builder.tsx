@@ -204,7 +204,7 @@ export function CampaignBuilder({
     if (!testPhone) return setTestMsg({ ok: false, text: b("testNeedPhone") });
     if (!bodyAr.trim() && !bodyEn.trim() && !media) return setTestMsg({ ok: false, text: b("needMessage") });
     const f = new FormData();
-    f.set("data", JSON.stringify({ numberId, phone: testPhone, audience, bodyAr, bodyEn, lang, templateId: templateId || null, keepTemplateMedia: !!media && !media.file && media.templateId === templateId }));
+    f.set("data", JSON.stringify({ numberId, phone: testPhone, audience, bodyAr, bodyEn, lang, templateId: templateId || null, keepTemplateMedia: !!media && !media.file && media.templateId === templateId, draftId: draft?.id ?? null, keepMedia: !!media?.saved }));
     if (media?.file) f.set("media", media.file);
     start(async () => {
       const r = await testSendAction(f);

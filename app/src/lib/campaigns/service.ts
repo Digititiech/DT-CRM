@@ -331,10 +331,11 @@ function localDayStart(now: Date, tz: string) {
   return new Date(Math.floor(now.getTime() / 1000) * 1000 - sinceMidnight);
 }
 
-async function conversationOn(tx: Tx, contactId: string, numberId: string) {
+async function conversationOn(tx: Tx, contactId: string, numberId: string, quiet = false) {
   const [cv] = await tx
     .insert(s.conversation)
-    .values({ contactId, numberId, lastMessageAt: new Date() })
+    // A chat opened by a campaign has no activity of its own until the customer answers.
+    .values({ contactId, numberId, lastMessageAt: quiet ? null : new Date() })
     .onConflictDoUpdate({ target: [s.conversation.contactId, s.conversation.numberId], set: { contactId } })
     .returning({ id: s.conversation.id });
   return cv.id;
@@ -476,7 +477,7 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
           clock.set(via, t0);
           at = Math.max(at, t0);
           usedToday.set(via, (await today(via)) + 1);
-          const conv = await conversationOn(tx, contact.id, via);
+          const conv = await conversationOn(tx, contact.id, via, true);
           const mime = tpl.attachmentMime ?? "application/octet-stream";
           const [m] = await tx
             .insert(s.message)

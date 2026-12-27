@@ -113,7 +113,7 @@ async function conversationFor(tx: Tx, ctx: Ctx) {
     .from(s.conversation)
     .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
     .where(and(eq(s.conversation.contactId, c.id), ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion")))
-    .orderBy(desc(s.conversation.lastMessageAt))
+    .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`)
     .limit(1);
   if (last) return last.id;
   const numbers = await tx

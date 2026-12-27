@@ -56,7 +56,7 @@ export async function createCampaignAction(f: FormData): Promise<{ ok: true; tot
 export async function testSendAction(f: FormData): Promise<{ ok: true; phone: string } | { ok: false; error: string }> {
   try {
     const actor = await writer();
-    const v = JSON.parse(String(f.get("data") ?? "{}")) as { numberId: string; phone: string; audience: CampaignAudience; bodyAr: string; bodyEn: string; lang: "ar" | "en"; templateId: string | null; keepTemplateMedia?: boolean };
+    const v = JSON.parse(String(f.get("data") ?? "{}")) as { numberId: string; phone: string; audience: CampaignAudience; bodyAr: string; bodyEn: string; lang: "ar" | "en"; templateId: string | null; keepTemplateMedia?: boolean; draftId?: string | null; keepMedia?: boolean };
     let file: { data: Buffer; mime: string; name: string } | null = null;
     const up = f.get("media");
     if (up instanceof File && up.size > 0) {
@@ -67,6 +67,10 @@ export async function testSendAction(f: FormData): Promise<{ ok: true; phone: st
     } else if (v.keepTemplateMedia && v.templateId) {
       const [t] = await withActor(actor, (tx) => tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, v.templateId!)));
       if (t?.attachmentPath) file = { data: await loadFile(t.attachmentPath), mime: t.attachmentMime ?? "application/octet-stream", name: t.attachmentName ?? "file" };
+    } else if (v.keepMedia && v.draftId) {
+      // A saved draft's own file: the test carries it too, exactly as customers will get it.
+      const [c] = await withActor(actor, (tx) => tx.select().from(s.campaign).where(eq(s.campaign.id, v.draftId!)));
+      if (c?.attachmentPath) file = { data: await loadFile(c.attachmentPath), mime: c.attachmentMime ?? "application/octet-stream", name: c.attachmentName ?? "file" };
     }
     const r = await sendCampaignTest(actor, { ...v, file });
     return { ok: true, phone: r.phone };
