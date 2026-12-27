@@ -35,7 +35,7 @@ export async function previewMessageAction(v: { audience: CampaignAudience; body
 export async function createCampaignAction(f: FormData): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
   try {
     const actor = await writer();
-    const v = JSON.parse(String(f.get("data") ?? "{}")) as { name: string; templateId: string | null; numberId: string; audience: CampaignAudience; startAt: string | null; bodyAr: string; bodyEn: string; draft: boolean; keepTemplateMedia?: boolean };
+    const v = JSON.parse(String(f.get("data") ?? "{}")) as { name: string; templateId: string | null; numberId: string; sendFrom?: "number" | "owner"; audience: CampaignAudience; startAt: string | null; bodyAr: string; bodyEn: string; draft: boolean; keepTemplateMedia?: boolean };
     let attachment: { path: string; mime: string; name: string } | null = null;
     const file = f.get("media");
     if (file instanceof File && file.size > 0) {
@@ -79,7 +79,7 @@ export async function testSendAction(f: FormData): Promise<{ ok: true; phone: st
 export async function updateDraftAction(id: string, launch: boolean, f: FormData): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
   try {
     const actor = await writer();
-    const v = JSON.parse(String(f.get("data") ?? "{}")) as { name: string; templateId: string | null; numberId: string; audience: CampaignAudience; startAt: string | null; bodyAr: string; bodyEn: string; keepTemplateMedia?: boolean; schedule?: import("@/db/schema").CampaignSchedule };
+    const v = JSON.parse(String(f.get("data") ?? "{}")) as { name: string; templateId: string | null; numberId: string; sendFrom?: "number" | "owner"; audience: CampaignAudience; startAt: string | null; bodyAr: string; bodyEn: string; keepTemplateMedia?: boolean; schedule?: import("@/db/schema").CampaignSchedule };
     let attachment: { path: string; mime: string; name: string } | null = null;
     const file = f.get("media");
     if (file instanceof File && file.size > 0) {

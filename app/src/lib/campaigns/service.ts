@@ -127,7 +127,7 @@ export async function listCampaigns(actor: Actor) {
 }
 
 /** Creates a campaign and freezes its audience (who matches now). Starts it unless `draft`. */
-export async function createCampaign(actor: Actor, v: { name: string; templateId?: string | null; numberId: string; audience: CampaignAudience; startAt?: Date | null; draft?: boolean; keepTemplateMedia?: boolean; schedule?: CampaignSchedule | null } & CampaignMessage) {
+export async function createCampaign(actor: Actor, v: { name: string; templateId?: string | null; numberId: string; sendFrom?: "number" | "owner"; audience: CampaignAudience; startAt?: Date | null; draft?: boolean; keepTemplateMedia?: boolean; schedule?: CampaignSchedule | null } & CampaignMessage) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   if (!v.name.trim()) throw new CampaignError("name required");
   if (!v.draft) {
@@ -151,7 +151,7 @@ export async function createCampaign(actor: Actor, v: { name: string; templateId
     if (!msg.bodyAr && !msg.bodyEn && !msg.attachmentPath) throw new CampaignError("write the message");
     const [c] = await tx
       .insert(s.campaign)
-      .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, numberId: v.numberId, audience: v.audience, schedule: v.schedule ?? null, endAt, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
+      .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, numberId: v.numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", audience: v.audience, schedule: v.schedule ?? null, endAt, status: v.draft ? "draft" : "running", startAt: v.startAt ?? new Date(), createdByUserId: actor.kind === "user" ? actor.userId : null })
       .returning();
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
       SELECT company_id, ${c.id}, id FROM contact WHERE ${audienceWhere(v.audience, actor)} ON CONFLICT DO NOTHING`);
@@ -214,7 +214,7 @@ export async function getCampaign(actor: Actor, id: string) {
 export async function updateDraft(
   actor: Actor,
   id: string,
-  v: { name: string; templateId?: string | null; numberId: string; audience: CampaignAudience; startAt?: Date | null; schedule?: CampaignSchedule | null; launch?: boolean; keepTemplateMedia?: boolean; keepMedia?: boolean } & CampaignMessage,
+  v: { name: string; templateId?: string | null; numberId: string; sendFrom?: "number" | "owner"; audience: CampaignAudience; startAt?: Date | null; schedule?: CampaignSchedule | null; launch?: boolean; keepTemplateMedia?: boolean; keepMedia?: boolean } & CampaignMessage,
 ) {
   if (!privileged(actor)) throw new CampaignError("not allowed");
   if (!v.name.trim()) throw new CampaignError("name required");
@@ -243,7 +243,7 @@ export async function updateDraft(
     if (!bodyAr && !bodyEn && !media.attachmentPath) throw new CampaignError("write the message");
     await tx
       .update(s.campaign)
-      .set({ name: v.name.trim(), templateId: v.templateId ?? null, bodyAr, bodyEn, ...media, numberId: v.numberId, audience: v.audience, schedule: v.schedule ?? null, endAt, startAt: v.startAt ?? new Date(), status: v.launch ? "running" : "draft", nextBatchAt: null })
+      .set({ name: v.name.trim(), templateId: v.templateId ?? null, bodyAr, bodyEn, ...media, numberId: v.numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", audience: v.audience, schedule: v.schedule ?? null, endAt, startAt: v.startAt ?? new Date(), status: v.launch ? "running" : "draft", nextBatchAt: null })
       .where(eq(s.campaign.id, id));
     await tx.delete(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, id));
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
@@ -371,14 +371,22 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
           await tx.update(s.campaign).set({ status: "paused" }).where(eq(s.campaign.id, c.id));
           continue;
         }
-        // The daily cap counts everything campaigns queued today on this number.
-        const [{ today }] = await tx
-          .select({ today: sql<number>`count(*)::int` })
-          .from(s.campaignRecipient)
-          .innerJoin(s.campaign, eq(s.campaign.id, s.campaignRecipient.campaignId))
-          .where(and(eq(s.campaign.numberId, num.id), eq(s.campaignRecipient.status, "queued"), gte(s.campaignRecipient.queuedAt, localDayStart(now, tz))));
+        // The daily cap counts everything campaigns queued today on each number.
+        const usedToday = new Map<string, number>();
+        const today = async (numberId: string) => {
+          if (!usedToday.has(numberId)) {
+            const [{ n }] = await tx
+              .select({ n: sql<number>`count(*)::int` })
+              .from(s.campaignRecipient)
+              .innerJoin(s.campaign, eq(s.campaign.id, s.campaignRecipient.campaignId))
+              .where(and(sql`coalesce(${s.campaignRecipient.numberId}, ${s.campaign.numberId}) = ${numberId}`, eq(s.campaignRecipient.status, "queued"), gte(s.campaignRecipient.queuedAt, localDayStart(now, tz))));
+            usedToday.set(numberId, n);
+          }
+          return usedToday.get(numberId)!;
+        };
+        const ownerMode = c.sendFrom === "owner";
         // A stream ("now"/"scheduled") queues up to 50 a pass and continues after the last one; a drip sends one batch.
-        const room = Math.min(sc.mode === "drip" ? sc.batchSize : 50, sc.dailyCap - today);
+        const room = ownerMode ? (sc.mode === "drip" ? sc.batchSize : 50) : Math.min(sc.mode === "drip" ? sc.batchSize : 50, sc.dailyCap - (await today(num.id)));
         if (room <= 0) {
           const tomorrow = new Date(localDayStart(now, tz).getTime() + 864e5);
           await tx.update(s.campaign).set({ nextBatchAt: nextOpenAt(sc.hours, tz, tomorrow) }).where(eq(s.campaign.id, c.id));
@@ -391,9 +399,25 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
           .where(and(eq(s.campaignRecipient.campaignId, c.id), eq(s.campaignRecipient.status, "pending")))
           .limit(room)
           .for("update", { of: s.campaignRecipient, skipLocked: true });
+        /**
+         * Owner mode: the connected number of the customer's responsible employee (owned or worked on)
+         * that the customer already wrote to, the most recent first; otherwise the campaign's number.
+         */
+        const ownerNumber = async (contactId: string, ownerId: string | null) => {
+          if (!ownerId) return null;
+          const r = await tx.execute<{ number_id: string }>(sql`
+            SELECT cv.number_id FROM conversation cv JOIN whatsapp_number n ON n.id = cv.number_id
+            WHERE cv.contact_id = ${contactId} AND n.status = 'connected' AND NOT n.is_history
+              AND (n.owner_user_id = ${ownerId} OR EXISTS (SELECT 1 FROM number_handler h WHERE h.number_id = n.id AND h.user_id = ${ownerId}))
+              AND EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = cv.id AND m.direction = 'in')
+            ORDER BY cv.last_message_at DESC NULLS LAST LIMIT 1`);
+          return r.rows[0]?.number_id ?? null;
+        };
         const fieldDefs = await contactFieldDefs(tx);
+        // Each number keeps its own slow pace.
+        const clock = new Map<string, number>();
         let at = now.getTime();
-        let sent = 0, skipped = 0;
+        let sent = 0, skipped = 0, waiting = 0;
         for (const { contact } of batch) {
           const done = (patch: Partial<typeof s.campaignRecipient.$inferInsert>) =>
             tx.update(s.campaignRecipient).set(patch).where(and(eq(s.campaignRecipient.campaignId, c.id), eq(s.campaignRecipient.contactId, contact.id)));
@@ -413,9 +437,21 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             skipped++;
             continue;
           }
-          at += (sc.gapMin + Math.floor(random() * (sc.gapMax - sc.gapMin + 1))) * 1000;
-          if (sc.endAt && at >= sc.endAt.getTime()) break;
-          const conv = await conversationOn(tx, contact.id, num.id);
+          let via = num.id;
+          if (ownerMode) {
+            const mine = await ownerNumber(contact.id, contact.ownerUserId);
+            if (mine && (await today(mine)) < sc.dailyCap) via = mine;
+            if (via === num.id && (await today(num.id)) >= sc.dailyCap) {
+              waiting++; // every number this customer could get it from is full today: next pass
+              continue;
+            }
+          }
+          const t0 = (clock.get(via) ?? now.getTime()) + (sc.gapMin + Math.floor(random() * (sc.gapMax - sc.gapMin + 1))) * 1000;
+          if (sc.endAt && t0 >= sc.endAt.getTime()) break;
+          clock.set(via, t0);
+          at = Math.max(at, t0);
+          usedToday.set(via, (await today(via)) + 1);
+          const conv = await conversationOn(tx, contact.id, via);
           const mime = tpl.attachmentMime ?? "application/octet-stream";
           const [m] = await tx
             .insert(s.message)
@@ -428,10 +464,10 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
               mediaPath: tpl.attachmentPath ? `file:${tpl.attachmentPath}` : null,
               mediaMime: tpl.attachmentPath ? mime : null,
               status: "scheduled",
-              scheduledAt: new Date(at),
+              scheduledAt: new Date(t0),
             })
             .returning({ id: s.message.id });
-          await done({ status: "queued", messageId: m.id, queuedAt: now });
+          await done({ status: "queued", messageId: m.id, queuedAt: now, numberId: via });
           sent++;
         }
         queued += sent;
@@ -442,7 +478,11 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
           .set({
             sent: sql`${s.campaign.sent} + ${sent}`,
             skipped: sql`${s.campaign.skipped} + ${skipped}`,
-            ...(left === 0 ? { status: "done", finishedAt: now, nextBatchAt: null } : { nextBatchAt: new Date(Math.max(at, now.getTime()) + waitMin * 60_000) }),
+            ...(left === 0
+              ? { status: "done", finishedAt: now, nextBatchAt: null }
+              : sent === 0 && waiting > 0
+                ? { nextBatchAt: nextOpenAt(sc.hours, tz, new Date(localDayStart(now, tz).getTime() + 864e5)) } // all full today
+                : { nextBatchAt: new Date(Math.max(at, now.getTime()) + waitMin * 60_000) }),
           })
           .where(eq(s.campaign.id, c.id));
       }

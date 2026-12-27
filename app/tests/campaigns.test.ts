@@ -54,6 +54,36 @@ describe("campaigns", () => {
     expect((await owner.pool.query(`SELECT status, sent FROM campaign WHERE id=$1`, [c.id])).rows[0]).toEqual({ status: "done", sent: 21 });
   });
 
+  it("from each customer's responsible: their number the customer wrote to, else the manager's number; caps per number", async () => {
+    await owner.pool.query(`INSERT INTO "user" (id, name, email, role, company_id) VALUES ('ali','علي','ali@x.test','agent',$1)`, [CO]);
+    await owner.pool.query(`UPDATE whatsapp_number SET owner_user_id='ali' WHERE id=$1`, [sales]);
+    const ids = (await owner.pool.query(`SELECT id FROM contact WHERE NOT dnd ORDER BY phone LIMIT 4`)).rows.map((r) => r.id);
+    // 0: Ali's, wrote to Ali's number · 1: Ali's, never wrote to it · 2: no owner · 3: Ali's, wrote, but Ali's number is offline later
+    const cl = await owner.pool.connect();
+    await cl.query(`SELECT set_config('app.owner_sync', '1', false)`);
+    await cl.query(`UPDATE contact SET owner_user_id='ali' WHERE id = ANY($1)`, [[ids[0], ids[1], ids[3]]]);
+    await cl.query(`SELECT set_config('app.owner_sync', '', false)`);
+    cl.release();
+    for (const i of [0, 3]) {
+      const [{ id: cv }] = (await owner.pool.query(`INSERT INTO conversation (company_id, contact_id, number_id) VALUES ($1,$2,$3) RETURNING id`, [CO, ids[i], sales])).rows;
+      await owner.pool.query(`INSERT INTO message (company_id, conversation_id, direction, kind, body, status) VALUES ($1,$2,'in','text','مرحبا','received')`, [CO, cv]);
+    }
+    const [{ id: cv1 }] = (await owner.pool.query(`INSERT INTO conversation (company_id, contact_id, number_id) VALUES ($1,$2,$3) RETURNING id`, [CO, ids[1], sales])).rows;
+    await owner.pool.query(`INSERT INTO message (company_id, conversation_id, direction, kind, body, status) VALUES ($1,$2,'out','text','عرض','sent')`, [CO, cv1]);
+    const c = await createCampaign(admin, { name: "م", templateId: tpl, numberId: promo, sendFrom: "owner", audience: { contactIds: ids.slice(0, 3) } });
+    expect(await run(SUN_NOON)).toBe(3);
+    const via = Object.fromEntries((await owner.pool.query(`SELECT contact_id, number_id FROM campaign_recipient WHERE campaign_id=$1`, [c.id])).rows.map((r) => [r.contact_id, r.number_id]));
+    expect([via[ids[0]], via[ids[1]], via[ids[2]]]).toEqual([sales, promo, promo]);
+    // each number keeps its own pace: the first message on each goes out after one gap
+    const m = (await owner.pool.query(`SELECT cv.number_id, min(m.scheduled_at) t FROM message m JOIN conversation cv ON cv.id = m.conversation_id WHERE m.status='scheduled' GROUP BY 1`)).rows;
+    expect(new Set(m.map((r) => new Date(r.t).getTime()))).toEqual(new Set([SUN_NOON.getTime() + 20_000]));
+    // a disconnected responsible number falls back to the manager's
+    await owner.pool.query(`UPDATE whatsapp_number SET status='disconnected' WHERE id=$1`, [sales]);
+    const c2 = await createCampaign(admin, { name: "م2", templateId: tpl, numberId: promo, sendFrom: "owner", audience: { contactIds: [ids[3]] } });
+    await run(SUN_NOON);
+    expect((await owner.pool.query(`SELECT number_id FROM campaign_recipient WHERE campaign_id=$1`, [c2.id])).rows[0].number_id).toBe(promo);
+  });
+
   it("respects the daily cap and working hours", async () => {
     await saveSection(admin, "campaigns", { ...DEFAULTS.campaigns, dailyCap: 15 });
     await createCampaign(admin, { name: "c", templateId: tpl, numberId: promo, audience: {} });

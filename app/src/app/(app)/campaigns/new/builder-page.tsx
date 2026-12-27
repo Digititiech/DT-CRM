@@ -31,6 +31,7 @@ export async function BuilderPage({ preset, draftId }: { preset: { contactIds?: 
         media: c.attachmentPath && c.attachmentMime ? { mime: c.attachmentMime, name: c.attachmentName ?? "" } : null,
         audience: c.audience,
         numberId: c.numberId,
+        sendFrom: c.sendFrom === "owner" ? "owner" : "number",
         startAt: c.startAt?.toISOString() ?? null,
         schedule: (c.schedule as Draft["schedule"]) ?? null,
       }
@@ -51,6 +52,7 @@ export async function BuilderPage({ preset, draftId }: { preset: { contactIds?: 
     people: await tx.select({ id: s.user.id, name: s.user.name }).from(s.user).where(eq(s.user.active, true)).orderBy(asc(s.user.name)),
     fields: (await contactFieldDefs(tx)).filter((f) => f.type !== "file"),
     limits: (await getCompanySettings(tx)).campaigns,
+    myNumber: (await tx.select({ n: s.user.defaultNumberId }).from(s.user).where(eq(s.user.id, user.id)))[0]?.n ?? null,
     company: (await tx.select({ name: s.company.name }).from(s.company).where(sql`${s.company.id} = app.cid()`))[0]?.name ?? "",
   }));
   return (
@@ -67,6 +69,7 @@ export async function BuilderPage({ preset, draftId }: { preset: { contactIds?: 
       <CampaignBuilder
         templates={d.templates}
         numbers={d.numbers}
+        myNumberId={d.myNumber}
         tags={d.tags}
         people={d.people}
         fields={d.fields.map((f) => ({ key: f.key, label: locale === "en" ? f.labelEn || f.labelAr : f.labelAr }))}

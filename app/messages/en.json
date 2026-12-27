@@ -2244,7 +2244,15 @@
       "audienceLater": "No one yet, add them later",
       "audienceLaterHelp": "Save as a draft, then on the customers page tick customers and choose “Add to a saved campaign”. Then open the campaign and launch it.",
       "audienceLaterSome": "The campaign has {n} customers you added from the customers page.",
-      "launchNeedsCustomers": "Add customers to the campaign first"
+      "launchNeedsCustomers": "Add customers to the campaign first",
+      "from_number": "From one number",
+      "from_number_help": "Every message goes out from the number you pick (a promotion number is best).",
+      "from_owner": "From each customer's responsible",
+      "from_owner_help": "Each customer gets it from their responsible employee's number they wrote to before, so they know the number and reply to their employee.",
+      "sendFromNumber": "Sending number",
+      "fallbackNumber": "Fallback number (yours)",
+      "fallbackHelp": "Used when the responsible has no connected number, the customer never wrote to it, or it reached its daily cap.",
+      "ownerRisk": "Messages go out from employees' everyday numbers. The daily cap and pacing apply to each number on its own; keep it lower than promotion-number campaigns to protect their numbers from bans."
     },
     "ownMessage": "campaign's own message",
     "noNumber": "No WhatsApp number is linked. Add one to send campaigns.",
@@ -2253,7 +2261,8 @@
     "edit": "Edit",
     "disable": "Disable",
     "enable": "Enable",
-    "openPreview": "Open and preview"
+    "openPreview": "Open and preview",
+    "ownerNumbers": "responsibles' numbers (fallback: {number})"
   },
   "reports": {
     "title": "Reports",

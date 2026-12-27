@@ -778,6 +778,8 @@ export const campaign = pgTable(
     attachmentMime: text("attachment_mime"),
     attachmentName: text("attachment_name"),
     numberId: uuid("number_id").references(() => whatsappNumber.id, { onDelete: "set null" }),
+    /** "number": everyone from numberId. "owner": each customer from their responsible's number they wrote to; numberId is the fallback. */
+    sendFrom: text("send_from").notNull().default("number"),
     audience: jsonb("audience").$type<CampaignAudience>().notNull().default({}),
     schedule: jsonb("schedule").$type<CampaignSchedule>(),
     endAt: timestamp("end_at", { withTimezone: true }),
@@ -808,8 +810,10 @@ export const campaignRecipient = pgTable(
     reason: text("reason"),
     messageId: uuid("message_id"),
     queuedAt: timestamp("queued_at", { withTimezone: true }),
+    /** The number this customer's message went out on. */
+    numberId: uuid("number_id"),
   },
-  (t) => [primaryKey({ columns: [t.campaignId, t.contactId] }), index("campaign_recipient_pending_idx").on(t.campaignId, t.status)],
+  (t) => [primaryKey({ columns: [t.campaignId, t.contactId] }), index("campaign_recipient_pending_idx").on(t.campaignId, t.status), index("campaign_recipient_number_idx").on(t.numberId, t.queuedAt)],
 );
 
 /** Saved customer filters ("smart lists"): a name and the list page's query string. */

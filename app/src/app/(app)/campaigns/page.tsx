@@ -61,7 +61,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
                   {c.bodyAr}
                 </p>
               )}
-              <div className="mt-1 text-xs text-subtle">{c.schedule?.mode && <span className="me-1.5">{t(`builder.mode_${c.schedule.mode}`)}{c.endAt ? ` · ${t("until", { at: fmt.dateTime(c.endAt, { dateStyle: "short", timeStyle: "short" }) })}` : ""} ·</span>}{t("meta", { template: template ?? t("ownMessage"), number: number ?? "—", date: fmt.dateTime(c.createdAt, { dateStyle: "medium", timeStyle: "short" }) })}</div>
+              <div className="mt-1 text-xs text-subtle">{c.schedule?.mode && <span className="me-1.5">{t(`builder.mode_${c.schedule.mode}`)}{c.endAt ? ` · ${t("until", { at: fmt.dateTime(c.endAt, { dateStyle: "short", timeStyle: "short" }) })}` : ""} ·</span>}{t("meta", { template: template ?? t("ownMessage"), number: c.sendFrom === "owner" ? t("ownerNumbers", { number: number ?? "—" }) : number ?? "—", date: fmt.dateTime(c.createdAt, { dateStyle: "medium", timeStyle: "short" }) })}</div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-line-soft" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("progress")}>
                 <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
               </div>

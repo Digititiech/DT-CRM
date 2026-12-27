@@ -18,6 +18,7 @@ export type Draft = {
   media: { mime: string; name: string } | null;
   audience: { tags?: string[]; ownerUserId?: string | null; activeDays?: number | null; contactIds?: string[]; contactQuery?: string; extraIds?: string[]; extraQueries?: string[] };
   numberId: string | null;
+  sendFrom?: "number" | "owner";
   startAt: string | null;
   schedule: { mode: "now" | "scheduled" | "drip"; endAt?: string | null; days?: string[]; from?: string; to?: string; batchSize?: number; waitMin?: number; waitMax?: number; gapMin?: number; gapMax?: number; dailyCap?: number } | null;
 };
@@ -66,6 +67,7 @@ export function CampaignBuilder({
   companyDay = { from: "09:00", to: "21:00" },
   preset: initialPreset = null,
   draft = null,
+  myNumberId = null,
 }: {
   templates: Template[];
   numbers: { id: string; label: string; status: string; type: string }[];
@@ -82,6 +84,8 @@ export function CampaignBuilder({
   preset?: { contactIds?: string[]; contactQuery?: string } | null;
   /** A saved draft to edit. */
   draft?: Draft | null;
+  /** The manager's own number: the fallback when sending from employees' numbers. */
+  myNumberId?: string | null;
 }) {
   const t = useTranslations("campaigns");
   const b = useTranslations("campaigns.builder");
@@ -99,6 +103,7 @@ export function CampaignBuilder({
   const [owner, setOwner] = useState(draft?.audience.ownerUserId ?? "");
   const [activeDays, setActiveDays] = useState(draft?.audience.activeDays ? String(draft.audience.activeDays) : "");
   const [numberId, setNumber] = useState((draft?.numberId && numbers.some((n) => n.id === draft.numberId) ? draft.numberId : null) ?? (numbers.find((n) => n.type === "promotion") ?? numbers[0])?.id ?? "");
+  const [sendFrom, setSendFrom] = useState<"number" | "owner">(draft?.sendFrom ?? "number");
   const sc = draft?.schedule;
   const [mode, setMode] = useState<"now" | "scheduled" | "drip">(sc?.mode ?? "drip");
   const [startAt, setStartAt] = useState(draft && sc?.mode !== "now" ? localInput(draft.startAt) : "");
@@ -219,6 +224,7 @@ export function CampaignBuilder({
         templateId: templateId || null,
         keepTemplateMedia,
         numberId,
+        sendFrom,
         audience,
         bodyAr,
         bodyEn,
@@ -497,8 +503,31 @@ export function CampaignBuilder({
           3,
           b("sending"),
           <div className="grid gap-5">
+            <fieldset className="grid gap-2">
+              <legend className="mb-1 text-sm font-semibold">{b("sendFrom")}</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(["number", "owner"] as const).map((k) => (
+                  <label key={k} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-sm ${sendFrom === k ? "border-brand bg-brand-soft/40" : "border-line"}`}>
+                    <input
+                      type="radio"
+                      name="sendFrom"
+                      checked={sendFrom === k}
+                      onChange={() => {
+                        setSendFrom(k);
+                        if (k === "owner" && myNumberId && numbers.some((n) => n.id === myNumberId)) setNumber(myNumberId);
+                      }}
+                      className="mt-1"
+                    />
+                    <span className="flex flex-col gap-0.5">
+                      <span className="font-semibold">{b(`from_${k}`)}</span>
+                      <span className="text-xs text-muted">{b(`from_${k}_help`)}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <label className="grid gap-1 text-sm sm:max-w-sm">
-              <span className="font-semibold">{b("sendFrom")}</span>
+              <span className="font-semibold">{sendFrom === "owner" ? b("fallbackNumber") : b("sendFromNumber")}</span>
               <select value={numberId} onChange={(e) => setNumber(e.target.value)} className={input}>
                 {numbers.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -506,7 +535,12 @@ export function CampaignBuilder({
                   </option>
                 ))}
               </select>
-              {pickedNumber && pickedNumber.type !== "promotion" && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{b("notPromotion")}</span>}
+              {sendFrom === "owner" ? (
+                <span className="text-xs text-muted">{b("fallbackHelp")}</span>
+              ) : (
+                pickedNumber && pickedNumber.type !== "promotion" && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{b("notPromotion")}</span>
+              )}
+              {sendFrom === "owner" && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{b("ownerRisk")}</span>}
             </label>
 
             <fieldset className="grid gap-2">
