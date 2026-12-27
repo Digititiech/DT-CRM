@@ -13,6 +13,7 @@ import { Icon } from "@/components/icons";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { testSmtpAction } from "../actions";
 import { PlatformMailForm } from "./mail-form";
+import { DrivePanel } from "./drive-panel";
 import { AnnouncementForm, BillingForm, GeneralForm, LegalForm, LogoForm, NewCompanyForm, OperatorForm } from "./config-forms";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ type Tab = (typeof TABS)[number];
 const ICONS: Record<Tab, string> = { general: "settings", operator: "work", legal: "forms", integrations: "settings", companies: "contacts", billing: "reports", announcement: "campaigns", mail: "inbox", system: "shield" };
 
 /** Platform → Settings: everything the platform admin sets once for all companies. Platform admin only. */
-export default async function PlatformSettings({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function PlatformSettings({ searchParams }: { searchParams: Promise<{ tab?: string; drive?: string }> }) {
   const u = await getSessionUser();
   if (!u) redirect("/login");
   if (u.platformRole !== "admin") redirect("/platform");
@@ -84,7 +85,12 @@ export default async function PlatformSettings({ searchParams }: { searchParams:
           {tab === "companies" && <NewCompanyForm initial={cfg.newCompany} plans={PLAN_KEYS.map((k) => ({ key: k, name: plans[k].nameAr }))} />}
           {tab === "billing" && <BillingForm initial={cfg.billing} retention={cfg.retention} />}
           {tab === "announcement" && <AnnouncementForm initial={cfg.announcement} />}
-          {tab === "integrations" && <DemandTab />}
+          {tab === "integrations" && (
+            <>
+              <DriveSection result={sp.drive} />
+              <DemandTab />
+            </>
+          )}
           {tab === "mail" && <MailTab email={u.email} smtp={smtp} />}
           {tab === "system" && <SystemTab />}
         </section>
@@ -191,6 +197,15 @@ async function SystemTab() {
   );
 }
 
+/** The platform's own Google Drive: the connection, and what uses it. */
+async function DriveSection({ result }: { result?: string }) {
+  const { driveStatus } = await import("@/lib/google/drive");
+  const { backupStatus } = await import("@/lib/backup/service");
+  const [drive, backup] = await Promise.all([driveStatus(), backupStatus()]);
+  const base = (process.env.BETTER_AUTH_URL ?? "").replace(/\/$/, "");
+  return <DrivePanel drive={drive} backup={backup} redirectUri={`${base}/api/platform/google/callback`} result={result} />;
+}
+
 /** What subscribers ask for among the integrations not built yet, most wanted first. */
 async function DemandTab() {
   const t = await getTranslations("platform.config");
@@ -200,7 +215,9 @@ async function DemandTab() {
   const rows = await integrationDemand();
   const live = INTEGRATIONS.filter((i) => i.status !== "soon");
   return (
-    <div className="mt-4 space-y-5">
+    <div className="mt-8 space-y-3">
+      <h3 className="font-bold">{t("i_wanted")}</h3>
+      <p className="text-sm text-muted">{t("i_wantedHelp")}</p>
       <div className="overflow-hidden rounded-[12px] border border-line">
         <table className="w-full text-sm">
           <thead className="bg-background text-xs text-muted"><tr><th className="px-3 py-2 text-start font-normal">{t("i_name")}</th><th className="text-start font-normal">{t("i_companies")}</th><th className="text-start font-normal">{t("i_last")}</th></tr></thead>

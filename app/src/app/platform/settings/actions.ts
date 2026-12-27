@@ -15,6 +15,40 @@ export async function saveConfigAction(section: ConfigSection, value: unknown): 
   }
 }
 
+type R = { ok: true } | { ok: false; error: string };
+async function admin(fn: (u: { id: string }) => Promise<unknown>): Promise<R> {
+  try {
+    const u = await getSessionUser();
+    if (u?.platformRole !== "admin") throw new Error("forbidden");
+    await fn(u);
+    revalidatePath("/platform/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+export async function saveDriveClientAction(clientId: string, secret: string) {
+  return admin(async () => (await import("@/lib/google/drive")).saveDriveClient({ clientId, secret }));
+}
+export async function disconnectDriveAction() {
+  return admin(async () => (await import("@/lib/google/drive")).disconnectDrive());
+}
+export async function saveBackupAction(on: boolean, keep: number) {
+  return admin(async () => (await import("@/lib/backup/service")).saveBackupSettings({ on, keep }));
+}
+export async function backupNowAction() {
+  return admin(async () => (await import("@/lib/backup/service")).requestBackup());
+}
+/** Shows the recovery key (made on first use) to the platform admin only. */
+export async function recoveryKeyAction(): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
+  let key = "";
+  const r = await admin(async () => {
+    key = await (await import("@/lib/backup/service")).recoveryKey();
+  });
+  return r.ok ? { ok: true, key } : r;
+}
+
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 /** Platform logo: PNG, JPG or WEBP up to 1 MB (no SVG: it can carry scripts). */

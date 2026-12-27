@@ -193,6 +193,18 @@ void imports();
 void history();
 void catchUp();
 void pollEmail();
+void (async () => {
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 60_000));
+    try {
+      const { backupTick } = await import("@/lib/backup/service");
+      const stamp = await backupTick();
+      if (stamp) console.log(`backup ${stamp} stored in Google Drive`);
+    } catch (e) {
+      console.error("backup upload failed", e instanceof Error ? e.message : e);
+    }
+  }
+})();
 void pushLoop();
 void nightly();
 setInterval(nightly, 24 * 60 * 60 * 1000);
