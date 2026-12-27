@@ -24,6 +24,8 @@ export type Msg = {
   /** In a group chat: who wrote an incoming message. */
   author?: string | null;
   origin?: string | null;
+  /** Email chats: the subject, shown when it changes. */
+  subject?: string | null;
 };
 type SendFrom = { id: string; label: string; down: boolean };
 
@@ -196,6 +198,7 @@ export function Thread({
                       {m.senderName ? ` · ${m.senderName}` : ""}
                     </div>
                   )}
+                  {m.subject && <div className="mb-1 flex items-center gap-1 border-b border-line/60 pb-1 text-xs font-semibold text-muted"><Icon name="mail" size={12} />{m.subject}</div>}
                   {!out && !note && m.author && <div className="mb-0.5 text-xs font-semibold text-sky-700">{m.author}</div>}
                   {m.forwarded && <div className="mb-0.5 flex items-center gap-1 text-[11px] italic text-subtle"><Icon name="forward" size={12} flip />{t("forwarded")}</div>}
                   {quoted && (

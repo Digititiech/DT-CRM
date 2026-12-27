@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { SettingsNav, type NavGroup, type NavItem } from "./settings-nav";
 import { companyHas } from "@/lib/permissions/features";
 import { abilities } from "@/lib/guard";
+import { emailAllowed } from "@/lib/email/service";
 
 /**
  * Settings shell: a searchable, grouped menu (pages and the sections inside them) + the page.
@@ -14,7 +15,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   if (u?.role !== "admin") redirect("/");
   const t = await getTranslations("settings");
   const m = await getTranslations("settings.menu");
-  const FEATURE: Record<string, string> = { general: "company", region: "company", mail: "company", customers: "company", complaints: "company", rating: "company", campaigns: "company", audit: "company", users: "users", numbers: "numbers", types: "pipelines_setup", fields: "pipelines_setup", lists: "tags", templates: "templates", forms: "forms", automations: "automations", finance: "finance", design: "finance", integrations: "api" };
+  const FEATURE: Record<string, string> = { general: "company", region: "company", mail: "company", customers: "company", complaints: "company", rating: "company", campaigns: "company", audit: "company", users: "users", numbers: "numbers", types: "pipelines_setup", fields: "pipelines_setup", lists: "tags", templates: "templates", forms: "forms", automations: "automations", finance: "finance", design: "finance", integrations: "api", email: "numbers" };
   const ab = abilities(u);
   const featureOf = new Map<string, string>();
   const item = (href: string, key: string, icon: NavItem["icon"]): NavItem => {
@@ -22,6 +23,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     return { href, label: m(`${key}`), desc: m(`${key}_d`), icon, keywords: m(`${key}_k`) };
   };
   const finance = companyHas(u.companyFeatures, "finance");
+  const email = u.companyId ? await emailAllowed(u.companyId) : false; // platform CRM only
   const groups: NavGroup[] = [
     {
       title: m("g_company"),
@@ -33,7 +35,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     },
     {
       title: m("g_team"),
-      items: [item("/settings/users", "users", "contacts"), item("/settings/numbers", "numbers", "phone")],
+      items: [item("/settings/users", "users", "contacts"), item("/settings/numbers", "numbers", "phone"), ...(email ? [item("/settings/email", "email", "mail")] : [])],
     },
     {
       title: m("g_work"),

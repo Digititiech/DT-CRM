@@ -153,6 +153,26 @@ async function catchUp() {
   }
 }
 
+/** Email accounts (platform CRM): read new mail every minute. */
+async function pollEmail() {
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 60_000));
+    try {
+      const { emailAccountsToPoll, pollEmailAccount } = await import("@/lib/email/service");
+      for (const a of await emailAccountsToPoll()) {
+        try {
+          const got = await pollEmailAccount(a.company_id, a.number_id);
+          if (got) console.log(`email ${a.number_id}: ${got} new`);
+        } catch (e) {
+          console.error(`email ${a.number_id} failed`, e instanceof Error ? e.message : e);
+        }
+      }
+    } catch (e) {
+      console.error("email poll failed", e);
+    }
+  }
+}
+
 console.log("worker started");
 // State of each number (no personal data), to check links after a deploy.
 void (async () => {
@@ -172,6 +192,7 @@ void (async () => {
 void imports();
 void history();
 void catchUp();
+void pollEmail();
 void pushLoop();
 void nightly();
 setInterval(nightly, 24 * 60 * 60 * 1000);

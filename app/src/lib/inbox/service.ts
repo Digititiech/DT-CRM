@@ -111,7 +111,7 @@ const quiet = (origin: string | null) => origin === "campaign" || origin === "au
 async function deliver(actor: Actor, messageId: string) {
   const row = await withActor(actor, async (tx) => {
     const [m] = await tx
-      .select({ m: s.message, phone: s.contact.phone, deviceId: s.whatsappNumber.deviceId })
+      .select({ m: s.message, phone: s.contact.phone, deviceId: s.whatsappNumber.deviceId, channel: s.whatsappNumber.type })
       .from(s.message)
       .innerJoin(s.conversation, eq(s.conversation.id, s.message.conversationId))
       .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
@@ -134,6 +134,22 @@ async function deliver(actor: Actor, messageId: string) {
     return { status: "sent" as const, externalId: `demo-out-${messageId}` };
   }
   const fail = async () => withActor(actor, (tx) => tx.update(s.message).set({ status: "failed" }).where(eq(s.message.id, messageId)));
+  if (row.channel === "email") {
+    // Email chat (platform CRM): the reply goes out over SMTP, threaded on the customer's last email.
+    try {
+      const { sendEmailMessage } = await import("@/lib/email/service");
+      const r = await sendEmailMessage(actor.companyId, messageId);
+      await withActor(actor, async (tx) => {
+        await tx.update(s.message).set({ status: "sent", externalId: r.externalId, createdAt: new Date() }).where(eq(s.message.id, messageId));
+        if (!quiet(m.origin)) await tx.update(s.conversation).set({ lastMessageAt: new Date() }).where(eq(s.conversation.id, m.conversationId));
+        await notifyChange(tx, m.conversationId);
+      });
+      return { status: "sent" as const, externalId: r.externalId };
+    } catch (e) {
+      await fail();
+      throw e;
+    }
+  }
   if (!deviceId) {
     await fail();
     throw new Error("number is not linked");

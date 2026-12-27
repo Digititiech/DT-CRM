@@ -10,6 +10,7 @@ import {
   numeric,
   date,
   bigserial,
+  bigint,
   primaryKey,
   uniqueIndex,
   index,
@@ -150,7 +151,7 @@ export const setting = pgTable(
 
 /* ---------- WhatsApp numbers ---------- */
 
-export const numberTypeEnum = pgEnum("number_type", ["sales", "customer_service", "promotion"]);
+export const numberTypeEnum = pgEnum("number_type", ["sales", "customer_service", "promotion", "email"]);
 
 export const whatsappNumber = pgTable("whatsapp_number", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -169,6 +170,27 @@ export const whatsappNumber = pgTable("whatsapp_number", {
   /** Chat history pulled from the provider: null = not yet, set when the last pass finished. */
   historySyncedAt: timestamp("history_synced_at", { withTimezone: true }),
   historyRequestedAt: timestamp("history_requested_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Server settings of an email account (its whatsapp_number row has type "email"). */
+export const emailAccount = pgTable("email_account", {
+  numberId: uuid("number_id")
+    .primaryKey()
+    .references(() => whatsappNumber.id, { onDelete: "cascade" }),
+  companyId: companyId(),
+  address: text("address").notNull(),
+  fromName: text("from_name").notNull().default(""),
+  imapHost: text("imap_host").notNull(),
+  imapPort: integer("imap_port").notNull().default(993),
+  smtpHost: text("smtp_host").notNull(),
+  smtpPort: integer("smtp_port").notNull().default(465),
+  username: text("username").notNull(),
+  passSealed: text("pass_sealed").notNull(),
+  uidValidity: bigint("uid_validity", { mode: "number" }),
+  lastUid: bigint("last_uid", { mode: "number" }).notNull().default(0),
+  lastCheckAt: timestamp("last_check_at", { withTimezone: true }),
+  lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -337,6 +359,9 @@ export const message = pgTable(
     senderPhone: text("sender_phone"),
     /** For outgoing messages no employee typed: phone | automation | campaign | api | finance. */
     origin: text("origin"),
+    /** Email channel: subject and Message-ID (threading). */
+    emailSubject: text("email_subject"),
+    emailMessageId: text("email_message_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

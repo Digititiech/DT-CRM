@@ -119,7 +119,7 @@ async function conversationFor(tx: Tx, ctx: Ctx) {
   const numbers = await tx
     .select({ id: s.whatsappNumber.id, ownerUserId: s.whatsappNumber.ownerUserId, type: s.whatsappNumber.type })
     .from(s.whatsappNumber)
-    .where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion")));
+    .where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion"), ne(s.whatsappNumber.type, "email")));
   const pick = numbers.find((n) => n.ownerUserId && n.ownerUserId === c.ownerUserId) ?? numbers.find((n) => n.type === "customer_service") ?? numbers[0];
   if (!pick) return null;
   const [conv] = await tx.insert(s.conversation).values({ contactId: c.id, numberId: pick.id }).onConflictDoNothing().returning({ id: s.conversation.id });

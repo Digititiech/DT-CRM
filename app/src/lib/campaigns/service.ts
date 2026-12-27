@@ -133,7 +133,7 @@ export async function listCampaigns(actor: Actor) {
 async function keepOwnersCustomers(tx: Tx, campaignId: string, numbers: string[]) {
   await tx.execute(sql`DELETE FROM campaign_recipient r USING contact ct WHERE r.campaign_id = ${campaignId} AND ct.id = r.contact_id AND NOT EXISTS (
     SELECT 1 FROM conversation cv JOIN whatsapp_number n ON n.id = cv.number_id
-    WHERE cv.contact_id = ct.id AND NOT n.is_history AND n.status <> 'archive'
+    WHERE cv.contact_id = ct.id AND NOT n.is_history AND n.status <> 'archive' AND n.type <> 'email'
       AND (n.owner_user_id = ct.owner_user_id OR EXISTS (SELECT 1 FROM number_handler h WHERE h.number_id = n.id AND h.user_id = ct.owner_user_id))
       AND EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = cv.id AND m.direction = 'in')
       ${numbers.length ? sql`AND cv.number_id IN (${sql.join(numbers.map((x) => sql`${x}::uuid`), sql`, `)})` : sql``})`);
@@ -413,6 +413,8 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
           .from(s.campaignRecipient)
           .innerJoin(s.contact, eq(s.contact.id, s.campaignRecipient.contactId))
           .where(and(eq(s.campaignRecipient.campaignId, c.id), eq(s.campaignRecipient.status, "pending")))
+          // Most recently active customers first; a fixed order, whatever plan the database picks.
+          .orderBy(sql`${s.contact.lastActivityAt} DESC NULLS LAST`, s.contact.id)
           .limit(room)
           .for("update", { of: s.campaignRecipient, skipLocked: true });
         /**
@@ -423,7 +425,7 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
           if (!ownerId) return null;
           const r = await tx.execute<{ number_id: string }>(sql`
             SELECT cv.number_id FROM conversation cv JOIN whatsapp_number n ON n.id = cv.number_id
-            WHERE cv.contact_id = ${contactId} AND n.status = 'connected' AND NOT n.is_history
+            WHERE cv.contact_id = ${contactId} AND n.status = 'connected' AND NOT n.is_history AND n.type <> 'email'
               AND (n.owner_user_id = ${ownerId} OR EXISTS (SELECT 1 FROM number_handler h WHERE h.number_id = n.id AND h.user_id = ${ownerId}))
               AND EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = cv.id AND m.direction = 'in')
               ${c.ownerNumbers.length ? sql`AND cv.number_id IN (${sql.join(c.ownerNumbers.map((x) => sql`${x}::uuid`), sql`, `)})` : sql``}

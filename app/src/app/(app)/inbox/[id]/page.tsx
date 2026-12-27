@@ -63,6 +63,15 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
   const team = people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));
   const openItems = (contact?.items ?? []).filter((i) => i.status === "open" && !i.archivedAt);
   const name = conv.contactName ?? (conv.isGroup ? t("group") : `+${conv.contactPhone}`);
+  // Email chats: a subject line on a message only when the thread's subject changes.
+  const subjects = messages.reduce<{ key: string; out: (string | null)[] }>(
+    (acc, m) => {
+      const k = m.emailSubject ? m.emailSubject.replace(/^((re|fwd?|رد)\s*:\s*)+/i, "").trim().toLowerCase() : null;
+      if (k && k !== acc.key) return { key: k, out: [...acc.out, m.emailSubject] };
+      return { key: acc.key, out: [...acc.out, null] };
+    },
+    { key: "", out: [] },
+  ).out;
   return (
     <div className={embed ? "flex h-full bg-surface" : "fixed inset-0 z-50 flex bg-surface md:static md:z-auto md:flex-1"}>
       <section aria-label={name} className="flex min-w-0 flex-1 flex-col bg-chat">
@@ -107,7 +116,7 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
           numbers={sendFrom}
           numberLabel={conv.numberLabel}
           numberId={fromId}
-          messages={messages.map((m) => ({
+          messages={messages.map((m, i) => ({
             id: m.id,
             direction: m.direction,
             kind: m.kind,
@@ -123,6 +132,7 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
             senderName: m.sentByUserId ? (nameOf.get(m.sentByUserId) ?? null) : m.direction === "out" && m.senderName ? t("formerStaff", { name: m.senderName }) : null,
             origin: m.origin,
             author: conv.isGroup && m.direction === "in" ? (m.senderName ?? (m.senderPhone ? `+${m.senderPhone}` : null)) : null,
+            subject: subjects[i],
           }))}
           contactName={name}
           templates={quick}

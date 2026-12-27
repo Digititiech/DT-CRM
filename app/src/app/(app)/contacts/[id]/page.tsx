@@ -142,7 +142,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-gray-600">
               <span className="flex items-center gap-1.5">
                 {country && <span aria-hidden>{flag(country.iso)}</span>}
-                <bdi dir="ltr" className="font-medium text-foreground">{contact.phone.startsWith("tenant-") ? "—" : formatPhone(contact.phone)}</bdi>
+                <bdi dir="ltr" className="font-medium text-foreground">{formatPhone(contact.phone)}</bdi>
               </span>
               {contact.email && <bdi dir="ltr">{contact.email}</bdi>}
               <span>{tp("since", { date: fmt.dateTime(contact.createdAt, { month: "long", year: "numeric" }) })}</span>
