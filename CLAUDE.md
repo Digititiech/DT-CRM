@@ -279,5 +279,15 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     Spec for his review: https://claude.ai/artifact/BDFE12JnqubdKThio9WBgf . Build in January after the GoHighLevel import and
     the simple monitoring page (services, resources, traffic, numbers, last backup); on a separate branch and a staging copy,
     never straight on main. Uptime is watched from outside by UptimeRobot (health keyword "db":true, and /login).
+  - [ ] Later (owner, 2026-12-28: "remember this to build it later"): AI agents (digital employees), spec in
+    `docs/ai-agents-build-spec.md` (owner's document, kept as given). Do not start before the owner says so. Read it in full first.
+    Its phases 0-6 go in order, each behind its measured gate. Core rules: agents start at "suggest"; no payment, campaign launch,
+    delete or permission tools exist for an agent; hard stop at 100% credit; prices of extra agents come from settings.
+    Facts it leaves open: the system is TypeScript (Next.js) on PostgreSQL 16 with Drizzle, tenant key is `company_id` (not `tenant_id`),
+    RLS exists. pgvector needs another Postgres image than the plain `postgres:16` we run; customer AI keys need a master key
+    separate from BETTER_AUTH_SECRET, which seals secrets today.
+    Ask the owner before building: (1) the spec keeps agents out of the public API unless he approves, while the definition of done
+    says every feature is in the API; (2) appointments are "not now", so the bookings agent has nothing to book in;
+    (3) the five reference documents it names are not in this repository. Share one model-provider layer with the automation assistant.
   - [ ] Auto-reply menu tree (owner: not now); WhatsApp alerts to employees; push for each new customer message
 - [ ] v1 features
