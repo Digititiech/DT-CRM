@@ -137,6 +137,9 @@ export const DEFAULT_PRESET = "sales";
 const permsOf = (subject: Subject): Permissions =>
   subject.permissions && Object.keys(subject.permissions).length ? subject.permissions : PRESETS[DEFAULT_PRESET];
 
+/** A company admin's own saved matrix; none saved = no limits (never the employees' default preset). */
+const adminPerms = (subject: Subject): Permissions => subject.permissions ?? {};
+
 export function companyHas(features: CompanyFeatures, key: string) {
   if (!byKey.has(key)) return false;
   return features[key] !== false;
@@ -155,7 +158,7 @@ export function levelOf(subject: Subject, company: CompanyFeatures, key: string)
     // A company admin has everything unless their own matrix limits it (owner, 2026-12-27).
     // Staff & permissions always stays, so a company is never locked out of its own settings.
     if (key === "users") return "write";
-    const p = permsOf(subject)[key];
+    const p = adminPerms(subject)[key];
     return p && rank[p.level] !== undefined ? p.level : "write";
   }
   if (subject.role === "manager") return key === "users" || key === "company" || key === "api" ? "read" : "write";
@@ -172,7 +175,7 @@ export function hasExtra(subject: Subject, company: CompanyFeatures, key: string
   if (!can(subject, company, key, "read")) return false;
   if (subject.platformRole === "admin") return true;
   if (subject.role === "admin") {
-    const p = permsOf(subject)[key];
+    const p = adminPerms(subject)[key];
     return !p || key === "users" || p.extras?.[extra] === true;
   }
   if (subject.role === "manager") return true;

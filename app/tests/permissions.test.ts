@@ -4,6 +4,17 @@ import { FEATURES, PRESETS, can, hasExtra, levelOf, sanitizePermissions, type Su
 const agent = (permissions: Subject["permissions"] = {}): Subject => ({ role: "agent", permissions });
 
 describe("permission matrix", () => {
+  it("a company admin without a saved matrix has write and every extra on every feature", () => {
+    for (const permissions of [{}, null]) {
+      const admin = { role: "admin", permissions } as unknown as Subject;
+      for (const f of FEATURES) {
+        expect([f.key, levelOf(admin, {}, f.key)]).toEqual([f.key, "write"]);
+        for (const e of f.extras ?? []) expect([f.key, e.key, hasExtra(admin, {}, f.key, e.key)]).toEqual([f.key, e.key, true]);
+      }
+    }
+  });
+
+
   it("lists every feature once, with Arabic and English labels", () => {
     const keys = FEATURES.map((f) => f.key);
     expect(new Set(keys).size).toBe(keys.length);
