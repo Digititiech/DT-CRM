@@ -3,3 +3,9 @@
 	# GOWA is internal only; never proxied.
 	reverse_proxy app:3000
 }
+
+# Old address (owner moved to app.dtcrm.cloud, 2026-12-27): links already sent to
+# customers (forms, documents, embeds) keep working by moving to the new address.
+dtcrm.deshalbm.com {
+	redir https://{$APP_DOMAIN}{uri} permanent
+}

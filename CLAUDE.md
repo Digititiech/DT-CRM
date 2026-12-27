@@ -155,8 +155,8 @@ Scale and shape, not "simple": ~29.5k contacts, ~58k opportunities.
 ## Hosting
 
 - **Production (2026-12-24): Hostinger KVM 2, Mumbai, Ubuntu 24.04 with Docker,
-  VM 2305447, IPv4 189.31.97.95, https://dtcrm.deshalbm.com** (A/AAAA records on
-  Hostinger DNS). Installed by `deploy/install.sh` as a Hostinger post-install script;
+  VM 2305447, IPv4 189.31.97.95, https://app.dtcrm.cloud** (owner, 2026-12-27; A/AAAA records on
+  Hostinger DNS). The old address dtcrm.deshalbm.com only redirects there (deploy/Caddyfile). Installed by `deploy/install.sh` as a Hostinger post-install script;
   `dtcrm-update.timer` pulls main every 5 min and redeploys. Domain lives in
   `deploy/site.env`. No SSH from the agent workspace: manage via git, the Hostinger
   API (Docker Manager lists the `dtcrm` project and its logs) and `/api/health`.
