@@ -2260,7 +2260,15 @@
       "sendFromNumber": "Sending number",
       "fallbackNumber": "Fallback number (yours)",
       "fallbackHelp": "Used when the responsible has no connected number, the customer never wrote to it, or it reached its daily cap.",
-      "ownerRisk": "Messages go out from employees' everyday numbers. The daily cap and pacing apply to each number on its own; keep it lower than promotion-number campaigns to protect their numbers from bans."
+      "ownerRisk": "Messages go out from employees' everyday numbers. The daily cap and pacing apply to each number on its own; keep it lower than promotion-number campaigns to protect their numbers from bans.",
+      "h_start": "When the campaign starts. Leave empty to start as soon as you launch it.",
+      "h_batch": "How many messages go out in each batch before the pause.",
+      "h_wait": "After each batch the system waits a random time in this range, then starts the next batch.",
+      "h_cap": "The most messages each number sends per day across all campaigns. When reached, sending continues the next day.",
+      "h_gap": "The wait between one message and the next inside a batch, random within the range, so sending does not look automated.",
+      "h_hours": "Nothing is sent on unticked days or outside these hours; what is left waits for the next opening.",
+      "h_example": "With these values: batches of {batch}, {gapMin}–{gapMax} seconds between messages, then {waitMin}–{waitMax} minutes before the next batch; about {perHour} messages an hour.",
+      "h_safe": "Smaller batches and longer waits mean less risk of the number being banned, especially for customers who never wrote to this number."
     },
     "ownMessage": "campaign's own message",
     "noNumber": "No WhatsApp number is linked. Add one to send campaigns.",

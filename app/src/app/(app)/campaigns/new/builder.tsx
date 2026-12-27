@@ -563,6 +563,7 @@ export function CampaignBuilder({
                 <label className="grid gap-1 text-sm">
                   <span className="font-semibold">{mode === "scheduled" ? b("startAt") : b("startAtOptional")}</span>
                   <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} className={input} />
+                  <span className="text-xs text-muted">{b("h_start")}</span>
                 </label>
               )}
               <label className="grid gap-1 text-sm">
@@ -577,6 +578,7 @@ export function CampaignBuilder({
                 <label className="grid gap-1 text-sm">
                   <span className="font-semibold">{b("batchSize")}</span>
                   <input type="number" min={1} max={200} value={batchSize} onChange={(e) => setBatchSize(Number(e.target.value))} className={input} />
+                  <span className="text-xs text-muted">{b("h_batch")}</span>
                 </label>
                 <label className="grid gap-1 text-sm sm:col-span-2">
                   <span className="font-semibold">{b("waitBetween")}</span>
@@ -586,6 +588,7 @@ export function CampaignBuilder({
                     <input type="number" min={1} max={1440} value={waitMax} onChange={(e) => setWaitMax(Number(e.target.value))} aria-label={b("to")} className={input} />
                     <span className="shrink-0 text-sm text-muted">{b("minutes")}</span>
                   </span>
+                  <span className="text-xs text-muted">{b("h_wait")}</span>
                 </label>
               </div>
             ) : null}
@@ -612,12 +615,14 @@ export function CampaignBuilder({
                       <span>{b("and")}</span>
                       <input type="time" value={to} onChange={(e) => setTo(e.target.value)} aria-label={b("to")} className="h-10 w-32 rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand" />
                     </div>
+                    <p className="text-xs text-muted">{b("h_hours")}</p>
                   </>
                 )}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="grid gap-1 text-sm">
                     <span className="font-semibold">{b("dailyCap")}</span>
                     <input type="number" min={1} max={5000} value={dailyCap} onChange={(e) => setDailyCap(Number(e.target.value))} className={input} />
+                    <span className="text-xs text-muted">{b("h_cap")}</span>
                   </label>
                   <label className="grid gap-1 text-sm">
                     <span className="font-semibold">{b("gap")}</span>
@@ -627,10 +632,19 @@ export function CampaignBuilder({
                       <input type="number" min={10} max={600} value={gapMax} onChange={(e) => setGapMax(Number(e.target.value))} aria-label={b("to")} className={input} />
                       <span className="shrink-0 text-sm text-muted">{b("seconds")}</span>
                     </span>
+                    <span className="text-xs text-muted">{b("h_gap")}</span>
                   </label>
                 </div>
               </div>
             </section>
+
+            {mode === "drip" && (
+              <p className="rounded-xl bg-sky-50 px-3 py-2.5 text-xs text-sky-900">
+                {b("h_example", { batch: batchSize, gapMin, gapMax, waitMin, waitMax: Math.max(waitMin, waitMax), perHour: Math.round((60 / ((batchSize * (gapMin + gapMax)) / 2 / 60 + (waitMin + Math.max(waitMin, waitMax)) / 2)) * batchSize) })}
+                <br />
+                {b("h_safe")}
+              </p>
+            )}
 
             {!!count && (
               <div className="rounded-xl bg-background px-3 py-2.5 text-sm">
