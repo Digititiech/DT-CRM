@@ -7,7 +7,7 @@ import { withSystem } from "../src/db/client";
 import { parseGowaWebhook } from "../src/lib/messaging/gowa";
 import { ingestEvent } from "../src/lib/inbox/ingest";
 import { checkConnections } from "../src/lib/monitor/connections";
-import { syncNumberHistory, numbersNeedingHistory } from "../src/lib/inbox/history";
+import { syncNumberHistory, numbersNeedingHistory, catchUpNumber } from "../src/lib/inbox/history";
 import type { MessagingProvider, StoredMessage } from "../src/lib/messaging/types";
 
 const app = appDb();
@@ -90,5 +90,23 @@ describe("history sync", () => {
     expect((await owner.pool.query(`SELECT count(*)::int n FROM notification`)).rows[0].n).toBe(0);
     expect(await numbersNeedingHistory(CO, app.db)).toHaveLength(0); // follow-up is 30 minutes away
     expect(await syncNumberHistory(CO, numberId, fake, app.db)).toMatchObject({ stored: 0 }); // nothing twice
+  });
+});
+
+describe("catch-up after a restart", () => {
+  it("stores messages the webhook missed as live ones, once, and skips quiet chats", async () => {
+    const now = Date.now();
+    const at = (minAgo: number) => new Date(now - minAgo * 60_000);
+    const msg = (id: string, minAgo: number): StoredMessage => ({ id, senderJid: null, fromMe: false, at: at(minAgo), body: id, media: null });
+    const fake = {
+      listChats: async () => ({ total: 2, chats: [{ jid: "971502220000@s.whatsapp.net", name: "مريم", lastMessageAt: at(2) }, { jid: "971503330000@s.whatsapp.net", name: "old", lastMessageAt: at(120) }] }),
+      listChatMessages: async (_d: string, jid: string) => (jid.startsWith("9715022") ? { total: 3, messages: [msg("new2", 2), msg("new1", 4), msg("old1", 90)] } : { total: 1, messages: [msg("x", 120)] }),
+    } as unknown as MessagingProvider;
+    // the first missed message already came through the webhook
+    await withSystem(CO, (tx) => ingestEvent(tx, { type: "message", deviceId: "d1", devicePhone: null, externalId: "new1", contactPhone: "971502220000", contactLid: null, contactName: "مريم", fromMe: false, at: at(4), body: "new1", media: null }), app.db);
+    expect(await catchUpNumber(CO, numberId, fake, at(30), app.db)).toBe(1);
+    expect((await owner.pool.query(`SELECT external_id FROM message ORDER BY created_at`)).rows.map((r) => r.external_id).sort()).toEqual(["new1", "new2"]);
+    expect((await owner.pool.query(`SELECT unread_count FROM conversation`)).rows).toEqual([{ unread_count: 2 }]);
+    expect(await catchUpNumber(CO, numberId, fake, at(30), app.db)).toBe(0);
   });
 });

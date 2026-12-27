@@ -101,3 +101,45 @@ export async function numbersNeedingHistory(companyId: string, db?: Db) {
 export async function requestHistorySync(companyId: string, numberId: string, db?: Db) {
   await withSystem(companyId, (tx) => tx.update(s.whatsappNumber).set({ historyRequestedAt: sql`now()` }).where(eq(s.whatsappNumber.id, numberId)), db);
 }
+
+const CATCH_CHATS = 50;
+const CATCH_MESSAGES = 30;
+
+/**
+ * Catch-up after a restart: WhatsApp's webhook gives up after a few seconds, so
+ * messages that arrive while the app restarts (a deploy) never reach us. This
+ * reads the chats that moved since `since` and stores what is missing as LIVE
+ * messages (unread, routing, alerts, automations), exactly as if the webhook had
+ * delivered them. Messages we already have are matched by their WhatsApp id.
+ */
+export async function catchUpNumber(companyId: string, numberId: string, provider: MessagingProvider, since: Date, db?: Db): Promise<number> {
+  const [n] = await withSystem(companyId, (tx) => tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, numberId)), db);
+  if (!n?.deviceId || n.status !== "connected") return 0;
+  let stored = 0;
+  const { chats } = await provider.listChats(n.deviceId, 0, CATCH_CHATS); // newest first
+  for (const chat of chats) {
+    if (chat.lastMessageAt && chat.lastMessageAt < since) break;
+    const [server] = chat.jid.split("@").slice(1);
+    if (server !== "s.whatsapp.net" && server !== "lid") continue;
+    let page = await provider.listChatMessages(n.deviceId, chat.jid, 0, CATCH_MESSAGES);
+    const asc = page.messages.length > 1 && page.messages[0].at < page.messages[page.messages.length - 1].at;
+    if (asc && page.total > CATCH_MESSAGES) page = await provider.listChatMessages(n.deviceId, chat.jid, page.total - CATCH_MESSAGES, CATCH_MESSAGES);
+    const msgs = page.messages.filter((m) => m.at >= since).sort((a, b) => a.at.getTime() - b.at.getTime());
+    if (!msgs.length) continue;
+    const lid = lidFromJid(chat.jid);
+    let phone = phoneFromJid(chat.jid);
+    if (!phone) for (const m of msgs) if (!m.fromMe && (phone = phoneFromJid(m.senderJid))) break;
+    if (!phone && lid) {
+      const [known] = await withSystem(companyId, (tx) => tx.select({ phone: s.whatsappLid.phone }).from(s.whatsappLid).where(eq(s.whatsappLid.lid, lid)), db);
+      phone = known?.phone ?? null;
+    }
+    if (!phone || phone === n.phone) continue;
+    await withSystem(companyId, async (tx) => {
+      for (const m of msgs) {
+        const r = await ingestEvent(tx, { type: "message", deviceId: n.deviceId, devicePhone: n.phone, externalId: m.id, contactPhone: phone, contactLid: lid, contactName: chat.name, fromMe: m.fromMe, at: m.at, body: m.body, media: m.media }, { numberId: n.id });
+        if (r.kind === "message" && !r.duplicate) stored++;
+      }
+    }, db);
+  }
+  return stored;
+}

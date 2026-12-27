@@ -16,7 +16,7 @@ import { deliverWebhooks, pruneDeliveries } from "@/lib/integrations/service";
 import { expireQuotes } from "@/lib/finance/service";
 import { resumeDuePauses } from "@/lib/platform/lifecycle";
 import { getCompanySettings } from "@/lib/settings/company";
-import { numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
+import { catchUpNumber, numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
 
 const EVERY_MS = 30_000; // connection checks and scheduled messages
 
@@ -122,6 +122,37 @@ async function history() {
   }
 }
 
+/**
+ * Missed messages: a deploy restarts the app, and WhatsApp's webhook gives up
+ * after ~3 s. Right after start, and every 5 minutes, read the chats that moved
+ * recently and store whatever never arrived (matched by WhatsApp id).
+ */
+async function catchUp() {
+  const started = Date.now();
+  for (let first = true; ; first = false) {
+    await new Promise((r) => setTimeout(r, first ? 20_000 : 5 * 60_000));
+    const since = new Date(first ? started - 30 * 60_000 : Date.now() - 15 * 60_000);
+    try {
+      const { isDemoCompany } = await import("@/lib/platform/demo");
+      const s = await import("@/db/schema");
+      for (const companyId of await activeCompanyIds()) {
+        if (await isDemoCompany(companyId)) continue;
+        const nums = await withSystem(companyId, (tx) => tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber));
+        for (const n of nums) {
+          try {
+            const got = await catchUpNumber(companyId, n.id, messaging(), since);
+            if (got) console.log(`catch-up ${n.id}: ${got} missed messages stored`);
+          } catch (e) {
+            console.error(`catch-up ${n.id} failed`, e instanceof Error ? e.message : e);
+          }
+        }
+      }
+    } catch (e) {
+      console.error("catch-up failed", e);
+    }
+  }
+}
+
 console.log("worker started");
 // State of each number (no personal data), to check links after a deploy.
 void (async () => {
@@ -140,6 +171,7 @@ void (async () => {
 })();
 void imports();
 void history();
+void catchUp();
 void pushLoop();
 void nightly();
 setInterval(nightly, 24 * 60 * 60 * 1000);
