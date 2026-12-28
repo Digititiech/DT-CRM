@@ -414,6 +414,13 @@
       "when": 1798800000000,
       "tag": "0058_support_email",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798900000000,
+      "tag": "0059_multi_company_users",
+      "breakpoints": true
     }
   ]
 }

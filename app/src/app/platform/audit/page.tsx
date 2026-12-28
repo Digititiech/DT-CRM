@@ -10,7 +10,7 @@ import { canPlatform } from "@/lib/platform/staff";
 /** Everything the platform team did, entering companies included. */
 export default async function PlatformAudit({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
   const u = (await getSessionUser())!;
-  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   if (!canPlatform(me, "audit")) redirect("/platform");
   const t = await getTranslations("platform.audit");
   const fmt = await getFormatter();

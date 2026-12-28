@@ -98,9 +98,10 @@ export async function deleteEmployee(actor: Actor, userId: string, word: string)
   assertConfirmed(word);
   admin(actor);
   if (uid(actor) === userId) throw new Error("you can't delete yourself");
-  await withActor(actor, async (tx) => {
+  const login = await withActor(actor, async (tx) => {
     const [u] = await tx.select().from(s.user).where(eq(s.user.id, userId));
     if (!u) throw new Error("not found");
+    if (u.platformRole) throw new Error("هذا الحساب من فريق المنصة. أزل صلاحية المنصة عنه أولاً من المنصة › المستخدمون.");
     // Live work must be handed over first; history (sent messages, closed cards) keeps their name.
     const used = await tx.execute<{ customers: number; open: number; numbers: number }>(sql`
       SELECT (SELECT count(*)::int FROM contact WHERE owner_user_id = ${userId}) AS customers,
@@ -115,7 +116,9 @@ export async function deleteEmployee(actor: Actor, userId: string, word: string)
     await tx.update(s.workItem).set({ formerAssigneeName: u.name, assigneeUserId: null }).where(eq(s.workItem.assigneeUserId, userId));
     await tx.delete(s.user).where(eq(s.user.id, userId));
     await log(tx, actor, "user", userId, { name: u.name, email: u.email });
+    return u.loginUserId;
   });
+  if (login) await (await import("@/lib/platform/people")).settleLogin(login);
 }
 
 /* ---------- Companies: archive, restore, purge after 48 h (platform admin) ---------- */
@@ -164,7 +167,10 @@ export async function purgeArchivedCompanies(db: Db = getDb(), now = new Date())
   for (const c of due) {
     const devices = await db.select({ d: s.whatsappNumber.deviceId }).from(s.whatsappNumber).where(and(eq(s.whatsappNumber.companyId, c.id), isNotNull(s.whatsappNumber.deviceId)));
     for (const { d } of devices) if (d) await messaging().deleteDevice(d).catch(() => undefined);
+    const shared = await db.select({ id: s.user.loginUserId }).from(s.user).where(and(eq(s.user.companyId, c.id), isNotNull(s.user.loginUserId)));
     await db.delete(s.company).where(eq(s.company.id, c.id));
+    const { settleLogin } = await import("@/lib/platform/people");
+    for (const x of shared) await settleLogin(x.id!, db);
     console.log(`company ${c.id} "${c.name}" purged after its grace period`);
   }
   return due.length;

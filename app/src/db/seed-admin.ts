@@ -35,7 +35,7 @@ async function main() {
         console.log(`company created: ${slug}`);
       }
     }
-    const found = await c.query<{ id: string }>(`SELECT id FROM "user" WHERE email = $1`, [email.toLowerCase()]);
+    const found = await c.query<{ id: string }>(`SELECT id FROM "user" WHERE email = $1 AND login_user_id IS NULL`, [email.toLowerCase()]);
     const userId = found.rows[0]?.id ?? randomUUID();
     if (found.rows[0]) {
       await c.query(

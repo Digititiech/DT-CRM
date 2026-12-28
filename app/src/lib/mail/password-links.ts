@@ -18,7 +18,7 @@ export const baseUrl = () => (process.env.BETTER_AUTH_URL ?? "http://localhost:3
  */
 async function userById(db: Db, id: string) {
   const [u] = await db
-    .select({ id: s.user.id, name: s.user.name, email: s.user.email, locale: s.user.locale, active: s.user.active, companyId: s.user.companyId })
+    .select({ id: s.user.id, name: s.user.name, email: s.user.email, locale: s.user.locale, active: s.user.active, companyId: s.user.companyId, loginUserId: s.user.loginUserId })
     .from(s.user)
     .where(eq(s.user.id, id));
   return u;
@@ -38,27 +38,33 @@ export async function issueLink(userId: string, purpose: LinkPurpose, db: Db = g
   return { token, url: `${baseUrl()}/password/${token}` };
 }
 
-/** Invite email with a set-password link. Returns how the send went. */
+/** Invite email with a set-password link. Returns how the send went. A shared person's link sets their one password. */
 export async function sendInvite(userId: string, db: Db = getDb()) {
   const u = await userById(db, userId);
   if (!u) throw new Error("user not found");
-  const { url } = await issueLink(u.id, "invite", db);
+  const { url } = await issueLink(u.loginUserId ?? u.id, "invite", db);
   const m = inviteEmail({ lang: u.locale, name: u.name, company: await companyName(db, u.companyId), url, hours: LINK_HOURS.invite, email: u.email });
   return sendMail({ to: u.email, ...m, kind: "invite", companyId: u.companyId }, { db });
 }
 
 /** "Forgot password": only for active accounts, and silent about unknown emails. */
 export async function requestReset(email: string, db: Db = getDb()) {
-  const [u] = await db.select({ id: s.user.id }).from(s.user).where(and(eq(s.user.email, email.trim().toLowerCase()), eq(s.user.active, true)));
+  const [u] = await db.select({ id: s.user.id }).from(s.user).where(and(eq(s.user.email, email.trim().toLowerCase()), eq(s.user.active, true), isNull(s.user.loginUserId)));
   if (!u) return;
   const recent = await db
     .select({ t: s.passwordToken.tokenHash })
     .from(s.passwordToken)
     .where(and(eq(s.passwordToken.userId, u.id), gt(s.passwordToken.createdAt, new Date(Date.now() - 60e3))));
   if (recent.length) return; // one email a minute at most
-  const full = await userById(db, u.id);
-  const { url } = await issueLink(u.id, "reset", db);
-  await sendMail({ to: full.email, ...resetEmail({ lang: full.locale, name: full.name, url, hours: LINK_HOURS.reset }), kind: "reset", companyId: full.companyId }, { db });
+  await sendReset(u.id, db);
+}
+
+/** The reset email itself (also sent by the platform admin for someone). */
+export async function sendReset(userId: string, db: Db = getDb()) {
+  const full = await userById(db, userId);
+  if (!full) throw new Error("user not found");
+  const { url } = await issueLink(full.id, "reset", db);
+  return sendMail({ to: full.email, ...resetEmail({ lang: full.locale, name: full.name, url, hours: LINK_HOURS.reset }), kind: "reset", companyId: full.companyId }, { db });
 }
 
 export async function checkLink(token: string, db: Db = getDb()) {

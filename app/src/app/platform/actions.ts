@@ -11,7 +11,7 @@ async function platformUser(): Promise<PlatformUser & { sessionId: string }> {
   const ids = await getSessionIds();
   const u = await getSessionUser();
   if (!ids || !u?.platformRole) throw new Error("forbidden");
-  return { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions, sessionId: ids.sessionId };
+  return { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions, sessionId: ids.sessionId };
 }
 
 export async function enterCompanyAction(companyId: string) {
@@ -226,39 +226,6 @@ export async function savePlansAction(f: FormData): Promise<Result> {
       if ((await getPlatformConfig()).rollout.flows !== flows) await savePlatformSection(p, "rollout", { flows });
     }
     revalidatePath("/", "layout");
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, error: readable(e) };
-  }
-}
-
-export async function inviteStaffAction(f: FormData): Promise<Result> {
-  try {
-    const p = await platformUser();
-    const { inviteStaff, PLATFORM_PERMS } = await import("@/lib/platform/staff");
-    await inviteStaff(p, {
-      name: String(f.get("name") ?? ""),
-      email: String(f.get("email") ?? ""),
-      role: f.get("role") === "admin" ? "admin" : "staff",
-      perms: Object.fromEntries(PLATFORM_PERMS.map((k) => [k, f.get(`p_${k}`) === "on"])),
-    });
-    revalidatePath("/platform/staff");
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, error: readable(e) };
-  }
-}
-
-export async function updateStaffAction(userId: string, f: FormData): Promise<Result> {
-  try {
-    const p = await platformUser();
-    const { updateStaff, PLATFORM_PERMS } = await import("@/lib/platform/staff");
-    await updateStaff(p, userId, {
-      role: f.get("role") === "admin" ? "admin" : "staff",
-      perms: Object.fromEntries(PLATFORM_PERMS.map((k) => [k, f.get(`p_${k}`) === "on"])),
-      active: f.get("active") === "on",
-    });
-    revalidatePath("/platform/staff");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: readable(e) };

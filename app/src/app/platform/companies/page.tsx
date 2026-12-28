@@ -18,7 +18,7 @@ export default async function Companies({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const t = await getTranslations("platform.companiesPage");
   const fmt = await getFormatter();
-  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   const [all, plans, cfg] = await Promise.all([companiesWithStats(me), getPlans(), getPlatformConfig()]);
   const q = (sp.q ?? "").trim().toLowerCase();
   const list = all.filter(

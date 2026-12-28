@@ -42,6 +42,13 @@ export function inviteEmail(v: { lang?: string | null; name: string; company: st
       );
 }
 
+/** Someone with an account is added to another company: same email and password. */
+export function addedToCompanyEmail(v: { lang?: string | null; name: string; company: string; url: string }) {
+  return L(v.lang) === "ar"
+    ? frame("ar", `أُضيف حسابك إلى ${v.company}`, [`مرحباً ${v.name}،`, `أصبح بإمكانك العمل في ${v.company} على DT-CRM بالبريد وكلمة المرور نفسيهما.`, "تنتقل بين شركاتك من اسم الشركة أعلى الصفحة."], { label: "تسجيل الدخول", url: v.url }, "إذا لم تكن تتوقع هذه الرسالة فتجاهلها.")
+    : frame("en", `You were added to ${v.company}`, [`Hello ${v.name},`, `You can now work in ${v.company} on DT-CRM with the same email and password.`, "Move between your companies from the company name at the top of the page."], { label: "Sign in", url: v.url }, "If you did not expect this email, ignore it.");
+}
+
 export function resetEmail(v: { lang?: string | null; name: string; url: string; hours: number }) {
   const lang = L(v.lang);
   return lang === "ar"

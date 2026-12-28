@@ -7,6 +7,7 @@ import { unreadCount } from "@/lib/work/service";
 import { myOpenCounts } from "@/lib/tasks/service";
 import { Rail, type RailItem } from "@/components/shell/rail";
 import { Icon } from "@/components/icons";
+import { CompanySwitcher, CompanyWatch } from "@/components/shell/company-switcher";
 import { TopBar } from "@/components/shell/top-bar";
 import { activeAnnouncement, getPlatformConfig } from "@/lib/platform/config";
 
@@ -16,6 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const t = await getTranslations("nav");
   const tp = await getTranslations("platform");
   const locale = await getLocale();
+  const companies = { list: user.companies, current: user.companyId, label: t("switchCompany") };
   const a = abilities(user);
   const [unread, tasks, cfg] = await Promise.all([unreadCount(actorOf(user)), a.can("tasks") ? myOpenCounts(actorOf(user)) : null, getPlatformConfig()]);
   const news = activeAnnouncement(cfg.announcement, user.role);
@@ -72,8 +74,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           }
         />
-        <main className="min-w-0 flex-1 pb-16 md:pb-0">
+        <main className={`min-w-0 flex-1 pb-16 md:pb-0 ${companies.list.length ? "max-md:[--strip:3rem]" : ""}`}>
+          <CompanyWatch companyId={user.companyId} loginId={user.loginId} />
+          {companies.list.length > 0 && (
+            <div className="flex h-12 items-center border-b border-line bg-surface px-3 md:hidden">
+              <CompanySwitcher {...companies} name={user.companyName} />
+            </div>
+          )}
           <TopBar
+            companies={companies}
             user={{ name: user.name, company: user.companyName, platform: !!user.platformRole }}
             unread={unread}
             labels={{ notifications: t("notifications"), help: t("help"), signOut: t("signOut"), platform: tp("title"), account: t("account") }}

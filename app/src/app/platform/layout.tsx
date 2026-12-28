@@ -30,8 +30,8 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     { href: "/platform/bin", label: t("bin"), perm: "companies.edit" },
     { href: "/platform/settings", label: t("mail"), perm: "mail" },
   ];
-  const [twoFa] = await getDb().select({ on: s.user.twoFactorEnabled }).from(s.user).where(eq(s.user.id, u.id));
-  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  const [twoFa] = await getDb().select({ on: s.user.twoFactorEnabled }).from(s.user).where(eq(s.user.id, u.loginId));
+  const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   return (
     <div className="flex min-h-screen flex-col bg-background md:flex-row">
       <aside className="flex shrink-0 flex-col gap-1 bg-gray-900 text-gray-200 md:sticky md:top-0 md:h-screen md:w-56">

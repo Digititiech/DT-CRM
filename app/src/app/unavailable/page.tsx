@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { getPlatformConfig } from "@/lib/platform/config";
 import { BrandMark, PlatformFooter } from "@/components/brand/brand";
+import { CompanySwitcher } from "@/components/shell/company-switcher";
 import { SignOutButton } from "@/components/sign-out-button";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export default async function Unavailable() {
               {cfg.general.supportEmail && <a href={`mailto:${cfg.general.supportEmail}`} dir="ltr" className="flex h-11 items-center justify-center rounded-xl border border-gray-300 font-semibold">{cfg.general.supportEmail}</a>}
             </div>
           )}
+          {u.companies.length > 0 && <div className="mt-6 flex justify-center"><CompanySwitcher list={u.companies} current={null} label={tn("switchCompany")} name={null} /></div>}
           <div className="mt-6 text-sm"><SignOutButton label={tn("signOut")} /></div>
         </div>
       </main>

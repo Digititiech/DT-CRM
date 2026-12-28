@@ -13,7 +13,7 @@ import * as schema from "@/db/schema";
 export const auth = betterAuth({
   database: drizzleAdapter(getDb(), {
     provider: "pg",
-    schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification, twoFactor: schema.twoFactor },
+    schema: { user: schema.loginUser, session: schema.session, account: schema.account, verification: schema.verification, twoFactor: schema.twoFactor },
   }),
   // Accounts are created by admins only; there is no public sign-up.
   emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 10 },

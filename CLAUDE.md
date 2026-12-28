@@ -302,6 +302,17 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     written from lib/flows/registry.ts. Search runs in the browser (lib/help/search.ts + lib/text-search.ts, shared with the settings menu):
     Arabic spelling variants, plurals, dialect words in `keywords`, one wrong letter; opens the section that answers. "?" in the top bar
     (phones: More) opens the article of the page you are on via /help?from=<path>. docs/help/ is gone.
+  - [x] (owner, 2026-12-28, migration 0059) All users in one place, and one person in several companies. Platform → «المستخدمون»
+    (/platform/staff, platform admin only, lib/platform/people.ts) lists everyone who signs in (platform team + every company, demo left out)
+    with filters; a person's page manages details, password, links, sessions, two-step, companies and platform access; /[id]/[companyId]
+    manages role, numbers, permissions, hand-over and removal there with the same services and components (components/employee/sections.tsx)
+    the company uses. **Model:** a person in one company is one "user" row; in a second company the sign-in part becomes its own row
+    (company_id null) and each company has its own employee row with login_user_id. So user.id is always one company's employee and RLS is
+    unchanged. SessionUser.id = the employee in the open company, SessionUser.loginId = the account: use loginId for sign-in and platform
+    matters. Look up sign-ins by email only among rows with login_user_id null (Better Auth reads the view login_user). Leaving down to one
+    company folds back to one row (settleLogin). A company admin cannot change the email or password of a shared or platform account.
+    Switching: the company name at the top (phones: a bar on top); always a full page load, and other tabs reload (CompanyWatch).
+    Phone alerts come from all their companies, named, through /switch/<company>?to=. Subscriber staff still never get platform access.
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).

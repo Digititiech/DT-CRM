@@ -1,78 +1,96 @@
-import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
-import { getSessionUser } from "@/lib/auth";
-import { canPlatform, listStaff, PLATFORM_PERMS } from "@/lib/platform/staff";
-import { ActionForm } from "@/components/action-form";
+import Link from "next/link";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { listPeople, PEOPLE_PAGE, type PeopleFilter } from "@/lib/platform/people";
+import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { btnCls, inputCls } from "@/components/ui-classes";
-import { inviteStaffAction, updateStaffAction } from "../actions";
+import { btnGhost } from "./ui";
+import { companyChoices, platformAdminOnly } from "./shared";
 
-/** Platform team: who can do what in the console. */
-export default async function Staff() {
-  const u = (await getSessionUser())!;
-  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
-  if (!canPlatform(me, "staff")) redirect("/platform");
+type SP = Record<string, string | string[] | undefined>;
+const one = <T extends string>(v: SP[string], ok: readonly T[]) => (typeof v === "string" && (ok as readonly string[]).includes(v) ? (v as T) : undefined);
+
+/** Everyone who can sign in: the platform team and every company's people, in one list. */
+export default async function People({ searchParams }: { searchParams: Promise<SP> }) {
+  const me = await platformAdminOnly();
+  const sp = await searchParams;
   const t = await getTranslations("platform.staff");
-  const people = await listStaff(me);
-  const grantable = PLATFORM_PERMS.filter((p) => p !== "staff" && p !== "mail");
-  const perms = (prefix: string, current: Record<string, boolean>, disabled = false) => (
-    <div className="grid gap-1.5 sm:grid-cols-2">
-      {grantable.map((p) => (
-        <label key={p} className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name={`p_${p}`} defaultChecked={p === "companies.view" || !!current[p]} disabled={disabled || p === "companies.view"} />
-          {t(`perm.${p.replace(".", "_")}`)}
-        </label>
-      ))}
-    </div>
+  const fmt = await getFormatter();
+  const companies = await companyChoices();
+  const f: PeopleFilter = {
+    q: typeof sp.q === "string" ? sp.q.slice(0, 100) : undefined,
+    company: one(sp.company, companies.map((c) => c.id)),
+    type: one(sp.type, ["platform", "company", "multi"] as const),
+    role: one(sp.role, ["admin", "agent"] as const),
+    status: one(sp.status, ["active", "inactive", "invited"] as const),
+    page: Math.max(1, Math.floor(Number(sp.page)) || 1),
+  };
+  const rows = await listPeople(me, f);
+  const total = rows[0]?.total ?? 0;
+  const filtered = !!(f.q || f.company || f.type || f.role || f.status);
+  const link = (page: number) => `/platform/staff?${new URLSearchParams(Object.entries({ ...f, page: String(page) }).filter(([, v]) => v) as [string, string][])}`;
+  const sel = (name: "company" | "type" | "role" | "status", options: { id: string; name: string }[]) => (
+    <select name={name} defaultValue={f[name] ?? ""} aria-label={t(`filter.${name}`)} className={inputCls}>
+      <option value="">{t(`filter.${name}`)}</option>
+      {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+    </select>
   );
+  const pill = "rounded-md px-2 py-0.5 text-xs";
   return (
-    <div className="flex max-w-5xl flex-col gap-4 px-4 py-6 md:px-8">
-      <div>
-        <h1 className="text-[22px] font-bold">{t("title")}</h1>
-        <p className="text-sm text-muted">{t("help")}</p>
+    <div className="flex max-w-6xl flex-col gap-4 px-4 py-6 md:px-8">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[22px] font-bold">{t("title")}</h1>
+          <p className="text-sm text-muted">{t("help")}</p>
+        </div>
+        <Link href="/platform/staff/new" className={`${btnCls} inline-flex items-center`}>+ {t("add")}</Link>
       </div>
-      <ul className="flex flex-col gap-3">
-        {people.map((p) => (
-          <li key={p.id} className="rounded-[14px] border border-line bg-surface">
-            <details>
-              <summary className="flex cursor-pointer flex-wrap items-center gap-3 px-4 py-3">
-                <span className="flex-1 font-semibold">{p.name} <span className="text-sm font-normal text-muted" dir="ltr">{p.email}</span></span>
-                <span className="rounded-md bg-line-soft px-2 py-0.5 text-xs">{p.role === "admin" ? t("admin") : t("staffRole")}</span>
-                {!p.active && <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{t("inactive")}</span>}
-                {p.inHouse && <span className="rounded-md bg-teal-100 px-2 py-0.5 text-xs text-teal-900">{t("inHouse")}</span>}
-              </summary>
-              <ActionForm action={updateStaffAction.bind(null, p.id)} className="grid gap-3 border-t border-line px-4 py-4">
-                <fieldset className="flex gap-4 text-sm">
-                  <legend className="sr-only">{t("role")}</legend>
-                  <label className="flex items-center gap-1.5"><input type="radio" name="role" value="staff" defaultChecked={p.role === "staff"} />{t("staffRole")}</label>
-                  <label className="flex items-center gap-1.5"><input type="radio" name="role" value="admin" defaultChecked={p.role === "admin"} />{t("admin")}</label>
-                </fieldset>
-                {perms(p.id, (p.perms ?? {}) as Record<string, boolean>)}
-                <p className="text-xs text-muted">{t("adminNote")}</p>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={p.active} disabled={p.id === u.id} />{t("active")}</label>
-                {p.id === u.id && <input type="hidden" name="active" value="on" />}
-                <button className={`${btnCls} justify-self-start`}>{t("save")}</button>
-              </ActionForm>
-            </details>
+      <form className="grid grid-cols-2 gap-2 rounded-[14px] border border-line bg-surface p-3 max-lg:[&>input]:col-span-2 lg:grid-cols-[2fr_1.3fr_1fr_1fr_1fr_auto]">
+        <input name="q" type="search" defaultValue={f.q} placeholder={t("search")} aria-label={t("search")} className={inputCls} />
+        {sel("company", companies)}
+        {sel("type", (["platform", "company", "multi"] as const).map((id) => ({ id, name: t(`type.${id}`) })))}
+        {sel("role", (["admin", "agent"] as const).map((id) => ({ id, name: t(`roles.${id}`) })))}
+        {sel("status", (["active", "inactive", "invited"] as const).map((id) => ({ id, name: t(`status.${id}`) })))}
+        <div className="flex gap-2">
+          <button className={btnCls}>{t("apply")}</button>
+          {filtered && <Link href="/platform/staff" className={btnGhost}>{t("clear")}</Link>}
+        </div>
+      </form>
+      <p className="text-sm text-muted" role="status">{t("count", { n: total })}</p>
+      <ul className="divide-y divide-line-soft rounded-[14px] border border-line bg-surface">
+        {rows.length === 0 && <li className="p-8 text-center text-muted">{t(filtered ? "noMatch" : "empty")}</li>}
+        {rows.map((p) => (
+          <li key={p.id}>
+            <Link href={`/platform/staff/${p.id}`} className="grid gap-2 px-4 py-3 hover:bg-background md:grid-cols-[1.4fr_2fr_auto] md:items-center md:gap-4">
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-semibold" style={avatarColors(p.email)}>{initialOf(p.name)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{p.name}</span>
+                  <span className="block truncate text-start text-xs text-gray-500"><bdi dir="ltr">{p.email}</bdi></span>
+                </span>
+              </span>
+              <span className="flex flex-wrap gap-1.5">
+                {p.platform_role && <span className={`${pill} bg-gray-900 text-white`}>{t(p.platform_role === "admin" ? "admin" : "staffRole")}</span>}
+                {p.seats.map((c) => (
+                  <span key={c.id} className={`${pill} ${c.active ? "bg-line-soft text-gray-800" : "bg-line-soft text-gray-500 line-through"}`}>
+                    {c.company} · {t(`roles.${c.role}`)}
+                  </span>
+                ))}
+              </span>
+              <span className="flex items-center gap-2 text-xs text-gray-600 md:justify-end">
+                <span className={`${pill} ${!p.has_login ? "bg-amber-100 text-amber-900" : p.active ? "bg-green-100 text-green-800" : "bg-gray-200 text-gray-700"}`}>{t(`status.${!p.has_login ? "invited" : p.active ? "active" : "inactive"}`)}</span>
+                {p.last_login && <span>{t("lastLogin", { at: fmt.dateTime(new Date(p.last_login), { dateStyle: "medium" }) })}</span>}
+              </span>
+            </Link>
           </li>
         ))}
       </ul>
-      <section className="rounded-[14px] border border-line bg-surface p-5">
-        <h2 className="mb-1 font-bold">{t("invite")}</h2>
-        <p className="mb-3 text-sm text-muted">{t("inviteHelp")}</p>
-        <ActionForm action={inviteStaffAction} resetOnSuccess className="grid gap-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-sm">{t("name")}<input name="name" required className={inputCls} /></label>
-            <label className="grid gap-1 text-sm">{t("email")}<input name="email" type="email" required dir="ltr" className={inputCls} /></label>
-          </div>
-          <fieldset className="flex gap-4 text-sm">
-            <legend className="sr-only">{t("role")}</legend>
-            <label className="flex items-center gap-1.5"><input type="radio" name="role" value="staff" defaultChecked />{t("staffRole")}</label>
-            <label className="flex items-center gap-1.5"><input type="radio" name="role" value="admin" />{t("admin")}</label>
-          </fieldset>
-          {perms("new", {})}
-          <button className={`${btnCls} justify-self-start`}>{t("send")}</button>
-        </ActionForm>
-      </section>
+      {total > PEOPLE_PAGE && (
+        <nav className="flex items-center gap-3 text-sm" aria-label={t("pages")}>
+          {f.page! > 1 && <Link href={link(f.page! - 1)} className={btnGhost}>{t("prev")}</Link>}
+          <span className="text-muted">{f.page} / {Math.ceil(total / PEOPLE_PAGE)}</span>
+          {f.page! * PEOPLE_PAGE < total && <Link href={link(f.page! + 1)} className={btnGhost}>{t("next")}</Link>}
+        </nav>
+      )}
     </div>
   );
 }

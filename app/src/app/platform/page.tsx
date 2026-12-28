@@ -11,7 +11,7 @@ export default async function PlatformHome() {
   const t = await getTranslations("platform.home");
   const tc = await getTranslations("platform.companiesPage");
   const fmt = await getFormatter();
-  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   const [list, plans, cfg] = await Promise.all([companiesWithStats(me), getPlans(), getPlatformConfig()]);
   const live = list.filter((c) => c.status !== "archived");
   const by = (st: string) => live.filter((c) => c.status === st).length;

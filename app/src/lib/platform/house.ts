@@ -207,7 +207,7 @@ async function tenantFacts(companyId: string, db: Db) {
             (SELECT count(*)::int FROM "user" u WHERE u.active AND u.platform_role IS NULL) AS users,
             (SELECT count(*)::int FROM whatsapp_number n WHERE n.status <> 'archive') AS numbers,
             (SELECT count(*)::int FROM contact) AS contacts,
-            (SELECT max(se.created_at) FROM session se JOIN "user" u ON u.id = se.user_id WHERE u.platform_role IS NULL) AS last_login,
+            (SELECT max(se.created_at) FROM session se JOIN "user" u ON u.id = se.user_id OR (u.login_user_id = se.user_id AND se.active_company_id = u.company_id) WHERE u.platform_role IS NULL) AS last_login,
             (SELECT name FROM "user" WHERE role = 'admin' AND platform_role IS NULL ORDER BY created_at LIMIT 1) AS owner_name,
             (SELECT email FROM "user" WHERE role = 'admin' AND platform_role IS NULL ORDER BY created_at LIMIT 1) AS owner_email,
             (SELECT phone FROM "user" WHERE role = 'admin' AND platform_role IS NULL AND coalesce(phone, '') <> '' ORDER BY created_at LIMIT 1) AS owner_phone,

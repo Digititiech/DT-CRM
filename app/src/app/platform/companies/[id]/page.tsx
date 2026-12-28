@@ -23,7 +23,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const tc = await getTranslations("platform.companiesPage");
   const locale = await getLocale();
   const fmt = await getFormatter();
-  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   const [all, plans, cfg] = await Promise.all([companiesWithStats(me), getPlans(), getPlatformConfig()]);
   const c = all.find((x) => x.id === id);
   if (!c) notFound();

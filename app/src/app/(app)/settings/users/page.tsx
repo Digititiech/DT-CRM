@@ -24,7 +24,7 @@ export default async function Users() {
     await tx.select({ numberId: s.numberHandler.numberId, userId: s.numberHandler.userId }).from(s.numberHandler),
   ] as const);
   const withLogin = new Set(
-    (await getDb().select({ id: s.account.userId }).from(s.account).where(inArray(s.account.userId, users.map((x) => x.id).concat("-")))).map((r) => r.id),
+    (await getDb().select({ id: s.account.userId }).from(s.account).where(inArray(s.account.userId, users.map((x) => x.loginUserId ?? x.id).concat("-")))).map((r) => r.id),
   );
   const label = new Map(numbers.map((n) => [n.id, n.label]));
   const numbersOf = (uid: string) =>
@@ -83,7 +83,7 @@ export default async function Users() {
                   <td className="px-3 py-3 text-gray-700">{seesAll ? tt("seesAll") : tt("seesOwn")}</td>
                   <td className="px-3 py-3 text-gray-700">{nums.length ? nums.join("، ") : tt("none")}</td>
                   <td className="px-3 py-3">
-                    {!withLogin.has(x.id) ? (
+                    {!withLogin.has(x.loginUserId ?? x.id) ? (
                       <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{t("noLogin")}</span>
                     ) : x.active ? (
                       <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-800">{tt("statusActive")}</span>
@@ -93,7 +93,7 @@ export default async function Users() {
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex items-center justify-end gap-2">
-                      {x.id !== me.id && (!withLogin.has(x.id) || !x.active) && (
+                      {x.id !== me.id && (!withLogin.has(x.loginUserId ?? x.id) || !x.active) && (
                         <ActionForm action={inviteUserAction.bind(null, x.id)}>
                           <button className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-background">{t("sendInvite")}</button>
                         </ActionForm>

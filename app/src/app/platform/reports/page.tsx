@@ -9,7 +9,7 @@ import { getPlans } from "@/lib/platform/plans";
 /** Usage per company: who is active, how much they use, and who may leave. */
 export default async function PlatformReports({ searchParams }: { searchParams: Promise<{ sort?: string }> }) {
   const u = (await getSessionUser())!;
-  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   if (!canPlatform(me, "reports")) redirect("/platform");
   const sp = await searchParams;
   const t = await getTranslations("platform.reports");

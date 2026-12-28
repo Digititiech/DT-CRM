@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   const ids = await getSessionIds();
   const to = (p: string) => NextResponse.redirect(new URL(p, publicBase(req)), 303);
   if (!u || !ids) return to("/login");
-  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   if (!u.platformRole || !canPlatform(me, "companies.enter")) return to("/platform");
   let id = await houseId();
   if (!id) {

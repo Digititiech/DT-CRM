@@ -55,7 +55,7 @@ These steps are for the company admin. They also appear on [[nav.home]], and eac
   {
     slug: "sign-in", category: "start", related: ["install-app", "employees"],
     ar: {
-      title: "تسجيل الدخول وكلمة المرور", summary: "أول دخول من الدعوة، واستعادة كلمة المرور، وتغيير اللغة.", keywords: "دخول لوجن login نسيت الباسورد باسورد كلمة السر دعوة رابط منتهي لغة انجليزي عربي ما يدخل لا يفتح",
+      title: "تسجيل الدخول وكلمة المرور", summary: "أول دخول من الدعوة، واستعادة كلمة المرور، وتغيير اللغة.", keywords: "دخول لوجن login نسيت الباسورد باسورد كلمة السر دعوة رابط منتهي لغة انجليزي عربي ما يدخل لا يفتح تبديل الشركة اكثر من شركة شركتين",
       body: `
 ## أول دخول
 1. يصلك بريد فيه رابط الدعوة. افتحه واختر كلمة مرور من 10 أحرف على الأقل.
@@ -76,12 +76,15 @@ These steps are for the company admin. They also appear on [[nav.home]], and eac
 ## تغيير اللغة
 على الكمبيوتر من اسمك أعلى الصفحة. على الهاتف من [[nav.more]].
 
+## أعمل في أكثر من شركة
+تدخل ببريد واحد. اضغط اسم الشركة أعلى الصفحة واختر الأخرى. ما تراه وتكتبه يخص الشركة المفتوحة فقط، وتنبيهات الهاتف تصلك من كل شركاتك وعليها اسم الشركة.
+
 ## «الخدمة موقوفة»
 تعني أن حساب الشركة نفسها متوقف، لا حسابك. راجع [حالة الاشتراك](help:subscription).
 `,
     },
     en: {
-      title: "Signing in and passwords", summary: "First sign-in from the invitation, password recovery and changing the language.", keywords: "login log in forgot password reset invitation link expired language arabic english cannot sign in",
+      title: "Signing in and passwords", summary: "First sign-in from the invitation, password recovery and changing the language.", keywords: "login log in forgot password reset invitation link expired language arabic english cannot sign in switch company several companies",
       body: `
 ## First sign-in
 1. You receive an email with an invitation link. Open it and choose a password of at least 10 characters.
@@ -101,6 +104,9 @@ A link works once and for a limited time. Choose [[password.askNew]].
 
 ## Changing the language
 On a computer, from your name at the top of the page. On a phone, from [[nav.more]].
+
+## I work in more than one company
+You sign in with one email. Choose the company name at the top of the page and pick the other. What you see and write belongs to the open company only, and phone alerts from all your companies carry the company's name.
 
 ## "Service paused"
 This means the company's account is stopped, not yours. See [Subscription status](help:subscription).

@@ -35,6 +35,13 @@ export async function createUser(actor: Actor, v: { name: string; email: string;
   return id;
 }
 
+/**
+ * Email, password and access of a person who also works elsewhere on the platform (another company, or
+ * the platform team) are not one company's to change: whoever sets the password could sign in as them there.
+ */
+export const MANAGED_BY_PLATFORM = "بريد هذا الموظف وكلمة مروره تديرهما إدارة المنصة. يمكنك تعديل صلاحياته في شركتك فقط.";
+const sharedAccount = (u: { loginUserId: string | null; platformRole: string | null }) => !!(u.loginUserId || u.platformRole);
+
 /** An admin re-sends the set-password email (e.g. to employees imported from GoHighLevel). */
 export async function inviteUser(actor: Actor, id: string) {
   const ok = await withActor(actor, async (tx) => {
@@ -51,13 +58,15 @@ export async function updateUser(actor: Actor, id: string, v: { role: "admin" | 
   const email = v.email?.trim().toLowerCase();
   if (email !== undefined) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("invalid email");
-    const [taken] = await getDb().select({ id: s.user.id }).from(s.user).where(eq(s.user.email, email));
-    if (taken && taken.id !== id) throw new Error("this email already has an account");
+    const taken = await getDb().select({ id: s.user.id }).from(s.user).where(eq(s.user.email, email));
+    if (taken.length && !taken.some((x) => x.id === id)) throw new Error("this email already has an account");
   }
   if (v.name !== undefined && !v.name.trim()) throw new Error("name required");
   return withActor(actor, async (tx) => {
-    const [before] = await tx.select({ email: s.user.email }).from(s.user).where(eq(s.user.id, id));
+    const [before] = await tx.select({ email: s.user.email, active: s.user.active, loginUserId: s.user.loginUserId, platformRole: s.user.platformRole }).from(s.user).where(eq(s.user.id, id));
     if (!before) throw new Error("user not found");
+    if (sharedAccount(before) && email !== undefined && email !== before.email) throw new Error(MANAGED_BY_PLATFORM);
+    if (before.platformRole && before.active && !v.active) throw new Error(MANAGED_BY_PLATFORM);
     await tx
       .update(s.user)
       .set({
@@ -88,8 +97,9 @@ export async function resetPassword(actor: Actor, id: string, password: string) 
   if (password.length < 10) throw new Error("password must be at least 10 characters");
   const hash = await hashPassword(password);
   await withActor(actor, async (tx) => {
-    const [u] = await tx.select({ id: s.user.id }).from(s.user).where(eq(s.user.id, id));
+    const [u] = await tx.select({ id: s.user.id, loginUserId: s.user.loginUserId, platformRole: s.user.platformRole }).from(s.user).where(eq(s.user.id, id));
     if (!u) throw new Error("user not found");
+    if (sharedAccount(u)) throw new Error(MANAGED_BY_PLATFORM);
     const updated = await tx
       .update(s.account)
       .set({ password: hash, updatedAt: new Date() })

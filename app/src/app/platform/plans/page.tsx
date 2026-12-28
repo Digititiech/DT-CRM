@@ -12,7 +12,7 @@ import { savePlansAction } from "../actions";
 /** The package matrix: every feature × basic / pro / full, plus limits. */
 export default async function Plans() {
   const u = (await getSessionUser())!;
-  const me = { id: u.id, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   if (!canPlatform(me, "plans")) redirect("/platform");
   const t = await getTranslations("platform.plans");
   const locale = await getLocale();

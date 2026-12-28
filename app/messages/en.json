@@ -20,7 +20,8 @@
     "reports": "Reports",
     "forms": "Forms",
     "finance": "Finance",
-    "help": "Help center"
+    "help": "Help center",
+    "switchCompany": "Switch company"
   },
   "login": {
     "title": "Sign in",
@@ -497,7 +498,8 @@
         "help": "An employee of the platform CRM can also use the platform console with the same account, with the permissions you pick here.",
         "enable": "Can use the platform console",
         "note": "They see a Platform console link in their menu, and every visit to a subscriber company is logged. Permissions inside the platform CRM itself are set in the table below."
-      }
+      },
+      "sharedAccount": "The platform manages this employee's email and password. You manage their role and permissions in your company here."
     },
     "navTemplates": "Message templates",
     "navForms": "Forms",
@@ -1326,7 +1328,7 @@
       "home": "Overview",
       "companies": "Companies",
       "plans": "Packages",
-      "staff": "Team & permissions",
+      "staff": "Users",
       "reports": "Reports",
       "audit": "Log",
       "bin": "Bin",
@@ -1478,20 +1480,17 @@
       "applyNowHelp": "Adds or removes only the features changed in this save. Limits and what you set by hand for a company stay."
     },
     "staff": {
-      "title": "Platform team & permissions",
-      "help": "A platform admin can do everything. Platform staff see companies, plus what you grant here. Mail and team management are for platform admins only.",
+      "title": "Users and permissions",
+      "help": "Everyone who can sign in: the platform team and companies' employees. Open anyone to manage their account, companies and permissions.",
       "admin": "Platform admin",
       "staffRole": "Platform staff",
-      "inactive": "Inactive",
       "role": "Role",
       "adminNote": "Permissions apply to platform staff; a platform admin has all of them.",
       "active": "Account active",
       "save": "Save",
-      "invite": "Add a team member",
-      "inviteHelp": "They get an email with a link to set their password.",
+      "inviteHelp": "Leave the password empty to email a link where they choose it.",
       "name": "Name",
       "email": "Email",
-      "send": "Send invite",
       "perm": {
         "companies_view": "View companies",
         "companies_edit": "Edit companies, packages and service",
@@ -1501,7 +1500,82 @@
         "reports": "Platform reports",
         "audit": "Platform log"
       },
-      "inHouse": "Platform CRM employee"
+      "inHouse": "Platform CRM employee",
+      "add": "Add a user",
+      "search": "Search by name, email or phone",
+      "apply": "Show",
+      "clear": "Clear",
+      "count": "{n, plural, one {# user} other {# users}}",
+      "noMatch": "No user matches.",
+      "empty": "No users.",
+      "pages": "Pages",
+      "prev": "Previous",
+      "next": "Next",
+      "lastLogin": "Last sign-in {at}.",
+      "noSession": "No open session.",
+      "filter": {
+        "company": "All companies",
+        "type": "All kinds",
+        "role": "All roles",
+        "status": "All states"
+      },
+      "type": {
+        "platform": "Platform team",
+        "company": "Company employees",
+        "multi": "In more than one company"
+      },
+      "status": {
+        "active": "Active",
+        "inactive": "Off",
+        "invited": "Not signed in yet"
+      },
+      "phone": "Phone",
+      "passwordOptional": "Password (optional)",
+      "companies": "Companies",
+      "companiesHelp": "Each company has its own role and permissions. Leave empty for someone on the platform team only.",
+      "company": "Company",
+      "chooseCompany": "Choose a company",
+      "roleIn": "Role in the company",
+      "preset": "Starting permissions",
+      "moreCompanies": "Another company",
+      "removeRow": "Remove",
+      "platformAccess": "Platform access",
+      "platformHelp": "For people who run the platform itself. Companies' employees don't need it.",
+      "access": {
+        "none": "No access",
+        "staff": "Platform staff",
+        "admin": "Platform admin"
+      },
+      "createdInvited": "User added. They get an email with a link to choose a password.",
+      "createdWithPassword": "User added. They can sign in now.",
+      "seatsHelp": "Each company sees its own data only, and is not told about the others.",
+      "noCompanies": "Works in no company.",
+      "companyStopped": "Company stopped",
+      "manage": "Manage",
+      "assign": "Add to a company",
+      "assignNote": "They sign in with the same email and password and move between companies at the top of the page. Once in a second company, only the platform manages their email and password.",
+      "details": "Details",
+      "detailsNote": "Name, email and phone change in all their companies. Switching the account off blocks all of them.",
+      "signIn": "Sign-in and password",
+      "newPassword": "New password",
+      "setPassword": "Set password",
+      "sendReset": "Send a reset link",
+      "sendInvite": "Send the invitation again",
+      "signOutAll": "Sign out of all devices ({n})",
+      "clear2fa": "Turn off two-step sign-in",
+      "passwordNote": "Changing the password signs them out everywhere and emails them a notice.",
+      "inCompany": "{name} at {company}",
+      "activeHere": "Active in this company",
+      "removeFrom": "Remove from company",
+      "deleteUser": "Delete user",
+      "removeTitle": "Remove {name} from {company}",
+      "removeBody": "They leave this company only and stay in their others. Earlier messages keep their name. Hand their work over first.",
+      "deleteBody": "This is their only company, so the account is deleted for good. Earlier messages keep their name. Hand their work over first.",
+      "roles": {
+        "admin": "Company admin",
+        "manager": "Company admin",
+        "agent": "Employee"
+      }
     },
     "bin": {
       "title": "Bin",
@@ -1541,7 +1615,15 @@
         "service": "Changed service or dates",
         "archived": "Archived the company",
         "restored": "Restored the company",
-        "auto_suspended": "Suspended automatically (trial or subscription ended)"
+        "auto_suspended": "Suspended automatically (trial or subscription ended)",
+        "user_created": "User added",
+        "user_assigned": "User added to the company",
+        "user_updated": "User's details changed",
+        "user_password": "User's password set",
+        "user_link": "Password link sent to a user",
+        "user_signed_out": "User signed out of all devices",
+        "user_2fa_off": "User's two-step sign-in turned off",
+        "user_platform_role": "User's platform access changed"
       }
     },
     "config": {

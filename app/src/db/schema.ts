@@ -74,7 +74,8 @@ export const roleEnum = pgEnum("role", ["admin", "manager", "agent"]);
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
-  email: text("email").notNull().unique(),
+  /** Signs in to one account (unique among rows with no loginUserId); a shared person's employee rows repeat it. */
+  email: text("email").notNull(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   role: roleEnum("role").notNull().default("agent"),
@@ -88,8 +89,27 @@ export const user = pgTable("user", {
   defaultNumberId: uuid("default_number_id").references((): AnyPgColumn => whatsappNumber.id, { onDelete: "set null" }),
   /** Platform staff: which platform areas they may use (see lib/platform/staff.ts). */
   platformPermissions: jsonb("platform_permissions").notNull().default({}),
+  /** Set on the employee rows of a person who works in several companies: the row that signs in (see lib/platform/people.ts). */
+  loginUserId: text("login_user_id").references((): AnyPgColumn => user.id),
+  /** Sign-in rows: the company they last worked in, opened at the next sign-in. */
+  lastCompanyId: uuid("last_company_id").references(() => company.id, { onDelete: "set null" }),
   locale: text("locale").notNull().default("ar"),
   phone: text("phone"), // the user's own WhatsApp number, for alerts
+  active: boolean("active").notNull().default(true),
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** View of the rows that can sign in; the only users the sign-in service (Better Auth) may see. */
+export const loginUser = pgTable("login_user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  role: roleEnum("role").notNull().default("agent"),
+  locale: text("locale").notNull().default("ar"),
   active: boolean("active").notNull().default(true),
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -893,13 +913,13 @@ export const pushSubscription = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    endpoint: text("endpoint").notNull().unique(),
+    endpoint: text("endpoint").notNull(),
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
     device: text("device"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("push_subscription_user_idx").on(t.companyId, t.userId)],
+  (t) => [index("push_subscription_user_idx").on(t.companyId, t.userId), uniqueIndex("push_subscription_endpoint_user_uq").on(t.endpoint, t.userId)],
 );
 
 /** Per-user notification preferences: which kinds are pushed to the phone. */

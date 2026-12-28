@@ -175,10 +175,22 @@ Off at first. When on, anyone with the link is signed in for 8 hours without a p
   {
     slug: "platform-team", category: "platform", platform: true, pages: ["/platform/staff", "/platform/security", "/platform/audit", "/platform/reports"], related: ["platform-house", "platform-backups"],
     ar: {
-      title: "فريق المنصة والأمان", summary: "أضف موظفاً للمنصة، وفعّل التحقق بخطوتين، وراجع السجل.", keywords: "تحقق بخطوتين 2fa authenticator رمز طوارئ موظف المنصة صلاحيات سجل المنصة",
+      title: "المستخدمون وفريق المنصة والأمان", summary: "أدر كل المستخدمين، وأضف موظفاً إلى أكثر من شركة، وفعّل التحقق بخطوتين.", keywords: "كل المستخدمين موظف في شركتين اكثر من شركة كلمة مرور تحقق بخطوتين 2fa authenticator رمز طوارئ موظف المنصة صلاحيات سجل المنصة",
       body: `
-## إضافة عضو
-من [[platform.nav.staff]] اضغط [[platform.staff.invite]] واختر صلاحياته، مثل عرض الشركات أو الدخول إليها. ويمكن لموظف في CRM المنصة أن يدخل اللوحة بحسابه نفسه، ويُفعَّل ذلك من صفحته هناك.
+## المستخدمون
+[[platform.nav.staff]] تعرض كل من يستطيع الدخول: فريق المنصة وموظفي الشركات. ابحث أو صفِّ حسب الشركة والدور والحالة، ثم اضغط على الشخص لتعدّل بياناته، أو تعيّن كلمة مروره، أو ترسل له رابطاً، أو تخرجه من أجهزته.
+
+## إضافة مستخدم
+اضغط [[platform.staff.add]]. اختر شركة أو أكثر، ولكل شركة دور وصلاحيات. ولعضو في فريق المنصة افتح [[platform.staff.platformAccess]].
+
+## موظف في أكثر من شركة
+1. افتح صفحته واضغط [[platform.staff.assign]].
+2. اختر الشركة ودوره وصلاحياته فيها.
+3. يدخل بالبريد نفسه، ويتنقل بين شركاته من اسم الشركة أعلى الصفحة.
+
+كل شركة ترى بياناتها فقط، وصلاحياته في واحدة لا تنتقل إلى الأخرى. ولا يستطيع مدير أي شركة منها تغيير بريده أو كلمة مروره، لأنهما يفتحان الشركات الأخرى أيضاً.
+
+لإخراجه من شركة، افتحها من صفحته، وانقل عمله إلى زميل، ثم [[platform.staff.removeFrom]].
 
 ## التحقق بخطوتين
 1. افتح [[platform.nav.security]] واكتب كلمة مرورك.
@@ -196,10 +208,22 @@ Off at first. When on, anyone with the link is signed in for 8 hours without a p
 `,
     },
     en: {
-      title: "The platform team and security", summary: "Add a team member, turn on two-step sign-in and review the log.", keywords: "two step 2fa authenticator backup codes platform staff permissions log",
+      title: "Users, the platform team and security", summary: "Manage every user, put someone in more than one company, and turn on two-step sign-in.", keywords: "all users employee two companies password two step 2fa authenticator backup codes platform staff permissions log",
       body: `
-## Adding a member
-In [[platform.nav.staff]] choose [[platform.staff.invite]] and pick permissions, such as viewing or entering companies. An employee of the platform CRM can also use the console with the same account; turn that on from their page there.
+## Users
+[[platform.nav.staff]] lists everyone who can sign in: the platform team and companies' employees. Search, or filter by company, role and state, then open a person to change their details, set a password, send a link or sign them out.
+
+## Adding a user
+Choose [[platform.staff.add]]. Pick one or more companies, each with its role and permissions. For someone on the platform team open [[platform.staff.platformAccess]].
+
+## Someone in more than one company
+1. Open their page and choose [[platform.staff.assign]].
+2. Choose the company, and their role and permissions there.
+3. They sign in with the same email and move between companies from the company name at the top of the page.
+
+Each company sees its own data only, and permissions in one never carry to another. No single company's admin can change their email or password, because those open the other companies too.
+
+To take them out of a company, open it from their page, hand their work to a colleague, then choose [[platform.staff.removeFrom]].
 
 ## Two-step sign-in
 1. Open [[platform.nav.security]] and enter your password.

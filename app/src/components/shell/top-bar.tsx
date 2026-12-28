@@ -3,6 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { HelpLink } from "@/components/help/help-link";
+import type { MyCompany } from "@/lib/session";
+import { CompanySwitcher } from "./company-switcher";
 import { SignOutButton } from "@/components/sign-out-button";
 
 /**
@@ -14,8 +16,11 @@ export function TopBar({
   unread,
   labels,
   localeToggle,
+  companies,
 }: {
   user: { name: string; company: string | null; platform: boolean };
+  /** The person's companies, when they work in more than one. */
+  companies: { list: MyCompany[]; current: string | null; label: string };
   unread: number;
   labels: { notifications: string; help: string; signOut: string; platform: string; account: string };
   localeToggle: React.ReactNode;
@@ -24,7 +29,7 @@ export function TopBar({
   const onBell = path === "/notifications";
   return (
     <header className="sticky top-0 z-30 hidden h-14 items-center gap-2 border-b border-line bg-surface/95 px-5 backdrop-blur md:flex">
-      {user.company && <span className="truncate text-sm font-semibold text-gray-700">{user.company}</span>}
+      {companies.list.length ? <CompanySwitcher {...companies} name={user.company} /> : user.company && <span className="truncate text-sm font-semibold text-gray-700">{user.company}</span>}
       <span className="flex-1" />
       <HelpLink label={labels.help} className="flex h-10 w-10 items-center justify-center rounded-full text-gray-600 hover:bg-background" />
       <Link

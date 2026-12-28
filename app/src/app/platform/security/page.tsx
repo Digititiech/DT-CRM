@@ -9,7 +9,7 @@ import { TwoFactorPanel } from "./two-factor-panel";
 export default async function Security() {
   const u = (await getSessionUser())!;
   const t = await getTranslations("platform.security");
-  const [row] = await getDb().select({ on: s.user.twoFactorEnabled }).from(s.user).where(eq(s.user.id, u.id));
+  const [row] = await getDb().select({ on: s.user.twoFactorEnabled }).from(s.user).where(eq(s.user.id, u.loginId));
   return (
     <div className="flex max-w-2xl flex-col gap-4 px-4 py-6 md:px-8">
       <div>
