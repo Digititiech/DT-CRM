@@ -117,6 +117,10 @@ describe("the sales page's words", () => {
 });
 
 describe("settings and pictures", () => {
+  it("the sign-in page keeps the logo, the support and legal links and the first-run setup", () => {
+    const f = readFileSync("src/app/login/layout.tsx", "utf8");
+    for (const x of ["<BrandProvider", "<PlatformFooter", 'redirect("/setup")']) expect(f).toContain(x);
+  });
   it("takes a verification code alone or inside its whole tag, and refuses anything else", () => {
     const g = (google: string) => CONFIG_SCHEMA.seo.safeParse({ ...DEFAULT_CONFIG.seo, google });
     expect(g('<meta name="google-site-verification" content="abc_-123" />').data?.google).toBe("abc_-123");
