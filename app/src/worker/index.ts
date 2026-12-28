@@ -1,4 +1,5 @@
 /** Background worker: connection monitoring (more jobs join here: automations, campaigns). */
+import { announceChanges } from "@/lib/indexnow";
 import { messaging } from "@/lib/messaging";
 import { checkConnections } from "@/lib/monitor/connections";
 import { archiveInactive } from "@/lib/work/service";
@@ -79,6 +80,8 @@ async function pushLoop() {
 
 async function nightly() {
   try {
+    const told = await announceChanges().catch((e) => (console.error("search engines were not told:", e instanceof Error ? e.message : e), 0));
+    if (told) console.log(`search engines told about ${told} pages`);
     for (const companyId of await activeCompanyIds()) {
       await pruneDeliveries(companyId).catch(() => null);
       await expireQuotes(companyId).catch(() => null);

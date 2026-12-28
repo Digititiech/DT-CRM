@@ -6,6 +6,14 @@ import { getPlatformConfig } from "@/lib/platform/config";
 
 /** Pictures made from the logo saved in Platform → Settings, so changing it there changes them all. */
 const pub = (f: string) => readFile(path.join(process.cwd(), "public", f));
+/** The sales page's own picture: its first message, with the logo on the white card left for it. */
+export const siteImage = (lang: "ar" | "en") =>
+  made(`site-${lang}`, async (logo) => {
+    const art = await fit(logo, 180, 92);
+    const m = await sharp(art).metadata();
+    const x = lang === "ar" ? 914 : 56;
+    return sharp(await pub(`brand/og-site-${lang}.png`)).composite([{ input: art, left: x + Math.round((230 - m.width!) / 2), top: 448 + Math.round((138 - m.height!) / 2) }]).png({ palette: true, quality: 92 }).toBuffer();
+  });
 const cache = new Map<string, Buffer>();
 
 async function made(kind: string, make: (logo: Buffer) => Promise<Buffer>) {

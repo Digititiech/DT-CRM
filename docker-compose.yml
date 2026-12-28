@@ -49,6 +49,8 @@ services:
       REDIS_URL: redis://redis:6379
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: https://${APP_DOMAIN:?set APP_DOMAIN}
+      # The sales page's own address (deploy/Caddyfile serves it).
+      SITE_URL: https://dtcrm.cloud
       GOWA_URL: http://gowa:3000
       GOWA_BASIC_AUTH: ${GOWA_BASIC_AUTH:?set GOWA_BASIC_AUTH}
       GOWA_WEBHOOK_SECRET: ${GOWA_WEBHOOK_SECRET:?set GOWA_WEBHOOK_SECRET}
@@ -70,6 +72,9 @@ services:
       GOWA_BASIC_AUTH: ${GOWA_BASIC_AUTH}
       GOWA_WEBHOOK_SECRET: ${GOWA_WEBHOOK_SECRET}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      # Public addresses, for telling search engines about changed pages.
+      BETTER_AUTH_URL: https://${APP_DOMAIN}
+      SITE_URL: https://dtcrm.cloud
       FILES_DIR: /data/files
       BACKUPS_DIR: /backups
     volumes:
@@ -103,6 +108,8 @@ services:
       - "443:443"
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
+      # Caddy reads its file only when its container is made anew: raise this when deploy/Caddyfile changes.
+      CADDYFILE: "2"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data

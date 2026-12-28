@@ -1,11 +1,15 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { getPool } from "@/db/client";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
-import { visible } from "@/lib/help";
+import { READ_NEXT, SITE } from "@/app/site/content";
+import { articleBy, visible } from "@/lib/help";
+import { announceChanges } from "@/lib/indexnow";
+import { llmsText } from "@/lib/llms";
+import { indexNowKey, publicPages } from "@/lib/seo-urls";
 import { CONFIG_SCHEMA, DEFAULT_CONFIG, savePlatformSection } from "@/lib/platform/config";
 import { brandIcon, shareImage } from "@/lib/brand/images";
 import { indexable } from "@/lib/seo";
@@ -13,6 +17,8 @@ import { inLang, isPublicPath, LANG_HEADER } from "@/lib/seo-paths";
 import { proxy } from "@/proxy";
 import { appUrl } from "./urls";
 
+let host = "crm.test";
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host }) }));
 process.env.DATABASE_URL = appUrl;
 const admin = { platformRole: "admin" };
 beforeEach(async () => {
@@ -53,6 +59,60 @@ describe("search engines see the public pages only", () => {
     expect(r.headers.get(`x-middleware-request-${LANG_HEADER}`)).toBe("en");
     expect(go("/en/contacts").headers.get("location")).toBe("https://crm.test/contacts");
     expect(go("/en").headers.get("location")).toBe("https://crm.test/");
+  });
+  it("the sales page has its own address: its own map there, the program's here", async () => {
+    process.env.SITE_URL = "https://site.test";
+    try {
+      const cfg = structuredClone(DEFAULT_CONFIG);
+      expect(publicPages(cfg, "site")).toEqual([{ ar: "https://site.test/", en: "https://site.test/en" }]);
+      host = "site.test";
+      expect((await sitemap()).map((x) => x.url)).toEqual(["https://site.test/", "https://site.test/en"]);
+      expect((await robots()).sitemap).toBe("https://site.test/sitemap.xml");
+      expect(publicPages(cfg, "app").every((p) => p.ar.startsWith("https://crm.test/"))).toBe(true);
+    } finally { delete process.env.SITE_URL; host = "crm.test"; }
+    expect(publicPages(DEFAULT_CONFIG, "site")).toEqual([]);
+  });
+  it("the assistants' crawlers are let in by name, and not into private addresses", async () => {
+    const r = (await robots()).rules as { userAgent: string[]; disallow: string[] };
+    for (const n of ["OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Google-Extended", "PerplexityBot", "Bingbot"]) expect(r.userAgent).toContain(n);
+    expect(r.disallow).toEqual(["/api/", "/demo/", "/switch/"]);
+  });
+  it("llms.txt tells what the pages tell, and no platform-only article", async () => {
+    const short = (await llmsText(false))!, full = (await llmsText(true))!;
+    for (const x of SITE.en.faq.items) expect(short).toContain(x.a);
+    for (const a of visible(true).filter((x) => x.platform)) expect(full).not.toContain(`/help/${a.slug}`);
+    expect(full).not.toMatch(/\]\(help:|\[\[/);
+    await savePlatformSection(admin, "seo", { ...DEFAULT_CONFIG.seo, index: false });
+    expect(await llmsText(true)).toBeNull();
+  });
+  it("tells IndexNow once per change, and only for an address that already answers", async () => {
+    await getPool().query(`DELETE FROM platform_setting WHERE key = 'indexnow'`);
+    const posts: { host: string; urlList: string[] }[] = [];
+    let up = false;
+    const net = (async (u: string, init?: RequestInit) => {
+      if (!init?.method) return new Response(up ? indexNowKey() : "parked page");
+      posts.push(JSON.parse(String(init.body)));
+      return new Response("", { status: 202 });
+    }) as typeof fetch;
+    await expect(announceChanges(undefined, net)).rejects.toThrow(/key/);
+    expect(posts).toHaveLength(0);
+    up = true;
+    expect(await announceChanges(undefined, net)).toBeGreaterThanOrEqual(100);
+    expect(await announceChanges(undefined, net)).toBe(0);
+    expect(posts.map((p) => p.host)).toEqual(["crm.test"]);
+    await getPool().query(`DELETE FROM platform_setting WHERE key = 'indexnow'`);
+  });
+});
+
+describe("the sales page's words", () => {
+  const flat = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(flat) : []);
+  const shape = (v: unknown): unknown => (Array.isArray(v) ? v.map(shape) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v);
+  it("says the same in both languages, never promises the company's own server, and every screen exists", () => {
+    expect(shape(SITE.en)).toEqual(shape(SITE.ar));
+    expect(flat(SITE.en).filter((t) => t !== SITE.en.nav.lang).join(" ")).not.toMatch(/[\u0600-\u06ff]/);
+    expect(flat(SITE).join(" ")).not.toMatch(/your own server|خادمك|سيرفرك/);
+    for (const l of ["ar", "en"] as const) for (const x of SITE[l].story) if ("shot" in x && x.shot) for (const f of [`${x.shot.name}-${l}`, `${x.shot.name}-m-${l}`]) expect(existsSync(`public/site/${f}.webp`), f).toBe(true);
+    for (const slug of READ_NEXT) expect(articleBy(slug, false), slug).toBeTruthy();
   });
 });
 

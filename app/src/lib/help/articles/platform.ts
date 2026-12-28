@@ -105,6 +105,8 @@ Turn on [[platform.plans.offer]] and enter its name, price and last day. It ends
       body: `
 افتحها من [[platform.nav.house]]. كل مشترك يظهر فيها عميلاً، وحالته وباقته وتواريخه تتحدث وحدها.
 
+طلبات الاشتراك من صفحة البيع dtcrm.cloud تصل إليها أيضاً: عميل محتمل ببطاقة وملاحظة فيها ما كتبه، وتنبيه لمديريها. من يكتب مرتين تبقى له بطاقة واحدة. افتحها مرة واحدة على الأقل قبل نشر الصفحة، وإلا لن يجد الطلب مكاناً يصل إليه.
+
 ## سير العمل الجاهز
 - العملاء المحتملون: عند الفوز تُنشئ الشركة من البطاقة نفسها.
 - التهيئة، ثم حسابات المشتركين.
@@ -122,6 +124,8 @@ Turn on [[platform.plans.offer]] and enter its name, price and last day. It ends
       title: "The platform CRM: your own customers", summary: "Your own company inside the program, for following subscribers and sales.", keywords: "platform crm subscribers sales renewal support prospect support mailbox",
       body: `
 Open it from [[platform.nav.house]]. Every subscriber is a customer in it, and their status, package and dates update by themselves.
+
+Subscription requests from the sales page dtcrm.cloud arrive here too: a prospect with a card, a note of what they wrote, and an alert to its managers. Someone who writes twice keeps one card. Open it at least once before sharing the page, or a request has nowhere to go.
 
 ## Ready workflows
 - Prospects: when won, you create the company from the card itself.
@@ -314,7 +318,7 @@ If a backup fails or is late, you get an email once a day.
       title: "الظهور في Google وصورة المشاركة", summary: "ما الذي يظهر من المنصة في محركات البحث، وكيف تغيّر نصه وصورته وتربط Search Console.", keywords: "seo سيو جوجل google بحث ظهور عنوان وصف صورة الرابط واتساب ايقونة favicon sitemap خريطة الموقع search console bing",
       body: `
 ## ما يظهر وما لا يظهر
-تظهر صفحة الدخول ومركز المساعدة ومرجع API والصفحات القانونية، بالعربية والإنجليزية. ولا تظهر أبداً صفحات الشركات أو بياناتها أو نماذجها أو مستنداتها.
+تظهر صفحة البيع dtcrm.cloud وصفحة الدخول ومركز المساعدة ومرجع API والصفحات القانونية، بالعربية والإنجليزية. ولا تظهر أبداً صفحات الشركات أو بياناتها أو نماذجها أو مستنداتها.
 
 ## النص والصورة
 من [[platform.nav.mail]] › [[platform.config.tab_seo]] اكتب العنوان والوصف، وترى معاينتهما مباشرة. صورة المشاركة وأيقونة المتصفح تُصنعان من الشعار المحفوظ في [[platform.config.tab_general]].
@@ -326,6 +330,12 @@ If a backup fails or is late, you get an email once a day.
 
 > الظهور ليس فورياً. قد يحتاج Google أياماً أو أسابيع حتى يفهرس الصفحات، ولا أحد يضمن ترتيباً معيناً.
 
+## الأسعار في صفحة البيع
+تُقرأ من [[platform.nav.plans]] مباشرة. الباقة التي لا سعر لها يُطلب سعرها بالنموذج، ومتى حفظت السعر ظهر في الصفحة.
+
+## مساعدات الذكاء الاصطناعي
+ChatGPT وClaude وGemini وPerplexity وغيرها مسموح لها بقراءة الصفحات العامة. وملف /llms.txt يعطيها النص نفسه مختصراً، ولا يعتمد عليه Google. عندما يتغير نص صفحة عامة يُبلَّغ Bing خلال يوم.
+
 ## الصورة القديمة ما زالت تظهر في واتساب
 يحتفظ واتساب بالمعاينة السابقة مدة. تتحدث وحدها لاحقاً.
 `,
@@ -334,7 +344,7 @@ If a backup fails or is late, you get an email once a day.
       title: "Google and the share picture", summary: "What search engines show of the platform, how to change its words and picture, and connecting Search Console.", keywords: "seo google search visibility title description share picture whatsapp icon favicon sitemap search console bing",
       body: `
 ## What shows and what doesn't
-The sign-in page, help center, API reference and legal pages show, in Arabic and English. Companies' pages, data, forms and documents never do.
+The sales page dtcrm.cloud, the sign-in page, help center, API reference and legal pages show, in Arabic and English. Companies' pages, data, forms and documents never do.
 
 ## Words and picture
 In [[platform.nav.mail]] › [[platform.config.tab_seo]] write the title and description and see them at once. The share picture and browser icon are made from the logo saved in [[platform.config.tab_general]].
@@ -345,6 +355,12 @@ In [[platform.nav.mail]] › [[platform.config.tab_seo]] write the title and des
 3. Choose Verify in Search Console, then add the [[platform.config.se_map]] link.
 
 > It isn't instant. Google may need days or weeks to index the pages, and nobody can promise a position.
+
+## Prices on the sales page
+They are read from [[platform.nav.plans]]. A package without a price is asked about through the form, and the price shows as soon as you save it.
+
+## AI assistants
+ChatGPT, Claude, Gemini, Perplexity and others may read the public pages. The file /llms.txt gives them the same text in short; Google does not rely on it. When the words of a public page change, Bing is told within a day.
 
 ## WhatsApp still shows the old picture
 WhatsApp keeps a preview for a while. It updates by itself later.

@@ -48,7 +48,11 @@
     "useCode": "Use the app code",
     "backupCode": "Backup code",
     "backupSub": "Type one of the codes you saved when you turned this on.",
-    "help": "Help center"
+    "help": "Help center",
+    "metaTitle": "Sign in",
+    "metaDescription": "Open your company account: WhatsApp chats, customers, cards and invoices.",
+    "newHere": "No account for your company?",
+    "aboutLink": "See DT-CRM and ask for one"
   },
   "home": {
     "welcome": "Hello {name}",

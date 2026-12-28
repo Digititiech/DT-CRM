@@ -6,6 +6,7 @@ import { setCompanyPlan, setCompanyService, sweepSubscriptions } from "../src/li
 import { archiveCompany } from "../src/lib/delete/service";
 import { companiesWithStats } from "../src/lib/platform/stats";
 import { listStaff, setHouseConsoleAccess, canPlatform } from "../src/lib/platform/staff";
+import { receiveLead } from "../src/lib/platform/leads";
 import { loadSessionUser } from "../src/lib/session";
 
 const app = appDb();
@@ -121,5 +122,22 @@ describe("platform CRM (house)", () => {
     expect((await listStaff(admin, app.db)).find((p) => p.id === "rep1")?.inHouse).toBe(true);
     await setHouseConsoleAccess(admin, "rep1", { enabled: false, perms: {} }, app.db);
     expect((await loadSessionUser("rep1", null, app.db))?.platformRole).toBeNull();
+  });
+
+  it("a request from the sales page becomes one prospect with a card, a note and an alert", async () => {
+    const ask = { company: "مؤسسة الواحة", name: "سعاد", phone: "0501234567", plan: "pro", users: "6", numbers: "2", note: "أرقام كثيرة", lang: "ar" };
+    await expect(receiveLead(ask, app.db)).rejects.toThrow(/not been opened/);
+    const { id } = await ensureHouse(admin, "ديجيتك", app.db);
+    await expect(receiveLead({ ...ask, company: " " }, app.db)).rejects.toMatchObject({ field: "company" });
+    await expect(receiveLead({ ...ask, phone: "12" }, app.db)).rejects.toMatchObject({ field: "phone" });
+    const a = await receiveLead(ask, app.db);
+    const b = await receiveLead({ ...ask, phone: "+971 50 123 4567", note: "مرة ثانية", plan: "full" }, app.db);
+    expect(a.fresh).toBe(true);
+    expect(b).toEqual({ ...a, fresh: false });
+    const cards = await q(`SELECT w.*, t.key FROM work_item w JOIN work_item_type t ON t.id=w.type_id WHERE w.contact_id=$1`, [a.contactId]);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ company_id: id, key: "platform_prospect", source: "form_link", data: { plan_interest: "pro", lead_source: "website" } });
+    expect((await q(`SELECT body FROM work_item_note WHERE work_item_id=$1`, [a.cardId])).map((r) => r.body).join("\n")).toMatch(/أرقام كثيرة[\s\S]*مرة ثانية/);
+    expect(await q(`SELECT 1 FROM contact WHERE company_id<>$1 AND phone='971501234567'`, [id])).toHaveLength(0);
   });
 });

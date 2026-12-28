@@ -87,6 +87,7 @@ export default function LoginPage() {
           </div>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{t("error")}</p>}
           <button disabled={busy} className="h-12 rounded-xl bg-brand text-[15px] font-semibold text-brand-ink disabled:opacity-60">{t("submit")}</button>
+          <p className="text-[13px] text-gray-600">{t("newHere")} <a href="/site" className="text-brand">{t("aboutLink")}</a></p>
         </form>
         )}
       </section>

@@ -9,3 +9,23 @@
 dtcrm.deshalbm.com {
 	redir https://{$APP_DOMAIN}{uri} permanent
 }
+
+# The sales page. Only the page, its files and what search engines ask for are served here;
+# any other address belongs to the program.
+dtcrm.cloud {
+	encode zstd gzip
+	@ar path /
+	rewrite @ar /site
+	@en path /en /en/
+	rewrite @en /en/site
+	@page {
+		path /site /en/site /_next/* /brand/* /brand-icon/* /og/* /site/* /favicon.ico /api/platform/logo /api/site/request /robots.txt /sitemap.xml /llms.txt /llms-full.txt
+	}
+	@key path_regexp ^/[0-9a-f]{32}\.txt$
+	reverse_proxy @page app:3000
+	reverse_proxy @key app:3000
+	redir https://{$APP_DOMAIN}{uri}
+}
+www.dtcrm.cloud {
+	redir https://dtcrm.cloud{uri} permanent
+}

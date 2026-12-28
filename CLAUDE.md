@@ -326,6 +326,13 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     /brand-icon/<n>.png) and share pictures (/og/ar|en.png) are made with sharp from the logo in Platform → Settings over public/brand/og-*.png.
     Words, Google/Bing codes and the on/off switch: Platform → Settings → «الظهور في البحث» (config.seo). A company's form link previews with the
     form's and company's names. The bare domain dtcrm.cloud is still Hostinger's empty "coming soon" page: a landing page is not built.
+  - [x] (owner, 2026-12-28) Sales page at https://dtcrm.cloud (src/app/site; words in content.ts, AR + EN). The page is one WhatsApp conversation,
+    from an unanswered message to a paid invoice; it must never look like a template or AI-made, and never says "on your own server". Prices and
+    limits come from the packages; a package without a price says so. Screens in public/site are the demo company (desktop and -m for phones).
+    Requests go to POST /api/site/request → lib/platform/leads.ts → a prospect card in the platform CRM (which must have been opened once).
+    Two addresses, one app: SITE_URL (docker-compose) and deploy/Caddyfile; raise CADDYFILE in docker-compose.yml whenever the Caddyfile changes.
+    robots.txt names the AI crawlers, /llms.txt and /llms-full.txt are written from the page, packages and help; the worker tells IndexNow
+    (lib/indexnow.ts) when public words change. Lists of public pages live in lib/seo-urls.ts.
   - [x] (owner, 2026-12-28) Demo account: names of the company, manager and three employees, and "reset every day" on/off, are set on its card
     (customizeDemo; kept in platform_setting "demo", so resets keep them). Share button for the visitor link.
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
