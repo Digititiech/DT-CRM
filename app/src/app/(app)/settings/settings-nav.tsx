@@ -3,20 +3,10 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/icons";
+import { norm } from "@/lib/text-search";
 
 export type NavItem = { href: string; label: string; desc: string; icon: IconName; keywords: string };
 export type NavGroup = { title: string; items: NavItem[] };
-
-/** Arabic-aware matching: no diacritics, one alef, ه/ة and ي/ى alike, any case. */
-const norm = (v: string) =>
-  v
-    .toLowerCase()
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ة/g, "ه")
-    .replace(/ى/g, "ي")
-    .replace(/\s+/g, " ")
-    .trim();
 
 /**
  * The settings menu: groups with icons, a search box that also finds settings inside pages

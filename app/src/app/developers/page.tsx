@@ -27,6 +27,7 @@ const anchor = (e: Endpoint) => `${e.method}-${e.path}`.toLowerCase().replace(/[
 export default async function Developers() {
   const cfg = await getPlatformConfig();
   const t = await getTranslations("developers");
+  const tn = await getTranslations("nav");
   const te = await getTranslations("integrations");
   const locale = await getLocale();
   const L = (x: { ar: string; en: string }) => (locale === "en" ? x.en : x.ar);
@@ -67,6 +68,7 @@ export default async function Developers() {
           <span className="text-gray-300">/</span>
           <span className="text-sm text-gray-600">{t("title")}</span>
           <span className="flex-1" />
+          <Link href="/help/api" className="text-sm text-gray-600 hover:text-gray-900">{tn("help")}</Link>
           <code dir="ltr" className="hidden rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 sm:block">API v1</code>
         </div>
       </header>

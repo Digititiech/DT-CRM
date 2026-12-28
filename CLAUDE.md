@@ -204,8 +204,8 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
 - **Definition of done (owner, 2026-12-28): every new feature or change also updates, in the same work,
   (1) automation: its events, actions and variables; (2) the public API: endpoints, scopes and reference
   (`lib/integrations/reference.ts`); (3) the knowledge base / help center: an Arabic and English explanation;**
-  plus the permission and package matrices and tests. The help center is not built yet: until it is, write each
-  feature's help text under `docs/help/<feature>.md` so it is ready to publish.
+  plus the permission and package matrices and tests. Help articles live in `app/src/lib/help/articles/*.ts` (one object per
+  article, Arabic + English); `tests/help.test.ts` fails when a feature or a page has no article.
 - Write tests with each feature; run them before calling anything done.
 - Small, focused commits with clear messages.
 - Use the repository's own patterns once they exist; keep this file updated
@@ -281,7 +281,7 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     never straight on main. Uptime is watched from outside by UptimeRobot (health keyword "db":true, and /login).
   - [x] (owner said "start now", 2026-12-28; deployed the same day with his approval; migration 0057) Advanced automation phase 1: "flows" («الأتمتة المتقدمة», /settings/flows, lib/flows/). **lib/flows/registry.ts
     is THE single list** of events, actions and variables (AR/EN); the engine, builder, webhook events, GET /automation-registry and
-    docs/help/flows.{ar,en}.md follow it, and tests/flows.test.ts fails when an entry lacks words, an executor, an API route or help text.
+    the help article "flow-reference" follow it, and tests/flows.test.ts fails when an entry lacks words, an executor, an API route or help text.
     A flow = draft + published versions; a run keeps its version and place (cursor in the step tree); each step, its log line and the new
     place are one transaction (db/client.ts insideStep: system withActor calls join it). Starts: events (new finance events incl.
     invoice.overdue via worker markOverdue), schedules, dates (field/due date ± days, monthly/yearly), by hand/API. Steps: messages, tags,
@@ -296,6 +296,12 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     "plans" (default) or "house" (closed trial: only the platform CRM, whatever the packages say); switched in Platform → Packages. Read a company's real
     features with lib/platform/rollout.ts featuresOf(), not company.features. Saving packages also applies the changed features to
     companies already on them (tick box, on by default).
+  - [x] (owner, 2026-12-28) Help center (/help, public like /developers; lib/help/): 53 articles in Arabic and English in ten
+    categories; platform articles only for people with a platform role (lists, search and address). [[messages.key]] in an article prints the
+    program's own wording, so renaming a button renames it in help; the flow reference (@flow-events, @flow-actions, @flow-variables) is
+    written from lib/flows/registry.ts. Search runs in the browser (lib/help/search.ts + lib/text-search.ts, shared with the settings menu):
+    Arabic spelling variants, plurals, dialect words in `keywords`, one wrong letter; opens the section that answers. "?" in the top bar
+    (phones: More) opens the article of the page you are on via /help?from=<path>. docs/help/ is gone.
   - Decision (owner, 2026-12-28): payment gateways come later, e.g. Thawani and Stripe, and subscriptions will be collected through them.
     To be discussed with him first.
   - [ ] Later (owner, 2026-12-28: "remember this to build it later"): AI agents (digital employees), spec in

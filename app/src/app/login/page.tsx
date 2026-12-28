@@ -81,7 +81,8 @@ export default function LoginPage() {
             {t("password")}
             <input name="password" type="password" required dir="ltr" autoComplete="current-password" className={field} />
           </label>
-          <div className="flex justify-end">
+          <div className="flex justify-between">
+            <Link href="/help" className="text-[13px] text-brand">{t("help")}</Link>
             <Link href="/forgot" className="text-[13px] text-brand">{t("forgot")}</Link>
           </div>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{t("error")}</p>}

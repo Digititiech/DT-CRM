@@ -39,7 +39,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
           {cfg.brand.logo ? <span className="rounded-md bg-white px-2 py-1"><BrandMark cfg={cfg} size={24} /></span> : <span className="rounded-md bg-teal-400 px-2 py-1 text-sm font-bold text-teal-950">DT</span>}
           <span className="font-semibold text-white">{t("title")}</span>
         </div>
-        <PlatformNav items={items.filter((i) => canPlatform(me, i.perm)).map(({ href, label }) => ({ href, label })).concat({ href: "/platform/security", label: t("security") })} />
+        <PlatformNav items={items.filter((i) => canPlatform(me, i.perm)).map(({ href, label }) => ({ href, label })).concat({ href: "/platform/security", label: t("security") })} help={tn("help")} />
         <div className="mt-auto hidden flex-col gap-2 border-t border-gray-800 px-4 py-4 text-sm md:flex">
           <span className="truncate text-gray-400">{u.name}</span>
           <span className="text-xs text-gray-500">{u.platformRole === "admin" ? t("roleAdmin") : t("roleStaff")}</span>

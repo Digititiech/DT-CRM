@@ -19,7 +19,8 @@
     "campaigns": "Campaigns",
     "reports": "Reports",
     "forms": "Forms",
-    "finance": "Finance"
+    "finance": "Finance",
+    "help": "Help center"
   },
   "login": {
     "title": "Sign in",
@@ -45,7 +46,8 @@
     "useBackup": "Use a backup code",
     "useCode": "Use the app code",
     "backupCode": "Backup code",
-    "backupSub": "Type one of the codes you saved when you turned this on."
+    "backupSub": "Type one of the codes you saved when you turned this on.",
+    "help": "Help center"
   },
   "home": {
     "welcome": "Hello {name}",
@@ -3374,5 +3376,28 @@
     "c_won": "Won",
     "c_lost": "Lost",
     "c_abandoned": "Abandoned"
+  },
+  "help": {
+    "title": "Help center",
+    "heading": "How can we help?",
+    "lead": "Every feature step by step, and answers to common problems.",
+    "search": "Search: link a number, invoice, permissions…",
+    "clear": "Clear the search",
+    "none": "Nothing matches this search.",
+    "noneHint": "Try one word or another word, such as \"invoice\" or \"employee\".",
+    "loading": "Searching…",
+    "failed": "The search couldn't load. Check your connection and try again.",
+    "found": "Results: {n}",
+    "backToApp": "Back to the program",
+    "signIn": "Sign in",
+    "allTopics": "All topics",
+    "onThisPage": "On this page",
+    "openPage": "Open this page in the program",
+    "related": "Related topics",
+    "path": "You are here",
+    "contactTitle": "Didn't find the answer?",
+    "contactBody": "Write to support with your company name and the page where the problem happened.",
+    "contactWhatsapp": "Support on WhatsApp",
+    "contactEmail": "Support by email"
   }
 }

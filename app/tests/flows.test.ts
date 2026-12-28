@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { articleBy, fillBody } from "@/lib/help";
 import { appDb, ownerDb, resetData, CO, OTHER_CO } from "./helpers";
 import { withSystem, type Actor } from "../src/db/client";
 import { processAutomations } from "../src/lib/automation/engine";
@@ -78,7 +79,7 @@ describe("the registry stays complete (owner's rule: automation, API and help mo
   });
   it("the help text names every event and action", () => {
     for (const lang of ["ar", "en"] as const) {
-      const help = readFileSync(`../docs/help/flows.${lang}.md`, "utf8");
+      const help = fillBody(articleBy("flow-reference", false)![lang].body, lang);
       for (const x of [...Object.values(EVENTS), ...Object.values(ACTIONS)]) expect(help, `${lang}: ${x[lang]}`).toContain(x[lang]);
     }
   });

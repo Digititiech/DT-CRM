@@ -1,0 +1,299 @@
+import type { Article } from "../types";
+
+export const ADMIN: Article[] = [
+  {
+    slug: "employees", category: "admin", features: ["users"], pages: ["/settings/users"], related: ["who-sees-what", "share-and-transfer", "sign-in"],
+    ar: {
+      title: "الموظفون والصلاحيات", summary: "أضف موظفاً، وحدد ما يراه وما يفعله، وأوقفه عند المغادرة.", keywords: "موظف جديد اضافة مستخدم صلاحيات مدير حذف موظف ايقاف كلمة مرور دور يوزر",
+      body: `
+## إضافة موظف
+1. من [[nav.settings]] › [[settings.menu.users]] اضغط [[settings.addUser]].
+2. اكتب الاسم والبريد. اترك كلمة المرور فارغة لتصله دعوة بالبريد.
+3. اختر الدور: موظف أو مدير الشركة.
+4. حدد صلاحياته وأرقام واتساب التي يعمل عليها.
+
+## الصلاحيات
+لكل ميزة ثلاث درجات: [[settings.levels.hidden]] و[[settings.levels.read]] و[[settings.levels.write]]. وتحت بعضها خيارات، مثل التصدير والحذف.
+
+ابدأ بقالب جاهز: [[settings.presets.sales]] أو [[settings.presets.customer_service]] أو [[settings.presets.accounts]]، ثم عدّل. أو انسخ صلاحيات موظف آخر. لا شيء يُطبَّق قبل الحفظ.
+
+## مدير الشركة
+يملك كل الصلاحيات، ويمكنك تقييده من الجدول نفسه: أي ميزة تجعلها مخفية تُمنع عنه.
+
+## أرقامه
+يرى محادثات الأرقام المحددة له فقط ويرسل منها. حدد رقماً افتراضياً للإرسال.
+
+## عند المغادرة
+1. انقل عمله من [[settings.reassign.title]].
+2. ألغِ تفعيل حسابه، فلا يستطيع الدخول. أو احذفه نهائياً.
+
+لا يُحذف موظف ما زال عنده عملاء أو بطاقات مفتوحة أو أرقام. رسائله السابقة تبقى باسمه.
+`,
+    },
+    en: {
+      title: "Employees and permissions", summary: "Add someone, decide what they see and do, and switch them off when they leave.", keywords: "add user employee permissions admin role delete deactivate password staff",
+      body: `
+## Adding an employee
+1. In [[nav.settings]] › [[settings.menu.users]] choose [[settings.addUser]].
+2. Enter the name and email. Leave the password empty to send an invitation.
+3. Choose the role: employee or company admin.
+4. Set permissions and the WhatsApp numbers they work on.
+
+## Permissions
+Each feature has three levels: [[settings.levels.hidden]], [[settings.levels.read]] and [[settings.levels.write]]. Some have options under them, such as export and delete.
+
+Start from a preset: [[settings.presets.sales]], [[settings.presets.customer_service]] or [[settings.presets.accounts]], then adjust. Or copy another employee's permissions. Nothing applies before you save.
+
+## Company admins
+They have every permission, and you can limit them in the same table: a feature you hide is closed to them.
+
+## Their numbers
+They see only chats on the numbers you choose, and send from those. Set a default sending number.
+
+## When someone leaves
+1. Move their work with [[settings.reassign.title]].
+2. Switch the account off so they can't sign in, or delete it for good.
+
+An employee who still has customers, open cards or numbers can't be deleted. Their earlier messages keep their name.
+`,
+    },
+  },
+  {
+    slug: "company-settings", category: "admin", pages: ["/settings"], related: ["first-day", "finance-setup", "employees"],
+    ar: {
+      title: "بيانات الشركة والدوام والبريد", summary: "الشعار وساعات العمل والعملة والبريد الذي تخرج منه الدعوات.", keywords: "دوام ساعات العمل شعار عملة توقيت بريد smtp جيميل gmail ارشفة اجازة",
+      body: `
+من [[nav.settings]]. ابحث في أعلى الصفحة عن أي إعداد، أو اضغط / على لوحة المفاتيح.
+
+## بيانات الشركة
+الاسم القانوني والرخصة والعنوان والشعار. تظهر على الفواتير والنماذج.
+
+## المنطقة وساعات العمل
+- اختر التوقيت والعملة وأيام العمل وساعاتها.
+- [[settings.general.region_sendInHours]]: عند تفعيله تنتظر الرسائل الآلية بداية الدوام. إذا أردت إرسالها في أي وقت، فأوقفه.
+
+الرسائل التي يكتبها الموظف تُرسل فوراً في كل الأحوال.
+
+## العملاء والتوزيع
+- [[settings.general.customers_defaultAssignee]].
+- [[settings.general.customers_duplicate]].
+- [[settings.general.customers_autoArchive]]: البطاقات التي لم تتغير مدة طويلة تنتقل إلى الأرشيف ولا تُحذف.
+
+## البريد
+الدعوات والتنبيهات تخرج من بريد المنصة دون أي إعداد. لترسلها من بريد شركتك، أدخل حساب Gmail أو خادماً آخر من [[settings.menu.mail]]، ثم اضغط [[settings.general.mail_test]].
+
+مع Gmail استخدم «كلمة مرور التطبيقات» من حساب Google، لا كلمة مرورك العادية.
+`,
+    },
+    en: {
+      title: "Company details, hours and email", summary: "Logo, working hours, currency and the mailbox invitations are sent from.", keywords: "working hours logo currency time zone email smtp gmail archive",
+      body: `
+In [[nav.settings]]. Search for any setting at the top of the page, or press / on the keyboard.
+
+## Company details
+Legal name, licence, address and logo. They appear on invoices and forms.
+
+## Region and hours
+- Choose the time zone, currency, working days and hours.
+- [[settings.general.region_sendInHours]]: when on, automatic messages wait for opening time. Turn it off to send at any time.
+
+Messages an employee writes always go at once.
+
+## Customers and distribution
+- [[settings.general.customers_defaultAssignee]].
+- [[settings.general.customers_duplicate]].
+- [[settings.general.customers_autoArchive]]: cards unchanged for a long time move to the archive; they aren't deleted.
+
+## Email
+Invitations and alerts go from the platform's mailbox with nothing to set up. To send them from your company's, enter a Gmail account or another server in [[settings.menu.mail]], then choose [[settings.general.mail_test]].
+
+With Gmail use an app password from your Google account, not your usual password.
+`,
+    },
+  },
+  {
+    slug: "fields-and-tags", category: "admin", features: ["pipelines_setup"], pages: ["/settings/fields"], related: ["set-up-workflows", "customers", "forms"],
+    ar: {
+      title: "الحقول المخصصة والوسوم", summary: "أضف معلومات خاصة بعملك إلى ملف العميل، ونظّم الوسوم.", keywords: "حقل مخصص خانة جديدة وسم وسوم دمج الوسوم حذف حقل custom field tag",
+      body: `
+من [[nav.settings]] › [[settings.menu.fields]].
+
+## حقل أم وسم؟
+- **الحقل** لمعلومة لها قيمة، مثل تاريخ انتهاء العقد أو المدينة.
+- **الوسم** لصفة موجودة أو غير موجودة، مثل «مشترك».
+
+## إضافة حقل
+اكتب اسمه بالعربية والإنجليزية، واختر نوعه، ثم [[settings.fieldsPage.save]]. يظهر في ملف العميل والنماذج والتصفية والاستيراد والقوالب.
+
+حقل التاريخ يفيد في الأتمتة، مثل تذكير قبل انتهاء العقد بأسبوع.
+
+## حذف حقل
+يختفي من الشاشات فقط، وتبقى القيم محفوظة.
+
+## الوسوم
+أعد تسميتها أو احذفها من الصفحة نفسها. إذا أعطيت وسماً اسم وسم موجود، يندمجان. حذف الوسم لا يحذف العملاء.
+
+حقول البطاقات تُضبط من [سير العمل](help:set-up-workflows).
+`,
+    },
+    en: {
+      title: "Custom fields and tags", summary: "Add information special to your work to the customer's file, and tidy your tags.", keywords: "custom field new tag merge tags delete field",
+      body: `
+In [[nav.settings]] › [[settings.menu.fields]].
+
+## Field or tag?
+- **A field** is for information with a value, such as a contract end date or city.
+- **A tag** is for something a customer is or isn't, such as "subscriber".
+
+## Adding a field
+Name it in Arabic and English, choose its type, then [[settings.fieldsPage.save]]. It appears in the customer's file, forms, filters, import and templates.
+
+A date field is useful in automation, such as a reminder a week before a contract ends.
+
+## Deleting a field
+It only leaves the screens; the values are kept.
+
+## Tags
+Rename or delete them on the same page. Giving a tag the name of another merges the two. Deleting a tag doesn't delete customers.
+
+Card fields are set in [workflows](help:set-up-workflows).
+`,
+    },
+  },
+  {
+    slug: "audit-log", category: "admin", features: ["audit"], pages: ["/settings/audit"], related: ["employees", "merge-archive-delete"],
+    ar: {
+      title: "سجل التدقيق", summary: "من فعل ماذا ومتى.", keywords: "من حذف من غير سجل العمليات تتبع مراقبة الموظفين audit log",
+      body: `
+من [[nav.settings]] › [[settings.menu.audit]]، لمدير الشركة.
+
+صفِّ حسب العنصر أو المستخدم لتعرف مثلاً:
+- من حذف عميلاً أو غيّر مسؤوله.
+- من عدّل صلاحيات موظف أو إعدادات الشركة.
+- من ألغى دفعة، والسبب الذي كتبه.
+
+السجل للقراءة فقط، ولا يستطيع أحد تعديله من البرنامج. وإذا دخل فريق المنصة إلى شركتك للمساعدة، يُسجَّل دخوله أيضاً.
+`,
+    },
+    en: {
+      title: "The audit log", summary: "Who did what, and when.", keywords: "audit log who deleted who changed history track staff",
+      body: `
+In [[nav.settings]] › [[settings.menu.audit]], for company admins.
+
+Filter by item or user to find out, for example:
+- Who deleted a customer or changed the owner.
+- Who changed an employee's permissions or the company settings.
+- Who voided a payment, and the reason they wrote.
+
+The log is read-only and nobody can change it in the program. If the platform's team enters your company to help, that is recorded too.
+`,
+    },
+  },
+  {
+    slug: "integrations", category: "connect", features: ["api"], pages: ["/settings/integrations"], related: ["webhooks", "api", "forms"],
+    ar: {
+      title: "الربط مع برامج أخرى", summary: "ما المتاح الآن، وكيف تطلب ربطاً غير موجود.", keywords: "ربط تكامل زابير zapier اودو odoo google جوجل محاسبة برنامج اخر موقع",
+      body: `
+من [[nav.settings]] › [[settings.menu.integrations]] ترى كل برنامج وحالته: متاح، أو جزء من النظام، أو قريباً.
+
+## أي طريقة تناسبك؟
+- **تريد نموذجاً في موقعك:** استخدم [كود التضمين](help:forms). لا يحتاج مبرمجاً.
+- **تريد إبلاغ برنامج آخر بما يحدث:** استخدم [Webhooks](help:webhooks).
+- **تريد أن يضيف برنامجك العملاء أو يقرأ البيانات:** استخدم [الـAPI](help:api).
+
+## ربط غير موجود
+اضغط [[integrations.ask]] واكتب ما تحتاجه. نرتب الأولويات حسب الطلبات.
+`,
+    },
+    en: {
+      title: "Connecting other programs", summary: "What is available now, and how to ask for one that isn't.", keywords: "integration connect zapier odoo google accounting website other software",
+      body: `
+In [[nav.settings]] › [[settings.menu.integrations]] you see each program and its state: available, part of the program, or coming soon.
+
+## Which way suits you?
+- **A form on your website:** use the [embed code](help:forms). No developer needed.
+- **Telling another program what happens here:** use [webhooks](help:webhooks).
+- **Your program adds customers or reads data:** use the [API](help:api).
+
+## A connection that isn't there
+Choose [[integrations.ask]] and write what you need. We set priorities by what companies ask for.
+`,
+    },
+  },
+  {
+    slug: "webhooks", category: "connect", pages: ["/settings/integrations/webhooks"], related: ["api", "integrations"],
+    ar: {
+      title: "Webhooks: أبلغ أنظمتك بما يحدث", summary: "يرسل البرنامج الحدث إلى رابطك لحظة وقوعه.", keywords: "ويب هوك webhook اشعار رابط حدث توقيع hmac n8n make",
+      body: `
+## الإعداد
+1. من [[integrations.wh_title]] اضغط [[integrations.wh_new]].
+2. اكتب رابطاً عاماً يبدأ بـ https واختر الأحداث.
+3. انسخ [[integrations.wh_secret]]. يظهر مرة واحدة فقط.
+4. اضغط [[integrations.wh_test]] وتأكد أن النتيجة [[integrations.st_done]].
+
+## التحقق من المرسل
+كل طلب يحمل الترويسة \`X-DTCRM-Signature\` وفيها الوقت وتوقيع HMAC-SHA256. تحقق منه في نظامك وارفض ما لا يطابق.
+
+## إذا فشل الإرسال
+يعيد البرنامج المحاولة 6 مرات على فترات متباعدة. بعد 50 محاولة فاشلة متتالية يتوقف الرابط وحده، فأصلحه ثم شغّله. وسجل الإرسال يبقى 30 يوماً.
+
+> قد يصل الحدث نفسه مرتين عند إعادة المحاولة. اجعل نظامك يتجاهل المكرر.
+`,
+    },
+    en: {
+      title: "Webhooks: tell your systems what happens", summary: "The program sends an event to your address the moment it happens.", keywords: "webhook event notify url signature hmac n8n make",
+      body: `
+## Setting up
+1. Under [[integrations.wh_title]] choose [[integrations.wh_new]].
+2. Enter a public address starting with https and choose the events.
+3. Copy the [[integrations.wh_secret]]. It is shown once only.
+4. Choose [[integrations.wh_test]] and check the result is [[integrations.st_done]].
+
+## Checking the sender
+Every request carries the \`X-DTCRM-Signature\` header with the time and an HMAC-SHA256 signature. Check it in your system and refuse what doesn't match.
+
+## When sending fails
+The program tries 6 times with growing gaps. After 50 failures in a row the address is switched off; fix it and switch it on. The sending log is kept for 30 days.
+
+> The same event may arrive twice after a retry. Have your system ignore repeats.
+`,
+    },
+  },
+  {
+    slug: "api", category: "connect", pages: ["/settings/integrations/api"], related: ["webhooks", "integrations"],
+    ar: {
+      title: "الـAPI للمبرمجين", summary: "أنشئ مفتاحاً بصلاحيات محددة، وأرسل المرجع إلى مبرمجك.", keywords: "api مفتاح مبرمج مطور ربط برمجي token rest",
+      body: `
+## إنشاء مفتاح
+1. من [[integrations.api_title]] اضغط [[integrations.api_new]].
+2. سمّه باسم النظام الذي سيستخدمه، واختر أقل صلاحيات تكفيه.
+3. انسخه فوراً. يظهر مرة واحدة.
+
+! المفتاح مثل كلمة المرور. لا تضعه في صفحة موقع أو تطبيق هاتف. إذا انكشف، فاضغط [[integrations.api_revoke]] وأنشئ غيره.
+
+## للمبرمج
+المرجع الكامل بكل الطلبات والأمثلة في [صفحة المطوّرين](/developers)، وهي عامة لا تحتاج دخولاً.
+- الحد 120 طلباً في الدقيقة لكل مفتاح.
+- الرسائل تدخل قائمة الإرسال ولا تخرج فوراً، ولا تصل من فعّل عدم الإزعاج.
+- الرد \`403 not_in_plan\` يعني أن الميزة ليست في باقة الشركة.
+`,
+    },
+    en: {
+      title: "The API, for developers", summary: "Create a key with limited permissions and send your developer the reference.", keywords: "api key developer token rest programming",
+      body: `
+## Creating a key
+1. Under [[integrations.api_title]] choose [[integrations.api_new]].
+2. Name it after the system that will use it, and choose the fewest permissions that do.
+3. Copy it at once. It is shown only once.
+
+! A key is like a password. Don't put it in a web page or phone app. If it leaks, choose [[integrations.api_revoke]] and create another.
+
+## For the developer
+The full reference with every request and examples is on the [developers page](/developers), which is public.
+- The limit is 120 requests a minute per key.
+- Messages join the sending queue rather than leaving at once, and never go to customers with do not disturb.
+- The answer \`403 not_in_plan\` means the company's package doesn't include the feature.
+`,
+    },
+  },
+];

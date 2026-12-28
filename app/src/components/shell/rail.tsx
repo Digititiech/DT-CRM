@@ -3,6 +3,7 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/icons";
+import { HelpLink } from "@/components/help/help-link";
 import { SignOutButton } from "@/components/sign-out-button";
 
 export type RailItem = { href: string; label: string; icon: IconName; badge?: number; active?: boolean };
@@ -18,7 +19,7 @@ export function Rail({
   items: RailItem[];
   settings?: RailItem;
   user: { name: string; company: string | null; platform: boolean };
-  labels: { signOut: string; language: string; platform: string; account: string; more: string };
+  labels: { signOut: string; language: string; platform: string; account: string; more: string; help: string };
   localeToggle: React.ReactNode;
 }) {
   const path = usePathname();
@@ -63,7 +64,7 @@ export function Rail({
  * Phone bottom bar: the first four items, then "More" with everything else —
  * settings, notifications, automations, language, platform and sign-out.
  */
-function PhoneBar({ items, settings, user, labels, localeToggle, path }: { items: RailItem[]; settings?: RailItem; user: { name: string; company: string | null; platform: boolean }; labels: { signOut: string; platform: string; more: string }; localeToggle: React.ReactNode; path: string }) {
+function PhoneBar({ items, settings, user, labels, localeToggle, path }: { items: RailItem[]; settings?: RailItem; user: { name: string; company: string | null; platform: boolean }; labels: { signOut: string; platform: string; more: string; help: string }; localeToggle: React.ReactNode; path: string }) {
   // Remember the page the panel was opened on: moving to another page closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === path;
@@ -105,6 +106,7 @@ function PhoneBar({ items, settings, user, labels, localeToggle, path }: { items
               ))}
             </ul>
             <div className="space-y-1 border-t border-line pt-2 text-sm">
+              <HelpLink label={labels.help} text icon={false} className="block rounded-md px-3 py-1.5 hover:bg-background" />
               {localeToggle}
               {user.platform && (
                 <Link href="/platform" className="block rounded-md px-3 py-1.5 hover:bg-background">

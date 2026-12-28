@@ -1,0 +1,390 @@
+import type { Article } from "../types";
+
+export const MESSAGES: Article[] = [
+  {
+    slug: "link-number", category: "messages", features: ["numbers"], pages: ["/settings/numbers"], related: ["number-disconnected", "avoid-ban", "employees"],
+    ar: {
+      title: "ربط رقم واتساب", summary: "أضف رقماً وامسح رمز QR من هاتفه، وحدد من يعمل عليه.", keywords: "ربط واتس واتساب باركود qr رمز كيو ار مسح رقم جديد اضافة رقم توصيل الجهاز المرتبط",
+      body: `
+## قبل أن تبدأ
+- الهاتف الذي عليه الرقم بيدك، وعليه إنترنت.
+- إذا كان الرقم مربوطاً ببرنامج آخر، فافصله منه أولاً.
+
+## خطوات الربط
+1. افتح [[nav.settings]] › [[settings.menu.numbers]].
+2. من [[settings.addNumber]] اكتب اسماً للرقم واختر نوعه ومسؤوله.
+3. اضغط [[settings.link]] ليظهر الرمز.
+4. في الهاتف افتح واتساب، ثم «الأجهزة المرتبطة»، ثم «ربط جهاز»، وامسح الرمز.
+5. انتظر حتى تصير الحالة [[settings.statuses.connected]].
+
+الرمز يتجدد تلقائياً، فلا تقلق إذا انتهت مدته. ثم تُسحب المحادثات السابقة من الهاتف خلال دقائق.
+
+## أنواع الأرقام
+- [[settings.types.sales]]: من يكتب عليه لأول مرة يصبح عميلاً لصاحب الرقم.
+- [[settings.types.customer_service]]: رقم مشترك. العميل الجديد يذهب إلى المسؤول الافتراضي.
+- [[settings.types.promotion]]: مخصص للحملات، حتى لا تتأثر أرقام العمل اليومية.
+
+## من يعمل على الرقم
+للرقم مسؤول واحد، ويمكن أن تضيف من [[settings.handlers]] موظفين آخرين. لا يرى الموظف محادثات رقم لا يعمل عليه.
+
+## حذف رقم
+يُحذف الرقم نهائياً من الشركة، وتنتقل محادثاته إلى [[inbox.pastNumbers]]. إعادة ربط الرقم نفسه لاحقاً لا تعيدها إلى مكانها.
+
+! الربط عبر الأجهزة المرتبطة ليس خدمة رسمية من واتساب، وقد يُحظر رقم يُستخدم للإرسال الجماعي. اقرأ [حماية الرقم من الحظر](help:avoid-ban).
+`,
+    },
+    en: {
+      title: "Link a WhatsApp number", summary: "Add a number, scan its QR code from the phone, and choose who works on it.", keywords: "connect whatsapp qr code scan barcode add number linked device pair",
+      body: `
+## Before you start
+- Have the phone with that number in hand, connected to the internet.
+- If the number is linked to another program, unlink it there first.
+
+## Linking
+1. Open [[nav.settings]] › [[settings.menu.numbers]].
+2. Under [[settings.addNumber]] give the number a name, a type and an owner.
+3. Choose [[settings.link]] to show the code.
+4. On the phone open WhatsApp, then Linked devices, then Link a device, and scan the code.
+5. Wait until the status is [[settings.statuses.connected]].
+
+The code renews itself, so don't worry if it expires. Earlier chats are then read from the phone within minutes.
+
+## Kinds of numbers
+- [[settings.types.sales]]: whoever writes to it for the first time becomes a customer of the number's owner.
+- [[settings.types.customer_service]]: a shared number. New customers go to the default owner.
+- [[settings.types.promotion]]: kept for campaigns, so your daily numbers aren't affected.
+
+## Who works on the number
+A number has one owner, and you can add other employees under [[settings.handlers]]. An employee doesn't see chats of a number they don't work on.
+
+## Deleting a number
+The number leaves the company for good and its chats move to [[inbox.pastNumbers]]. Linking the same number again later does not bring them back to it.
+
+! Linking through linked devices is not an official WhatsApp service, and a number used for bulk sending can be banned. Read [Protect your number](help:avoid-ban).
+`,
+    },
+  },
+  {
+    slug: "number-disconnected", category: "fix", related: ["link-number", "message-not-sent"],
+    ar: {
+      title: "الرقم انقطع أو لا تصل رسائله", summary: "ماذا تفعل عندما يظهر أن الرقم منقطع.", keywords: "انقطع منفصل غير متصل مفصول الرسائل ما توصل لا تصل واتساب وقف طلع disconnected",
+      body: `
+عند الانقطاع يظهر تنبيه في [[nav.home]] ويصل تنبيه للمسؤولين. الرسائل الجديدة على الرقم لا تصل إلى البرنامج حتى يرجع الربط.
+
+## جرّب بالترتيب
+1. افتح [[nav.settings]] › [[settings.menu.numbers]] واضغط [[settings.refresh]].
+2. تأكد أن الهاتف يعمل وعليه إنترنت، وافتح واتساب فيه دقيقة.
+3. في الهاتف راجع «الأجهزة المرتبطة». إذا اختفى الربط، فاضغط [[settings.link]] وامسح الرمز من جديد.
+
+## لماذا ينقطع؟
+- أُزيل الجهاز من «الأجهزة المرتبطة» في الهاتف.
+- لم يُفتح واتساب على الهاتف مدة طويلة.
+- أُعيد تثبيت واتساب أو تغيّر الهاتف.
+- قيّد واتساب الرقم. ستظهر رسالة بذلك في الهاتف نفسه.
+
+## الرسائل التي وصلت أثناء الانقطاع
+تبقى على الهاتف. بعد الربط اضغط [[settings.historySync]] إذا لم تظهر في البرنامج.
+`,
+    },
+    en: {
+      title: "The number is disconnected or messages don't arrive", summary: "What to do when a number shows as disconnected.", keywords: "disconnected offline not receiving messages whatsapp stopped logged out",
+      body: `
+When a number drops, [[nav.home]] shows a warning and the people responsible are alerted. New messages on it don't reach the program until it is linked again.
+
+## Try in this order
+1. Open [[nav.settings]] › [[settings.menu.numbers]] and choose [[settings.refresh]].
+2. Check the phone is on and online, and open WhatsApp on it for a minute.
+3. On the phone look at Linked devices. If the link is gone, choose [[settings.link]] and scan the code again.
+
+## Why it happens
+- The device was removed from Linked devices on the phone.
+- WhatsApp wasn't opened on the phone for a long time.
+- WhatsApp was reinstalled or the phone changed.
+- WhatsApp restricted the number. The phone itself shows a message about it.
+
+## Messages that came in meanwhile
+They are still on the phone. After linking, choose [[settings.historySync]] if they don't appear in the program.
+`,
+    },
+  },
+  {
+    slug: "inbox", category: "messages", features: ["inbox", "notes"], pages: ["/inbox"], related: ["files-and-scheduling", "share-and-transfer", "templates", "who-sees-what"],
+    ar: {
+      title: "صفحة الرسائل والرد على العملاء", summary: "التبويبات، والرد، والملاحظات الداخلية، وعلامات القراءة.", keywords: "محادثات شات دردشة رد رسايل انبوكس صندوق الوارد غير مقروءة نجمة تمييز ملاحظة منشن",
+      body: `
+الصفحة ثلاثة أجزاء: قائمة المحادثات، والمحادثة المفتوحة، وملف العميل. على الهاتف تظهر واحدة بعد الأخرى.
+
+## التبويبات
+- [[inbox.filters.mine]]: عملاء أنت مسؤول عنهم.
+- [[inbox.filters.unread]]: ما لم يُفتح بعد.
+- [[inbox.filters.unassigned]]: عملاء بلا مسؤول.
+- [[inbox.filters.starred]]: رسائل ميّزتها بنجمة.
+- [[inbox.filters.groups]]: مجموعات واتساب.
+
+## الرد
+اكتب واضغط [[inbox.send]]. على كل رسالة خيارات: [[inbox.reply]] و[[inbox.forward]] و[[inbox.star]].
+
+إذا كان لك أكثر من رقم، فاختر من [[inbox.sendFrom]] قبل الإرسال. وتحت كل رسالة صادرة يظهر الرقم واسم من أرسلها.
+
+إذا كان زميلك يكتب للعميل نفسه، يظهر لك تنبيه حتى لا تردّا معاً.
+
+## ملاحظة داخلية
+اختر [[inbox.note]] واكتب. لا يراها العميل أبداً. اكتب @ ثم اسم زميلك ليصله تنبيه.
+
+## عميل غير موجود
+ابحث بالاسم أو الرقم. إذا لم يظهر، فاضغط [[inbox.addCustomer]] وابدأ المحادثة مباشرة.
+
+## حذف الرسائل
+[[inbox.deleteMessages]] يحذف ما تحدده من البرنامج فقط. ويمكن حذف رسائلنا خلال آخر يومين من واتساب العميل أيضاً. يحتاج الموظف صلاحية لذلك.
+`,
+    },
+    en: {
+      title: "The messages page and replying to customers", summary: "Tabs, replying, internal notes and read marks.", keywords: "inbox chat conversation reply unread star note mention delete message",
+      body: `
+The page has three parts: the list of chats, the open chat and the customer's file. On a phone they show one after another.
+
+## Tabs
+- [[inbox.filters.mine]]: customers you own.
+- [[inbox.filters.unread]]: not opened yet.
+- [[inbox.filters.unassigned]]: customers without an owner.
+- [[inbox.filters.starred]]: messages you starred.
+- [[inbox.filters.groups]]: WhatsApp groups.
+
+## Replying
+Type and choose [[inbox.send]]. Every message has options: [[inbox.reply]], [[inbox.forward]] and [[inbox.star]].
+
+If you have more than one number, choose it under [[inbox.sendFrom]] before sending. Under each sent message you see the number and who sent it.
+
+If a colleague is typing to the same customer, you see a warning so you don't both answer.
+
+## Internal note
+Choose [[inbox.note]] and write. The customer never sees it. Type @ and a colleague's name to alert them.
+
+## A customer who isn't there
+Search by name or number. If nothing shows, choose [[inbox.addCustomer]] and start the chat at once.
+
+## Deleting messages
+[[inbox.deleteMessages]] removes what you pick from the program only. Our own messages from the last two days can also be removed from the customer's WhatsApp. Employees need a permission for this.
+`,
+    },
+  },
+  {
+    slug: "files-and-scheduling", category: "messages", features: ["scheduled"], related: ["inbox", "message-not-sent", "company-settings"],
+    ar: {
+      title: "إرسال الملفات وجدولة الرسائل", summary: "حتى 10 ملفات معاً، ورسائل تُرسل في وقت تحدده.", keywords: "صورة ملف مرفق فيديو pdf جدولة رسالة لاحقا وقت الغاء مجدولة حجم الملف كبير",
+      body: `
+## الملفات
+اضغط [[inbox.attach]] واختر حتى 10 ملفات. حد الملف الواحد 16 ميغابايت. يمكن إزالة أي ملف قبل الإرسال، ويصبح النص تعليقاً على الملف الأول.
+
+## جدولة رسالة
+1. اكتب الرسالة.
+2. اضغط [[inbox.schedule]] وحدد اليوم والساعة.
+3. تظهر في المحادثة بعلامة [[inbox.scheduled]] حتى يحين وقتها.
+
+الرسالة التي تجدولها بنفسك تُرسل في وقتها، حتى خارج دوام الشركة.
+
+## إلغاء المجدولة
+اضغط [[inbox.cancelSchedule]] عند الرسالة، أو [[inbox.cancelAll]] لكل المجدول في المحادثة.
+
+## رسائل مجدولة لم أكتبها
+هذه رسائل تلقائية من الأتمتة أو المالية أو الـAPI. تنتظر دورها أو بداية الدوام، حمايةً للرقم. لتغيير ذلك راجع [بيانات الشركة والدوام](help:company-settings).
+`,
+    },
+    en: {
+      title: "Sending files and scheduling messages", summary: "Up to 10 files at once, and messages that go at a time you choose.", keywords: "attachment photo file video pdf schedule later time cancel scheduled file too large",
+      body: `
+## Files
+Choose [[inbox.attach]] and pick up to 10 files. Each may be up to 16 MB. You can remove any file before sending; your text becomes the caption of the first one.
+
+## Scheduling a message
+1. Write the message.
+2. Choose [[inbox.schedule]] and set the day and time.
+3. It shows in the chat as [[inbox.scheduled]] until its time comes.
+
+A message you schedule yourself goes at its time, even outside company hours.
+
+## Cancelling
+Choose [[inbox.cancelSchedule]] on the message, or [[inbox.cancelAll]] for everything scheduled in the chat.
+
+## Scheduled messages I didn't write
+These are automatic: from automation, finance or the API. They wait for their turn or for opening time, to protect the number. To change that, see [Company details and hours](help:company-settings).
+`,
+    },
+  },
+  {
+    slug: "share-and-transfer", category: "messages", features: ["team_inbox"], related: ["who-sees-what", "employees"],
+    ar: {
+      title: "توزيع العملاء وتحويلهم بين الموظفين", summary: "استلام عميل بلا مسؤول، وتحويل محادثة، ونقل عمل موظف كامل.", keywords: "تحويل نقل اسناد تعيين مسؤول استلام عميل موظف استقال غادر توزيع عملاء",
+      body: `
+## عملاء بلا مسؤول
+يظهرون للمدير في تبويب [[contacts.views.unowned]] من صفحة [[nav.contacts]]. اختر الموظف في السطر نفسه.
+
+لتقليلهم، حدد مسؤولاً افتراضياً من [[nav.settings]] › [[settings.menu.customers]].
+
+## تحويل عميل واحد
+من المحادثة اضغط [[inbox.transfer]] واختر الموظف. تنتقل معه بطاقاته المفتوحة، ويصل الموظف تنبيه. التحويل لمدير الشركة.
+
+## إضافة متابع
+من ملف العميل افتح [[contacts.profile.manage]]. المتابع يرى ملف العميل وبطاقاته، ولا يصبح مسؤولاً عنه.
+
+## نقل عدة عملاء
+حدد العملاء من صفحة [[nav.contacts]]، ثم [[contacts.pick.owner]].
+
+## موظف غادر الشركة
+1. افتح صفحته من [[settings.menu.users]].
+2. في [[settings.reassign.title]] اختر الزميل واضغط [[settings.reassign.move]]. ينتقل عملاؤه وبطاقاته ومهامه معاً.
+3. بعدها أوقف حسابه أو احذفه. رسائله تبقى في السجل باسمه.
+`,
+    },
+    en: {
+      title: "Handing out and transferring customers", summary: "Take a customer without an owner, transfer a chat, or move all of an employee's work.", keywords: "transfer assign owner hand over employee left reassign distribute customers",
+      body: `
+## Customers without an owner
+Admins see them in the [[contacts.views.unowned]] tab of the [[nav.contacts]] page. Choose the employee right in the row.
+
+To have fewer of them, set a default owner in [[nav.settings]] › [[settings.menu.customers]].
+
+## Transferring one customer
+In the chat choose [[inbox.transfer]] and pick the employee. The customer's open cards go along, and the employee is alerted. Only company admins transfer.
+
+## Adding a follower
+In the customer's file open [[contacts.profile.manage]]. A follower sees the customer's file and cards without becoming the owner.
+
+## Moving several customers
+Pick them on the [[nav.contacts]] page, then [[contacts.pick.owner]].
+
+## An employee who left
+1. Open their page in [[settings.menu.users]].
+2. Under [[settings.reassign.title]] choose a colleague, then [[settings.reassign.move]]. Customers, cards and tasks move together.
+3. Then switch off or delete the account. Their messages stay in the history under their name.
+`,
+    },
+  },
+  {
+    slug: "groups", category: "messages", related: ["inbox"],
+    ar: {
+      title: "مجموعات واتساب", summary: "اقرأ مجموعات أرقامك ورد عليها وأدر أعضاءها.", keywords: "جروب قروب مجموعة قروبات اعضاء مشرف رابط دعوة اضافة عضو",
+      body: `
+تظهر المجموعات في تبويب [[inbox.filters.groups]]، لكل من يعمل على الرقم. اضغط [[inbox.groupsSync]] إذا أُنشئت مجموعة جديدة ولم تظهر.
+
+## إدارة المجموعة
+افتح المجموعة ثم [[inbox.groupPanel.title]]. تستطيع إضافة أعضاء، وإزالتهم، وتعيين مشرفين، وتغيير الاسم، ونسخ رابط الدعوة.
+
+> يجب أن يكون رقم الشركة مشرفاً في المجموعة. إن لم يكن، فتستطيع القراءة والرد فقط.
+
+## ما لا يشمله
+المجموعة ليست عميلاً. لا تظهر في صفحة العملاء ولا التقارير، ولا تصلها الحملات أو الأتمتة.
+`,
+    },
+    en: {
+      title: "WhatsApp groups", summary: "Read your numbers' groups, reply and manage members.", keywords: "group members admin invite link add member",
+      body: `
+Groups are in the [[inbox.filters.groups]] tab, for everyone who works on the number. Choose [[inbox.groupsSync]] if a new group doesn't show yet.
+
+## Managing a group
+Open the group, then [[inbox.groupPanel.title]]. You can add and remove members, make admins, rename the group and copy its invite link.
+
+> The company's number must be an admin of the group. Otherwise you can only read and reply.
+
+## What it leaves out
+A group is not a customer. It isn't on the customers page or in reports, and campaigns and automation never write to it.
+`,
+    },
+  },
+  {
+    slug: "templates", category: "messages", features: ["templates"], pages: ["/settings/templates"], related: ["inbox", "simple-automation", "flows"],
+    ar: {
+      title: "قوالب الرسائل", summary: "رسائل جاهزة بمتغيرات تُملأ تلقائياً باسم العميل وبياناته.", keywords: "قالب رد جاهز ردود سريعة متغيرات اسم العميل تلقائي نص جاهز تمبلت",
+      body: `
+## إنشاء قالب
+1. افتح [[nav.settings]] › [[settings.menu.templates]] ثم [[templates.new]].
+2. اكتب اسماً وتصنيفاً، ثم النص بالعربية. النص الإنجليزي اختياري.
+3. ضع المتغيرات من الأزرار تحت النص، مثل [[variables.contact_name]].
+4. أضف صورة أو PDF إن أردت، حتى 10 ميغابايت.
+5. راجع [[templates.preview]] ثم احفظ.
+
+## استخدامه
+في المحادثة اضغط [[inbox.templates]] واختر. يُملأ باسم العميل وبياناته، وتستطيع تعديله قبل الإرسال.
+
+القوالب تُستخدم أيضاً في الأتمتة، وكبداية لرسالة الحملة.
+
+## العربية والإنجليزية
+من لغته الإنجليزية يستلم النص الإنجليزي إن وُجد، وإلا فالعربي.
+
+> إذا كتبت متغيراً غير صحيح، يبقى ظاهراً كما هو في المعاينة. صححه قبل الحفظ.
+`,
+    },
+    en: {
+      title: "Message templates", summary: "Ready messages with variables that fill in the customer's name and data.", keywords: "template quick reply canned response variables customer name saved text",
+      body: `
+## Creating a template
+1. Open [[nav.settings]] › [[settings.menu.templates]], then [[templates.new]].
+2. Give it a name and a category, then write the Arabic text. English is optional.
+3. Insert variables from the buttons under the text, such as [[variables.contact_name]].
+4. Add a picture or PDF if you like, up to 10 MB.
+5. Check the [[templates.preview]] and save.
+
+## Using it
+In a chat choose [[inbox.templates]] and pick one. It fills in the customer's name and data, and you can edit it before sending.
+
+Automation uses templates too, and a campaign's message can start from one.
+
+## Arabic and English
+A customer whose language is English gets the English text if there is one, otherwise the Arabic.
+
+> A mistyped variable stays visible as it is in the preview. Fix it before saving.
+`,
+    },
+  },
+  {
+    slug: "avoid-ban", category: "messages", related: ["campaigns", "link-number"],
+    ar: {
+      title: "حماية رقمك من حظر واتساب", summary: "ما الذي يسبب الحظر، وكيف تقلل خطره.", keywords: "حظر باند ban محظور تقييد سبام ارسال جماعي حماية الرقم",
+      body: `
+الربط بالأجهزة المرتبطة ليس خدمة رسمية من واتساب. الاستخدام العادي قليل الخطر، والإرسال الجماعي هو السبب الأول للحظر.
+
+## افعل
+- راسل من كتب لك أولاً أو وافق على رسائلك.
+- خصص رقماً للحملات، ولا ترسلها من أرقام المبيعات اليومية.
+- ابدأ بأعداد صغيرة، وأبقِ الفواصل والحد اليومي كما هي.
+- اذكر في الرسالة كيف يوقفها العميل، مثل كتابة «إلغاء».
+
+## تجنّب
+- قائمة أرقام اشتريتها أو جمعتها.
+- إرسال النص نفسه لمئات العملاء من رقم جديد.
+- رقماً حديث التفعيل في واتساب. استخدمه عادياً أسابيع قبل الحملات.
+
+## كيف يساعدك البرنامج
+- يرسل الرسائل الآلية ببطء وبفواصل عشوائية.
+- لا يرسل لمن فعّل عدم الإزعاج أو كتب كلمة الإيقاف.
+- يطبق حداً يومياً لكل رقم في الحملات.
+
+! هذه الإجراءات تقلل الخطر ولا تلغيه. إذا قُيّد الرقم، فأوقف الحملات فوراً واتبع ما يظهر في واتساب على الهاتف.
+`,
+    },
+    en: {
+      title: "Protect your number from a WhatsApp ban", summary: "What causes bans and how to lower the risk.", keywords: "ban banned blocked restricted spam bulk sending protect number",
+      body: `
+Linking through linked devices is not an official WhatsApp service. Ordinary use carries little risk; bulk sending is the main cause of bans.
+
+## Do
+- Write to people who wrote to you first or agreed to hear from you.
+- Keep a separate number for campaigns instead of your daily sales numbers.
+- Start small, and leave the gaps and daily limit as they are.
+- Tell people how to stop the messages, for example by writing "stop".
+
+## Avoid
+- A list of numbers you bought or collected.
+- The same text to hundreds of customers from a new number.
+- A number just activated on WhatsApp. Use it normally for some weeks before campaigns.
+
+## How the program helps
+- Automatic messages go out slowly, with random gaps.
+- It never writes to customers with do not disturb, or who wrote a stop word.
+- Campaigns have a daily limit per number.
+
+! These lower the risk; they don't remove it. If a number is restricted, stop campaigns at once and follow what WhatsApp shows on the phone.
+`,
+    },
+  },
+];

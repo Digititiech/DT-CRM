@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { HelpLink } from "@/components/help/help-link";
 
-export function PlatformNav({ items }: { items: { href: string; label: string }[] }) {
+export function PlatformNav({ items, help }: { items: { href: string; label: string }[]; help: string }) {
   const path = usePathname();
   const current = (href: string) => (href === "/platform" ? path === href : path.startsWith(href));
   return (
@@ -24,6 +25,7 @@ export function PlatformNav({ items }: { items: { href: string; label: string }[
         </Link>
         ),
       )}
+      <HelpLink label={help} text icon={false} className="whitespace-nowrap rounded-lg px-3 py-2 text-sm text-gray-300 hover:bg-gray-800/60 hover:text-white" />
     </nav>
   );
 }
