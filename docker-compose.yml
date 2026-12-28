@@ -109,7 +109,7 @@ services:
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
       # Caddy reads its file only when its container is made anew: raise this when deploy/Caddyfile changes.
-      CADDYFILE: "2"
+      CADDYFILE: "3"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data
