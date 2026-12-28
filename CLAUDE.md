@@ -279,8 +279,7 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     Spec for his review: https://claude.ai/artifact/BDFE12JnqubdKThio9WBgf . Build in January after the GoHighLevel import and
     the simple monitoring page (services, resources, traffic, numbers, last backup); on a separate branch and a staging copy,
     never straight on main. Uptime is watched from outside by UptimeRobot (health keyword "db":true, and /login).
-  - [x] (owner said "start now", 2026-12-28; branch feat/automation-v2, NOT on main until the GoHighLevel import is done and he
-    approves; migration 0057) Advanced automation phase 1: "flows" («الأتمتة المتقدمة», /settings/flows, lib/flows/). **lib/flows/registry.ts
+  - [x] (owner said "start now", 2026-12-28; deployed the same day with his approval; migration 0057) Advanced automation phase 1: "flows" («الأتمتة المتقدمة», /settings/flows, lib/flows/). **lib/flows/registry.ts
     is THE single list** of events, actions and variables (AR/EN); the engine, builder, webhook events, GET /automation-registry and
     docs/help/flows.{ar,en}.md follow it, and tests/flows.test.ts fails when an entry lacks words, an executor, an API route or help text.
     A flow = draft + published versions; a run keeps its version and place (cursor in the step tree); each step, its log line and the new
@@ -288,15 +287,15 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     invoice.overdue via worker markOverdue), schedules, dates (field/due date ± days, monthly/yearly), by hand/API. Steps: messages, tags,
     owner, cards, tasks, alerts, all finance steps, if/wait/wait_until/stop. Guards: no deletes/permissions/campaign launch/voids as actions,
     posting to the books only when the flow allows it, daily message cap per customer, 1000 customers per scheduled start, loop switch-off
-    (20 runs/hour/customer), chain depth 3, stop-all switch, stop goals (stopOn). Feature "flows" (extras publish/runs/run) in the top and
-    partner packages by default. The old rules (lib/automation) keep running unchanged. Next: phase 2 (remaining events/actions, wait for an event,
+    (20 runs/hour/customer), chain depth 3, stop-all switch, stop goals (stopOn). Feature "flows" (extras publish/runs/run), open in every
+    package (owner, 2026-12-28); he takes it out of packages himself. The old rules (lib/automation) keep running unchanged. Next: phase 2 (remaining events/actions, wait for an event,
     approval, calculations, company variables, copying old rules), then the canvas, integrations, plain-words drafting.
-  - [x] (owner, 2026-12-28, same branch) Packages choose automation piece by piece: "automations" = simple rules, "flows" = advanced, and
+  - [x] (owner, 2026-12-28) Packages choose automation piece by piece: "automations" = simple rules, "flows" = advanced, and
     its parts (features with `partOf`, package/company only, never in the employee matrix): flows_time, flows_branches, flows_finance,
-    flows_api. Add a part for every later automation function (integrations, plain-words drafting…). Closed trial: config.rollout.flows
-    "house" (default: only the platform CRM, whatever the packages say) or "plans"; switched in Platform → Packages. Read a company's real
-    features with lib/platform/rollout.ts featuresOf(), not company.features. Saving packages can also apply just the changed features to
-    companies already on them.
+    flows_api. Add a part for every later automation function (integrations, plain-words drafting…). config.rollout.flows
+    "plans" (default) or "house" (closed trial: only the platform CRM, whatever the packages say); switched in Platform → Packages. Read a company's real
+    features with lib/platform/rollout.ts featuresOf(), not company.features. Saving packages also applies the changed features to
+    companies already on them (tick box, on by default).
   - Decision (owner, 2026-12-28): payment gateways come later, e.g. Thawani and Stripe, and subscriptions will be collected through them.
     To be discussed with him first.
   - [ ] Later (owner, 2026-12-28: "remember this to build it later"): AI agents (digital employees), spec in

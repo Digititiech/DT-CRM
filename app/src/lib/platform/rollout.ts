@@ -5,9 +5,8 @@ import type { CompanyFeatures } from "@/lib/permissions/features";
 import { getPlatformConfig } from "./config";
 
 /**
- * New features are tried in the platform's own CRM before any subscriber can see them, whatever
- * the packages say (owner, 2026-12-28). Each stays there until the platform admin opens it in
- * Platform → Packages.
+ * A new feature can be kept to the platform's own CRM, whatever the packages say. The platform admin
+ * chooses in Platform → Packages; advanced automation is open by package (owner, 2026-12-28).
  */
 export function released(features: CompanyFeatures, isOperator: boolean, rollout: { flows: "house" | "plans" }): CompanyFeatures {
   return rollout.flows === "house" && !isOperator ? { ...features, flows: false } : features;

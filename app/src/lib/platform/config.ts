@@ -70,7 +70,7 @@ export const CONFIG_SECTIONS = Object.keys(CONFIG_SCHEMA) as ConfigSection[];
 export type PlatformConfig = { [K in ConfigSection]: z.infer<(typeof CONFIG_SCHEMA)[K]> };
 
 export const DEFAULT_CONFIG: PlatformConfig = {
-  rollout: { flows: "house" },
+  rollout: { flows: "plans" },
   general: { name: "DT-CRM", supportEmail: "", supportPhone: "", website: "" },
   brand: { logo: null },
   operator: { legalNameAr: "", legalNameEn: "", licenseNo: "", trn: "", country: "", address: "", email: "", phone: "" },

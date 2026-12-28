@@ -136,7 +136,7 @@ export default async function Plans() {
         </div>
         <p className="text-xs text-muted">{t("note")}</p>
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="applyNow" className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
+          <input type="checkbox" name="applyNow" defaultChecked className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
           <span><span className="font-semibold">{t("applyNow")}</span><span className="block text-xs text-muted">{t("applyNowHelp")}</span></span>
         </label>
         <button className={`${btnCls} self-start`}>{t("save")}</button>

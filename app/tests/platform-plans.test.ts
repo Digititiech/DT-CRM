@@ -55,10 +55,11 @@ describe("packages and service", () => {
     await q(`UPDATE company SET features = features || '{"campaigns":false}' WHERE id=$1`, [CO]);
     const { pro } = await getPlans(app.db);
     const on = async () => (await q(`SELECT features FROM company WHERE id=$1`, [CO]))[0].features;
-    await savePlans(admin, { pro: { features: [...pro.features, "flows"] } }, app.db);
-    expect((await on()).flows).toBe(false);
-    await savePlans(admin, { pro: { features: [...pro.features, "flows", "flows_time"] } }, app.db, true);
-    expect(await on()).toMatchObject({ flows_time: true, flows: false, campaigns: false });
+    expect(await on()).toMatchObject({ flows: true, flows_time: true });
+    await savePlans(admin, { pro: { features: pro.features.filter((f) => f !== "flows_api") } }, app.db);
+    expect((await on()).flows_api).toBe(true); // not asked to apply
+    await savePlans(admin, { pro: { features: pro.features.filter((f) => !f.startsWith("flows")) } }, app.db, true);
+    expect(await on()).toMatchObject({ flows: false, flows_time: false, campaigns: false, reports: true });
   });
 
   it("prices, a timed offer, and paid extras that raise the limit and survive a package change", async () => {

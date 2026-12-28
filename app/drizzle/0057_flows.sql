@@ -113,11 +113,9 @@ ALTER TABLE fin_doc ADD COLUMN overdue_at timestamptz;
 --> statement-breakpoint
 UPDATE fin_doc SET overdue_at = now() WHERE kind = 'invoice' AND status IN ('issued', 'partially_paid') AND due_date < (now() AT TIME ZONE 'Asia/Dubai')::date;
 --> statement-breakpoint
--- Flows and their parts belong to the top package (and partners); a feature missing from a company's switches counts as on, so switch them off for the others.
-UPDATE company SET features = coalesce(features, '{}'::jsonb) || '{"flows":false,"flows_time":false,"flows_branches":false,"flows_finance":false,"flows_api":false}'::jsonb WHERE plan IN ('basic', 'pro') AND NOT is_operator;
---> statement-breakpoint
-UPDATE platform_setting SET value = jsonb_set(value, '{full,features}', (value #> '{full,features}') || '["flows","flows_time","flows_branches","flows_finance","flows_api"]'::jsonb)
-  WHERE key = 'plans' AND jsonb_typeof(value #> '{full,features}') = 'array' AND NOT (value #> '{full,features}') ? 'flows';
---> statement-breakpoint
-UPDATE platform_setting SET value = jsonb_set(value, '{partner,features}', (value #> '{partner,features}') || '["flows","flows_time","flows_branches","flows_finance","flows_api"]'::jsonb)
-  WHERE key = 'plans' AND jsonb_typeof(value #> '{partner,features}') = 'array' AND NOT (value #> '{partner,features}') ? 'flows';
+-- Advanced automation is open to every company and package (owner, 2026-12-28); he takes it out of packages himself.
+-- A feature missing from a company's switches counts as on, so only the saved packages need the new names.
+UPDATE platform_setting p SET value = p.value || (
+  SELECT jsonb_object_agg(k, jsonb_set(v, '{features}', (v -> 'features') || '["flows","flows_time","flows_branches","flows_finance","flows_api"]'::jsonb))
+  FROM jsonb_each(p.value) AS e(k, v) WHERE jsonb_typeof(v -> 'features') = 'array' AND NOT (v -> 'features') ? 'flows')
+  WHERE p.key = 'plans' AND EXISTS (SELECT 1 FROM jsonb_each(p.value) AS e(k, v) WHERE jsonb_typeof(v -> 'features') = 'array' AND NOT (v -> 'features') ? 'flows');

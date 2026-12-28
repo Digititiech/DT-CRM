@@ -27,7 +27,8 @@ const live = async (d: unknown, a = adm()) => {
   await svc.publishFlow(a, id);
   return id;
 };
-const tick = async (now = new Date(), co = CO) => {
+// The database stamps microseconds, JavaScript milliseconds: look a moment later so a job made in this same millisecond is due.
+const tick = async (now = new Date(Date.now() + 50), co = CO) => {
   for (let i = 0; i < 4; i++) {
     await processAutomations(co, app.db, { now: () => now, random: () => 0 });
     await processFlows(co, app.db, { now: () => now, random: () => 0, baseUrl: "https://x.test" });
@@ -345,7 +346,7 @@ describe("isolation and permissions", () => {
   it("on closed trial it works only in the platform's own CRM; package parts are switched one by one", async () => {
     const tag = [step("a", "add_tag", { tag: "x" })];
     const id = await live(def({ kind: "event", event: "contact.created" }, tag));
-    await q(`UPDATE platform_setting SET value='{}' WHERE key='config'`); // the default: closed
+    await q(`UPDATE platform_setting SET value='{"rollout":{"flows":"house"}}' WHERE key='config'`);
     await fire("contact.created", { contactId: cid });
     await tick();
     expect(await runs(id)).toHaveLength(0);

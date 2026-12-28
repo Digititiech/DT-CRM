@@ -1442,7 +1442,7 @@
     },
     "plans": {
       "title": "Packages",
-      "help": "Choose each package's features and limits. Companies already on it keep theirs until you change their package, or choose to apply it below.",
+      "help": "Choose each package's features and limits. Feature changes also reach companies already on it, unless you untick the option below.",
       "feature": "Feature",
       "nameAr": "{plan} package name",
       "limit_users": "User limit",

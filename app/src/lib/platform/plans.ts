@@ -30,7 +30,9 @@ export const NO_PRICING: Pricing = { currency: "AED", monthly: null, yearly: nul
 export type Plan = { nameAr: string; nameEn: string; features: string[]; limits: Limits; billing: "paid" | "free"; pricing: Pricing };
 export const GRACE_DAYS = 7;
 
-const BASIC = ["inbox", "team_inbox", "notes", "templates", "contacts", "assignment", "tags", "tasks", "work", "forms", "numbers", "users", "company", "pipelines_setup"];
+/** Advanced automation and its parts: in every package until the owner takes them out (2026-12-28). */
+const FLOWS = ["flows", "flows_time", "flows_branches", "flows_finance", "flows_api"];
+const BASIC = [...FLOWS, "inbox", "team_inbox", "notes", "templates", "contacts", "assignment", "tags", "tasks", "work", "forms", "numbers", "users", "company", "pipelines_setup"];
 const PRO = [...BASIC, "scheduled", "automations", "reports", "campaigns", "finance"];
 export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
   basic: { nameAr: "الأساسية", nameEn: "Basic", features: BASIC, limits: { users: 5, numbers: 2, storageGb: 5 }, billing: "paid", pricing: NO_PRICING },
