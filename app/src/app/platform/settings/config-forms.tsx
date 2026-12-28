@@ -96,6 +96,61 @@ export function GeneralForm({ initial }: { initial: PlatformConfig["general"] })
   );
 }
 
+type Words = { title: string; description: string };
+/** Search engines: the words shown in results, with a live preview, ownership codes and an on/off switch. */
+export function SeoForm({ initial, ready, site, logo }: { initial: PlatformConfig["seo"]; ready: { ar: Words; en: Words }; site: string; logo: string | null }) {
+  const { v, set, bar, t } = useSection("seo", initial);
+  const host = site.replace(/^https?:\/\//, "");
+  const pv = `?v=${encodeURIComponent(logo ?? "0")}`;
+  return (
+    <div>
+      <Row label={t("se_index")} help={t("se_indexHelp")}>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.index} onChange={(e) => set("index", e.target.checked)} /> {t(v.index ? "se_on" : "se_off")}</label>
+      </Row>
+      {(["ar", "en"] as const).map((l) => {
+        const [tk, dk] = l === "ar" ? (["titleAr", "descAr"] as const) : (["titleEn", "descEn"] as const);
+        const title = v[tk] || ready[l].title, desc = v[dk] || ready[l].description;
+        const dir = l === "ar" ? "rtl" : "ltr";
+        return (
+          <section key={l} className="grid gap-4 border-b border-line-soft py-4 md:grid-cols-2 md:gap-6">
+            <div className="flex flex-col gap-3 text-sm">
+              <h3 className="font-semibold">{t(`se_lang_${l}`)}</h3>
+              <label className="grid gap-1">
+                <span className="flex justify-between text-xs text-muted">{t("se_title")}<span className="tabular-nums">{title.length}/60</span></span>
+                <input dir={dir} maxLength={90} value={v[tk]} onChange={(e) => set(tk, e.target.value)} placeholder={ready[l].title} className={inputCls} />
+              </label>
+              <label className="grid gap-1">
+                <span className="flex justify-between text-xs text-muted">{t("se_desc")}<span className="tabular-nums">{desc.length}/160</span></span>
+                <textarea dir={dir} maxLength={300} rows={3} value={v[dk]} onChange={(e) => set(dk, e.target.value)} placeholder={ready[l].description} className={`${inputCls} !h-auto py-2`} />
+              </label>
+              <p className="text-xs text-muted">{t("se_empty")}</p>
+            </div>
+            <div className="flex flex-col gap-3">
+              <div dir={dir} lang={l} className="rounded-[12px] border border-line bg-white p-4 text-gray-900">
+                <div dir="ltr" className={`text-xs text-gray-600 ${l === "ar" ? "text-end" : ""}`}>{host}{l === "en" ? " › en" : ""}</div>
+                <div className="mt-1 line-clamp-1 text-lg text-[#1a0dab]">{title}</div>
+                <div className="mt-1 line-clamp-2 text-sm leading-6 text-gray-700">{desc}</div>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/og/${l}.png${pv}`} alt={t("se_image")} width={1200} height={630} className="h-auto w-full rounded-[12px] border border-line" />
+            </div>
+          </section>
+        );
+      })}
+      <Row label={t("se_google")} help={t("se_googleHelp")}>
+        <input dir="ltr" value={v.google} onChange={(e) => set("google", e.target.value)} placeholder='<meta name="google-site-verification" content="…">' className={inputCls} />
+      </Row>
+      <Row label={t("se_bing")}>
+        <input dir="ltr" value={v.bing} onChange={(e) => set("bing", e.target.value)} placeholder='<meta name="msvalidate.01" content="…">' className={inputCls} />
+      </Row>
+      <Row label={t("se_map")} help={t("se_mapHelp")}>
+        <a dir="ltr" href={`${site}/sitemap.xml`} target="_blank" rel="noreferrer" className="break-all text-sm text-brand">{site}/sitemap.xml</a>
+      </Row>
+      {bar}
+    </div>
+  );
+}
+
 export function NewCompanyForm({ initial, plans }: { initial: PlatformConfig["newCompany"]; plans: { key: string; name: string }[] }) {
   const { v, set, bar, t } = useSection("newCompany", initial);
   return (

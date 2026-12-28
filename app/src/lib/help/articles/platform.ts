@@ -150,7 +150,17 @@ In [[nav.settings]] › [[settings.menu.email]] inside this company you link the
 - لا يُحسب ضمن المشتركين.
 
 ## رابط الزائر
-مغلق من البداية. عند تفعيله يدخل من يحمل الرابط مدة 8 ساعات دون كلمة مرور، ويعود الحساب إلى بياناته الأصلية كل يوم.
+1. من [[platform.nav.companies]] افتح مربع [[platform.demo.title]] أعلى الصفحة.
+2. فعّل [[platform.demo.linkTitle]].
+3. اضغط [[platform.demo.share]] لترسله على واتساب، أو [[platform.demo.copy]].
+
+من يفتح الرابط يدخل مدة 8 ساعات دون كلمة مرور. ولإبطال رابط أرسلته اضغط [[platform.demo.renew]].
+
+## تغيير الاسم والبيانات
+- **الأسماء:** من [[platform.demo.customize]] تغيّر اسم الشركة والمدير والموظفين، وتبقى بعد إعادة الضبط.
+- **العملاء والبطاقات والقوالب:** اضغط [[platform.demo.enter]] وعدّلها من الداخل. وأوقف خيار إعادة الضبط اليومية أولاً لتبقى تعديلاتك.
+
+الزر [[platform.demo.reset]] يعيد البيانات الأصلية دائماً ويمسح ما عدّلته داخل الحساب.
 
 > لا تكتب فيه بيانات حقيقية. كل من معه الرابط يراها.
 `,
@@ -166,7 +176,17 @@ It is created in [[platform.nav.companies]], with invented customers, chats and 
 - It isn't counted among subscribers.
 
 ## The visitor link
-Off at first. When on, anyone with the link is signed in for 8 hours without a password, and the account returns to its original data every day.
+1. In [[platform.nav.companies]] find the [[platform.demo.title]] box at the top.
+2. Turn on [[platform.demo.linkTitle]].
+3. Choose [[platform.demo.share]] to send it on WhatsApp, or [[platform.demo.copy]].
+
+Whoever opens it is signed in for 8 hours without a password. To cancel a link you sent, choose [[platform.demo.renew]].
+
+## Changing the name and data
+- **Names:** under [[platform.demo.customize]] change the company, manager and employees; they stay after a reset.
+- **Customers, cards and templates:** choose [[platform.demo.enter]] and edit them inside. Turn the daily reset off first so your changes stay.
+
+[[platform.demo.reset]] always brings the original data back and wipes what you edited inside the account.
 
 > Don't enter real data in it. Everyone with the link can see it.
 `,
@@ -285,6 +305,49 @@ If a backup fails or is late, you get an email once a day.
 - [[platform.config.tab_announcement]]: a bar for all companies, such as a maintenance time.
 - [[platform.config.tab_mail]]: the mailbox invitations go from.
 - [[platform.config.tab_legal]].
+`,
+    },
+  },
+  {
+    slug: "platform-seo", category: "platform", platform: true, related: ["platform-companies"],
+    ar: {
+      title: "الظهور في Google وصورة المشاركة", summary: "ما الذي يظهر من المنصة في محركات البحث، وكيف تغيّر نصه وصورته وتربط Search Console.", keywords: "seo سيو جوجل google بحث ظهور عنوان وصف صورة الرابط واتساب ايقونة favicon sitemap خريطة الموقع search console bing",
+      body: `
+## ما يظهر وما لا يظهر
+تظهر صفحة الدخول ومركز المساعدة ومرجع API والصفحات القانونية، بالعربية والإنجليزية. ولا تظهر أبداً صفحات الشركات أو بياناتها أو نماذجها أو مستنداتها.
+
+## النص والصورة
+من [[platform.nav.mail]] › [[platform.config.tab_seo]] اكتب العنوان والوصف، وترى معاينتهما مباشرة. صورة المشاركة وأيقونة المتصفح تُصنعان من الشعار المحفوظ في [[platform.config.tab_general]].
+
+## ربط Google Search Console
+1. أضف الموقع في Search Console واختر التحقق بعلامة HTML.
+2. الصق العلامة في [[platform.config.se_google]] واحفظ.
+3. اضغط تحقق في Search Console، ثم أضف رابط [[platform.config.se_map]].
+
+> الظهور ليس فورياً. قد يحتاج Google أياماً أو أسابيع حتى يفهرس الصفحات، ولا أحد يضمن ترتيباً معيناً.
+
+## الصورة القديمة ما زالت تظهر في واتساب
+يحتفظ واتساب بالمعاينة السابقة مدة. تتحدث وحدها لاحقاً.
+`,
+    },
+    en: {
+      title: "Google and the share picture", summary: "What search engines show of the platform, how to change its words and picture, and connecting Search Console.", keywords: "seo google search visibility title description share picture whatsapp icon favicon sitemap search console bing",
+      body: `
+## What shows and what doesn't
+The sign-in page, help center, API reference and legal pages show, in Arabic and English. Companies' pages, data, forms and documents never do.
+
+## Words and picture
+In [[platform.nav.mail]] › [[platform.config.tab_seo]] write the title and description and see them at once. The share picture and browser icon are made from the logo saved in [[platform.config.tab_general]].
+
+## Connecting Google Search Console
+1. Add the site in Search Console and choose to verify with an HTML tag.
+2. Paste the tag in [[platform.config.se_google]] and save.
+3. Choose Verify in Search Console, then add the [[platform.config.se_map]] link.
+
+> It isn't instant. Google may need days or weeks to index the pages, and nobody can promise a position.
+
+## WhatsApp still shows the old picture
+WhatsApp keeps a preview for a while. It updates by itself later.
 `,
     },
   },

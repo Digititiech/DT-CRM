@@ -8,7 +8,17 @@ import { EmbedHeight } from "./embed-height";
 import { getPlatformConfig } from "@/lib/platform/config";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { robots: { index: false } };
+/** Never in search engines, but a link sent on WhatsApp previews with the form's and the company's own names. */
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ company: string; form: string }>; searchParams: Promise<{ lang?: string }> }): Promise<Metadata> {
+  const { company, form } = await params;
+  const found = await publicForm(company, form);
+  const robots = { index: false };
+  if (!found) return { robots };
+  const f = found.form, en = (await searchParams).lang === "en";
+  const title = `${(en ? f.titleEn || f.titleAr : f.titleAr || f.titleEn) || f.name} | ${found.company.name}`;
+  const description = (en ? f.introEn || f.introAr : f.introAr || f.introEn)?.slice(0, 200) || undefined;
+  return { title, description, robots, openGraph: { title, description, siteName: found.company.name } };
+}
 
 /** Public form page (no sign-in). Arabic by default, ?lang=en for English. */
 export default async function FormPage({ params, searchParams }: { params: Promise<{ company: string; form: string }>; searchParams: Promise<{ lang?: string; c?: string; embed?: string; in?: string }> }) {

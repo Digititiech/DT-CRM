@@ -12,7 +12,7 @@ type Labels = { search: string; clear: string; none: string; noneHint: string; l
  * The help page hands over `docs`, so nothing is asked of the server; articles fetch them on first use.
  * `children` (the list of categories) gives way to the matching articles while there is a search.
  */
-export function HelpSearch({ lang, labels, initial = "", big = false, docs: ready, children }: { lang: string; labels: Labels; initial?: string; big?: boolean; docs?: SearchDoc[]; children?: React.ReactNode }) {
+export function HelpSearch({ pre = "", lang, labels, initial = "", big = false, docs: ready, children }: { pre?: string; lang: string; labels: Labels; initial?: string; big?: boolean; docs?: SearchDoc[]; children?: React.ReactNode }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState(initial);
@@ -50,7 +50,7 @@ export function HelpSearch({ lang, labels, initial = "", big = false, docs: read
 
   const index = useMemo(() => (docs ? buildIndex(docs) : null), [docs]);
   const hits = useMemo(() => (index && q.trim() ? search(index, q) : []), [index, q]);
-  const href = (h: { slug: string; sectionId: string }) => `/help/${h.slug}${h.sectionId ? `#${h.sectionId}` : ""}`;
+  const href = (h: { slug: string; sectionId: string }) => `${pre}/help/${h.slug}${h.sectionId ? `#${h.sectionId}` : ""}`;
   const showing = !!q.trim();
   const marked = (text: string) => highlight(text, q).map((p, i) => (p.hit ? <mark key={i} className="rounded-sm bg-brand-tint text-inherit">{p.text}</mark> : p.text));
 

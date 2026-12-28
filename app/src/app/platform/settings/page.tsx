@@ -14,13 +14,14 @@ import { btnCls, inputCls } from "@/components/ui-classes";
 import { testSmtpAction } from "../actions";
 import { PlatformMailForm } from "./mail-form";
 import { DrivePanel } from "./drive-panel";
-import { AnnouncementForm, BillingForm, GeneralForm, LegalForm, LogoForm, NewCompanyForm, OperatorForm } from "./config-forms";
+import { AnnouncementForm, BillingForm, GeneralForm, LegalForm, LogoForm, NewCompanyForm, OperatorForm, SeoForm } from "./config-forms";
+import { siteUrl, siteWords } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-const TABS = ["general", "operator", "legal", "companies", "billing", "announcement", "integrations", "mail", "system"] as const;
+const TABS = ["general", "seo", "operator", "legal", "companies", "billing", "announcement", "integrations", "mail", "system"] as const;
 type Tab = (typeof TABS)[number];
-const ICONS: Record<Tab, string> = { general: "settings", operator: "work", legal: "forms", integrations: "settings", companies: "contacts", billing: "reports", announcement: "campaigns", mail: "inbox", system: "shield" };
+const ICONS: Record<Tab, string> = { general: "settings", seo: "search", operator: "work", legal: "forms", integrations: "settings", companies: "contacts", billing: "reports", announcement: "campaigns", mail: "inbox", system: "shield" };
 
 /** Platform → Settings: everything the platform admin sets once for all companies. Platform admin only. */
 export default async function PlatformSettings({ searchParams }: { searchParams: Promise<{ tab?: string; drive?: string }> }) {
@@ -75,6 +76,7 @@ export default async function PlatformSettings({ searchParams }: { searchParams:
               <GeneralForm initial={cfg.general} />
             </>
           )}
+          {tab === "seo" && <SeoForm initial={cfg.seo} ready={{ ar: await siteWords("ar", { ...cfg, seo: { ...cfg.seo, titleAr: "", descAr: "" } }), en: await siteWords("en", { ...cfg, seo: { ...cfg.seo, titleEn: "", descEn: "" } }) }} site={siteUrl()} logo={cfg.brand.logo} />}
           {tab === "operator" && <OperatorForm initial={cfg.operator} />}
           {tab === "legal" && (
             <LegalForm

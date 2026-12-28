@@ -28,10 +28,13 @@ export async function demoCompanyId(db: Db = getDb()) {
   return c?.id ?? null;
 }
 
-type DemoSettings = { linkToken: string | null; linkOn: boolean; resetAt: string | null };
+/** What the operator calls the demo and its people. Kept outside the account, so a reset does not lose it. */
+export type DemoNames = { company: string; manager: string; staff: [string, string, string] };
+export const DEMO_NAMES: DemoNames = { company: "شركة الواحة للتجارة (عرض تجريبي)", manager: "مدير العرض", staff: ["خالد المنصوري", "ريم الحمادي", "سلمى العلي"] };
+type DemoSettings = { linkToken: string | null; linkOn: boolean; resetAt: string | null; daily: boolean; names: DemoNames };
 export async function demoSettings(db: Db = getDb()): Promise<DemoSettings> {
   const [r] = await db.select().from(s.platformSetting).where(eq(s.platformSetting.key, KEY));
-  return { linkToken: null, linkOn: false, resetAt: null, ...((r?.value ?? {}) as Partial<DemoSettings>) };
+  return { linkToken: null, linkOn: false, resetAt: null, daily: true, names: DEMO_NAMES, ...((r?.value ?? {}) as Partial<DemoSettings>) };
 }
 async function saveDemoSettings(v: DemoSettings, db: Db) {
   await db.insert(s.platformSetting).values({ key: KEY, value: v }).onConflictDoUpdate({ target: s.platformSetting.key, set: { value: v, updatedAt: new Date() } });
@@ -44,6 +47,26 @@ export async function setDemoLink(by: PlatformActor, on: boolean, renew = false,
   const linkToken = renew || !cur.linkToken ? randomBytes(18).toString("base64url") : cur.linkToken;
   await saveDemoSettings({ ...cur, linkOn: on, linkToken }, db);
   return linkToken;
+}
+
+const STAFF_EMAILS = ["khalid@demo.dtcrm.invalid", "reem@demo.dtcrm.invalid", "salma@demo.dtcrm.invalid"];
+const NUMBER_LABELS = (n: DemoNames) => [`مبيعات — ${n.staff[0].split(" ")[0]}`, `مبيعات — ${n.staff[1].split(" ")[0]}`];
+
+/** Renames the demo and its people at once, without touching its data, and says whether it starts fresh every day. */
+export async function customizeDemo(by: PlatformActor, v: { company: string; manager: string; staff: string[]; daily: boolean }, db: Db = getDb()) {
+  if (by.platformRole !== "admin") throw new Error("forbidden");
+  const id = await demoCompanyId(db);
+  if (!id) throw new Error("no demo account yet");
+  const cur = await demoSettings(db);
+  const word = (x: string | undefined, old: string) => x?.trim().slice(0, 80) || old;
+  const names: DemoNames = { company: word(v.company, cur.names.company), manager: word(v.manager, cur.names.manager), staff: cur.names.staff.map((o, i) => word(v.staff[i], o)) as DemoNames["staff"] };
+  await db.update(s.company).set({ name: names.company }).where(eq(s.company.id, id));
+  await withSystem(id, async (tx) => {
+    for (const [email, name] of [[VISITOR_EMAIL, names.manager], ...STAFF_EMAILS.map((e, i) => [e, names.staff[i]])]) await tx.update(s.user).set({ name }).where(eq(s.user.email, email));
+    const old = NUMBER_LABELS(cur.names), now = NUMBER_LABELS(names);
+    for (const i of [0, 1]) await tx.update(s.whatsappNumber).set({ label: now[i] }).where(eq(s.whatsappNumber.label, old[i]));
+  }, db);
+  await saveDemoSettings({ ...cur, names, daily: v.daily }, db);
 }
 
 /** The demo's admin account a visitor link signs into, if the link is on and matches. */
@@ -136,12 +159,12 @@ const CHATS: [string, "in" | "out"][][] = [
 const pick = <T,>(a: T[], i: number) => a[i % a.length];
 const day = 86_400_000;
 
-async function seedDemo(tx: Tx, companyId: string, now: Date) {
+async function seedDemo(tx: Tx, companyId: string, now: Date, names: DemoNames) {
   const users = [
-    { id: randomUUID(), name: "مدير العرض", email: VISITOR_EMAIL, role: "admin" as const },
-    { id: randomUUID(), name: "خالد المنصوري", email: `khalid@demo.dtcrm.invalid`, role: "agent" as const },
-    { id: randomUUID(), name: "ريم الحمادي", email: `reem@demo.dtcrm.invalid`, role: "agent" as const },
-    { id: randomUUID(), name: "سلمى العلي", email: `salma@demo.dtcrm.invalid`, role: "agent" as const },
+    { id: randomUUID(), name: names.manager, email: VISITOR_EMAIL, role: "admin" as const },
+    { id: randomUUID(), name: names.staff[0], email: STAFF_EMAILS[0], role: "agent" as const },
+    { id: randomUUID(), name: names.staff[1], email: STAFF_EMAILS[1], role: "agent" as const },
+    { id: randomUUID(), name: names.staff[2], email: STAFF_EMAILS[2], role: "agent" as const },
   ];
   for (const u of users) await tx.insert(s.user).values({ ...u, companyId, emailVerified: true, active: true });
   const [admin, sales1, sales2, cs] = users;
@@ -154,8 +177,8 @@ async function seedDemo(tx: Tx, companyId: string, now: Date) {
   const numbers = await tx
     .insert(s.whatsappNumber)
     .values([
-      { label: "مبيعات — خالد", type: "sales", ownerUserId: sales1.id, status: "connected" },
-      { label: "مبيعات — ريم", type: "sales", ownerUserId: sales2.id, status: "connected" },
+      { label: NUMBER_LABELS(names)[0], type: "sales", ownerUserId: sales1.id, status: "connected" },
+      { label: NUMBER_LABELS(names)[1], type: "sales", ownerUserId: sales2.id, status: "connected" },
       { label: "خدمة العملاء", type: "customer_service", ownerUserId: cs.id, status: "connected" },
     ])
     .returning({ id: s.whatsappNumber.id });
@@ -258,8 +281,9 @@ export async function ensureDemo(by: PlatformActor, db: Db = getDb(), now = new 
   if (!canPlatform(by, "companies.edit")) throw new Error("forbidden");
   const existing = await demoCompanyId(db);
   if (existing) return { id: existing, created: false };
-  const id = await createDemoRow(db, "شركة الواحة للتجارة (عرض تجريبي)");
-  await withSystem(id, (tx) => seedDemo(tx, id, now), db);
+  const { names } = await demoSettings(db);
+  const id = await createDemoRow(db, names.company);
+  await withSystem(id, (tx) => seedDemo(tx, id, now, names), db);
   return { id, created: true };
 }
 
@@ -267,11 +291,10 @@ export async function ensureDemo(by: PlatformActor, db: Db = getDb(), now = new 
 export async function resetDemo(by: PlatformActor | null, db: Db = getDb(), now = new Date()) {
   if (by && !canPlatform(by, "companies.edit")) throw new Error("forbidden");
   const old = await demoCompanyId(db);
-  const [prev] = old ? await db.select({ name: s.company.name }).from(s.company).where(eq(s.company.id, old)) : [];
-  if (old) await db.delete(s.company).where(eq(s.company.id, old)); // cascades to every row, users and sessions included
-  const id = await createDemoRow(db, prev?.name ?? "شركة الواحة للتجارة (عرض تجريبي)");
-  await withSystem(id, (tx) => seedDemo(tx, id, now), db);
   const st = await demoSettings(db);
+  if (old) await db.delete(s.company).where(eq(s.company.id, old)); // cascades to every row, users and sessions included
+  const id = await createDemoRow(db, st.names.company);
+  await withSystem(id, (tx) => seedDemo(tx, id, now, st.names), db);
   await saveDemoSettings({ ...st, resetAt: now.toISOString() }, db);
   return id;
 }
@@ -279,7 +302,7 @@ export async function resetDemo(by: PlatformActor | null, db: Db = getDb(), now 
 /** Worker step: while the visitor link is on, the demo starts fresh once a day. */
 export async function autoResetDemo(db: Db = getDb(), now = new Date()) {
   const st = await demoSettings(db);
-  if (!st.linkOn || !(await demoCompanyId(db))) return false;
+  if (!st.linkOn || !st.daily || !(await demoCompanyId(db))) return false;
   if (st.resetAt && now.getTime() - new Date(st.resetAt).getTime() < day) return false;
   await resetDemo(null, db, now);
   return true;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
+import { langPrefix, publicMeta } from "@/lib/seo";
 import { getPlatformConfig } from "@/lib/platform/config";
 import { BrandMark, PlatformFooter } from "@/components/brand/brand";
 import { ENDPOINTS, SCOPE_GROUPS, type Endpoint, type Param } from "@/lib/integrations/reference";
@@ -10,9 +11,8 @@ import { WEBHOOK_EVENTS } from "@/lib/integrations/catalog";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const cfg = await getPlatformConfig();
   const t = await getTranslations("developers");
-  return { title: `${t("title")} · ${cfg.general.name}`, description: t("lead") };
+  return publicMeta("/developers", { title: t("title"), description: t("lead") });
 }
 
 const METHOD: Record<string, string> = {
@@ -68,7 +68,7 @@ export default async function Developers() {
           <span className="text-gray-300">/</span>
           <span className="text-sm text-gray-600">{t("title")}</span>
           <span className="flex-1" />
-          <Link href="/help/api" className="text-sm text-gray-600 hover:text-gray-900">{tn("help")}</Link>
+          <Link href={`${await langPrefix()}/help/api`} className="text-sm text-gray-600 hover:text-gray-900">{tn("help")}</Link>
           <code dir="ltr" className="hidden rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 sm:block">API v1</code>
         </div>
       </header>

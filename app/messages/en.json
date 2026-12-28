@@ -1802,7 +1802,25 @@
       "i_none": "No requests yet.",
       "i_live": "Available now to every company: {list}.",
       "i_wanted": "Subscriber requests",
-      "i_wantedHelp": "Integrations subscribers asked for that are not built yet, most wanted first."
+      "i_wantedHelp": "Integrations subscribers asked for that are not built yet, most wanted first.",
+      "tab_seo": "Search visibility",
+      "tab_seo_sub": "Google and share picture",
+      "tab_seo_desc": "How the platform looks in search engines and when its link is shared. The picture and icon are made from the logo saved in General.",
+      "se_index": "Show in search engines",
+      "se_indexHelp": "Covers the sign-in page, help center, API reference and legal pages. Companies' pages, data, forms and documents never appear.",
+      "se_on": "Shown",
+      "se_off": "Hidden",
+      "se_lang_ar": "In Arabic",
+      "se_lang_en": "In English",
+      "se_title": "Title",
+      "se_desc": "Description",
+      "se_empty": "Left empty, the text shown is used.",
+      "se_image": "The picture shown when the link is shared",
+      "se_google": "Google verification code",
+      "se_googleHelp": "From Google Search Console › HTML tag. Paste the whole tag or only its code.",
+      "se_bing": "Bing verification code",
+      "se_map": "Sitemap",
+      "se_mapHelp": "Add this link in Search Console after verifying. It updates itself with every new article."
     },
     "lifecycle": {
       "title": "Service status",
@@ -1853,7 +1871,16 @@
       "linkHelp": "Anyone who opens the link enters the demo as its admin for 8 hours, with no password. Share it only with people you choose, renew it to cancel the old link, and reset the data after demos.",
       "copy": "Copy",
       "copied": "Copied",
-      "renew": "Renew link"
+      "renew": "Renew link",
+      "customize": "Customize the account",
+      "company": "Company name",
+      "manager": "Manager's name (the visitor signs in as them)",
+      "staff": "Employees' names",
+      "daily": "Reset every day while the link is on",
+      "dailyHelp": "Turn it off if you edited customers or cards inside the account and want to keep your changes. The names here stay either way.",
+      "save": "Save",
+      "saved": "Saved",
+      "share": "Share"
     },
     "demoBanner": "Demo account: the data is invented, messages are not really sent, and real numbers and campaigns can't be used.",
     "security": {
@@ -2715,7 +2742,8 @@
     "updated": "Last updated: {date}",
     "operator": "Operator",
     "license": "Licence no.",
-    "trn": "TRN"
+    "trn": "TRN",
+    "metaDescription": "{page} of the {name} platform."
   },
   "unavailable": {
     "paused_title": "Service paused",
@@ -3501,5 +3529,9 @@
     "contactBody": "Write to support with your company name and the page where the problem happened.",
     "contactWhatsapp": "Support on WhatsApp",
     "contactEmail": "Support by email"
+  },
+  "seo": {
+    "title": "{name}: WhatsApp CRM for business teams",
+    "description": "Your team's WhatsApp chats in one inbox, requests and complaints in clear stages, quotes and invoices. Arabic and English, for Gulf businesses."
   }
 }

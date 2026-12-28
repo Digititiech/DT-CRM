@@ -310,6 +310,17 @@ export async function resetDemoAction(): Promise<Result> {
     return { ok: false, error: readable(e) };
   }
 }
+export async function customizeDemoAction(v: { company: string; manager: string; staff: string[]; daily: boolean }): Promise<Result> {
+  try {
+    const p = await platformUser();
+    const { customizeDemo } = await import("@/lib/platform/demo");
+    await customizeDemo(p, v);
+    revalidatePath("/platform/companies");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: readable(e) };
+  }
+}
 export async function demoLinkAction(on: boolean, renew: boolean): Promise<Result> {
   try {
     const p = await platformUser();

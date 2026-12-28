@@ -64,7 +64,16 @@ const legal = z.object({
 /** Where a new feature is open: only the platform's own CRM, or every company whose package has it. */
 const rollout = z.object({ flows: z.enum(["house", "plans"]) });
 
-export const CONFIG_SCHEMA = { rollout, general, brand, operator, legal, newCompany, billing, retention, announcement } as const;
+/** What search engines show and check. Empty words = the ready ones (messages seo.*). */
+const verification = z
+  .string()
+  .trim()
+  // The whole tag may be pasted: only its code is kept.
+  .transform((v) => /content\s*=\s*["']([^"']+)["']/i.exec(v)?.[1] ?? v)
+  .pipe(z.string().max(120).regex(/^[\w=.:-]*$/));
+const seo = z.object({ index: z.boolean(), titleAr: z.string().trim().max(90), titleEn: z.string().trim().max(90), descAr: z.string().trim().max(300), descEn: z.string().trim().max(300), google: verification, bing: verification });
+
+export const CONFIG_SCHEMA = { rollout, general, seo, brand, operator, legal, newCompany, billing, retention, announcement } as const;
 export type ConfigSection = keyof typeof CONFIG_SCHEMA;
 export const CONFIG_SECTIONS = Object.keys(CONFIG_SCHEMA) as ConfigSection[];
 export type PlatformConfig = { [K in ConfigSection]: z.infer<(typeof CONFIG_SCHEMA)[K]> };
@@ -72,6 +81,7 @@ export type PlatformConfig = { [K in ConfigSection]: z.infer<(typeof CONFIG_SCHE
 export const DEFAULT_CONFIG: PlatformConfig = {
   rollout: { flows: "plans" },
   general: { name: "DT-CRM", supportEmail: "", supportPhone: "", website: "" },
+  seo: { index: true, titleAr: "", titleEn: "", descAr: "", descEn: "", google: "", bing: "" },
   brand: { logo: null },
   operator: { legalNameAr: "", legalNameEn: "", licenseNo: "", trn: "", country: "", address: "", email: "", phone: "" },
   legal: { privacyAr: "", privacyEn: "", termsAr: "", termsEn: "", privacyUpdated: null, termsUpdated: null },

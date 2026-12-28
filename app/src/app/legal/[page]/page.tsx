@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
+import { langPrefix, publicMeta } from "@/lib/seo";
 import { getPlatformConfig } from "@/lib/platform/config";
 import { BrandMark, PlatformFooter } from "@/components/brand/brand";
 import { LegalText } from "@/components/brand/legal-text";
@@ -13,8 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ page: str
   const { page } = await params;
   if (!(PAGES as readonly string[]).includes(page)) return {};
   const t = await getTranslations("legal");
-  const cfg = await getPlatformConfig();
-  return { title: `${t(page as "privacy")} · ${cfg.general.name}` };
+  return publicMeta(`/legal/${page}`, { title: t(page as "privacy"), description: t("metaDescription", { page: t(page as "privacy"), name: (await getPlatformConfig()).general.name }) });
 }
 
 /** Public privacy policy and terms of use, written by the platform admin in Platform → Settings. */
@@ -31,6 +31,7 @@ export default async function LegalPage({ params }: { params: Promise<{ page: st
   const updated = cfg.legal[`${key}Updated`];
   const o = cfg.operator;
   const owner = (locale === "en" ? o.legalNameEn : o.legalNameAr) || o.legalNameAr || o.legalNameEn;
+  const pre = await langPrefix();
   const other = key === "privacy" ? "terms" : "privacy";
   return (
     <div className="min-h-screen bg-white">
@@ -38,7 +39,7 @@ export default async function LegalPage({ params }: { params: Promise<{ page: st
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-6 py-4">
           <Link href="/login"><BrandMark cfg={cfg} size={36} /></Link>
           <span className="text-sm font-semibold text-gray-700">{cfg.general.name}</span>
-          {(cfg.legal[`${other}Ar`] || cfg.legal[`${other}En`]) && <Link href={`/legal/${other}`} className="ms-auto text-sm text-gray-600 hover:text-brand">{t(other)}</Link>}
+          {(cfg.legal[`${other}Ar`] || cfg.legal[`${other}En`]) && <Link href={`${pre}/legal/${other}`} className="ms-auto text-sm text-gray-600 hover:text-brand">{t(other)}</Link>}
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-6 py-10">

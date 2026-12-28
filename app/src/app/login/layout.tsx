@@ -1,19 +1,17 @@
-import { redirect } from "next/navigation";
-import { needsSetup } from "@/lib/setup";
+import type { Metadata } from "next";
+import { getLocale } from "next-intl/server";
+import { JsonLd } from "@/components/json-ld";
 import { getPlatformConfig } from "@/lib/platform/config";
-import { BrandProvider } from "@/components/brand/brand-context";
-import { PlatformFooter } from "@/components/brand/brand";
+import { publicMeta, siteGraph } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+/** The sign-in page is also the product's front door in search results. */
+export const generateMetadata = (): Promise<Metadata> => publicMeta("/login");
 
-/** On a fresh server, send the first visitor to the one-time setup page. Brand, support and legal links come from Platform → Settings. */
 export default async function LoginLayout({ children }: { children: React.ReactNode }) {
-  if (await needsSetup()) redirect("/setup");
-  const cfg = await getPlatformConfig().catch(() => null);
   return (
-    <BrandProvider value={{ name: cfg?.general.name ?? "DT-CRM", logo: cfg?.brand.logo ?? null }}>
+    <>
+      <JsonLd data={await siteGraph(await getPlatformConfig(), (await getLocale()) === "en" ? "en" : "ar")} />
       {children}
-      <PlatformFooter className="fixed inset-x-0 bottom-0 bg-white/90" />
-    </BrandProvider>
+    </>
   );
 }

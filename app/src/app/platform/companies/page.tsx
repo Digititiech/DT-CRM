@@ -59,7 +59,7 @@ export default async function Companies({ searchParams }: { searchParams: Promis
         }
         const h = await headers();
         const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
-        return <DemoCard id={id} isAdmin={me.platformRole === "admin"} canEnter={canEnter} linkOn={st.linkOn} link={st.linkToken ? `${origin}/demo/${st.linkToken}` : null} resetAt={st.resetAt} counts={counts} />;
+        return <DemoCard id={id} isAdmin={me.platformRole === "admin"} canEnter={canEnter} linkOn={st.linkOn} link={st.linkToken ? `${origin}/demo/${st.linkToken}` : null} resetAt={st.resetAt} counts={counts} names={st.names} daily={st.daily} />;
       })())}
 
       {sp.new && canEdit && (

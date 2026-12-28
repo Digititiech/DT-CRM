@@ -319,6 +319,15 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     inside only when its address has ?in=1 (the "open" buttons) AND a signed-in user is working in that company (lib/forms/staff.ts), so a
     copied address stays the customer's. Every new place that inserts a card must set source. Reports: "yesterday" period; dates in the
     reports filter and heading are always dd/mm/yyyy (components/date-input.tsx, lib/dmy.ts), not the browser's own format.
+  - [x] (owner, 2026-12-28) SEO. Every page is noindex by default (root layout); a public page opens itself with publicMeta() (lib/seo.ts: title,
+    description, canonical, hreflang, share picture) and must be listed in lib/seo-paths.ts PUBLIC_ROOTS (login, help, developers, legal).
+    English has its own addresses under /en (src/proxy.ts rewrites and sets x-dt-lang, which wins over the locale cookie); links inside public
+    pages use langPrefix(). robots.txt and sitemap.xml are written from the help list; only https sites are offered. Icons (/favicon.ico,
+    /brand-icon/<n>.png) and share pictures (/og/ar|en.png) are made with sharp from the logo in Platform → Settings over public/brand/og-*.png.
+    Words, Google/Bing codes and the on/off switch: Platform → Settings → «الظهور في البحث» (config.seo). A company's form link previews with the
+    form's and company's names. The bare domain dtcrm.cloud is still Hostinger's empty "coming soon" page: a landing page is not built.
+  - [x] (owner, 2026-12-28) Demo account: names of the company, manager and three employees, and "reset every day" on/off, are set on its card
+    (customizeDemo; kept in platform_setting "demo", so resets keep them). Share button for the visitor link.
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).

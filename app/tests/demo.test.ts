@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { appDb, ownerDb, resetData } from "./helpers";
-import { ensureDemo, resetDemo, setDemoLink, visitorForToken, demoCompanyId, autoResetDemo, DEMO_REFUSED } from "../src/lib/platform/demo";
+import { customizeDemo, ensureDemo, resetDemo, setDemoLink, visitorForToken, demoCompanyId, autoResetDemo, DEMO_REFUSED } from "../src/lib/platform/demo";
 import { setMessagingForTests } from "../src/lib/messaging";
 import { sendInConversation } from "../src/lib/inbox/service";
 import { startLinking } from "../src/lib/admin/numbers";
@@ -94,5 +94,24 @@ describe("demo account", () => {
     await setDemoLink(admin, true, false, app.db);
     expect(await autoResetDemo(app.db, new Date(now.getTime() + 3600e3))).toBe(false);
     expect(await autoResetDemo(app.db, new Date(now.getTime() + 25 * 3600e3))).toBe(true);
+  });
+
+  it("keeps the names its operator gave it, and its data when the daily reset is off", async () => {
+    const { id } = await ensureDemo(admin, app.db);
+    await expect(customizeDemo(staff, { company: "x", manager: "x", staff: [], daily: true }, app.db)).rejects.toThrow("forbidden");
+    await q(`UPDATE contact SET name='عميلي' WHERE id=(SELECT id FROM contact WHERE company_id=$1 LIMIT 1)`, [id]);
+    await customizeDemo(admin, { company: "متجر النخبة", manager: "سالم", staff: ["علي حسن", "منى سعيد", ""], daily: false }, app.db);
+    expect(await demoCompanyId(app.db)).toBe(id);
+    expect((await q(`SELECT name FROM company WHERE id=$1`, [id]))[0].name).toBe("متجر النخبة");
+    const names = async (co: string | null) => (await q(`SELECT name FROM "user" WHERE company_id=$1 ORDER BY name`, [co])).map((u) => u.name).sort();
+    const want = ["سالم", "علي حسن", "منى سعيد", "سلمى العلي"].sort(); // an empty name keeps the old one
+    expect(await names(id)).toEqual(want);
+    await setDemoLink(admin, true, false, app.db);
+    expect(await autoResetDemo(app.db, new Date(Date.now() + 5 * 86_400_000))).toBe(false);
+    expect(await q(`SELECT 1 FROM contact WHERE company_id=$1 AND name='عميلي'`, [id])).toHaveLength(1);
+    const fresh = await resetDemo(admin, app.db);
+    expect(await names(fresh)).toEqual(want);
+    expect((await q(`SELECT name FROM company WHERE id=$1`, [fresh]))[0].name).toBe("متجر النخبة");
+    expect(await q(`SELECT 1 FROM whatsapp_number WHERE company_id=$1 AND label='مبيعات — علي'`, [fresh])).toHaveLength(1);
   });
 });

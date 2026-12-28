@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
+import { langPrefix } from "@/lib/seo";
 import { getPlatformConfig, type PlatformConfig } from "@/lib/platform/config";
 
 /** The platform's logo (uploaded in Platform → Settings), or the DT mark when none is set. */
@@ -20,6 +21,7 @@ export async function PlatformFooter({ className = "" }: { className?: string })
   if (!cfg) return null;
   const t = await getTranslations("legal");
   const locale = await getLocale();
+  const pre = await langPrefix();
   const owner = (locale === "en" ? cfg.operator.legalNameEn : cfg.operator.legalNameAr) || cfg.operator.legalNameAr || cfg.operator.legalNameEn || cfg.general.name;
   const g = cfg.general;
   return (
@@ -27,8 +29,8 @@ export async function PlatformFooter({ className = "" }: { className?: string })
       {(g.supportEmail || g.supportPhone) && <span>{t("support")}</span>}
       {g.supportEmail && <a href={`mailto:${g.supportEmail}`} dir="ltr" className="font-semibold text-brand">{g.supportEmail}</a>}
       {g.supportPhone && <a href={`https://wa.me/${g.supportPhone.replace(/\D/g, "")}`} dir="ltr" className="font-semibold text-brand">{g.supportPhone}</a>}
-      {(cfg.legal.privacyAr || cfg.legal.privacyEn) && <Link href="/legal/privacy" className="hover:text-brand">{t("privacy")}</Link>}
-      {(cfg.legal.termsAr || cfg.legal.termsEn) && <Link href="/legal/terms" className="hover:text-brand">{t("terms")}</Link>}
+      {(cfg.legal.privacyAr || cfg.legal.privacyEn) && <Link href={`${pre}/legal/privacy`} className="hover:text-brand">{t("privacy")}</Link>}
+      {(cfg.legal.termsAr || cfg.legal.termsEn) && <Link href={`${pre}/legal/terms`} className="hover:text-brand">{t("terms")}</Link>}
       <span>© {new Date().getFullYear()} {owner}</span>
     </footer>
   );
