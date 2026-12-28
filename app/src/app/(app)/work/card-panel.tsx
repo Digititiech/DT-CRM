@@ -4,6 +4,7 @@ import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf, type SessionUser } from "@/lib/auth";
 import { abilities } from "@/lib/guard";
 import { getWorkItem, userNames } from "@/lib/work/service";
+import { CardOrigin } from "./card-origin";
 import { listNotes } from "@/lib/work/notes";
 import type { FieldDef } from "@/lib/work/defaults";
 import { ActionForm } from "@/components/action-form";
@@ -105,6 +106,7 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
             <dt className={dt}>{t("created")}</dt>
             <dd className="font-medium">{fmt.dateTime(item.createdAt, { dateStyle: "medium", timeStyle: "short" })}</dd>
           </div>
+          <CardOrigin item={item} names={name} form={data.formName} dt={dt} />
           {shown.map((f) => (
             <div key={f.key} className={`flex flex-col gap-0.5 ${f.type === "longtext" ? "col-span-2" : ""}`}>
               <dt className={dt}>{label(f.labelAr, f.labelEn)}</dt>

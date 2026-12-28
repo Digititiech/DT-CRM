@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import { isLive } from "@/lib/platform/lifecycle";
 import { getDb, withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import type { FormFieldDef } from "@/db/schema";
@@ -84,7 +85,7 @@ export async function saveForm(
 /** Public page: the company (by its short link) and an active form. No sign-in. */
 export async function publicForm(companySlug: string, formSlug: string, db: Db = getDb()) {
   const [c] = await db.select({ id: s.company.id, name: s.company.name, slug: s.company.slug, status: s.company.status }).from(s.company).where(eq(s.company.slug, companySlug));
-  if (!c || c.status !== "active") return null;
+  if (!c || !isLive(c.status)) return null; // paid or on trial
   const f = await withSystem(c.id, async (tx) => (await tx.select().from(s.form).where(and(eq(s.form.slug, formSlug), eq(s.form.active, true))))[0] ?? null, db);
   return f ? { company: c, form: f } : null;
 }
@@ -100,13 +101,16 @@ export class FormError extends Error {
   }
 }
 
+/** How the form was opened: by a signed-in employee from inside the program, from its link, or on the company's website. */
+export type FormVia = { kind: "staff"; userId: string; name: string } | { kind: "link" } | { kind: "embed" };
+
 /**
  * Handles a public submission: validates, finds the customer by the company's
  * duplicate rule (or the personal link) or creates one, stores answers on the
  * customer / new request, tags, records the submission, and queues
  * "form.submitted" for the automations.
  */
-export async function submitForm(companySlug: string, formSlug: string, data: FormData, db: Db = getDb()) {
+export async function submitForm(companySlug: string, formSlug: string, data: FormData, db: Db = getDb(), via: FormVia = { kind: "link" }) {
   const found = await publicForm(companySlug, formSlug, db);
   if (!found) throw new FormError(null, "form not found");
   const { company, form } = found;
@@ -200,7 +204,7 @@ export async function submitForm(companySlug: string, formSlug: string, data: Fo
           const stages = type.stages as { key: string }[];
           const [w] = await tx
             .insert(s.workItem)
-            .values({ typeId: type.id, contactId: c.id, stage: stages[0]?.key ?? "new", title, data: itemData, assigneeUserId: c.ownerUserId, lastActivityAt: new Date() })
+            .values({ typeId: type.id, contactId: c.id, stage: stages[0]?.key ?? "new", title, data: itemData, assigneeUserId: c.ownerUserId, source: `form_${via.kind}`, ...(via.kind === "staff" ? { createdByUserId: via.userId, createdByName: via.name } : {}), lastActivityAt: new Date() })
             .returning({ id: s.workItem.id });
           workItemId = w.id;
           await applyTitleTemplate(tx, w.id, { template: form.cardTitleTemplate, answers, answerFields: fields });
@@ -211,7 +215,7 @@ export async function submitForm(companySlug: string, formSlug: string, data: Fo
         .insert(s.formSubmission)
         .values({ formId: form.id, contactId: c.id, workItemId, data: { ...answers, ...Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v.map((x) => x.name)])) } })
         .returning({ id: s.formSubmission.id });
-      await tx.insert(s.auditLog).values({ actorUserId: null, entity: "contact", entityId: c.id, action: "form_submitted", data: { form: form.name } });
+      await tx.insert(s.auditLog).values({ actorUserId: via.kind === "staff" ? via.userId : null, entity: "contact", entityId: c.id, action: "form_submitted", data: { form: form.name, via: via.kind } });
       await emit(tx, "form.submitted", { formId: form.id, formSlug: form.slug, submissionId: sub.id, contactId: c.id, workItemId, answers, created });
       return { contactId: c.id, workItemId, created, thanks: { ar: form.thanksAr, en: form.thanksEn } };
     },

@@ -66,6 +66,7 @@ function valueOf(ctx: Ctx, field: string): unknown {
   if (field === "item.type") return ctx.item?.typeKey ?? (p.typeKey as string) ?? null;
   if (field === "item.stage") return ctx.item?.stage ?? null;
   if (field === "item.status") return ctx.item?.status ?? null;
+  if (field === "item.source") return ctx.item?.source ?? null;
   if (field === "item.assignee") return ctx.item?.assigneeUserId ?? null;
   if (field.startsWith("item.field.")) return (ctx.item?.data as Record<string, unknown> | undefined)?.[field.slice(11)] ?? null;
   if (field.startsWith("form.")) return (p.answers as Record<string, unknown> | undefined)?.[field.slice(5)] ?? null;
@@ -289,7 +290,7 @@ export async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: 
         const stages = type.stages as { key: string }[];
         const [w] = await tx
           .insert(s.workItem)
-          .values({ typeId: type.id, contactId: c.id, stage: stages[0]?.key ?? "new", title: a.title ? render(a.title, renderCtx(ctx, opts.baseUrl)) : null, assigneeUserId: c.ownerUserId, lastActivityAt: new Date() })
+          .values({ typeId: type.id, contactId: c.id, stage: stages[0]?.key ?? "new", title: a.title ? render(a.title, renderCtx(ctx, opts.baseUrl)) : null, assigneeUserId: c.ownerUserId, source: "automation", lastActivityAt: new Date() })
           .returning({ id: s.workItem.id, ref: s.workItem.ref });
         await applyTitleTemplate(tx, w.id);
         if ((ctx.payload.depth ?? 0) < MAX_DEPTH) await emit(tx, "item.created", { workItemId: w.id, contactId: c.id, typeKey: type.key, depth: (ctx.payload.depth ?? 0) + 1 });

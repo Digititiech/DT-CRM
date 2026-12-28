@@ -35,6 +35,7 @@ afterAll(async () => {
 describe("reports", () => {
   it("periods are Dubai days; custom ranges include the end day", () => {
     expect(rangeFrom({ range: "today" }, NOW)).toMatchObject({ from: new Date("2026-12-25T20:00:00Z"), to: new Date("2026-12-26T20:00:00Z") });
+    expect(rangeFrom({ range: "yesterday" }, NOW)).toEqual({ key: "yesterday", from: new Date("2026-12-24T20:00:00Z"), to: new Date("2026-12-25T20:00:00Z") });
     expect(rangeFrom({ from: "2026-12-01", to: "2026-12-01" }, NOW)).toMatchObject({ key: "custom", from: new Date("2026-11-30T20:00:00Z"), to: new Date("2026-12-01T20:00:00Z") });
     expect(rangeFrom({ range: "lastmonth" }, NOW).from).toEqual(new Date("2026-10-31T20:00:00Z"));
   });

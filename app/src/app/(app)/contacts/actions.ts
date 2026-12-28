@@ -115,7 +115,8 @@ export async function setFollowersAction(id: string, f: FormData): Promise<Resul
 export async function newTicketAction(contactId: string, f: FormData): Promise<Result> {
   let id: string;
   try {
-    const item = await createWorkItem(await actor(), { typeKey: String(f.get("type")), contactId, title: String(f.get("title") ?? "") || undefined });
+    const u = await assertFeature("contacts", "write");
+    const item = await createWorkItem(actorOf(u), { byName: u.name, typeKey: String(f.get("type")), contactId, title: String(f.get("title") ?? "") || undefined });
     id = item.id;
   } catch (e) {
     return fail(e);

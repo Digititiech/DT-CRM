@@ -1,6 +1,7 @@
 import { requireSettings } from "@/lib/guard";
 import Link from "next/link";
 import { EmbedCode } from "../../forms/embed-code";
+import { INSIDE } from "@/lib/forms/staff";
 import { embedCode } from "@/lib/forms/embed";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
@@ -44,7 +45,7 @@ export default async function Forms() {
               </div>
               <div className="flex items-center gap-2">
                 <code dir="ltr" className="flex-1 truncate rounded-lg bg-line-soft px-2 py-1 text-xs">{url}</code>
-                <a href={url} target="_blank" rel="noreferrer" className="text-xs">{t("open")}</a>
+                <a href={`${url}?${INSIDE}`} target="_blank" rel="noreferrer" className="text-xs">{t("open")}</a>
                 <Link href={`/settings/forms/${f.id}`} className="text-xs">{t("edit")}</Link>
                 <ConfirmDelete variant="icon" action={deleteFormConfirmed.bind(null, f.id)} title={t("deleteTitle", { name: f.name })} body={t("deleteBody")} />
               </div>

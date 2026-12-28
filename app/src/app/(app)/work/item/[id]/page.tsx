@@ -9,6 +9,7 @@ import { FinanceBox } from "@/components/finance-box";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { getWorkItem, userNames } from "@/lib/work/service";
+import { CardOrigin } from "../../card-origin";
 import { listNotes } from "@/lib/work/notes";
 import type { FieldDef } from "@/lib/work/defaults";
 import { ActionForm } from "@/components/action-form";
@@ -142,6 +143,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
                 <dt className="text-xs text-gray-500">{t("created")}</dt>
                 <dd className="font-medium">{fmt.dateTime(item.createdAt, { dateStyle: "medium" })}</dd>
               </div>
+              <CardOrigin item={item} names={name} form={data.formName} dt="text-xs text-gray-500" />
               {watchers.length > 0 && (
                 <div className="flex flex-col gap-0.5">
                   <dt className="text-xs text-gray-500">{t("watchers")}</dt>

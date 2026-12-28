@@ -1,10 +1,12 @@
 import { describe, it, expect, afterAll, beforeEach, beforeAll } from "vitest";
 import { appDb, ownerDb, resetData, CO } from "./helpers";
 import { seedDefaults } from "../src/db/seed-defaults";
-import { saveForm, submitForm, FormError } from "../src/lib/forms/service";
+import { publicForm, saveForm, submitForm, FormError } from "../src/lib/forms/service";
 import { toInternational } from "../src/lib/forms/phone";
 import { contactToken } from "../src/lib/templates/render";
 import { getPool } from "../src/db/client";
+import { createWorkItem, getWorkItem } from "../src/lib/work/service";
+import { dmyToIso, isoToDmy } from "../src/lib/dmy";
 
 const app = appDb();
 const owner = ownerDb();
@@ -106,5 +108,41 @@ describe("public forms", () => {
     await expect(submitForm(slug, "vip", fd({ q_name: "a", q_phone: "0501112222", website: "spam" }), app.db)).rejects.toThrow(/rejected/);
     await expect(submitForm(slug, "nope", fd({}), app.db)).rejects.toThrow(/not found/);
     expect((await owner.pool.query(`SELECT count(*)::int n FROM contact`)).rows[0].n).toBe(0);
+  });
+});
+
+describe("company status", () => {
+  it("forms open for paying and trial companies, and for no others", async () => {
+    for (const [status, open] of [["active", true], ["trial", true], ["paused", false], ["suspended", false], ["cancelled", false], ["archived", false]] as const) {
+      await owner.pool.query(`UPDATE company SET status = $1 WHERE id = $2`, [status, CO]);
+      expect(!!(await publicForm(slug, "vip", app.db)), status).toBe(open);
+    }
+  });
+});
+
+describe("who created a card", () => {
+  const send = (via?: Parameters<typeof submitForm>[4]) => submitForm(slug, "vip", fd({ q_name: "Sara", q_phone: "0501112233" }), app.db, via);
+  const card = async (id: string | null) => (await owner.pool.query(`SELECT source, created_by_user_id AS uid, created_by_name AS name FROM work_item WHERE id = $1`, [id])).rows[0];
+  it("a form opened inside carries the employee; a link or a website form does not", async () => {
+    const a = await send({ kind: "staff", userId: "ali", name: "ali" });
+    expect(await card(a.workItemId)).toEqual({ source: "form_staff", uid: "ali", name: "ali" });
+    expect(await getWorkItem(mgr, a.workItemId!)).toMatchObject({ formName: "VIP request" });
+    expect(await card((await send()).workItemId)).toEqual({ source: "form_link", uid: null, name: null });
+    expect(await card((await send({ kind: "embed" })).workItemId)).toEqual({ source: "form_embed", uid: null, name: null });
+  });
+  it("a card made by hand carries its maker, and the name stays when the employee is deleted", async () => {
+    const { contactId } = await send();
+    const w = await createWorkItem(mgr, { typeKey: "vip_request", contactId });
+    expect(await card(w.id)).toEqual({ source: "staff", uid: "mgr", name: "mgr" });
+    await owner.pool.query(`DELETE FROM "user" WHERE id = 'mgr'`);
+    expect(await card(w.id)).toEqual({ source: "staff", uid: null, name: "mgr" });
+  });
+});
+
+describe("dates as dd/mm/yyyy", () => {
+  it("reads what people type and refuses days that do not exist", () => {
+    expect(isoToDmy("2026-12-05")).toBe("05/12/2026");
+    for (const x of ["05/12/2026", "5/12/2026", "05-12-2026", "05122026", "٠٥/١٢/٢٠٢٦"]) expect(dmyToIso(x), x).toBe("2026-12-05");
+    for (const x of ["31/02/2026", "12/2026", "2026", "13/13/2026", ""]) expect(dmyToIso(x), x).toBeNull();
   });
 });

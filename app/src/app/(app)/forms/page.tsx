@@ -9,6 +9,7 @@ import * as s from "@/db/schema";
 import { Icon } from "@/components/icons";
 import { CopyLink } from "./copy-link";
 import { EmbedCode } from "./embed-code";
+import { INSIDE } from "@/lib/forms/staff";
 import { embedCode } from "@/lib/forms/embed";
 
 /**
@@ -54,7 +55,7 @@ export default async function FormsPage() {
                 {!f.active && <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{t("inactive")}</span>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <a href={url} target="_blank" rel="noreferrer" className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3.5 text-sm font-semibold text-brand-ink">
+                <a href={`${url}?${INSIDE}`} target="_blank" rel="noreferrer" className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3.5 text-sm font-semibold text-brand-ink">
                   {t("open")}
                 </a>
                 <CopyLink url={url} label={t("copy")} done={t("copied")} />

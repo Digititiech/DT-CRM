@@ -1222,7 +1222,24 @@
       "otherReasonPick": "أخرى (اكتب السبب)",
       "otherReasonWrite": "اكتب السبب",
       "openTenant": "فتح الشركة في لوحة المنصة",
-      "formerStaff": "موظف سابق: {name}"
+      "formerStaff": "موظف سابق: {name}",
+      "createdBy": "أنشأها",
+      "by_form_link": "العميل",
+      "by_form_embed": "العميل",
+      "by_form": "نموذج",
+      "by_automation": "الأتمتة",
+      "by_api": "برنامج مرتبط",
+      "by_import": "استيراد",
+      "by_platform": "المنصة",
+      "from_staff": "من داخل النظام",
+      "from_form_staff": "نموذج فُتح من داخل النظام",
+      "from_form_link": "رابط النموذج",
+      "from_form_embed": "نموذج في الموقع",
+      "from_form": "الموظف أو العميل، غير مسجَّل للبطاقات القديمة",
+      "from_automation": "تلقائياً",
+      "from_api": "عبر API",
+      "from_import": "من النظام السابق",
+      "from_platform": "تلقائياً"
     },
     "panel": {
       "label": "البطاقة {title}",
@@ -2313,7 +2330,8 @@
       "lang": "English",
       "choose": "اختر…",
       "privacyNote": "بإرسال النموذج توافق على",
-      "privacyLink": "سياسة الخصوصية"
+      "privacyLink": "سياسة الخصوصية",
+      "asStaff": "تعبئ النموذج باسم {name}، ويظهر اسمك على البطاقة."
     },
     "deleteTitle": "حذف النموذج «{name}»",
     "deleteBody": "يتوقف الرابط العام عن العمل وتُحذف الإرسالات المحفوظة. العملاء والبطاقات التي أنشأها تبقى.",
@@ -2654,7 +2672,9 @@
     "t_chats": "محادثات رد فيها",
     "t_tasksDone": "مهام أنجزها",
     "t_tasksLate": "مهام متأخرة",
-    "unknownSource": "غير محدد"
+    "unknownSource": "غير محدد",
+    "r_yesterday": "أمس",
+    "calendar": "اختيار من التقويم"
   },
   "confirmDelete": {
     "word": "حذف",

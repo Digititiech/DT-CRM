@@ -313,6 +313,12 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     company folds back to one row (settleLogin). A company admin cannot change the email or password of a shared or platform account.
     Switching: the company name at the top (phones: a bar on top); always a full page load, and other tabs reload (CompanyWatch).
     Phone alerts come from all their companies, named, through /switch/<company>?to=. Subscriber staff still never get platform access.
+  - [x] (owner, 2026-12-28, migration 0060) Cards keep where they came from (work_item.source: staff, form_staff, form_link, form_embed, form = older
+    and unknown, automation, api, import, platform) and, only for staff and form_staff, who made them (created_by_user_id, created_by_name:
+    the name survives deleting the employee). Shown as «أنشأها» on the card panel and page (work/card-origin.tsx). A form counts as opened
+    inside only when its address has ?in=1 (the "open" buttons) AND a signed-in user is working in that company (lib/forms/staff.ts), so a
+    copied address stays the customer's. Every new place that inserts a card must set source. Reports: "yesterday" period; dates in the
+    reports filter and heading are always dd/mm/yyyy (components/date-input.tsx, lib/dmy.ts), not the browser's own format.
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).

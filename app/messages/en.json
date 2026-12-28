@@ -1222,7 +1222,24 @@
       "otherReasonPick": "Other (write the reason)",
       "otherReasonWrite": "Write the reason",
       "openTenant": "Open the company in the platform console",
-      "formerStaff": "Former employee: {name}"
+      "formerStaff": "Former employee: {name}",
+      "createdBy": "Created by",
+      "by_form_link": "Customer",
+      "by_form_embed": "Customer",
+      "by_form": "Form",
+      "by_automation": "Automation",
+      "by_api": "Connected program",
+      "by_import": "Import",
+      "by_platform": "Platform",
+      "from_staff": "Inside the program",
+      "from_form_staff": "Form opened inside the program",
+      "from_form_link": "Form link",
+      "from_form_embed": "Form on a website",
+      "from_form": "Employee or customer, not recorded for older cards",
+      "from_automation": "Automatically",
+      "from_api": "Through the API",
+      "from_import": "From the previous system",
+      "from_platform": "Automatically"
     },
     "panel": {
       "label": "Card {title}",
@@ -2313,7 +2330,8 @@
       "lang": "العربية",
       "choose": "Choose…",
       "privacyNote": "By sending this form you agree to the",
-      "privacyLink": "privacy policy"
+      "privacyLink": "privacy policy",
+      "asStaff": "You are filling this in as {name}. Your name will show on the card."
     },
     "deleteTitle": "Delete form “{name}”",
     "deleteBody": "The public link stops working and saved submissions are removed. Customers and cards it created stay.",
@@ -2654,7 +2672,9 @@
     "t_chats": "Chats answered",
     "t_tasksDone": "Tasks done",
     "t_tasksLate": "Tasks late",
-    "unknownSource": "Not recorded"
+    "unknownSource": "Not recorded",
+    "r_yesterday": "Yesterday",
+    "calendar": "Pick from calendar"
   },
   "confirmDelete": {
     "word": "حذف",

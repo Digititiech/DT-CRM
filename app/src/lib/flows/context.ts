@@ -65,6 +65,8 @@ export function valueOf(c: FlowCtx, key: string): unknown {
     case "card.stage": return item?.stage ?? null;
     case "card.status": return item?.status ?? null;
     case "card.assignee": return item?.assigneeUserId ?? null;
+    case "card.source": return item?.source ?? null;
+    case "card.created_by": return item?.createdByName ?? null;
     case "message.text": return payload.text ?? null;
     case "message.first": return payload.firstMessage ? "true" : "false";
     case "doc.number": return c.doc?.number ?? null;

@@ -5,8 +5,8 @@ import { PhoneInput } from "@/components/phone-input";
 
 type Q = { key: string; label: string; type: string; required: boolean; options: { value: string; label: string }[] };
 
-export function PublicForm({ company, form, lang, token, fields, text }: { company: string; form: string; lang: "ar" | "en"; token: string | null; fields: Q[]; text: Record<string, string> }) {
-  const [state, action, pending] = useActionState<SubmitResult | null, FormData>(submitPublicForm.bind(null, company, form, lang), null);
+export function PublicForm({ company, form, lang, opened, token, fields, text }: { company: string; form: string; lang: "ar" | "en"; opened: "inside" | "embed" | "link"; token: string | null; fields: Q[]; text: Record<string, string> }) {
+  const [state, action, pending] = useActionState<SubmitResult | null, FormData>(submitPublicForm.bind(null, company, form, lang, opened), null);
   const [rating, setRating] = useState<Record<string, number>>({});
   if (state?.ok) return <p role="status" className="mt-5 rounded-xl bg-green-50 p-4 text-green-800">{state.thanks}</p>;
   const errorText = (e: string) => (e === "required" ? text.required : e === "invalid phone" ? text.invalidPhone : e === "invalid email" ? text.invalidEmail : e === "file too large" ? text.tooLarge : text.failed);

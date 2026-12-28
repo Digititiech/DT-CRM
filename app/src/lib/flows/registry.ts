@@ -142,6 +142,8 @@ export const VARS: VarDef[] = [
   { key: "card.stage", ref: "card", kind: "stage", ar: "مرحلة البطاقة", en: "Card stage" },
   { key: "card.status", ref: "card", kind: "status", ar: "حالة البطاقة", en: "Card status" },
   { key: "card.assignee", ref: "card", kind: "person", ar: "مسؤول البطاقة", en: "Card assignee" },
+  { key: "card.source", ref: "card", kind: "text", ar: "مصدر البطاقة", en: "Card source" },
+  { key: "card.created_by", ref: "card", kind: "text", ar: "منشئ البطاقة (موظف)", en: "Card created by (employee)" },
   { key: "message.text", ref: "conversation", kind: "text", ar: "نص الرسالة", en: "Message text" },
   { key: "message.first", ref: "conversation", kind: "bool", ar: "أول رسالة من العميل", en: "Customer's first message" },
   { key: "doc.number", ref: "doc", kind: "text", ar: "رقم المستند", en: "Document number" },

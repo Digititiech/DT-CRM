@@ -451,6 +451,10 @@ export const workItem = pgTable(
     assigneeUserId: text("assignee_user_id").references(() => user.id),
     formerAssigneeName: text("former_assignee_name"), // set when the assignee (a closed card) was deleted
     data: jsonb("data").notNull().default({}),
+    /** Where it came from: staff, form_staff (a form an employee opened inside), form_link, form_embed, form (old: unknown), automation, api, import, platform. */
+    source: text("source"),
+    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }), // only for staff and form_staff
+    createdByName: text("created_by_name"), // kept after the employee is deleted
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
     externalId: text("external_id"),
@@ -462,6 +466,7 @@ export const workItem = pgTable(
     index("work_item_board_idx").on(t.typeId, t.archivedAt, t.stage),
     index("work_item_assignee_idx").on(t.assigneeUserId),
     index("work_item_contact_idx").on(t.contactId),
+    index("work_item_created_by_idx").on(t.createdByUserId),
   ],
 );
 

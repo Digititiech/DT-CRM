@@ -333,6 +333,7 @@ export async function importOpportunities(db: Db, ghl: GhlClient, fieldNames: Ma
           archivedAt: active ? null : now,
           lastActivityAt: last,
           externalId: `ghl:${o.id}`,
+          source: "import",
           createdAt: o.createdAt ? new Date(String(o.createdAt)) : last,
           updatedAt: last,
         })

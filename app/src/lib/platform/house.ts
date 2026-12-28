@@ -287,7 +287,7 @@ export async function syncTenant(companyId: string, event?: string, db: Db = get
         const acc = await typeId(tx, "platform_account");
         if (!acc) return;
         let [card] = await tx.select().from(s.workItem).where(and(eq(s.workItem.typeId, acc), eq(s.workItem.contactId, ct.id)));
-        if (!card) [card] = await tx.insert(s.workItem).values({ typeId: acc, contactId: ct.id, title: c.name, stage: c.status, data: {} }).returning();
+        if (!card) [card] = await tx.insert(s.workItem).values({ typeId: acc, contactId: ct.id, title: c.name, stage: c.status, data: {}, source: "platform" }).returning();
         else if (card.stage !== c.status || card.title !== c.name || card.archivedAt)
           await tx.update(s.workItem).set({ stage: c.status, title: c.name, archivedAt: null, lastActivityAt: new Date(), updatedAt: new Date() }).where(eq(s.workItem.id, card.id));
         if (event) {
@@ -345,6 +345,7 @@ export async function sweepHouse(db: Db = getDb(), now = new Date(), opts: { not
           stage: "due",
           title: c.status === "trial" ? `تحويل من التجربة — ${c.name}` : `تجديد — ${c.name}`,
           data: { due_date: dueDate },
+          source: "platform",
         });
         return 1;
       },
@@ -383,7 +384,7 @@ export async function convertProspect(
       await tx.update(s.workItem).set({ status: "won", closedAt: new Date(), lastActivityAt: new Date(), data: { ...(card.data as object), tenant_id: made.companyId } }).where(eq(s.workItem.id, card.id));
       await tx.insert(s.workItemNote).values({ workItemId: card.id, body: `أُنشئت الشركة «${v.name}» على المنصة وأُرسلت دعوة المالك إلى ${v.ownerEmail}.` });
       const ob = await typeId(tx, "platform_onboarding");
-      if (ob) await tx.insert(s.workItem).values({ typeId: ob, contactId: card.contactId, title: v.name, stage: "created", data: {} });
+      if (ob) await tx.insert(s.workItem).values({ typeId: ob, contactId: card.contactId, title: v.name, stage: "created", data: {}, source: "platform" });
     },
     db,
   );

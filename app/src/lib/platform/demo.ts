@@ -223,6 +223,7 @@ async function seedDemo(tx: Tx, companyId: string, now: Date) {
         contactId: c.id,
         title: name,
         stage: pick(t.stages, i).key,
+        ...(i % 3 === 0 ? { source: "form_link" } : i % 3 === 1 ? { source: "staff", createdByUserId: cs.id, createdByName: cs.name } : { source: "form_staff", createdByUserId: sales1.id, createdByName: sales1.name }),
         status: closed,
         statusReason: closed === "lost" ? pick(["السعر", "اختار منافساً", "لا يرد"], i) : null,
         closedAt: closed === "open" ? null : new Date(now.getTime() - (i % 10) * day),

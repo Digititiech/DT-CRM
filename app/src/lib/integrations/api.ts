@@ -164,6 +164,9 @@ export const cardOut = (w: typeof s.workItem.$inferSelect, type: string) => ({
   contact_id: w.contactId,
   assignee_user_id: w.assigneeUserId,
   data: w.data,
+  source: w.source,
+  created_by_user_id: w.createdByUserId,
+  created_by: w.createdByName,
   created_at: w.createdAt,
   closed_at: w.closedAt,
 });
@@ -179,7 +182,7 @@ export async function createCard(tx: Tx, b: Record<string, unknown>) {
   const stage = str(b.stage, 60) ?? stages[0]?.key;
   if (!stages.some((x) => x.key === stage)) throw new ApiError(422, "invalid", `unknown stage; use one of: ${stages.map((x) => x.key).join(", ")}`);
   const data = b.data && typeof b.data === "object" && !Array.isArray(b.data) ? (b.data as Record<string, unknown>) : {};
-  const [w] = await tx.insert(s.workItem).values({ typeId: type.id, contactId: contact.id, title: str(b.title, 200) ?? contact.name ?? type.nameAr, stage, data }).returning();
+  const [w] = await tx.insert(s.workItem).values({ typeId: type.id, contactId: contact.id, title: str(b.title, 200) ?? contact.name ?? type.nameAr, stage, data, source: "api" }).returning();
   await emit(tx, "item.created", { workItemId: w.id, contactId: contact.id, typeKey: type.key });
   return cardOut(w, type.key);
 }

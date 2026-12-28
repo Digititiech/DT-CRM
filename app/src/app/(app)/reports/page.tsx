@@ -8,6 +8,8 @@ import { listTypes, userNames } from "@/lib/work/service";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { ne } from "drizzle-orm";
+import { DateInput } from "@/components/date-input";
+import { isoToDmy } from "@/lib/dmy";
 import { AutoFilter } from "@/components/auto-filter";
 import { Columns, HeatGrid, Lines, STATUS } from "@/components/charts/charts";
 import { TableCard } from "@/components/charts/table-card";
@@ -119,7 +121,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const vs = t("vsBefore");
   const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(d);
   const lastDay = ymd(new Date(range.to.getTime() - 1));
-  const periodText = `${fmt.dateTime(range.from, { dateStyle: "medium", timeZone: "Asia/Dubai" })} – ${fmt.dateTime(new Date(range.to.getTime() - 1), { dateStyle: "medium", timeZone: "Asia/Dubai" })}`;
+  const firstDay = ymd(range.from);
+  const periodText = firstDay === lastDay ? isoToDmy(firstDay) : `${isoToDmy(firstDay)} – ${isoToDmy(lastDay)}`;
   const keep = (over: Record<string, string | null>) => {
     const p = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]);
     for (const [k, v] of Object.entries(over)) {
@@ -138,7 +141,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       <header className="flex flex-wrap items-end gap-3">
         <div className="flex-1">
           <h1 className="text-[22px] font-bold">{t("title")}</h1>
-          <p className="text-sm text-gray-600">{periodText}</p>
+          <p className="text-sm text-gray-600"><bdi dir="ltr">{periodText}</bdi></p>
         </div>
       </header>
 
@@ -154,14 +157,14 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         {tab !== "overview" && <input type="hidden" name="tab" value={tab} />}
         <select name="range" defaultValue={range.key === "30d" && !sp.range ? "" : range.key} aria-label={t("period")} className={sel}>
           <option value="">{t("period")}: {t("r_30d")}</option>
-          {(["today", "7d", "90d", "month", "lastmonth", "year", "custom"] as const).map((k) => <option key={k} value={k}>{t("period")}: {t(`r_${k}`)}</option>)}
+          {(["today", "yesterday", "7d", "90d", "month", "lastmonth", "year", "custom"] as const).map((k) => <option key={k} value={k}>{t("period")}: {t(`r_${k}`)}</option>)}
         </select>
         {range.key === "custom" || sp.range === "custom" ? (
           <span className="flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2 text-[13px]">
             <span className="text-muted">{t("from")}</span>
-            <input type="date" name="from" defaultValue={ymd(range.from)} aria-label={t("from")} className="h-8 bg-transparent" />
+            <DateInput key={`f${ymd(range.from)}`} name="from" defaultValue={ymd(range.from)} label={t("from")} calendarLabel={t("calendar")} />
             <span className="text-muted">{t("to")}</span>
-            <input type="date" name="to" defaultValue={lastDay} aria-label={t("to")} className="h-8 bg-transparent" />
+            <DateInput key={`t${lastDay}`} name="to" defaultValue={lastDay} label={t("to")} calendarLabel={t("calendar")} />
           </span>
         ) : null}
         {tab !== "customers" && (

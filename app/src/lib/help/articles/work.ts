@@ -11,6 +11,12 @@ export const WORK: Article[] = [
 ## بطاقة جديدة
 من ملف العميل اضغط [[contacts.newTicket]]. وقد تُفتح وحدها من نموذج أو أتمتة.
 
+## من أنشأ البطاقة
+يظهر في بياناتها [[work.item.createdBy]]:
+- **اسم الموظف** إذا أنشأها بيده، أو عبّأ نموذجاً فتحه من داخل النظام.
+- **العميل** إذا جاءت من رابط النموذج أو من نموذج في موقعك.
+- الأتمتة أو API أو الاستيراد إذا لم ينشئها شخص.
+
 ## تحريك البطاقة
 اسحبها إلى المرحلة التالية. على الهاتف افتح البطاقة واختر المرحلة.
 
@@ -35,6 +41,12 @@ A card is a customer's request, complaint or deal. Each kind of work has a board
 
 ## A new card
 In the customer's file choose [[contacts.newTicket]]. Forms and automation can also open cards.
+
+## Who created a card
+Its data shows [[work.item.createdBy]]:
+- **The employee's name** if they made it by hand, or filled in a form they opened inside the program.
+- **The customer** if it came from a form's link or a form on your website.
+- Automation, the API or the import if no person made it.
 
 ## Moving a card
 Drag it to the next stage. On a phone, open the card and choose the stage.
@@ -163,7 +175,7 @@ The red number on [[nav.tasks]] is how many of your tasks are late.
 ## مشاركته
 من صفحة [[nav.forms]]:
 - [[formsPage.copy]] وأرسله على واتساب أو ضعه في إعلانك.
-- [[formsPage.open]] لتعبئه بنفسك أثناء المكالمة.
+- [[formsPage.open]] لتعبئه بنفسك أثناء المكالمة، ويُسجَّل اسمك على البطاقة. ولإرساله إلى عميل استخدم زر النسخ، لا الرابط الذي فتحته.
 - [[formsPage.embedCopy]] لتضعه داخل موقعك.
 
 وفي القوالب يمكنك إدراج رابط النموذج كمتغير، فيُعرف العميل من رابطه الشخصي.
@@ -190,7 +202,7 @@ The red number on [[nav.tasks]] is how many of your tasks are late.
 ## Sharing it
 On the [[nav.forms]] page:
 - [[formsPage.copy]] and send it on WhatsApp or put it in your ad.
-- [[formsPage.open]] to fill it in yourself during a call.
+- [[formsPage.open]] to fill it in yourself during a call; your name is kept on the card. To send it to a customer use the copy button, not the address you opened.
 - [[formsPage.embedCopy]] to place it inside your website.
 
 In templates you can insert a form's link as a variable; the customer is then recognised by their personal link.

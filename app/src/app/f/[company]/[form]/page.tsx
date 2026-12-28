@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { publicForm } from "@/lib/forms/service";
 import type { FormFieldDef } from "@/db/schema";
 import { PublicForm } from "./public-form";
+import { staffFiller } from "@/lib/forms/staff";
 import { EmbedHeight } from "./embed-height";
 import { getPlatformConfig } from "@/lib/platform/config";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false } };
 
 /** Public form page (no sign-in). Arabic by default, ?lang=en for English. */
-export default async function FormPage({ params, searchParams }: { params: Promise<{ company: string; form: string }>; searchParams: Promise<{ lang?: string; c?: string; embed?: string }> }) {
+export default async function FormPage({ params, searchParams }: { params: Promise<{ company: string; form: string }>; searchParams: Promise<{ lang?: string; c?: string; embed?: string; in?: string }> }) {
   const { company, form } = await params;
   const sp = await searchParams;
   const lang = sp.lang === "en" ? "en" : "ar";
@@ -29,6 +30,7 @@ export default async function FormPage({ params, searchParams }: { params: Promi
   const L = (ar: string, en: string) => (lang === "en" ? en || ar : ar || en);
   // Embedded in the company's own website: no page background or company header, height sent to the host.
   const embed = sp.embed === "1";
+  const staff = embed ? null : await staffFiller(found.company.id, sp.in === "1");
   return (
     <main dir={lang === "en" ? "ltr" : "rtl"} lang={lang} className={embed ? "bg-transparent p-1" : "min-h-screen bg-background px-4 py-8"}>
       {embed && <EmbedHeight form={form} />}
@@ -41,15 +43,17 @@ export default async function FormPage({ params, searchParams }: { params: Promi
             <span className="font-semibold">{found.company.name}</span>
           </div>
           )}
-          <a href={`?${new URLSearchParams({ ...(sp.c ? { c: sp.c } : {}), ...(lang === "ar" ? { lang: "en" } : {}), ...(embed ? { embed: "1" } : {}) }).toString()}`} className="text-sm">{t("lang")}</a>
+          <a href={`?${new URLSearchParams({ ...(sp.c ? { c: sp.c } : {}), ...(lang === "ar" ? { lang: "en" } : {}), ...(embed ? { embed: "1" } : {}), ...(sp.in === "1" ? { in: "1" } : {}) }).toString()}`} className="text-sm">{t("lang")}</a>
         </div>
         <div className={`rounded-2xl border border-line bg-surface p-6 ${embed ? "" : "shadow-sm"}`}>
           <h1 className="text-xl font-bold">{L(f.titleAr, f.titleEn) || f.name}</h1>
           {L(f.introAr, f.introEn) && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-600">{L(f.introAr, f.introEn)}</p>}
+          {staff && <p className="mt-3 rounded-lg bg-background px-3 py-2 text-sm text-muted">{t("asStaff", { name: staff.name })}</p>}
           <PublicForm
             company={company}
             form={form}
             lang={lang}
+            opened={embed ? "embed" : staff ? "inside" : "link"}
             token={sp.c ?? null}
             fields={(f.fields as FormFieldDef[]).map((q) => ({ key: q.key, label: L(q.labelAr, q.labelEn), type: q.type, required: !!q.required, options: (q.options ?? []).map((o) => ({ value: o.value, label: L(o.labelAr, o.labelEn) })) }))}
             text={{ submit: t("submit"), required: t("required"), invalidPhone: t("invalidPhone"), invalidEmail: t("invalidEmail"), tooLarge: t("tooLarge"), failed: t("failed"), choose: t("choose") }}

@@ -157,7 +157,7 @@ async function snapshot(tx: Tx, p: Record<string, unknown>) {
   const itemId = typeof p.itemId === "string" ? p.itemId : typeof p.workItemId === "string" ? p.workItemId : null;
   if (itemId) {
     const [w] = await tx
-      .select({ id: s.workItem.id, ref: s.workItem.ref, title: s.workItem.title, stage: s.workItem.stage, status: s.workItem.status, statusReason: s.workItem.statusReason, data: s.workItem.data, contactId: s.workItem.contactId, assigneeUserId: s.workItem.assigneeUserId, type: s.workItemType.key, createdAt: s.workItem.createdAt })
+      .select({ id: s.workItem.id, ref: s.workItem.ref, title: s.workItem.title, stage: s.workItem.stage, status: s.workItem.status, statusReason: s.workItem.statusReason, data: s.workItem.data, contactId: s.workItem.contactId, assigneeUserId: s.workItem.assigneeUserId, source: s.workItem.source, createdByUserId: s.workItem.createdByUserId, createdByName: s.workItem.createdByName, type: s.workItemType.key, createdAt: s.workItem.createdAt })
       .from(s.workItem)
       .innerJoin(s.workItemType, eq(s.workItemType.id, s.workItem.typeId))
       .where(eq(s.workItem.id, itemId));

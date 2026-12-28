@@ -265,7 +265,7 @@ export async function listFormsApi(tx: Tx) {
 export async function reportOverview(companyId: string, u: URL) {
   const { overviewReport, rangeFrom } = await import("@/lib/reports/analytics");
   const ok = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
-  const r = rangeFrom({ from: ok(u.searchParams.get("from")), to: ok(u.searchParams.get("to")), range: ok(u.searchParams.get("from")) ? "custom" : "30d" });
+  const r = rangeFrom({ from: ok(u.searchParams.get("from")), to: ok(u.searchParams.get("to")), range: ok(u.searchParams.get("from")) ? "custom" : (u.searchParams.get("range") ?? "30d") });
   const out = await overviewReport(sys(companyId), { from: r.from, to: r.to });
   return { from: r.from, to: r.to, figures: out.now, previous_period: out.before };
 }

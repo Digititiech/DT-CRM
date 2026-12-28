@@ -186,7 +186,7 @@ function cleanData(fields: FieldDef[], data: Record<string, unknown>) {
   return out;
 }
 
-export async function createWorkItem(actor: Actor, v: { typeKey: string; contactId: string; title?: string; data?: Record<string, unknown>; assigneeUserId?: string | null }) {
+export async function createWorkItem(actor: Actor, v: { typeKey: string; contactId: string; title?: string; data?: Record<string, unknown>; assigneeUserId?: string | null; byName?: string }) {
   return withActor(actor, async (tx) => {
     const type = await typeByKey(tx, v.typeKey);
     const [c] = await tx.select().from(s.contact).where(eq(s.contact.id, v.contactId));
@@ -195,9 +195,12 @@ export async function createWorkItem(actor: Actor, v: { typeKey: string; contact
     for (const f of type.fields) if (f.required && data[f.key] == null) throw new RuleError(`${f.key} is required`);
     // Complaints go to the customer's owner (spec §5.3); admins may pick someone else.
     const assignee = v.assigneeUserId !== undefined && privileged(actor) ? v.assigneeUserId : (c.ownerUserId ?? actorId(actor));
+    // Someone from the platform team working inside the company is not in its user list: their name comes with the request.
+    const me = actorId(actor);
+    const by = me ? (v.byName ?? (await tx.select({ name: s.user.name }).from(s.user).where(eq(s.user.id, me)))[0]?.name ?? null) : null;
     const [item] = await tx
       .insert(s.workItem)
-      .values({ typeId: type.id, contactId: c.id, title: v.title?.trim() || null, stage: type.stages[0].key, data, assigneeUserId: assignee })
+      .values({ typeId: type.id, contactId: c.id, title: v.title?.trim() || null, stage: type.stages[0].key, data, assigneeUserId: assignee, source: me ? "staff" : "automation", createdByUserId: me, createdByName: by })
       .returning();
     const autoTitle = await applyTitleTemplate(tx, item.id);
     if (autoTitle) item.title = autoTitle;
@@ -237,7 +240,8 @@ export async function getWorkItem(actor: Actor, id: string) {
     if (!row) return null;
     const watchers = await tx.select({ userId: s.workItemWatcher.userId }).from(s.workItemWatcher).where(eq(s.workItemWatcher.workItemId, id));
     const history = await tx.select().from(s.auditLog).where(and(eq(s.auditLog.entity, "work_item"), eq(s.auditLog.entityId, id))).orderBy(desc(s.auditLog.at)).limit(50).catch(() => []);
-    return { item: row.work_item, type: row.work_item_type as WorkType, contact: row.contact, watchers: watchers.map((w) => w.userId), history };
+    const [form] = row.work_item.source?.startsWith("form") ? await tx.select({ name: s.form.name }).from(s.formSubmission).innerJoin(s.form, eq(s.form.id, s.formSubmission.formId)).where(eq(s.formSubmission.workItemId, id)).limit(1) : [];
+    return { item: row.work_item, type: row.work_item_type as WorkType, contact: row.contact, formName: form?.name ?? null, watchers: watchers.map((w) => w.userId), history };
   });
 }
 

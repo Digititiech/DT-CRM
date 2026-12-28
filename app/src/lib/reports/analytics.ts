@@ -24,7 +24,7 @@ export function dubaiDay(d: Date) {
   return new Date(`${s}T00:00:00+04:00`);
 }
 
-export type RangeKey = "today" | "7d" | "30d" | "90d" | "month" | "lastmonth" | "year" | "custom";
+export type RangeKey = "today" | "yesterday" | "7d" | "30d" | "90d" | "month" | "lastmonth" | "year" | "custom";
 
 /** The period from the page's query: a preset, or from–to days (yyyy-mm-dd, inclusive). */
 export function rangeFrom(p: { range?: string; from?: string; to?: string }, now = new Date()): { key: RangeKey; from: Date; to: Date } {
@@ -42,6 +42,8 @@ export function rangeFrom(p: { range?: string; from?: string; to?: string }, now
   switch (p.range) {
     case "today":
       return { key: "today", from: today, to: tomorrow };
+    case "yesterday":
+      return { key: "yesterday", from: new Date(today.getTime() - DAY), to: today };
     case "7d":
       return { key: "7d", from: new Date(tomorrow.getTime() - 7 * DAY), to: tomorrow };
     case "90d":

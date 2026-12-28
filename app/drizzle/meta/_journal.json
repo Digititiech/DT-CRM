@@ -421,6 +421,13 @@
       "when": 1798900000000,
       "tag": "0059_multi_company_users",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1799000000000,
+      "tag": "0060_card_created_by",
+      "breakpoints": true
     }
   ]
 }
