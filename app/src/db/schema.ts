@@ -1,3 +1,4 @@
+import type { FlowCursor, FlowDef, FlowRefs } from "@/lib/flows/types";
 import {
   pgTable,
   pgEnum,
@@ -1078,6 +1079,8 @@ export const finDoc = pgTable(
     deliveryNote: text("delivery_note"),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidReason: text("void_reason"),
+    /** When the invoice passed its due date unpaid (the invoice.overdue event fires once). */
+    overdueAt: timestamp("overdue_at", { withTimezone: true }),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1217,4 +1220,89 @@ export const finJournalLine = pgTable(
     credit: money("credit"),
   },
   (t) => [index("fin_journal_line_journal_idx").on(t.journalId), index("fin_journal_line_account_idx").on(t.accountId), index("fin_journal_line_company_idx").on(t.companyId)],
+);
+
+/** Automation v2: a flow is a draft plus published versions (see lib/flows). */
+export const flow = pgTable(
+  "flow",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(false),
+    draft: jsonb("draft").$type<FlowDef>().notNull(),
+    versionId: uuid("version_id").references((): AnyPgColumn => flowVersion.id, { onDelete: "set null" }),
+    /** Copied from the published version, so events and schedules are found by index. */
+    triggerKind: text("trigger_kind"),
+    triggerEvent: text("trigger_event"),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+    /** Date triggers: the last local day already processed. */
+    slotDay: date("slot_day"),
+    runs: integer("runs").notNull().default(0),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    /** Set when the system switched the flow off by itself (e.g. a loop). */
+    pausedReason: text("paused_reason"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("flow_event_idx").on(t.companyId, t.active, t.triggerEvent), index("flow_version_id_idx").on(t.versionId), index("flow_created_by_idx").on(t.createdBy)],
+);
+
+export const flowVersion = pgTable(
+  "flow_version",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    flowId: uuid("flow_id").notNull().references((): AnyPgColumn => flow.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    definition: jsonb("definition").$type<FlowDef>().notNull(),
+    publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" }),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("flow_version_flow_id_version_key").on(t.flowId, t.version), index("flow_version_company_idx").on(t.companyId), index("flow_version_published_by_idx").on(t.publishedBy)],
+);
+
+/** One journey through a flow. It keeps its version and place, so it survives restarts and later edits. */
+export const flowRun = pgTable(
+  "flow_run",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    flowId: uuid("flow_id").notNull().references(() => flow.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id").notNull().references(() => flowVersion.id, { onDelete: "cascade" }),
+    contactId: uuid("contact_id").references(() => contact.id, { onDelete: "cascade" }),
+    startedBy: text("started_by").notNull(),
+    /** One run per flow and cause: the same event, date or request never starts it twice. */
+    dedupeKey: text("dedupe_key").notNull(),
+    refs: jsonb("refs").$type<FlowRefs>().notNull().default({}),
+    outputs: jsonb("outputs").$type<Record<string, Record<string, unknown>>>().notNull().default({}),
+    cursor: jsonb("cursor").$type<FlowCursor>().notNull().default([0]),
+    depth: integer("depth").notNull().default(0),
+    /** queued | waiting | done | skipped | failed | cancelled */
+    status: text("status").notNull().default("queued"),
+    wakeAt: timestamp("wake_at", { withTimezone: true }).notNull().defaultNow(),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("flow_run_flow_id_dedupe_key_key").on(t.flowId, t.dedupeKey), index("flow_run_flow_idx").on(t.flowId, t.createdAt), index("flow_run_company_idx").on(t.companyId, t.createdAt), index("flow_run_version_idx").on(t.versionId), index("flow_run_contact_idx").on(t.contactId)],
+);
+
+export const flowStepLog = pgTable(
+  "flow_step_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    runId: uuid("run_id").notNull().references(() => flowRun.id, { onDelete: "cascade" }),
+    stepId: text("step_id").notNull(),
+    type: text("type").notNull(),
+    /** done | skipped | failed */
+    status: text("status").notNull(),
+    note: text("note"),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("flow_step_log_run_idx").on(t.runId, t.at), index("flow_step_log_company_idx").on(t.companyId)],
 );

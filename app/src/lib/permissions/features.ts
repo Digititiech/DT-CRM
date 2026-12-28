@@ -66,6 +66,11 @@ export const FEATURES: FeatureDef[] = [
     { key: "export", labelAr: "تصدير التقارير", labelEn: "Export reports" },
   ] },
   { key: "automations", group: "admin", labelAr: "الأتمتة", labelEn: "Automations" },
+  { key: "flows", group: "admin", labelAr: "الأتمتة المتقدمة (المسارات)", labelEn: "Advanced automation (flows)", extras: [
+    { key: "publish", labelAr: "نشر المسارات وتشغيلها وإيقافها", labelEn: "Publish and switch flows on or off" },
+    { key: "runs", labelAr: "سجل التشغيل", labelEn: "Run log" },
+    { key: "run", labelAr: "بدء مسار يدوياً وإيقاف التشغيل وإعادته", labelEn: "Start flows by hand, stop and retry runs" },
+  ] },
   { key: "numbers", group: "admin", labelAr: "أرقام الواتساب", labelEn: "WhatsApp numbers" },
   { key: "users", group: "admin", labelAr: "الموظفون والصلاحيات", labelEn: "Staff & permissions" },
   { key: "company", group: "admin", labelAr: "بيانات الشركة", labelEn: "Company settings" },

@@ -32,6 +32,7 @@ export async function mergeContacts(actor: Actor, keepId: string, dupId: string)
     await tx.update(s.workItem).set({ contactId: keepId }).where(eq(s.workItem.contactId, dupId));
     await tx.update(s.task).set({ contactId: keepId }).where(eq(s.task.contactId, dupId));
     await tx.update(s.formSubmission).set({ contactId: keepId }).where(eq(s.formSubmission.contactId, dupId));
+    await tx.execute(sql`UPDATE flow_run SET contact_id = ${keepId}, refs = jsonb_set(refs, '{contactId}', to_jsonb(${keepId}::text)) WHERE contact_id = ${dupId}`);
     await tx.execute(sql`INSERT INTO contact_tag (company_id, contact_id, tag_id) SELECT company_id, ${keepId}, tag_id FROM contact_tag WHERE contact_id = ${dupId} ON CONFLICT DO NOTHING`);
     await tx.execute(sql`INSERT INTO contact_follower (company_id, contact_id, user_id) SELECT company_id, ${keepId}, user_id FROM contact_follower WHERE contact_id = ${dupId} AND user_id IS DISTINCT FROM ${keep.ownerUserId} ON CONFLICT DO NOTHING`);
     await tx.execute(sql`DELETE FROM campaign_recipient WHERE contact_id = ${dupId}`);

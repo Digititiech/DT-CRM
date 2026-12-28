@@ -257,6 +257,7 @@ export async function issueDoc(actor: Actor, id: string) {
       await post(tx, cur, { date, source: "invoice", sourceId: id, memo: number, lines: [{ accountId: ar.id, debit: total }, { accountId: sales.id, credit: total - tax }, { accountId: vat.id, credit: tax }] });
     }
     await log(tx, actor, id, `${d.kind}.issued`, { number, total: d.total });
+    await emit(tx, d.kind === "quote" ? "quote.sent" : "invoice.issued", { docId: id, contactId: d.contactId, workItemId: d.workItemId });
     return number;
   });
 }
@@ -305,7 +306,7 @@ export async function setQuoteOutcome(actor: Actor, id: string, outcome: "accept
       .update(s.finDoc)
       .set(outcome === "accepted" ? { status: "accepted", acceptedAt: new Date(), acceptedBy: "staff", acceptedMethod: "staff" } : { status: "rejected", rejectedAt: new Date(), rejectReason: reason?.trim() || null })
       .where(eq(s.finDoc.id, id));
-    if (outcome === "accepted") await emit(tx, "quote.accepted", { docId: id, contactId: d.contactId, workItemId: d.workItemId });
+    await emit(tx, outcome === "accepted" ? "quote.accepted" : "quote.rejected", { docId: id, contactId: d.contactId, workItemId: d.workItemId });
   });
 }
 
@@ -321,13 +322,13 @@ export async function recordDelivery(actor: Actor, id: string, note?: string) {
 
 export const METHODS = ["cash", "bank_transfer", "card", "cheque", "online", "other"] as const;
 
-async function refreshPaid(tx: Tx, docId: string, cur: string) {
+async function refreshPaid(tx: Tx, docId: string, cur: string, paymentId?: string) {
   const [{ paid }] = (await tx.execute<{ paid: string }>(sql`select coalesce(sum(amount), 0) as paid from fin_payment where doc_id = ${docId} and voided_at is null`)).rows;
   const [d] = await tx.select({ total: s.finDoc.total, status: s.finDoc.status, contactId: s.finDoc.contactId, workItemId: s.finDoc.workItemId }).from(s.finDoc).where(eq(s.finDoc.id, docId));
   const p = toMinor(paid, cur);
   const status = p <= 0 ? "issued" : p >= toMinor(d.total, cur) ? "paid" : "partially_paid";
   await tx.update(s.finDoc).set({ paidTotal: fromMinor(p, cur), status, updatedAt: new Date() }).where(eq(s.finDoc.id, docId));
-  if (status === "paid" && d.status !== "paid") await emit(tx, "invoice.paid", { docId, contactId: d.contactId, workItemId: d.workItemId });
+  if (status === "paid" && d.status !== "paid") await emit(tx, "invoice.paid", { docId, paymentId, contactId: d.contactId, workItemId: d.workItemId });
   return status;
 }
 
@@ -364,7 +365,10 @@ export async function addPayment(actor: Actor, v: { docId: string; amount: strin
       .returning({ id: s.finPayment.id });
     const ar = await accountOf(tx, "receivable");
     await post(tx, cur, { date, source: "payment", sourceId: p.id, memo: d.number ?? "", lines: [{ accountId: into.id, debit: amount }, { accountId: ar.id, credit: amount }] });
-    const status = await refreshPaid(tx, d.id, cur);
+    const status = await refreshPaid(tx, d.id, cur, p.id);
+    const ev = { docId: d.id, paymentId: p.id, contactId: d.contactId, workItemId: d.workItemId };
+    await emit(tx, "payment.received", ev);
+    if (status === "partially_paid") await emit(tx, "invoice.partially_paid", ev);
     await log(tx, actor, d.id, "payment.added", { number: d.number, amount: fromMinor(amount, cur), method: v.method });
     return { id: p.id, status };
   });
@@ -407,6 +411,7 @@ export async function creditNote(actor: Actor, invoiceId: string, reason: string
     if (lines.length) await tx.insert(s.finDocLine).values(lines.map(({ id: _id, companyId: _c, docId: _d, ...l }) => ({ ...l, docId: cn.id })));
     await tx.update(s.finDoc).set({ status: "void", voidedAt: new Date(), voidReason: reason.trim(), updatedAt: new Date() }).where(eq(s.finDoc.id, d.id));
     await reverse(tx, cur, "invoice", d.id, date, `${number}: ${reason.trim()}`, "credit_note");
+    await emit(tx, "credit_note.issued", { docId: cn.id, invoiceId: d.id, contactId: d.contactId, workItemId: d.workItemId });
     await log(tx, actor, d.id, "invoice.credited", { invoice: d.number, creditNote: number, reason: reason.trim() });
     return { id: cn.id, number };
   });
@@ -439,6 +444,7 @@ export async function addExpense(actor: Actor, v: { docId?: string | null; date?
       .returning({ id: s.finExpense.id });
     const vatIn = tax ? await accountOf(tx, "vat_in") : null;
     await post(tx, cur, { date, source: "expense", sourceId: e.id, memo: name ?? acc.nameAr, lines: [{ accountId: acc.id, debit: net }, ...(vatIn ? [{ accountId: vatIn.id, debit: tax }] : []), { accountId: from.id, credit: net + tax }] });
+    await emit(tx, "expense.created", { expenseId: e.id, total: fromMinor(net + tax, cur) });
     return e.id;
   });
 }
@@ -657,6 +663,7 @@ export async function respondByToken(token: string, v: { accept: boolean; name?:
       if (!v.accept) {
         if (!isQuote) throw new FinanceError("this document can no longer be answered");
         await tx.update(s.finDoc).set({ status: "rejected", rejectedAt: new Date(), rejectReason: v.reason?.trim().slice(0, 500) || null }).where(eq(s.finDoc.id, d.id));
+        await emit(tx, "quote.rejected", { docId: d.id, contactId: d.contactId, workItemId: d.workItemId });
         return;
       }
       const rule = isQuote ? fin.quoteAcceptance : fin.deliveryConfirm;
@@ -812,7 +819,26 @@ export async function expireQuotes(companyId: string, db: Db = getDb()) {
     companyId,
     async (tx) => {
       const { tz } = await ctxOf(tx);
-      const r = await tx.update(s.finDoc).set({ status: "expired" }).where(and(eq(s.finDoc.kind, "quote"), eq(s.finDoc.status, "sent"), sql`${s.finDoc.validUntil} < ${today(tz)}`)).returning({ id: s.finDoc.id });
+      const r = await tx.update(s.finDoc).set({ status: "expired" }).where(and(eq(s.finDoc.kind, "quote"), eq(s.finDoc.status, "sent"), sql`${s.finDoc.validUntil} < ${today(tz)}`)).returning({ id: s.finDoc.id, contactId: s.finDoc.contactId, workItemId: s.finDoc.workItemId });
+      for (const d of r) await emit(tx, "quote.expired", { docId: d.id, contactId: d.contactId, workItemId: d.workItemId });
+      return r.length;
+    },
+    db,
+  );
+}
+
+/** Worker step: an unpaid invoice past its due date is marked once, and the event goes out. */
+export async function markOverdue(companyId: string, db: Db = getDb()) {
+  return withSystem(
+    companyId,
+    async (tx) => {
+      const { tz } = await ctxOf(tx);
+      const r = await tx
+        .update(s.finDoc)
+        .set({ overdueAt: new Date() })
+        .where(and(eq(s.finDoc.kind, "invoice"), sql`${s.finDoc.status} IN ('issued', 'partially_paid')`, sql`${s.finDoc.overdueAt} IS NULL`, sql`${s.finDoc.dueDate} < ${today(tz)}`))
+        .returning({ id: s.finDoc.id, contactId: s.finDoc.contactId, workItemId: s.finDoc.workItemId });
+      for (const d of r) await emit(tx, "invoice.overdue", { docId: d.id, contactId: d.contactId, workItemId: d.workItemId });
       return r.length;
     },
     db,

@@ -17,19 +17,21 @@ import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 import type { FieldDef } from "@/lib/work/defaults";
 
 type Payload = Record<string, unknown> & { contactId?: string; workItemId?: string; conversationId?: string; depth?: number };
-type Ctx = {
+export type Ctx = {
   payload: Payload;
   contact: (typeof s.contact.$inferSelect & { tags: string[]; ownerName?: string | null }) | null;
   item: (typeof s.workItem.$inferSelect & { typeKey: string; typeName: string }) | null;
   company: { name: string; slug: string };
   settings: CompanySettings;
   fields?: FieldDef[];
+  /** More text variables (flows). */
+  extra?: (key: string) => string | undefined;
 };
 export type RunOptions = { random?: () => number; now?: () => Date; baseUrl?: string };
 
 const MAX_DEPTH = 3;
 
-async function loadCtx(tx: Tx, companyId: string, payload: Payload): Promise<Ctx> {
+export async function loadCtx(tx: Tx, companyId: string, payload: Payload): Promise<Ctx> {
   const [company] = await tx.select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(eq(s.company.id, companyId));
   let item: Ctx["item"] = null;
   if (payload.workItemId) {
@@ -165,7 +167,7 @@ async function nextSlot(tx: Tx, conversationId: string, now: Date, random: () =>
   return new Date(base.getTime() + (20 + Math.floor(random() * 41)) * 1000);
 }
 
-function renderCtx(ctx: Ctx, baseUrl?: string): RenderContext {
+export function renderCtx(ctx: Ctx, baseUrl?: string): RenderContext {
   return {
     contact: ctx.contact ? { id: ctx.contact.id, name: ctx.contact.name, phone: ctx.contact.phone, custom: ctx.contact.custom as Record<string, unknown> } : undefined,
     fields: ctx.fields,
@@ -180,11 +182,12 @@ function renderCtx(ctx: Ctx, baseUrl?: string): RenderContext {
       reviewLink: ctx.settings.rating.reviewLink,
     },
     baseUrl,
+    extra: ctx.extra,
   };
 }
 
 /** Runs actions from `step`; returns the step to resume at (after a wait) or null when finished. */
-async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: number, log: string[], opts: Required<RunOptions>): Promise<{ resumeAt: number; minutes: number } | null> {
+export async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: number, log: string[], opts: Required<RunOptions>): Promise<{ resumeAt: number; minutes: number } | null> {
   for (let i = step; i < actions.length; i++) {
     const a = actions[i];
     const c = ctx.contact;
@@ -357,6 +360,10 @@ export async function processAutomations(companyId: string, db?: Db, options: Ru
               const { queueWebhooks } = await import("@/lib/integrations/service");
               const n = await queueWebhooks(sp, job.event, job.payload as Record<string, unknown>);
               if (n) log.push(`webhooks: ${n} queued`);
+              // …and to the company's flows (automation v2): goals reached first, then new runs.
+              const { onFlowEvent } = await import("@/lib/flows/start");
+              const started = await onFlowEvent(sp, companyId, job.event, job.payload as Record<string, unknown>, job.id, opts.now());
+              if (started) log.push(`flows: ${started} started`);
               const rules = await sp
                 .select()
                 .from(s.automationRule)

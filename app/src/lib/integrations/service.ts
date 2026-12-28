@@ -163,6 +163,13 @@ async function snapshot(tx: Tx, p: Record<string, unknown>) {
       .where(eq(s.workItem.id, itemId));
     if (w) out.card = { ...w, ref: Number(w.ref) };
   }
+  if (typeof p.docId === "string") {
+    const [d] = await tx
+      .select({ id: s.finDoc.id, kind: s.finDoc.kind, number: s.finDoc.number, status: s.finDoc.status, currency: s.finDoc.currency, total: s.finDoc.total, paid: s.finDoc.paidTotal, issueDate: s.finDoc.issueDate, dueDate: s.finDoc.dueDate, validUntil: s.finDoc.validUntil })
+      .from(s.finDoc)
+      .where(eq(s.finDoc.id, p.docId));
+    if (d) out.document = d;
+  }
   const cid = contactId ?? ((out.card as { contactId?: string } | undefined)?.contactId ?? null);
   if (cid) {
     const [c] = await tx

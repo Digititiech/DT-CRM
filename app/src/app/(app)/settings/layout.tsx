@@ -15,7 +15,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   if (u?.role !== "admin") redirect("/");
   const t = await getTranslations("settings");
   const m = await getTranslations("settings.menu");
-  const FEATURE: Record<string, string> = { general: "company", region: "company", mail: "company", customers: "company", complaints: "company", rating: "company", campaigns: "company", audit: "company", users: "users", numbers: "numbers", types: "pipelines_setup", fields: "pipelines_setup", lists: "tags", templates: "templates", forms: "forms", automations: "automations", finance: "finance", design: "finance", integrations: "api", email: "numbers" };
+  const FEATURE: Record<string, string> = { general: "company", region: "company", mail: "company", customers: "company", complaints: "company", rating: "company", campaigns: "company", audit: "company", users: "users", numbers: "numbers", types: "pipelines_setup", fields: "pipelines_setup", lists: "tags", templates: "templates", forms: "forms", automations: "automations", flows: "flows", finance: "finance", design: "finance", integrations: "api", email: "numbers" };
   const ab = abilities(u);
   const featureOf = new Map<string, string>();
   const item = (href: string, key: string, icon: NavItem["icon"]): NavItem => {
@@ -54,6 +54,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
         item("/settings/templates", "templates", "chat"),
         item("/settings/forms", "forms", "forms"),
         item("/settings/automations", "automations", "automations"),
+        ...(companyHas(u.companyFeatures, "flows") ? [item("/settings/flows", "flows", "merge")] : []),
         item("/settings?tab=campaigns", "campaigns", "campaigns"),
       ],
     },

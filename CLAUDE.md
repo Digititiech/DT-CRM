@@ -279,6 +279,18 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     Spec for his review: https://claude.ai/artifact/BDFE12JnqubdKThio9WBgf . Build in January after the GoHighLevel import and
     the simple monitoring page (services, resources, traffic, numbers, last backup); on a separate branch and a staging copy,
     never straight on main. Uptime is watched from outside by UptimeRobot (health keyword "db":true, and /login).
+  - [x] (owner said "start now", 2026-12-28; branch feat/automation-v2, NOT on main until the GoHighLevel import is done and he
+    approves; migration 0057) Advanced automation phase 1: "flows" («الأتمتة المتقدمة», /settings/flows, lib/flows/). **lib/flows/registry.ts
+    is THE single list** of events, actions and variables (AR/EN); the engine, builder, webhook events, GET /automation-registry and
+    docs/help/flows.{ar,en}.md follow it, and tests/flows.test.ts fails when an entry lacks words, an executor, an API route or help text.
+    A flow = draft + published versions; a run keeps its version and place (cursor in the step tree); each step, its log line and the new
+    place are one transaction (db/client.ts insideStep: system withActor calls join it). Starts: events (new finance events incl.
+    invoice.overdue via worker markOverdue), schedules, dates (field/due date ± days, monthly/yearly), by hand/API. Steps: messages, tags,
+    owner, cards, tasks, alerts, all finance steps, if/wait/wait_until/stop. Guards: no deletes/permissions/campaign launch/voids as actions,
+    posting to the books only when the flow allows it, daily message cap per customer, 1000 customers per scheduled start, loop switch-off
+    (20 runs/hour/customer), chain depth 3, stop-all switch, stop goals (stopOn). Feature "flows" (extras publish/runs/run) in the top and
+    partner packages only. The old rules (lib/automation) keep running unchanged. Next: phase 2 (remaining events/actions, wait for an event,
+    approval, calculations, company variables, copying old rules), then the canvas, integrations, plain-words drafting.
   - [ ] Later (owner, 2026-12-28: "remember this to build it later"): AI agents (digital employees), spec in
     `docs/ai-agents-build-spec.md` (owner's document, kept as given). Do not start before the owner says so. Read it in full first.
     Its phases 0-6 go in order, each behind its measured gate. Core rules: agents start at "suggest"; no payment, campaign launch,

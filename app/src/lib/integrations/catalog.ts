@@ -4,6 +4,8 @@
  * "soon" is planned: companies can ask for it, and the platform sees how many did.
  * New integrations are added here; the page, the platform's demand view and the requests follow.
  */
+import { EVENT_KEYS, type EventKey } from "@/lib/flows/registry";
+
 export type IntegrationStatus = "live" | "builtin" | "soon";
 export type IntegrationCategory = "messaging" | "automation" | "google" | "ai" | "accounting" | "crm" | "payments";
 
@@ -66,20 +68,8 @@ export const INTEGRATIONS: Integration[] = [
 export const integrationByKey = (k: string) => INTEGRATIONS.find((i) => i.key === k);
 
 /** The events a webhook can listen to (the same events automations use). */
-export const WEBHOOK_EVENTS = [
-  "contact.created",
-  "contact.owner_assigned",
-  "message.received",
-  "form.submitted",
-  "item.created",
-  "item.stage_changed",
-  "item.status_changed",
-  "item.assigned",
-  "quote.accepted",
-  "delivery.confirmed",
-  "invoice.paid",
-] as const;
-export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
+export const WEBHOOK_EVENTS = EVENT_KEYS;
+export type WebhookEvent = EventKey;
 
 // The API's permissions live with the endpoint reference (one source for docs, keys and checks).
 export { API_SCOPES, type ApiScope } from "./reference";

@@ -30,7 +30,7 @@ function rateLimit(keyId: string) {
 const FEATURE_OF: Record<string, string> = {
   contacts: "contacts", fields: "contacts", tags: "tags", workflows: "work", cards: "work", notes: "work", tasks: "tasks",
   conversations: "inbox", messages: "inbox", templates: "templates", numbers: "inbox", campaigns: "campaigns",
-  users: "users", forms: "forms", reports: "reports", finance: "finance",
+  users: "users", forms: "forms", reports: "reports", finance: "finance", automations: "flows",
 };
 
 export type ApiCtx = { companyId: string; keyId: string; scopes: ApiScope[]; tx: Tx };
@@ -70,6 +70,12 @@ export async function body(req: Request): Promise<Record<string, unknown>> {
   } catch {
     throw new ApiError(400, "invalid_json", "the body must be a JSON object");
   }
+}
+
+/** For calls whose body may be left out. */
+export async function optionalBody(req: Request): Promise<Record<string, unknown>> {
+  const raw = await req.clone().text();
+  return raw.trim() ? body(req) : {};
 }
 
 const str = (v: unknown, max = 500) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);

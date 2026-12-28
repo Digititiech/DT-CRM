@@ -6,6 +6,7 @@ import { activeCompanyIds } from "@/lib/tenancy";
 import { sendDueScheduled } from "@/lib/inbox/service";
 import { sendTaskReminders } from "@/lib/tasks/service";
 import { processAutomations } from "@/lib/automation/engine";
+import { processFlows, pruneRuns } from "@/lib/flows/run";
 import { processCampaigns } from "@/lib/campaigns/service";
 import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports";
 import { withSystem } from "@/db/client";
@@ -13,7 +14,7 @@ import { deliverPush } from "@/lib/push/service";
 import { purgeArchivedCompanies } from "@/lib/delete/service";
 import { sweepSubscriptions } from "@/lib/platform/plans";
 import { deliverWebhooks, pruneDeliveries } from "@/lib/integrations/service";
-import { expireQuotes } from "@/lib/finance/service";
+import { expireQuotes, markOverdue } from "@/lib/finance/service";
 import { resumeDuePauses } from "@/lib/platform/lifecycle";
 import { getCompanySettings } from "@/lib/settings/company";
 import { catchUpNumber, numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
@@ -46,8 +47,11 @@ async function tick() {
       if (n) console.log(`company ${companyId}: sent ${n} scheduled messages`);
       const cq = await processCampaigns(companyId);
       if (cq) console.log(`company ${companyId}: ${cq} campaign messages queued`);
+      await markOverdue(companyId);
       const a = await processAutomations(companyId);
       if (a) console.log(`company ${companyId}: ${a} automation jobs`);
+      const f = await processFlows(companyId);
+      if (f) console.log(`company ${companyId}: ${f} flow steps`);
       const w = await deliverWebhooks(companyId);
       if (w) console.log(`company ${companyId}: ${w} webhooks delivered`);
       const r = await sendTaskReminders(companyId);
@@ -78,6 +82,7 @@ async function nightly() {
     for (const companyId of await activeCompanyIds()) {
       await pruneDeliveries(companyId).catch(() => null);
       await expireQuotes(companyId).catch(() => null);
+      await pruneRuns(companyId).catch(() => null);
       const c = (await withSystem(companyId, (tx) => getCompanySettings(tx))).customers;
       if (!c.autoArchive) continue;
       const n = await archiveInactive({ kind: "system", companyId }, c.archiveDays);

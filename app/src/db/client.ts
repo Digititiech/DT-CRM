@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Pool } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { sql } from "drizzle-orm";
@@ -31,12 +32,24 @@ export function getDb(): Db {
 }
 
 /**
+ * A flow step runs in one transaction with its log and its place in the flow. Services open their
+ * own transactions through withActor, so inside a step the same company's system work joins the
+ * step's transaction: either everything is saved or nothing is.
+ */
+const step = new AsyncLocalStorage<{ tx: Tx; companyId: string; depth: number }>();
+export const insideStep = <T>(tx: Tx, companyId: string, depth: number, fn: () => Promise<T>) => step.run({ tx, companyId, depth }, fn);
+/** How many flows led to the current change (0 outside flows), so flows can't start each other forever. */
+export const stepDepth = () => step.getStore()?.depth ?? 0;
+
+/**
  * Every data access runs inside this: it sets the actor for the transaction so
  * Postgres RLS policies decide what the actor can see and change.
  */
-export async function withActor<T>(actor: Actor, fn: (tx: Tx) => Promise<T>, db: Db = getDb()): Promise<T> {
+export async function withActor<T>(actor: Actor, fn: (tx: Tx) => Promise<T>, database?: Db): Promise<T> {
   if (!actor.companyId) throw new Error("actor has no company");
-  return db.transaction(async (tx) => {
+  const j = step.getStore();
+  if (j && actor.kind === "system" && actor.companyId === j.companyId) return j.tx.transaction((tx) => fn(tx));
+  return (database ?? getDb()).transaction(async (tx) => {
     const role = actor.kind === "system" ? "system" : actor.role;
     const uid = actor.kind === "system" ? "" : actor.userId;
     const seeAll = actor.kind === "user" && actor.seeAll ? "1" : "";

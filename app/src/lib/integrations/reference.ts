@@ -51,6 +51,15 @@ export const SCOPE_GROUPS = [
     ],
   },
   {
+    key: "automations", ar: "الأتمتة المتقدمة", en: "Advanced automation",
+    scopes: [
+      { scope: "automations:read", ar: "قراءة المسارات وسجل تشغيلها والسجل العام للأحداث والإجراءات", en: "Read flows, their runs and the registry of events and actions" },
+      { scope: "automations:write", ar: "إنشاء مسودات المسارات وتعديلها وفحصها", en: "Create, edit and check flow drafts" },
+      { scope: "automations:publish", ar: "نشر المسارات وتشغيلها وإيقافها", en: "Publish flows and switch them on or off" },
+      { scope: "automations:run", ar: "بدء مسار لعميل، وإيقاف تشغيل أو إعادته", en: "Start a flow for a customer, stop or retry a run" },
+    ],
+  },
+  {
     key: "finance", ar: "المالية", en: "Finance",
     scopes: [
       { scope: "finance:read", ar: "قراءة عروض الأسعار والفواتير والدفعات والمصروفات والخدمات", en: "Read quotes, invoices, payments, expenses and catalog" },
@@ -137,6 +146,26 @@ export const ENDPOINTS: EndpointGroup[] = [
     ],
   },
   {
+    key: "automations", ar: "الأتمتة المتقدمة (المسارات)", en: "Advanced automation (flows)",
+    endpoints: [
+      { method: "GET", path: "/automation-registry", scope: "automations:read", ar: "كل الأحداث والإجراءات والمتغيرات وأنواع الشروط المتاحة، بأسمائها ووصفها", en: "Every event, action, variable and operator available, with names and descriptions" },
+      { method: "GET", path: "/automations", scope: "automations:read", ar: "المسارات وحالتها وعدد تشغيلها", en: "Flows, their state and run counts" },
+      { method: "GET", path: "/automations/{id}", scope: "automations:read", ar: "مسار كامل: المنشور والمسودة وما ينقصها", en: "One flow: the published version, the draft and what it still lacks" },
+      { method: "POST", path: "/automations", scope: "automations:write", ar: "إنشاء مسودة", en: "Create a draft", body: [{ name: "name", type: "string", required: true, ar: "اسم المسار", en: "Flow name" }, { name: "definition", type: "object", ar: "البداية والشروط والخطوات والخيارات", en: "Trigger, conditions, steps and options" }], example: '{"name":"Welcome","definition":{"trigger":{"kind":"event","event":"contact.created"},"steps":[{"type":"wait","with":{"amount":1,"unit":"hours"}},{"type":"add_tag","with":{"tag":"new"}}]}}' },
+      { method: "PATCH", path: "/automations/{id}", scope: "automations:write", ar: "تعديل المسودة؛ المنشور لا يتغير حتى تنشر", en: "Edit the draft; what is live does not change until you publish", body: [{ name: "name", type: "string", ar: "الاسم", en: "Name" }, { name: "definition", type: "object", ar: "التعريف كاملاً", en: "The whole definition" }] },
+      { method: "POST", path: "/automations/{id}/validate", scope: "automations:write", ar: "فحص المسودة أو تعريف ترسله، دون حفظ", en: "Check the draft, or a definition you send, without saving", body: [{ name: "definition", type: "object", ar: "اختياري: تعريف غير محفوظ", en: "Optional: an unsaved definition" }] },
+      { method: "POST", path: "/automations/{id}/publish", scope: "automations:publish", ar: "نشر المسودة كإصدار جديد وتشغيله", en: "Publish the draft as a new version and switch it on" },
+      { method: "POST", path: "/automations/{id}/enable", scope: "automations:publish", ar: "تشغيل المسار بإصداره المنشور", en: "Switch the published flow on" },
+      { method: "POST", path: "/automations/{id}/disable", scope: "automations:publish", ar: "إيقاف المسار؛ ما كان منتظراً يبقى مكانه", en: "Switch the flow off; waiting runs keep their place" },
+      { method: "GET", path: "/automations/{id}/versions", scope: "automations:read", ar: "الإصدارات المنشورة", en: "Published versions" },
+      { method: "POST", path: "/automations/{id}/run", scope: "automations:run", ar: "بدء المسار لعميل أو بطاقة أو مستند. أرسل الترويسة Idempotency-Key حتى لا يبدأ مرتين إذا أعدت الطلب", en: "Start the flow for a customer, card or document. Send an Idempotency-Key header so a repeated request never starts it twice", body: [{ name: "contact_id | phone", type: "string", ar: "العميل", en: "The customer" }, { name: "card_ref", type: "number", ar: "البطاقة", en: "The card" }, { name: "document_id", type: "string", ar: "المستند المالي", en: "The finance document" }] },
+      { method: "GET", path: "/automation-runs", scope: "automations:read", ar: "عمليات التشغيل، الأحدث أولاً", en: "Runs, newest first", query: [{ name: "automation_id", type: "string", ar: "مسار معيّن", en: "One flow" }, { name: "contact_id", type: "string", ar: "عميل معيّن", en: "One customer" }, { name: "status", type: "queued | waiting | done | skipped | failed | cancelled", ar: "الحالة", en: "Status" }, ...pg] },
+      { method: "GET", path: "/automation-runs/{id}", scope: "automations:read", ar: "تشغيل واحد بخطواته ونتائجها", en: "One run with its steps and results" },
+      { method: "POST", path: "/automation-runs/{id}/cancel", scope: "automations:run", ar: "إيقاف تشغيل جارٍ", en: "Stop a run that is still going" },
+      { method: "POST", path: "/automation-runs/{id}/retry", scope: "automations:run", ar: "إعادة تشغيل فاشل من الخطوة التي فشلت", en: "Retry a failed run from the step that failed" },
+    ],
+  },
+  {
     key: "finance", ar: "المالية", en: "Finance",
     endpoints: [
       { method: "GET", path: "/finance/documents", scope: "finance:read", ar: "عروض الأسعار أو الفواتير أو الإشعارات الدائنة", en: "Quotes, invoices or credit notes", query: [{ name: "kind", type: "quote | invoice | credit_note", required: true, ar: "النوع", en: "Kind" }, { name: "status", type: "string", ar: "الحالة (open و overdue للفواتير)", en: "Status (open and overdue for invoices)" }, { name: "contact_id", type: "string", ar: "مستندات عميل", en: "One customer's documents" }] },
@@ -144,6 +173,10 @@ export const ENDPOINTS: EndpointGroup[] = [
       { method: "POST", path: "/finance/documents", scope: "finance:write", ar: "إنشاء عرض سعر أو فاتورة (مسودة، أو إصدار مباشر)", en: "Create a quote or invoice (draft, or issue at once)", body: [{ name: "kind", type: "quote | invoice", required: true, ar: "النوع", en: "Kind" }, { name: "contact_id | phone", type: "string", required: true, ar: "العميل", en: "The customer" }, { name: "lines", type: "{description, qty, unit_price, discount_pct?, tax_rate?}[]", required: true, ar: "البنود", en: "Lines" }, { name: "issue", type: "boolean", ar: "يصدر برقم نهائي فوراً", en: "Issue with a final number at once" }, { name: "card_ref", type: "number", ar: "ربط ببطاقة", en: "Link to a card" }, { name: "notes / terms", type: "string", ar: "نصوص", en: "Texts" }], example: '{"kind":"invoice","phone":"+971501234567","issue":true,"lines":[{"description":"Service","qty":1,"unit_price":"1500"}]}' },
       { method: "POST", path: "/finance/documents/{id}/issue", scope: "finance:write", ar: "إصدار مسودة", en: "Issue a draft" },
       { method: "POST", path: "/finance/documents/{id}/payments", scope: "finance:write", ar: "تسجيل دفعة على فاتورة", en: "Record a payment on an invoice", body: [{ name: "amount", type: "decimal string", required: true, ar: "المبلغ", en: "Amount" }, { name: "method", type: "cash | bank_transfer | card | cheque | online | other", required: true, ar: "الطريقة", en: "Method" }, { name: "date", type: "YYYY-MM-DD", ar: "التاريخ", en: "Date" }, { name: "reference", type: "string", ar: "المرجع", en: "Reference" }] },
+      { method: "POST", path: "/finance/documents/{id}/invoice", scope: "finance:write", ar: "تحويل عرض سعر إلى مسودة فاتورة بنفس البنود", en: "Turn a quote into a draft invoice with the same lines" },
+      { method: "POST", path: "/finance/documents/{id}/send", scope: "finance:write", ar: "إرسال رابط المستند للعميل على واتساب", en: "Send the document's link to the customer on WhatsApp", body: [{ name: "text", type: "string", ar: "نص قبل الرابط (اختياري)", en: "Text before the link (optional)" }] },
+      { method: "POST", path: "/finance/documents/{id}/delivery", scope: "finance:write", ar: "سند تسليم بكل ما لم يُسلَّم من الفاتورة", en: "A delivery note for everything the invoice still has to deliver", body: [{ name: "notes", type: "string", ar: "ملاحظات", en: "Notes" }] },
+      { method: "POST", path: "/finance/payments/{id}/send", scope: "finance:write", ar: "إرسال رابط إيصال دفعة للعميل على واتساب", en: "Send a payment's receipt link to the customer on WhatsApp" },
       { method: "GET", path: "/finance/expenses", scope: "finance:read", ar: "المصروفات", en: "Expenses", query: [{ name: "from", type: "YYYY-MM-DD", ar: "من", en: "From" }, { name: "to", type: "YYYY-MM-DD", ar: "إلى", en: "To" }] },
       { method: "POST", path: "/finance/expenses", scope: "finance:write", ar: "تسجيل مصروف", en: "Record an expense", body: [{ name: "account_code", type: "string", required: true, ar: "رمز نوع المصروف، مثل 6000", en: "Expense category code, e.g. 6000" }, { name: "net", type: "decimal string", required: true, ar: "المبلغ قبل الضريبة", en: "Amount before VAT" }, { name: "tax", type: "decimal string", ar: "ضريبة المدخلات", en: "Input VAT" }, { name: "paid_from", type: "cash | bank", ar: "دُفع من", en: "Paid from" }, { name: "supplier", type: "string", ar: "المورد", en: "Supplier" }, { name: "date", type: "YYYY-MM-DD", ar: "التاريخ", en: "Date" }] },
       { method: "GET", path: "/finance/items", scope: "finance:read", ar: "الخدمات والمنتجات", en: "Products and services" },

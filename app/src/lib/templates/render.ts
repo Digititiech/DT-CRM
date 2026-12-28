@@ -9,6 +9,8 @@ export type RenderContext = {
   request?: { ref?: number | string | null; type?: string | null; stage?: string | null };
   company?: { name?: string | null; slug?: string | null; legalName?: string | null; phone?: string | null; email?: string | null; website?: string | null; reviewLink?: string | null };
   baseUrl?: string;
+  /** More variables (flows): the text for a key, or undefined when it isn't one of them. */
+  extra?: (key: string) => string | undefined;
 };
 
 /** The variables offered in the template editor (and accepted by render). */
@@ -57,7 +59,9 @@ export function render(body: string, ctx: RenderContext) {
     "company.website": ctx.company?.website ?? "",
     "company.review_link": ctx.company?.reviewLink ?? "",
   };
-  return body.replace(/\{\{\s*(field\.[\p{L}\p{N}_:\- ]+?|[a-z_.]+|form:[a-z0-9-]+)\s*\}\}/giu, (all, key: string) => {
+  return body.replace(/\{\{\s*(field\.[\p{L}\p{N}_:\- ]+?|(?:steps|card\.field|contact\.field)\.[\p{L}\p{N}_:\-. ]+?|[a-z_.]+|form:[a-z0-9-]+)\s*\}\}/giu, (all, key: string) => {
+    const more = ctx.extra?.(key);
+    if (more !== undefined) return more;
     if (key.startsWith("field.")) return fieldValue(ctx, key.slice(6).trim());
     if (key.startsWith("form:")) {
       if (!ctx.baseUrl || !ctx.company?.slug) return all;
