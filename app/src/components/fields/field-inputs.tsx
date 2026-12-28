@@ -32,6 +32,7 @@ export function FieldInputs({
             </span>
             {f.type === "longtext" && <textarea name={name} rows={3} defaultValue={(v as string) ?? ""} className={inputCls} />}
             {f.type === "text" && <input name={name} defaultValue={(v as string) ?? ""} className={inputCls} />}
+            {f.type === "email" && <input name={name} type="email" dir="ltr" defaultValue={(v as string) ?? ""} className={inputCls} />}
             {f.type === "phone" && <PhoneInput name={name} defaultValue={(v as string) ?? ""} label={label(f)} />}
             {(f.type === "number" || f.type === "money") && (
               <div className="flex items-center gap-2">

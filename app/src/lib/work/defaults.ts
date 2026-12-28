@@ -8,7 +8,7 @@ export type FieldDef = {
   key: string;
   labelAr: string;
   labelEn: string;
-  type: "text" | "longtext" | "number" | "money" | "date" | "select" | "multiselect" | "file" | "phone";
+  type: "text" | "longtext" | "number" | "money" | "date" | "select" | "multiselect" | "file" | "phone" | "email";
   options?: { value: string; labelAr: string; labelEn: string }[];
   required?: boolean;
   /** Customer fields: shown at the top of the profile; the rest sit under «More». */

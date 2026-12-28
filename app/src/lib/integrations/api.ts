@@ -31,7 +31,7 @@ function rateLimit(keyId: string) {
 const FEATURE_OF: Record<string, string> = {
   contacts: "contacts", fields: "contacts", tags: "tags", workflows: "work", cards: "work", notes: "work", tasks: "tasks",
   conversations: "inbox", messages: "inbox", templates: "templates", numbers: "inbox", campaigns: "campaigns",
-  users: "users", forms: "forms", reports: "reports", finance: "finance", automations: "flows_api",
+  users: "users", forms: "forms", submissions: "forms", reports: "reports", finance: "finance", automations: "flows_api",
 };
 
 export type ApiCtx = { companyId: string; keyId: string; scopes: ApiScope[]; tx: Tx };
@@ -57,6 +57,11 @@ export function api(scope: ApiScope | null, fn: (c: ApiCtx, req: Request, params
     } catch (e) {
       if (e instanceof ApiError) return NextResponse.json({ error: { code: e.code, message: e.message } }, { status: e.status });
       const m = e instanceof Error ? e.message : "error";
+      // A database error carries the query and its values: for our log, not for the caller.
+      if (e instanceof Error && (m.startsWith("Failed query") || "severity" in e)) {
+        console.error("api call failed", req.method, new URL(req.url).pathname, e);
+        return NextResponse.json({ error: { code: "server_error", message: "something went wrong on our side; try again" } }, { status: 500 });
+      }
       return NextResponse.json({ error: { code: "bad_request", message: m } }, { status: 400 });
     }
   };

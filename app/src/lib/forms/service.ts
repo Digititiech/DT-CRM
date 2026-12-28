@@ -13,10 +13,11 @@ import { toInternational } from "./phone";
 export { DUPLICATE_RULE_KEY } from "@/lib/settings/keys";
 import { DUPLICATE_RULE_KEY } from "@/lib/settings/keys";
 import { applyTitleTemplate } from "@/lib/work/title";
-export type DuplicateRule = "phone" | "email" | "both" | "allow";
+export const DUPLICATE_RULES = ["phone", "email", "both", "allow"] as const;
+export type DuplicateRule = (typeof DUPLICATE_RULES)[number];
 const MAX_FILE = 16 * 1024 * 1024;
 
-const slugify = (x: string) => x.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+export const slugify = (x: string) => x.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 
 export async function listForms(actor: Actor) {
   return withActor(actor, async (tx) => {
@@ -45,41 +46,39 @@ function cleanFields(fields: FormFieldDef[]) {
   });
 }
 
-export async function saveForm(
-  actor: Actor,
-  id: string | null,
-  v: { name: string; slug?: string; titleAr: string; titleEn: string; introAr?: string; introEn?: string; fields: FormFieldDef[]; createTypeKey?: string | null; cardTitleTemplate?: string | null; tag?: string | null; thanksAr?: string; thanksEn?: string; active?: boolean },
-) {
+export type FormValues = { name: string; slug?: string; titleAr: string; titleEn: string; introAr?: string; introEn?: string; fields: FormFieldDef[]; createTypeKey?: string | null; cardTitleTemplate?: string | null; tag?: string | null; duplicateRule?: string | null; thanksAr?: string; thanksEn?: string; active?: boolean };
+export const saveForm = (actor: Actor, id: string | null, v: FormValues) => withActor(actor, (tx) => saveFormIn(tx, id, v));
+
+/** The same inside a transaction that is already open. */
+export async function saveFormIn(tx: Tx, id: string | null, v: FormValues) {
   const name = v.name.trim();
   if (!name) throw new Error("name required");
-  const slug = slugify(v.slug || v.name) || `form-${Date.now()}`;
   const fields = cleanFields(v.fields);
   if (!fields.some((f) => f.mapsTo === "contact.phone")) throw new Error("a form needs a phone field mapped to the customer's phone");
-  return withActor(actor, async (tx) => {
-    const row = {
-      name,
-      slug,
-      titleAr: v.titleAr,
-      titleEn: v.titleEn,
-      introAr: v.introAr ?? "",
-      introEn: v.introEn ?? "",
-      fields,
-      createTypeKey: v.createTypeKey || null,
-      cardTitleTemplate: v.cardTitleTemplate?.trim().slice(0, 200) || null,
-      tag: v.tag?.trim() || null,
-      thanksAr: v.thanksAr || "شكراً لك، وصلنا طلبك وسنتواصل معك قريباً.",
-      thanksEn: v.thanksEn || "Thank you, we received your request and will contact you soon.",
-      active: v.active ?? true,
-      updatedAt: new Date(),
-    };
-    if (id) {
-      const r = await tx.update(s.form).set(row).where(eq(s.form.id, id)).returning({ id: s.form.id });
-      if (!r.length) throw new Error("not allowed");
-      return id;
-    }
-    const [r] = await tx.insert(s.form).values(row).returning({ id: s.form.id });
-    return r.id;
-  });
+  const row = {
+    name,
+    slug: slugify(v.slug || v.name) || `form-${Date.now()}`,
+    titleAr: v.titleAr,
+    titleEn: v.titleEn,
+    introAr: v.introAr ?? "",
+    introEn: v.introEn ?? "",
+    fields,
+    createTypeKey: v.createTypeKey || null,
+    cardTitleTemplate: v.cardTitleTemplate?.trim().slice(0, 200) || null,
+    tag: v.tag?.trim() || null,
+    duplicateRule: DUPLICATE_RULES.includes(v.duplicateRule as DuplicateRule) ? v.duplicateRule : null,
+    thanksAr: v.thanksAr || "شكراً لك، وصلنا طلبك وسنتواصل معك قريباً.",
+    thanksEn: v.thanksEn || "Thank you, we received your request and will contact you soon.",
+    active: v.active ?? true,
+    updatedAt: new Date(),
+  };
+  if (id) {
+    const r = await tx.update(s.form).set(row).where(eq(s.form.id, id)).returning({ id: s.form.id });
+    if (!r.length) throw new Error("not allowed");
+    return id;
+  }
+  const [r] = await tx.insert(s.form).values(row).returning({ id: s.form.id });
+  return r.id;
 }
 
 /** Public page: the company (by its short link) and an active form. No sign-in. */
@@ -130,6 +129,13 @@ export async function submitForm(companySlug: string, formSlug: string, data: Fo
       }
       continue;
     }
+    if (f.type === "multiselect") {
+      const picked = [...new Set(data.getAll(name).map((x) => String(x).trim()).filter(Boolean))];
+      if (f.required && !picked.length) throw new FormError(f.key, "required");
+      if (picked.some((x) => !f.options?.some((o) => o.value === x))) throw new FormError(f.key, "invalid choice");
+      if (picked.length) answers[f.key] = picked;
+      continue;
+    }
     const raw = String(data.get(name) ?? "").trim();
     if (f.required && !raw) throw new FormError(f.key, "required");
     if (!raw) continue;
@@ -148,7 +154,7 @@ export async function submitForm(companySlug: string, formSlug: string, data: Fo
   return withSystem(
     company.id,
     async (tx) => {
-      const rule = (await setting<DuplicateRule>(tx, DUPLICATE_RULE_KEY)) ?? "phone";
+      const rule = (form.duplicateRule as DuplicateRule | null) ?? (await setting<DuplicateRule>(tx, DUPLICATE_RULE_KEY)) ?? "phone";
       let contact: { id: string; ownerUserId: string | null; custom: unknown; name: string | null; email: string | null } | undefined;
       if (personal) [contact] = await tx.select().from(s.contact).where(eq(s.contact.id, personal));
       if (!contact && rule !== "allow") {

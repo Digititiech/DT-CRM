@@ -170,6 +170,7 @@ export default async function Developers() {
           {ENDPOINTS.map((g) => (
             <section key={g.key} id={`g-${g.key}`} className={sec}>
               <h2 className="text-xl font-bold">{L(g)}</h2>
+              {g.intro && <p className="mt-2 max-w-2xl leading-7 text-gray-700">{L(g.intro)}</p>}
               <div className="mt-4 space-y-5">
                 {g.endpoints.map((e) => (
                   <article key={anchor(e)} id={anchor(e)} className="scroll-mt-20 rounded-[12px] border border-gray-200 p-4">
@@ -186,6 +187,12 @@ export default async function Developers() {
                       <pre dir="ltr" className={`${code} mt-3`}>{`curl -X ${e.method} ${base}${e.path.replace(/\{(\w+)\}/g, ":$1")} \\
   -H "Authorization: Bearer dtk_…" -H "Content-Type: application/json" \\
   -d '${e.example}'`}</pre>
+                    )}
+                    {e.response && (
+                      <>
+                        <h4 className="mt-3 text-xs font-semibold text-gray-500">{t("answer")}</h4>
+                        <pre dir="ltr" className={`${code} mt-1`}>{JSON.stringify(JSON.parse(e.response), null, 2)}</pre>
+                      </>
                     )}
                   </article>
                 ))}

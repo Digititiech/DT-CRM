@@ -275,6 +275,7 @@ The program tries 6 times with growing gaps. After 50 failures in a row the addr
 المرجع الكامل بكل الطلبات والأمثلة في [صفحة المطوّرين](/developers)، وهي عامة لا تحتاج دخولاً.
 - الحد 120 طلباً في الدقيقة لكل مفتاح.
 - الرسائل تدخل قائمة الإرسال ولا تخرج فوراً، ولا تصل من فعّل عدم الإزعاج.
+- يستطيع إنشاء الحقول والنماذج وقراءة إرسالياتها، لكل منها صلاحية منفصلة: \`fields:write\` و\`forms:write\` و\`submissions:read\`.
 - الرد \`403 not_in_plan\` يعني أن الميزة ليست في باقة الشركة.
 `,
     },
@@ -292,6 +293,7 @@ The program tries 6 times with growing gaps. After 50 failures in a row the addr
 The full reference with every request and examples is on the [developers page](/developers), which is public.
 - The limit is 120 requests a minute per key.
 - Messages join the sending queue rather than leaving at once, and never go to customers with do not disturb.
+- They can create fields and forms and read submissions, each with its own permission: \`fields:write\`, \`forms:write\` and \`submissions:read\`.
 - The answer \`403 not_in_plan\` means the company's package doesn't include the feature.
 `,
     },

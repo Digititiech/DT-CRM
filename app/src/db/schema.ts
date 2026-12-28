@@ -684,7 +684,7 @@ export type FormFieldDef = {
   key: string;
   labelAr: string;
   labelEn: string;
-  type: "text" | "longtext" | "number" | "phone" | "email" | "select" | "date" | "file" | "rating";
+  type: "text" | "longtext" | "number" | "phone" | "email" | "select" | "multiselect" | "date" | "file" | "rating";
   required?: boolean;
   options?: { value: string; labelAr: string; labelEn: string }[];
   /** Where the answer goes: contact.name | contact.email | contact.phone | contact.custom.<key> | item.<key> | item.title | none */
@@ -709,6 +709,8 @@ export const form = pgTable(
     /** This form's own card title, e.g. "{phone} | {answer.priority} | {created}"; empty = the workflow's template. */
     cardTitleTemplate: text("card_title_template"),
     tag: text("tag"),
+    /** Who counts as the same customer on this form (phone, email, both, allow); null = the company's rule. */
+    duplicateRule: text("duplicate_rule"),
     thanksAr: text("thanks_ar").notNull().default("شكراً لك، وصلنا طلبك وسنتواصل معك قريباً."),
     thanksEn: text("thanks_en").notNull().default("Thank you, we received your request and will contact you soon."),
     active: boolean("active").notNull().default(true),

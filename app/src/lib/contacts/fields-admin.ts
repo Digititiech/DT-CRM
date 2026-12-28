@@ -1,5 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
-import { withActor, type Actor } from "@/db/client";
+import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { CONTACT_FIELDS_KEY, type FieldDef } from "@/lib/work/defaults";
 import { cleanFields, TypeError_, type TypeInput } from "@/lib/work/types-admin";
@@ -34,16 +34,18 @@ export async function listContactFields(actor: Actor) {
  */
 export async function saveContactFields(actor: Actor, input: TypeInput["fields"]) {
   forbid(actor);
-  return withActor(actor, async (tx) => {
-    const [row] = await tx.select().from(s.setting).where(eq(s.setting.key, CONTACT_FIELDS_KEY));
-    const fields = cleanFields(input, (row?.value ?? []) as FieldDef[]);
-    await tx
-      .insert(s.setting)
-      .values({ key: CONTACT_FIELDS_KEY, value: fields })
-      .onConflictDoUpdate({ target: [s.setting.companyId, s.setting.key], set: { value: fields, updatedAt: new Date() } });
-    await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "setting", entityId: CONTACT_FIELDS_KEY, action: "contact_fields.updated", data: { count: fields.length } });
-    return fields;
-  });
+  return withActor(actor, (tx) => saveContactFieldsIn(tx, actor, input));
+}
+/** The same inside a transaction that is already open. `newKeys`: a new field keeps the key it came with (the API's caller names it). */
+export async function saveContactFieldsIn(tx: Tx, actor: Actor | { kind: "system" }, input: TypeInput["fields"], opts: { newKeys?: boolean } = {}) {
+  const [row] = await tx.select().from(s.setting).where(eq(s.setting.key, CONTACT_FIELDS_KEY));
+  const fields = cleanFields(input, (row?.value ?? []) as FieldDef[], opts.newKeys);
+  await tx
+    .insert(s.setting)
+    .values({ key: CONTACT_FIELDS_KEY, value: fields })
+    .onConflictDoUpdate({ target: [s.setting.companyId, s.setting.key], set: { value: fields, updatedAt: new Date() } });
+  await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "setting", entityId: CONTACT_FIELDS_KEY, action: "contact_fields.updated", data: { count: fields.length } });
+  return fields;
 }
 
 /* ---------------- tags ---------------- */

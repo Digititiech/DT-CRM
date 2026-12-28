@@ -326,6 +326,11 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     /brand-icon/<n>.png) and share pictures (/og/ar|en.png) are made with sharp from the logo in Platform → Settings over public/brand/og-*.png.
     Words, Google/Bing codes and the on/off switch: Platform → Settings → «الظهور في البحث» (config.seo). A company's form link previews with the
     form's and company's names. The bare domain dtcrm.cloud is still Hostinger's empty "coming soon" page: a landing page is not built.
+  - [x] (owner, 2026-12-28, migration 0061 form.duplicate_rule) Forms and customer fields through API v1 (lib/integrations/api-forms.ts): any form, on its
+    own or for a workflow. Scopes forms:write, fields:write and submissions:read (answers are not covered by forms:read). Outside names: textarea = longtext,
+    checkbox = multiselect (no options = one box, value "yes"). A question whose field doesn't exist is refused by name unless create_missing_fields
+    is true; never made silently. A form's link never changes with its name. Each form may have its own duplicate rule. New types: checkboxes in
+    forms, email in customer fields. The platform API branch (feat/platform-api) also has a 0061: renumber it after this one when it is merged.
   - [x] (owner, 2026-12-28) Sales page at https://dtcrm.cloud (src/app/site; words in content.ts, AR + EN). The page is one WhatsApp conversation,
     from an unanswered message to a paid invoice; it must never look like a template or AI-made, and never says "on your own server". Prices and
     limits come from the packages; a package without a price says so. Screens in public/site are the demo company (desktop and -m for phones).

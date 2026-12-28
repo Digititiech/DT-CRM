@@ -170,6 +170,10 @@ The red number on [[nav.tasks]] is how many of your tasks are late.
 4. اختر سير العمل في [[forms.builder.createType]] إذا أردت أن يفتح بطاقة.
 5. اكتب رسالة الشكر واحفظ.
 
+يقرر [[forms.builder.duplicate]] متى يُضاف الرد إلى عميل موجود في هذا النموذج وحده. وإلا فقاعدة الشركة.
+
+يستطيع مبرمجك إنشاء النماذج وحقولها [عبر الـAPI](help:api) أيضاً.
+
 ! لا بد من سؤال للهاتف محفوظ في [[forms.maps.contact_phone]]، حتى يعرف النظام صاحب الإرسال.
 
 ## مشاركته
@@ -196,6 +200,10 @@ The red number on [[nav.tasks]] is how many of your tasks are late.
 3. For each question choose [[forms.builder.mapsTo]]: the customer's name, phone, or a field in their file or card.
 4. Choose a workflow under [[forms.builder.createType]] if it should open a card.
 5. Write the thank-you message and save.
+
+[[forms.builder.duplicate]] decides, for this form only, when an answer joins a customer you already have. Otherwise the company rule applies.
+
+Your developer can also create forms and their fields [through the API](help:api).
 
 ! One question must be saved in [[forms.maps.contact_phone]], so the program knows who sent it.
 

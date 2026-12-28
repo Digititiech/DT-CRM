@@ -603,7 +603,8 @@
       "token_stage": "Stage",
       "token_created": "Created date & time",
       "token_date": "Created date",
-      "pinned": "Key field (top of the profile)"
+      "pinned": "Key field (top of the profile)",
+      "type_email": "Email"
     },
     "fieldsPage": {
       "title": "Fields & tags",
@@ -2328,7 +2329,13 @@
       "token_date": "Sent date",
       "token_ref": "Card number",
       "clear": "Clear",
-      "example": "Example"
+      "example": "Example",
+      "duplicate": "When the sender is an existing customer",
+      "dup_company": "By the company's rule",
+      "dup_phone": "Same phone",
+      "dup_email": "Same email",
+      "dup_both": "Same phone or email",
+      "dup_allow": "Don't merge by email"
     },
     "types": {
       "text": "Short text",
@@ -2339,7 +2346,8 @@
       "select": "Choice",
       "date": "Date",
       "file": "File",
-      "rating": "Rating 1–5"
+      "rating": "Rating 1–5",
+      "multiselect": "Checkboxes"
     },
     "maps": {
       "none": "Nothing (kept on the submission)",
@@ -3288,7 +3296,8 @@
     "webhooksTitle": "Webhooks (outgoing events)",
     "webhooksBody": "In Settings → Integrations → Webhooks add a URL that receives a POST for each event you pick:",
     "verify": "Verify every request: X-DTCRM-Signature carries the time t and an HMAC-SHA256 of \"t.body\" with your signing secret. Reject it if it doesn't match or is older than 5 minutes.",
-    "retries": "If your system doesn't answer 2xx we retry 6 times with growing waits (1 minute up to 12 hours); a URL switches off after 50 failures in a row. URLs must be public https."
+    "retries": "If your system doesn't answer 2xx we retry 6 times with growing waits (1 minute up to 12 hours); a URL switches off after 50 failures in a row. URLs must be public https.",
+    "answer": "Answer"
   },
   "automations": {
     "runs": {

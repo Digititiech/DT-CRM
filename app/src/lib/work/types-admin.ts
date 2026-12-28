@@ -28,7 +28,7 @@ export type TypeInput = {
   moveTo?: Record<string, string>;
 };
 
-const FIELD_TYPES: FieldDef["type"][] = ["text", "longtext", "number", "money", "date", "select", "multiselect", "file", "phone"];
+const FIELD_TYPES: FieldDef["type"][] = ["text", "longtext", "number", "money", "date", "select", "multiselect", "file", "phone", "email"];
 const STATUSES = ["open", "won", "lost", "abandoned"] as const;
 
 const isAdmin = (a: Actor) => a.kind === "system" || a.role === "admin" || a.role === "manager";
@@ -63,14 +63,14 @@ export async function listTypesForAdmin(actor: Actor) {
 
 
 /** Validates and keys a field list (request types and customer fields share it). Existing keys are kept. */
-export function cleanFields(input: TypeInput["fields"], existingFields: FieldDef[] | null): FieldDef[] {
+export function cleanFields(input: TypeInput["fields"], existingFields: FieldDef[] | null, newKeys = false): FieldDef[] {
   const existing = existingFields ? { fields: existingFields } : null;
   const fieldKeys = new Set<string>();
   return input.map((f) => {
     if (!f.labelAr?.trim()) throw new TypeError_("fields", "every field needs a name");
     if (!FIELD_TYPES.includes(f.type)) throw new TypeError_("fields", "unknown field type");
     // Values imported from GoHighLevel live under "ghl:<name>"; adopting one keeps that key.
-    const known = f.key && (existing?.fields.find((e) => e.key === f.key) || f.key.startsWith("ghl:"));
+    const known = f.key && (existing?.fields.find((e) => e.key === f.key) || f.key.startsWith("ghl:") || (newKeys && /^[a-z][a-z0-9_]*$/.test(f.key)));
     let key = known ? f.key! : slug(f.labelEn || "") || `f_${rand()}`;
     while (fieldKeys.has(key) || (!known && existing?.fields.some((e) => e.key === key))) key = `${key}_${rand()}`;
     fieldKeys.add(key);

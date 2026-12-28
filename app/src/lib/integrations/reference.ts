@@ -16,6 +16,7 @@ export const SCOPE_GROUPS = [
       { scope: "contacts:write", ar: "إضافة العملاء وتعديلهم ووسمهم وتعيين مسؤولهم", en: "Create and update customers, tag them, set their owner" },
       { scope: "contacts:delete", ar: "حذف العملاء نهائياً (طلبات حذف البيانات)", en: "Delete customers for good (data deletion requests)" },
       { scope: "fields:read", ar: "قراءة تعريف حقول العملاء", en: "Read customer field definitions" },
+      { scope: "fields:write", ar: "إنشاء حقول العملاء وتعديلها", en: "Create and change customer fields" },
       { scope: "tags:read", ar: "قراءة الوسوم", en: "Read tags" },
       { scope: "tags:write", ar: "إنشاء الوسوم", en: "Create tags" },
     ],
@@ -43,10 +44,17 @@ export const SCOPE_GROUPS = [
     ],
   },
   {
+    key: "forms", ar: "النماذج", en: "Forms",
+    scopes: [
+      { scope: "forms:read", ar: "قراءة النماذج وأسئلتها وروابطها العامة", en: "Read forms, their questions and public links" },
+      { scope: "forms:write", ar: "إنشاء النماذج وتعديلها وروابطها الشخصية", en: "Create and change forms and their personal links" },
+      { scope: "submissions:read", ar: "قراءة إرساليات النماذج وأجوبتها", en: "Read form submissions and their answers" },
+    ],
+  },
+  {
     key: "company", ar: "الشركة", en: "Company",
     scopes: [
       { scope: "users:read", ar: "قراءة الموظفين وأدوارهم", en: "Read employees and their roles" },
-      { scope: "forms:read", ar: "قراءة النماذج وروابطها العامة", en: "Read forms and their public links" },
       { scope: "reports:read", ar: "قراءة ملخص التقارير", en: "Read the report summary" },
     ],
   },
@@ -83,8 +91,9 @@ export type Endpoint = {
   query?: Param[];
   body?: Param[];
   example?: string;
+  response?: string;
 } & T;
-export type EndpointGroup = { key: string; endpoints: Endpoint[] } & T;
+export type EndpointGroup = { key: string; intro?: T; endpoints: Endpoint[] } & T;
 
 const pg: Param[] = [
   { name: "limit", type: "1–100", ar: "عدد النتائج (الافتراضي 25)", en: "Results per page (default 25)" },
@@ -107,6 +116,8 @@ export const ENDPOINTS: EndpointGroup[] = [
       { method: "POST", path: "/contacts/{id}/tags", scope: "contacts:write", ar: "إضافة وسوم", en: "Add tags", body: [{ name: "tags", type: "string[]", required: true, ar: "أسماء الوسوم", en: "Tag names" }] },
       { method: "DELETE", path: "/contacts/{id}/tags", scope: "contacts:write", ar: "إزالة وسوم", en: "Remove tags", body: [{ name: "tags", type: "string[]", required: true, ar: "أسماء الوسوم", en: "Tag names" }] },
       { method: "GET", path: "/fields", scope: "fields:read", ar: "حقول العملاء المخصصة (المفتاح، النوع، الخيارات)", en: "Customer custom fields (key, type, options)" },
+      { method: "POST", path: "/fields", scope: "fields:write", ar: "إنشاء حقل للعميل، ثم استخدمه في أي نموذج بنفس المفتاح", en: "Create a customer field, then use it in any form by its key", body: [{ name: "key", type: "string", required: true, ar: "المفتاح: حروف إنجليزية صغيرة وأرقام و _", en: "The key: small English letters, digits and _" }, { name: "label", type: "string", required: true, ar: "الاسم باللغتين. أو label_ar و label_en لكل لغة", en: "The name in both languages. Or label_ar and label_en for each" }, { name: "type", type: "text | textarea | number | phone | email | date | select | checkbox | file | money", ar: "النوع (الافتراضي text)", en: "The type (default text)" }, { name: "options", type: "string[] | object[]", ar: "الخيارات للنوعين select و checkbox: نص، أو {value, label}. مربع اختيار بلا خيارات يعني مربعاً واحداً يُؤشَّر", en: "Choices for select and checkbox: text, or {value, label}. A checkbox with none is a single box to tick" }, { name: "order", type: "number", ar: "ترتيب الحقل في ملف العميل، يبدأ من 1", en: "Its place in the customer file, from 1" }, { name: "pinned", type: "boolean", ar: "يظهر أعلى ملف العميل بدل «المزيد»", en: "Shown at the top of the customer file rather than under “More”" }], example: '{"key":"area","label_ar":"المنطقة","label_en":"Area","type":"select","options":["أبوظبي","دبي","العين"]}' },
+      { method: "PATCH", path: "/fields/{key}", scope: "fields:write", ar: "تعديل اسم حقل أو خياراته أو ترتيبه. المفتاح والنوع لا يتغيران، وقيم العملاء تبقى محفوظة", en: "Change a field’s name, choices or place. Its key and type never change, and customers’ values stay stored", body: [{ name: "label", type: "string", ar: "الاسم باللغتين، أو label_ar / label_en", en: "The name in both languages, or label_ar / label_en" }, { name: "options", type: "string[] | object[]", ar: "قائمة الخيارات كاملة، بدل السابقة", en: "The whole list of choices, in place of the old one" }, { name: "order", type: "number", ar: "ترتيب الحقل في ملف العميل، يبدأ من 1", en: "Its place in the customer file, from 1" }, { name: "pinned", type: "boolean", ar: "يظهر أعلى ملف العميل بدل «المزيد»", en: "Shown at the top of the customer file rather than under “More”" }], example: '{"options":["أبوظبي","دبي","العين","الشارقة"]}' },
       { method: "GET", path: "/tags", scope: "tags:read", ar: "كل الوسوم", en: "All tags" },
       { method: "POST", path: "/tags", scope: "tags:write", ar: "إنشاء وسم", en: "Create a tag", body: [{ name: "name", type: "string", required: true, ar: "اسم الوسم", en: "Tag name" }] },
     ],
@@ -138,10 +149,24 @@ export const ENDPOINTS: EndpointGroup[] = [
     ],
   },
   {
+    key: "forms", ar: "النماذج", en: "Forms",
+    intro: {
+      ar: "النموذج مستقل أو مرتبط بسير عمل. جواب كل سؤال يُحفظ حسب maps_to: بيانات العميل (contact.name و contact.phone و contact.email)، أو حقل له مثل contact.custom.city، أو حقل في البطاقة مثل item.priority أو عنوانها item.title، أو مع الإرسالية فقط (none). إذا لم ترسله يُختار من المفتاح: name و phone و email لبيانات العميل، وإلا فحقل العميل أو حقل سير العمل الذي له المفتاح نفسه. كل إرسالية تطلق الحدث form.submitted للأتمتة والـ webhooks.",
+      en: "A form stands alone or belongs to a workflow. Each answer is saved by its maps_to: the customer's details (contact.name, contact.phone, contact.email), one of their fields (contact.custom.<key>), a field of the card (item.<key>, item.title), or with the submission only (none). Left out, it is chosen by the key: name, phone and email are the customer's details; otherwise the customer or workflow field with the same key. Every submission fires form.submitted for automation and webhooks.",
+    },
+    endpoints: [
+      { method: "GET", path: "/forms", scope: "forms:read", ar: "النماذج وروابطها العامة", en: "Forms and their public links" },
+      { method: "GET", path: "/forms/{id}", scope: "forms:read", ar: "نموذج واحد: أسئلته كما حُفظت، ورابطه العام، ورابط التضمين وكوده", en: "One form: its questions as saved, its public link, and the embed link and code" },
+      { method: "POST", path: "/forms", scope: "forms:write", ar: "إنشاء نموذج، مستقل أو مرتبط بسير عمل", en: "Create a form, on its own or for a workflow", body: [{ name: "name", type: "string", required: true, ar: "اسم النموذج", en: "The form’s name" }, { name: "fields", type: "object[]", required: true, ar: "الأسئلة: key و label (أو label_ar و label_en) و type و required و options و maps_to. لا بد من سؤال للهاتف. مع PATCH ترسل القائمة كاملة", en: "The questions: key, label (or label_ar and label_en), type, required, options, maps_to. One must be the phone. With PATCH, send the whole list" }, { name: "workflow_key", type: "string | null", ar: "سير العمل الذي يفتح النموذج بطاقة فيه. بدونه النموذج مستقل، وتُحفظ إرسالياته على العميل", en: "The workflow in which it opens a card. Without it the form stands alone and its submissions are kept with the customer" }, { name: "create_missing_fields", type: "boolean", ar: "true ينشئ الحقول غير الموجودة كحقول للعميل. بدونها يُرفض الطلب ويُذكر الناقص", en: "true creates fields that don’t exist as customer fields. Without it the request is refused and names them" }, { name: "active", type: "boolean", ar: "يستقبل الردود (الافتراضي true)", en: "Takes answers (default true)" }, { name: "thank_you_message", type: "string", ar: "رسالة الشكر باللغتين، أو _ar / _en", en: "The thank-you message in both languages, or _ar / _en" }, { name: "duplicate_rule", type: "company | phone | email | both | allow", ar: "متى يُعدّ المرسل عميلاً موجوداً. company قاعدة الشركة، وهي الافتراضي", en: "When the sender counts as an existing customer. company is the company’s own rule, the default" }, { name: "title / intro", type: "string", ar: "العنوان والمقدمة، أو _ar / _en", en: "Title and introduction, or _ar / _en" }, { name: "slug", type: "string", ar: "آخر جزء من الرابط، بالإنجليزية", en: "The last part of the link, in English" }, { name: "tag", type: "string", ar: "وسم يُضاف لمن يعبئه", en: "A tag for whoever fills it in" }, { name: "card_title_template", type: "string", ar: "عنوان البطاقة، مثل {phone} | {answer.city}", en: "The card’s title, e.g. {phone} | {answer.city}" }], example: '{"name":"Contact us","title_ar":"تواصل معنا","title_en":"Contact us","fields":[{"key":"name","label_ar":"الاسم","label_en":"Name","type":"text","required":true},{"key":"phone","label_ar":"الهاتف","label_en":"Phone","type":"phone","required":true},{"key":"city","label_ar":"المدينة","label_en":"City","type":"select","options":["أبوظبي","دبي"]},{"key":"message","label_ar":"رسالتك","label_en":"Message","type":"textarea","maps_to":"none"}],"thank_you_message_ar":"وصلتنا رسالتك.","thank_you_message_en":"We got your message."}', response: '{"data":{"id":"5d0c…","name":"Contact us","slug":"contact-us","active":true,"url":"https://app.dtcrm.cloud/f/your-company/contact-us","embed_url":"https://app.dtcrm.cloud/f/your-company/contact-us?embed=1","embed_code":"<iframe …>","workflow_key":null,"duplicate_rule":"company","fields":[{"key":"phone","label_ar":"الهاتف","label_en":"Phone","type":"phone","required":true,"options":[],"maps_to":"contact.phone"}]}}' },
+      { method: "PATCH", path: "/forms/{id}", scope: "forms:write", ar: "تعديل نموذج: ما لا ترسله يبقى كما هو، والرابط لا يتغير بتغيير الاسم", en: "Change a form: what you leave out stays, and a new name doesn’t change the link", body: [{ name: "name", type: "string", ar: "اسم النموذج", en: "The form’s name" }, { name: "fields", type: "object[]", ar: "الأسئلة: key و label (أو label_ar و label_en) و type و required و options و maps_to. لا بد من سؤال للهاتف. مع PATCH ترسل القائمة كاملة", en: "The questions: key, label (or label_ar and label_en), type, required, options, maps_to. One must be the phone. With PATCH, send the whole list" }, { name: "workflow_key", type: "string | null", ar: "سير العمل الذي يفتح النموذج بطاقة فيه. بدونه النموذج مستقل، وتُحفظ إرسالياته على العميل", en: "The workflow in which it opens a card. Without it the form stands alone and its submissions are kept with the customer" }, { name: "create_missing_fields", type: "boolean", ar: "true ينشئ الحقول غير الموجودة كحقول للعميل. بدونها يُرفض الطلب ويُذكر الناقص", en: "true creates fields that don’t exist as customer fields. Without it the request is refused and names them" }, { name: "active", type: "boolean", ar: "يستقبل الردود (الافتراضي true)", en: "Takes answers (default true)" }, { name: "thank_you_message", type: "string", ar: "رسالة الشكر باللغتين، أو _ar / _en", en: "The thank-you message in both languages, or _ar / _en" }, { name: "duplicate_rule", type: "company | phone | email | both | allow", ar: "متى يُعدّ المرسل عميلاً موجوداً. company قاعدة الشركة، وهي الافتراضي", en: "When the sender counts as an existing customer. company is the company’s own rule, the default" }, { name: "title / intro", type: "string", ar: "العنوان والمقدمة، أو _ar / _en", en: "Title and introduction, or _ar / _en" }, { name: "slug", type: "string", ar: "آخر جزء من الرابط، بالإنجليزية", en: "The last part of the link, in English" }, { name: "tag", type: "string", ar: "وسم يُضاف لمن يعبئه", en: "A tag for whoever fills it in" }, { name: "card_title_template", type: "string", ar: "عنوان البطاقة، مثل {phone} | {answer.city}", en: "The card’s title, e.g. {phone} | {answer.city}" }], example: '{"active":false}' },
+      { method: "POST", path: "/forms/{id}/personal-link", scope: "forms:write", ar: "رابط شخصي موقّع لعميل: يصل الرد إلى ملفه حتى لو كتب رقماً آخر", en: "A signed link for one customer: the answer reaches their file even if they type another number", body: [{ name: "contact_id | phone", type: "string", required: true, ar: "العميل", en: "The customer" }], example: '{"phone":"+971501234567"}' },
+      { method: "GET", path: "/forms/{id}/submissions", scope: "submissions:read", ar: "إرساليات النموذج، الأحدث أولاً، بأجوبتها ورقم البطاقة إن فُتحت", en: "A form’s submissions, newest first, with the answers and the card if one was opened", query: [{ name: "since", type: "date", ar: "من هذا التاريخ", en: "From this date" }, ...pg] },
+    ],
+  },
+  {
     key: "company", ar: "الشركة", en: "Company",
     endpoints: [
       { method: "GET", path: "/users", scope: "users:read", ar: "الموظفون وأدوارهم", en: "Employees and their roles" },
-      { method: "GET", path: "/forms", scope: "forms:read", ar: "النماذج وروابطها العامة", en: "Forms and their public links" },
       { method: "GET", path: "/reports/overview", scope: "reports:read", ar: "أرقام الفترة: العملاء الجدد، البطاقات، الرسائل، زمن أول رد", en: "Period figures: new customers, cards, messages, first-reply time", query: [{ name: "range", type: "today | yesterday | 7d | 30d | 90d | month | lastmonth | year", ar: "فترة جاهزة (الافتراضي 30d)", en: "A ready period (default 30d)" }, { name: "from", type: "YYYY-MM-DD", ar: "من", en: "From" }, { name: "to", type: "YYYY-MM-DD", ar: "إلى", en: "To" }] },
     ],
   },

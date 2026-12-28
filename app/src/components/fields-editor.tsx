@@ -5,7 +5,7 @@ import type { FieldDef } from "@/lib/work/defaults";
 
 /** A field as the editors hold it: key absent until saved. */
 export type EditField = Partial<FieldDef> & { labelAr: string; labelEn: string; type: FieldDef["type"] };
-const FIELD_TYPES = ["text", "longtext", "number", "money", "date", "select", "multiselect", "file", "phone"] as const;
+const FIELD_TYPES = ["text", "longtext", "number", "money", "date", "select", "multiselect", "file", "phone", "email"] as const;
 const input = "h-10 w-full min-w-0 rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
 
 /** Move item i by d places. */

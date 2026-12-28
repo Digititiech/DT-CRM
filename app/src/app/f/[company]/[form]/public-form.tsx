@@ -24,7 +24,7 @@ export function PublicForm({ company, form, lang, opened, token, fields, text }:
         const id = `f-${q.key}`;
         return (
           <div key={q.key} className="flex flex-col gap-1.5">
-            <label htmlFor={id} className="text-sm font-semibold">
+            <label id={`${id}-l`} htmlFor={id} className="text-sm font-semibold">
               {q.label}
               {q.required && <span className="text-danger"> *</span>}
             </label>
@@ -35,6 +35,16 @@ export function PublicForm({ company, form, lang, opened, token, fields, text }:
                 <option value="" disabled>{text.choose}</option>
                 {q.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
+            ) : q.type === "multiselect" ? (
+              <div id={id} role="group" aria-labelledby={`${id}-l`} className="flex flex-col gap-2">
+                {q.options.map((o) => (
+                  <label key={o.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-gray-300 px-3.5 py-2 text-[15px] has-[:checked]:border-brand">
+                    {/* A single box can be required by the browser; of several, the server checks that one is ticked. */}
+                    <input type="checkbox" name={name} value={o.value} required={q.required && q.options.length === 1} className="h-5 w-5 accent-brand" />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
             ) : q.type === "file" ? (
               <input id={id} name={name} type="file" required={q.required} multiple className="text-sm" />
             ) : q.type === "rating" ? (

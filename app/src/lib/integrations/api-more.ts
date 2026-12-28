@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { emit } from "@/lib/automation/emit";
+import { fieldOut } from "./api-forms";
 import { ApiError, contactOut, findContact, getCard } from "./api";
 
 /** The rest of API v1 (see reference.ts for the list). Each runs inside the key's company (system actor). */
@@ -95,7 +96,7 @@ export async function createTag(tx: Tx, b: Record<string, unknown>) {
 export async function listFields(tx: Tx) {
   const { contactFieldDefs } = await import("@/lib/contacts/fields-admin");
   const defs = await contactFieldDefs(tx);
-  return { items: defs.map((f) => ({ key: f.key, label_ar: f.labelAr, label_en: f.labelEn, type: f.type, options: f.options ?? [] })) };
+  return { items: defs.map(fieldOut) };
 }
 
 /* ---------------------------------------------------------------- workflows, notes, tasks */
@@ -253,13 +254,6 @@ export async function listCampaignsApi(tx: Tx) {
 export async function listUsersApi(tx: Tx) {
   const rows = await tx.select({ id: s.user.id, name: s.user.name, email: s.user.email, role: s.user.role, active: s.user.active }).from(s.user).where(isNull(s.user.platformRole)).orderBy(asc(s.user.name));
   return { items: rows.map((u) => ({ ...u, role: u.role === "agent" ? "employee" : "manager" })) };
-}
-
-export async function listFormsApi(tx: Tx) {
-  const [co] = await tx.select({ slug: s.company.slug }).from(s.company).where(eq(s.company.id, sql`app.cid()`));
-  const base = (process.env.BETTER_AUTH_URL ?? "").replace(/\/$/, "");
-  const rows = await tx.select().from(s.form).orderBy(asc(s.form.name));
-  return { items: rows.map((f) => ({ id: f.id, name: f.name, slug: f.slug, url: `${base}/f/${co?.slug}/${f.slug}`, creates_card_in: f.createTypeKey })) };
 }
 
 export async function reportOverview(companyId: string, u: URL) {

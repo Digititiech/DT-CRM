@@ -8,7 +8,7 @@ import { Icon } from "@/components/icons";
 import { saveFormAction, type FormInput } from "../actions";
 import { buildTitle } from "@/lib/work/title";
 
-const TYPES: FormFieldDef["type"][] = ["text", "longtext", "number", "phone", "email", "select", "date", "file", "rating"];
+const TYPES: FormFieldDef["type"][] = ["text", "longtext", "number", "phone", "email", "select", "multiselect", "date", "file", "rating"];
 const inp = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
 
 export function FormBuilder({
@@ -127,6 +127,13 @@ export function FormBuilder({
           </div>
         )}
         {label(t("builder.tag"), <input value={f.tag ?? ""} onChange={(e) => set({ tag: e.target.value || null })} className={inp} />)}
+        {label(
+          t("builder.duplicate"),
+          <select value={f.duplicateRule ?? ""} onChange={(e) => set({ duplicateRule: e.target.value || null })} className={inp}>
+            <option value="">{t("builder.dup_company")}</option>
+            {(["phone", "email", "both", "allow"] as const).map((x) => <option key={x} value={x}>{t(`builder.dup_${x}`)}</option>)}
+          </select>,
+        )}
         {label(t("builder.thanksAr"), <input value={f.thanksAr} onChange={(e) => set({ thanksAr: e.target.value })} className={inp} />)}
         {label(t("builder.thanksEn"), <input value={f.thanksEn} dir="ltr" onChange={(e) => set({ thanksEn: e.target.value })} className={inp} />)}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.active} onChange={(e) => set({ active: e.target.checked })} /> {t("builder.active")}</label>
@@ -153,7 +160,7 @@ export function FormBuilder({
                 {mapOptions.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
               </select>
             </label>
-            {q.type === "select" && (
+            {(q.type === "select" || q.type === "multiselect") && (
               <label className="grid gap-1 text-sm md:col-span-4">
                 <span className="text-gray-600">{t("builder.options")}</span>
                 <textarea

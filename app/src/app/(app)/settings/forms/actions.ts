@@ -15,6 +15,7 @@ export type FormInput = {
   createTypeKey: string | null;
   cardTitleTemplate?: string | null;
   tag: string | null;
+  duplicateRule?: string | null;
   thanksAr: string;
   thanksEn: string;
   active: boolean;
