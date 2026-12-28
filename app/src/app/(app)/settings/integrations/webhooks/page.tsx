@@ -3,7 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { WEBHOOK_EVENTS } from "@/lib/integrations/catalog";
 import { listWebhooks } from "@/lib/integrations/service";
-import { WebhooksManager } from "./manager";
+import { WebhooksManager } from "@/components/webhooks-manager";
+import { createWebhookAction, deleteWebhookAction, rotateWebhookAction, testWebhookAction, updateWebhookAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,9 @@ export default async function WebhooksPage() {
         <p className="max-w-2xl text-sm text-muted">{t("wh_help")}</p>
       </div>
       <WebhooksManager
-        events={[...WEBHOOK_EVENTS]}
+        events={WEBHOOK_EVENTS.map((e) => ({ key: e, name: t(`ev_${e.replace(".", "_")}` as "ev_contact_created") }))}
+        defaults={["contact.created", "item.created"]}
+        actions={{ create: createWebhookAction, update: updateWebhookAction, rotate: rotateWebhookAction, remove: deleteWebhookAction, test: testWebhookAction }}
         hooks={hooks.map((h) => ({ ...h, lastAt: h.lastAt?.toISOString() ?? null, createdAt: h.createdAt.toISOString(), deliveries: h.deliveries.map((d) => ({ ...d, createdAt: d.createdAt.toISOString() })) }))}
         demo={u.companyIsDemo}
       />

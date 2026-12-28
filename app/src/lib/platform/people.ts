@@ -227,6 +227,15 @@ export async function createPerson(by: PlatformActor, v: NewPerson, db: Db = get
   return (await mustPerson(by, id, db)).login.id;
 }
 
+/** Out of one company (its work must be handed over first). Someone with nowhere else to work is deleted with it. */
+export async function removeFromCompany(by: PlatformActor, id: string, companyId: string, word: string, db: Db = getDb()) {
+  const seat = (await mustPerson(by, id, db)).seats.find((x) => x.companyId === companyId);
+  if (!seat) throw new Error("user not found");
+  const { deleteEmployee } = await import("@/lib/delete/service");
+  await deleteEmployee(actorIn(by, companyId), seat.row.id, word);
+  await log(by, companyId, "user_removed", seat.row.id, { name: seat.row.name, email: seat.row.email }, db);
+}
+
 /* ---------------- managing the account ---------------- */
 
 /** Name, phone, email and the main switch. They apply in every company the person works in. */

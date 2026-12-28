@@ -3,27 +3,36 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { inputCls } from "@/components/ui-classes";
-import { createWebhookAction, deleteWebhookAction, rotateWebhookAction, testWebhookAction, updateWebhookAction } from "../actions";
 
 type Delivery = { id: string; event: string; status: string; attempts: number; responseCode: number | null; error: string | null; createdAt: string };
 type Hook = { id: string; name: string; url: string; events: string[]; active: boolean; failures: number; lastStatus: number | null; lastAt: string | null; deliveries: Delivery[] };
 
-export function WebhooksManager({ events, hooks, demo }: { events: string[]; hooks: Hook[]; demo: boolean }) {
+type Res = { ok: true; value?: unknown } | { ok: false; error: string };
+export type WebhookActions = {
+  create: (v: { name: string; url: string; events: string[] }) => Promise<Res>;
+  update: (id: string, v: { active?: boolean }) => Promise<Res>;
+  rotate: (id: string) => Promise<Res>;
+  remove: (id: string, word: string) => Promise<Res>;
+  test: (id: string) => Promise<Res>;
+};
+
+/** Addresses that receive events: a company's (settings) and the platform's own (console). */
+export function WebhooksManager({ events, hooks, demo, actions, defaults }: { events: { key: string; name: string }[]; hooks: Hook[]; demo: boolean; actions: WebhookActions; defaults: string[] }) {
   const t = useTranslations("integrations");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   const [secret, setSecret] = useState<{ id: string; value: string } | null>(null);
   const [adding, setAdding] = useState(hooks.length === 0);
-  const [form, setForm] = useState({ name: "", url: "", events: ["contact.created", "item.created"] as string[] });
-  const run = <T,>(fn: () => Promise<{ ok: boolean; value?: T; error?: string }>, then?: (v: T | undefined) => void) =>
+  const [form, setForm] = useState({ name: "", url: "", events: defaults });
+  const run = (fn: () => Promise<Res>, then?: (v: unknown) => void) =>
     start(async () => {
       setErr(null);
       const r = await fn();
-      if (r.ok) { then?.(r.value); router.refresh(); } else setErr(r.error ?? "error");
+      if (r.ok) { then?.(r.value); router.refresh(); } else setErr(r.error);
     });
   const toggle = (list: string[], e: string) => (list.includes(e) ? list.filter((x) => x !== e) : [...list, e]);
-  const evName = (e: string) => t(`ev_${e.replace(".", "_")}`);
+  const evName = (e: string) => events.find((x) => x.key === e)?.name ?? e;
   const badge = (st: string, code: number | null) =>
     st === "done" ? "bg-green-100 text-green-800" : st === "failed" ? "bg-red-100 text-red-800" : code ? "bg-amber-100 text-amber-900" : "bg-gray-100 text-gray-600";
 
@@ -49,15 +58,15 @@ export function WebhooksManager({ events, hooks, demo }: { events: string[]; hoo
               </div>
             </div>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={h.active} disabled={pending} onChange={(e) => run(() => updateWebhookAction(h.id, { active: e.target.checked }))} />
+              <input type="checkbox" checked={h.active} disabled={pending} onChange={(e) => run(() => actions.update(h.id, { active: e.target.checked }))} />
               {h.active ? t("on") : t("off")}
             </label>
           </div>
           {!h.active && h.failures >= 50 && <p className="mt-2 text-xs text-danger">{t("wh_autoOff")}</p>}
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
-            <button disabled={pending} onClick={() => run(() => testWebhookAction(h.id))} className="h-8 rounded-[8px] border border-line px-3">{t("wh_test")}</button>
-            <button disabled={pending} onClick={() => run(() => rotateWebhookAction(h.id), (v) => v && setSecret({ id: h.id, value: v as string }))} className="h-8 rounded-[8px] border border-line px-3">{t("wh_rotate")}</button>
-            <button disabled={pending} onClick={() => { const w = prompt(t("wh_deleteConfirm")); if (w) run(() => deleteWebhookAction(h.id, w)); }} className="h-8 rounded-[8px] px-3 text-danger">{t("delete")}</button>
+            <button disabled={pending} onClick={() => run(() => actions.test(h.id))} className="h-8 rounded-[8px] border border-line px-3">{t("wh_test")}</button>
+            <button disabled={pending} onClick={() => run(() => actions.rotate(h.id), (v) => v && setSecret({ id: h.id, value: v as string }))} className="h-8 rounded-[8px] border border-line px-3">{t("wh_rotate")}</button>
+            <button disabled={pending} onClick={() => { const w = prompt(t("wh_deleteConfirm")); if (w) run(() => actions.remove(h.id, w)); }} className="h-8 rounded-[8px] px-3 text-danger">{t("delete")}</button>
           </div>
           {h.deliveries.length > 0 && (
             <table className="mt-3 w-full text-xs">
@@ -81,7 +90,7 @@ export function WebhooksManager({ events, hooks, demo }: { events: string[]; hoo
           className="grid gap-3 rounded-[14px] border border-brand/40 bg-surface p-4"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => createWebhookAction(form), (v) => { const r = v as { id: string; secret: string } | undefined; if (r) setSecret({ id: r.id, value: r.secret }); setAdding(false); setForm({ name: "", url: "", events: ["contact.created", "item.created"] }); });
+            run(() => actions.create(form), (v) => { const r = v as { id: string; secret: string } | undefined; if (r) setSecret({ id: r.id, value: r.secret }); setAdding(false); setForm({ name: "", url: "", events: defaults }); });
           }}
         >
           <h3 className="font-semibold">{t("wh_new")}</h3>
@@ -92,7 +101,7 @@ export function WebhooksManager({ events, hooks, demo }: { events: string[]; hoo
           <fieldset className="grid gap-1.5 text-sm sm:grid-cols-2">
             <legend className="mb-1 font-semibold">{t("wh_events")}</legend>
             {events.map((e) => (
-              <label key={e} className="flex items-center gap-2"><input type="checkbox" checked={form.events.includes(e)} onChange={() => setForm({ ...form, events: toggle(form.events, e) })} />{evName(e)}</label>
+              <label key={e.key} className="flex items-center gap-2"><input type="checkbox" checked={form.events.includes(e.key)} onChange={() => setForm({ ...form, events: toggle(form.events, e.key) })} />{e.name}</label>
             ))}
           </fieldset>
           <div className="flex gap-2">

@@ -1359,7 +1359,8 @@
       "roleStaff": "Platform staff",
       "house": "Platform CRM",
       "security": "Security",
-      "securityNotice": "Your account reaches every company with only a password. Turn on two-step sign-in."
+      "securityNotice": "Your account reaches every company with only a password. Turn on two-step sign-in.",
+      "api": "API"
     },
     "home": {
       "title": "Overview",
@@ -1645,7 +1646,14 @@
         "user_link": "Password link sent to a user",
         "user_signed_out": "User signed out of all devices",
         "user_2fa_off": "User's two-step sign-in turned off",
-        "user_platform_role": "User's platform access changed"
+        "user_platform_role": "User's platform access changed",
+        "extras": "Changed the extras",
+        "paused": "Paused the company",
+        "resumed": "Resumed the service",
+        "stopped": "Stopped the company",
+        "reactivated": "Reactivated the company",
+        "user_removed": "User removed from the company",
+        "company_key": "API key created for the company"
       }
     },
     "config": {
@@ -1962,6 +1970,35 @@
       "x_secret": "Enter the Client Secret.",
       "x_keep": "Choose a number from 2 to 60.",
       "x_other": "Not saved. Try again."
+    },
+    "api": {
+      "title": "Platform API",
+      "help": "Keys that manage the platform from other programs, such as n8n, Make or your accounting software: companies, subscriptions, users, packages and settings. Only you, the platform admin, can see this page.",
+      "docs": "Full reference",
+      "openapi": "Download OpenAPI file",
+      "keys": "Keys",
+      "events": "Outgoing events",
+      "eventsHelp": "Your address receives a request for every platform event you choose, whether it happened here, through the API or by itself.",
+      "log": "Call log",
+      "logHelp": "The latest 50 changes and refusals. Plain reading and the content of requests are not recorded.",
+      "logEmpty": "No calls yet.",
+      "namePh": "Example: n8n",
+      "ends": "The key ends",
+      "days": "After {n} days",
+      "noEnd": "No end date",
+      "until": "Until {date}",
+      "expired": "Ended",
+      "ips": "Allowed IP addresses (optional)",
+      "ipsHelp": "Left empty, the key works from anywhere. It is safer to enter the address of the server that uses it.",
+      "warn_companies_delete": "The company moves to the bin and is deleted for good after the keeping period.",
+      "warn_company_keys": "Opens any company's customers and chats. Give it only to a program you trust.",
+      "warn_users_access": "Whoever holds it can sign in as any company employee.",
+      "warn_users_delete": "The account is deleted if they have no other company.",
+      "docsTitle": "Platform API reference",
+      "docsLead": "Send the key in the Authorization header with every request. Replies are JSON: results in data, errors in error.",
+      "docsRules": "At most 120 requests a minute per key. Dates are in UAE time. When changing something, send only what changes; unknown fields are refused. To work with a company's customers or chats, create a key for it at the api-keys path and use it with the company API, /api/v1.",
+      "docsNever": "No key can make platform keys, change platform team accounts or their access, or touch mail, Google Drive, the recovery key or how long deleted companies are kept. Those stay in the console, so nobody can take over the platform with a leaked key.",
+      "warn_users_write": "Can add users to any company, including an admin who sees its customers and chats."
     }
   },
   "tasks": {

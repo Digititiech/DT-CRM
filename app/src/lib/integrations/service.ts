@@ -181,7 +181,7 @@ async function snapshot(tx: Tx, p: Record<string, unknown>) {
   return out;
 }
 
-const BACKOFF_MIN = [1, 5, 30, 120, 360, 720];
+export const BACKOFF_MIN = [1, 5, 30, 120, 360, 720];
 const MAX_ATTEMPTS = BACKOFF_MIN.length;
 
 export function signature(secret: string, timestamp: number, body: string) {
@@ -193,6 +193,32 @@ let testFetch: Fetcher | null = null;
 export function setWebhookFetchForTests(f: Fetcher | null) {
   testFetch = f;
 }
+
+/** One signed POST to a receiver: public https only, 10 s, no redirects. Never throws. Used by company and platform webhooks. */
+export async function sendSigned(url: string, secretSealed: string, d: { id: string; event: string; createdAt: Date; payload: unknown }, now = new Date()): Promise<{ code: number | null; error: string | null }> {
+  const body = JSON.stringify({ id: d.id, event: d.event, created_at: d.createdAt.toISOString(), data: d.payload });
+  const ts = Math.floor(now.getTime() / 1000);
+  let code: number | null = null;
+  try {
+    if (!testFetch) await assertPublicUrl(url);
+    const res = await (testFetch ?? fetch)(url, {
+      method: "POST",
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
+      headers: { "Content-Type": "application/json", "User-Agent": "DT-CRM-Webhooks/1", "X-DTCRM-Event": d.event, "X-DTCRM-Delivery": d.id, "X-DTCRM-Signature": `t=${ts},v1=${signature(unseal(secretSealed, PURPOSE), ts, body)}` },
+      body,
+    });
+    code = res.status;
+    return { code, error: code < 200 || code >= 300 ? `HTTP ${code}` : null };
+  } catch (e) {
+    return { code, error: e instanceof Error ? e.message.slice(0, 300) : "error" };
+  }
+}
+/** A new signing secret: shown once, kept sealed. */
+export const newWebhookSecret = () => {
+  const secret = `whsec_${randomBytes(24).toString("base64url")}`;
+  return { secret, sealed: seal(secret, PURPOSE) };
+};
 
 /** Worker step: sends due deliveries (10 s timeout, no redirects), retrying with backoff; endpoints that keep failing are switched off. */
 export async function deliverWebhooks(companyId: string, db: Db = getDb(), now = new Date()) {
@@ -214,24 +240,7 @@ export async function deliverWebhooks(companyId: string, db: Db = getDb(), now =
       await withSystem(companyId, (tx) => tx.update(s.webhookDelivery).set({ status: "failed", error: "endpoint switched off" }).where(eq(s.webhookDelivery.id, d.id)), db);
       continue;
     }
-    const body = JSON.stringify({ id: d.id, event: d.event, created_at: d.createdAt.toISOString(), data: d.payload });
-    const ts = Math.floor(now.getTime() / 1000);
-    let code: number | null = null;
-    let error: string | null = null;
-    try {
-      if (!testFetch) await assertPublicUrl(url);
-      const res = await (testFetch ?? fetch)(url, {
-        method: "POST",
-        redirect: "manual",
-        signal: AbortSignal.timeout(10_000),
-        headers: { "Content-Type": "application/json", "User-Agent": "DT-CRM-Webhooks/1", "X-DTCRM-Event": d.event, "X-DTCRM-Delivery": d.id, "X-DTCRM-Signature": `t=${ts},v1=${signature(unseal(secret, PURPOSE), ts, body)}` },
-        body,
-      });
-      code = res.status;
-      if (code < 200 || code >= 300) error = `HTTP ${code}`;
-    } catch (e) {
-      error = e instanceof Error ? e.message.slice(0, 300) : "error";
-    }
+    const { code, error } = await sendSigned(url, secret, { id: d.id, event: d.event, createdAt: d.createdAt, payload: d.payload }, now);
     const ok = !error;
     const attempts = d.attempts + 1;
     await withSystem(

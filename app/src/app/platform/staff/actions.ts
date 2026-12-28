@@ -5,7 +5,6 @@ import { getSessionUser } from "@/lib/auth";
 import { updateUser } from "@/lib/admin/users";
 import { reassignAll } from "@/lib/admin/reassign";
 import { setUserNumbers } from "@/lib/admin/numbers";
-import { deleteEmployee } from "@/lib/delete/service";
 import { permissionsFromForm } from "@/lib/permissions/form";
 import { setUserPermissions } from "@/lib/platform/companies";
 import * as people from "@/lib/platform/people";
@@ -127,8 +126,5 @@ export async function seatHandoverAction(userId: string, companyId: string, f: F
 }
 /** Out of this company. Someone with no other company or platform role is deleted with it. */
 export async function removeSeatAction(userId: string, companyId: string, word: string) {
-  return run(async (by) => {
-    const { actor, row } = await seat(by, userId, companyId);
-    await deleteEmployee(actor, row.id, word);
-  });
+  return run((by) => people.removeFromCompany(by, userId, companyId, word));
 }

@@ -325,12 +325,12 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     pages use langPrefix(). robots.txt and sitemap.xml are written from the help list; only https sites are offered. Icons (/favicon.ico,
     /brand-icon/<n>.png) and share pictures (/og/ar|en.png) are made with sharp from the logo in Platform → Settings over public/brand/og-*.png.
     Words, Google/Bing codes and the on/off switch: Platform → Settings → «الظهور في البحث» (config.seo). A company's form link previews with the
-    form's and company's names. The bare domain dtcrm.cloud is still Hostinger's empty "coming soon" page: a landing page is not built.
+    form's and company's names. 
   - [x] (owner, 2026-12-28, migration 0061 form.duplicate_rule) Forms and customer fields through API v1 (lib/integrations/api-forms.ts): any form, on its
     own or for a workflow. Scopes forms:write, fields:write and submissions:read (answers are not covered by forms:read). Outside names: textarea = longtext,
     checkbox = multiselect (no options = one box, value "yes"). A question whose field doesn't exist is refused by name unless create_missing_fields
     is true; never made silently. A form's link never changes with its name. Each form may have its own duplicate rule. New types: checkboxes in
-    forms, email in customer fields. The platform API branch (feat/platform-api) also has a 0061: renumber it after this one when it is merged.
+    forms, email in customer fields.
   - [x] (owner, 2026-12-28) Sales page at https://dtcrm.cloud (src/app/site; words in content.ts, AR + EN). The page is one WhatsApp conversation,
     from an unanswered message to a paid invoice; it must never look like a template or AI-made, and never says "on your own server". Prices and
     limits come from the packages; a package without a price says so. Screens in public/site are the demo company (desktop and -m for phones).
@@ -340,6 +340,18 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     (lib/indexnow.ts) when public words change. Lists of public pages live in lib/seo-urls.ts.
   - [x] (owner, 2026-12-28) Demo account: names of the company, manager and three employees, and "reset every day" on/off, are set on its card
     (customizeDemo; kept in platform_setting "demo", so resets keep them). Share button for the visitor link.
+  - [x] (owner, 2026-12-28, migration 0062) Platform API (/api/platform/v1, lib/platform-api/): manages the platform from other programs.
+    **reference.ts is the single list** of scopes, events and endpoints (AR/EN): the dispatcher (router.ts), handlers.ts, the console page
+    /platform/api (+ /docs), openapi.json and tests/platform-api.test.ts follow it. Keys (dtp_, hash only, optional end date and IP list,
+    120/min) are made in the console by the platform admin and stop working when their maker is no longer an active platform admin.
+    Handlers call the same services as the console, so rules, the log and the house CRM behave the same. PATCH sends only what changes;
+    unknown fields are refused. Covers companies (create, renew, package, features, extras, pause/stop/delete/restore), their numbers,
+    settings, imports and dtk_ keys (scope company_keys, logged, visible to the company's admin), users and seats, packages, platform
+    settings, reports, log, system, backup, demo, webhooks. **Never by a key** (a leaked key must not take over the platform): platform keys,
+    accounts with a platform role, platform access, two-step reset, mail/Google/recovery secrets, brand logo, retention. Company customers and chats are
+    not in it: use a company key with /api/v1. Outgoing platform events are read from the platform log (audit action platform.*) by the
+    worker (app.platform_events + cursor platform_setting "platform_events"), plus company.purged and number.connected/disconnected.
+    A new platform feature needs its endpoint in reference.ts and handlers.ts; a new platform.* log action its event in events.ts OF_ACTION.
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).

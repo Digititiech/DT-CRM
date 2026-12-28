@@ -5,7 +5,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { langPrefix, publicMeta } from "@/lib/seo";
 import { getPlatformConfig } from "@/lib/platform/config";
 import { BrandMark, PlatformFooter } from "@/components/brand/brand";
-import { ENDPOINTS, SCOPE_GROUPS, type Endpoint, type Param } from "@/lib/integrations/reference";
+import { code, EndpointCards, EndpointLinks, ScopeList } from "@/components/api-docs";
+import { ENDPOINTS, SCOPE_GROUPS } from "@/lib/integrations/reference";
 import { WEBHOOK_EVENTS } from "@/lib/integrations/catalog";
 
 export const dynamic = "force-dynamic";
@@ -14,14 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("developers");
   return publicMeta("/developers", { title: t("title"), description: t("lead") });
 }
-
-const METHOD: Record<string, string> = {
-  GET: "bg-sky-100 text-sky-900",
-  POST: "bg-emerald-100 text-emerald-900",
-  PATCH: "bg-amber-100 text-amber-900",
-  DELETE: "bg-red-100 text-red-900",
-};
-const anchor = (e: Endpoint) => `${e.method}-${e.path}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Public API reference: no sign-in needed. Generated from lib/integrations/reference.ts. */
 export default async function Developers() {
@@ -34,29 +27,7 @@ export default async function Developers() {
   const h = await headers();
   const origin = (process.env.BETTER_AUTH_URL ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`).replace(/\/$/, "");
   const base = `${origin}/api/v1`;
-  const code = "overflow-x-auto rounded-[10px] bg-[#0F1720] p-4 text-[12.5px] leading-6 text-[#E6EDF3]";
   const sec = "scroll-mt-20 border-t border-gray-200 pt-8";
-  const params = (title: string, ps?: Param[]) =>
-    ps?.length ? (
-      <div className="mt-3">
-        <div className="mb-1 text-xs font-semibold text-gray-500">{title}</div>
-        <table className="w-full text-[13px]">
-          <tbody>
-            {ps.map((p) => (
-              <tr key={p.name} className="border-t border-gray-100 align-top">
-                <td className="w-56 py-1.5 pe-3">
-                  <code dir="ltr" className="font-semibold text-gray-900">{p.name}</code>
-                  {p.required && <span className="ms-1.5 text-[11px] text-red-700">{t("required")}</span>}
-                </td>
-                <td className="w-48 py-1.5 pe-3"><code dir="ltr" className="text-[12px] text-gray-500">{p.type}</code></td>
-                <td className="py-1.5 text-gray-700">{L(p)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    ) : null;
-
   return (
     <div className="min-h-screen bg-white text-gray-900">
       <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/95 backdrop-blur">
@@ -82,16 +53,7 @@ export default async function Developers() {
             {ENDPOINTS.map((g) => (
               <li key={g.key}>
                 <a href={`#g-${g.key}`} className="font-medium text-gray-800 hover:text-teal-700">{L(g)}</a>
-                <ul className="mt-1 space-y-1 border-s border-gray-200 ps-3">
-                  {g.endpoints.map((e) => (
-                    <li key={anchor(e)}>
-                      <a href={`#${anchor(e)}`} className="flex gap-1.5 text-[12px] text-gray-500 hover:text-gray-900" dir="ltr">
-                        <span className="w-11 shrink-0 font-semibold">{e.method}</span>
-                        <span className="truncate">{e.path}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <EndpointLinks endpoints={g.endpoints} />
               </li>
             ))}
             <li><a href="#webhooks" className="font-medium text-gray-800 hover:text-teal-700">{t("nav_webhooks")}</a></li>
@@ -150,53 +112,14 @@ export default async function Developers() {
           <section id="scopes" className={sec}>
             <h2 className="text-xl font-bold">{t("scopesTitle")}</h2>
             <p className="mt-2 max-w-2xl leading-7 text-gray-700">{t("scopesBody")}</p>
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
-              {SCOPE_GROUPS.map((g) => (
-                <div key={g.key} className="rounded-[10px] border border-gray-200 p-4">
-                  <h3 className="mb-2 font-semibold">{L(g)}</h3>
-                  <ul className="space-y-1.5 text-sm">
-                    {g.scopes.map((x) => (
-                      <li key={x.scope} className="flex flex-col">
-                        <code dir="ltr" className="text-start text-[12.5px] font-semibold text-teal-800">{x.scope}</code>
-                        <span className="text-gray-600">{L(x)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
+            <ScopeList groups={SCOPE_GROUPS} />
           </section>
 
           {ENDPOINTS.map((g) => (
             <section key={g.key} id={`g-${g.key}`} className={sec}>
               <h2 className="text-xl font-bold">{L(g)}</h2>
               {g.intro && <p className="mt-2 max-w-2xl leading-7 text-gray-700">{L(g.intro)}</p>}
-              <div className="mt-4 space-y-5">
-                {g.endpoints.map((e) => (
-                  <article key={anchor(e)} id={anchor(e)} className="scroll-mt-20 rounded-[12px] border border-gray-200 p-4">
-                    <div className="flex flex-wrap items-center gap-2" dir="ltr">
-                      <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${METHOD[e.method]}`}>{e.method}</span>
-                      <code className="text-[14px] font-semibold">{e.path}</code>
-                      <span className="flex-1" />
-                      <code className="rounded bg-gray-100 px-1.5 py-0.5 text-[11.5px] text-gray-600">{e.scope ?? t("anyKey")}</code>
-                    </div>
-                    <p className="mt-2 text-sm text-gray-700">{L(e)}</p>
-                    {params(t("query"), e.query)}
-                    {params(t("body"), e.body)}
-                    {e.example && (
-                      <pre dir="ltr" className={`${code} mt-3`}>{`curl -X ${e.method} ${base}${e.path.replace(/\{(\w+)\}/g, ":$1")} \\
-  -H "Authorization: Bearer dtk_…" -H "Content-Type: application/json" \\
-  -d '${e.example}'`}</pre>
-                    )}
-                    {e.response && (
-                      <>
-                        <h4 className="mt-3 text-xs font-semibold text-gray-500">{t("answer")}</h4>
-                        <pre dir="ltr" className={`${code} mt-1`}>{JSON.stringify(JSON.parse(e.response), null, 2)}</pre>
-                      </>
-                    )}
-                  </article>
-                ))}
-              </div>
+              <EndpointCards endpoints={g.endpoints} base={base} keyHint="dtk_…" />
             </section>
           ))}
 

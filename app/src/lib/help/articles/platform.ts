@@ -367,4 +367,69 @@ WhatsApp keeps a preview for a while. It updates by itself later.
 `,
     },
   },
+  {
+    slug: "platform-api", category: "platform", platform: true, pages: ["/platform/api", "/platform/api/docs"], related: ["platform-companies", "platform-team"],
+    ar: {
+      title: "ربط المنصة ببرامج أخرى (API)", summary: "أنشئ مفتاحاً تدير به الشركات والاشتراكات والمستخدمين والإعدادات من برنامج آخر، واستقبل أحداث المنصة.", keywords: "api ربط المنصة مفتاح n8n make zapier postman openapi webhook ويب هوك أتمتة الاشتراكات برنامج محاسبة تجديد إنشاء شركة تلقائيا",
+      body: `
+## ماذا يستطيع
+كل ما تديره من لوحة المنصة تقريباً: إنشاء الشركات وتجديدها وإيقافها وحذفها، والباقات والمزايا، والمستخدمون وصلاحياتهم، وإعدادات المنصة والشركات، والتقارير والسجل والنسخ الاحتياطي.
+
+## إنشاء مفتاح
+1. افتح [[platform.nav.api]] واضغط [[integrations.api_new]].
+2. سمّه باسم البرنامج الذي سيستخدمه، واختر متى ينتهي.
+3. اكتب عنوان الخادم في [[platform.api.ips]] إن كان ثابتاً.
+4. اختر أقل صلاحيات تكفي، ثم [[integrations.api_create]].
+5. انسخ المفتاح فوراً. لا يظهر مرة أخرى.
+
+! المفتاح يعمل باسمك. لا ترسله في محادثة أو بريد، وألغه فور الشك فيه.
+
+## ربط n8n أو Make أو Postman
+اضغط [[platform.api.openapi]] واستورد الملف في البرنامج، فتظهر كل الأوامر جاهزة. والتفاصيل مع الأمثلة في [[platform.api.docs]].
+
+## عملاء شركة ومحادثاتها
+واجهة المنصة لا تعرضها. إذا احتجتها، تنشئ لك مفتاحاً داخل الشركة، تستخدمه مع [واجهة الشركة](/developers). يظهر المفتاح لمدير الشركة في إعداداته، ويُسجَّل إنشاؤه.
+
+## الأحداث الصادرة
+أضف رابطاً في [[platform.api.events]] واختر الأحداث، مثل شركة جديدة أو توقف اشتراك أو انفصال رقم. احفظ مفتاح التوقيع لتتحقق أن الطلب منا.
+
+## ما لا يفعله أي مفتاح
+لا ينشئ مفاتيح للمنصة، ولا يغيّر حسابات فريق المنصة، ولا يمس البريد وGoogle Drive ومفتاح الاسترداد. هذه من لوحة المنصة فقط.
+
+## المفتاح مرفوض
+راجع [[platform.api.log]]: يظهر فيه سبب الرفض. ويتوقف المفتاح أيضاً إذا انتهت مدته، أو لم يعد من أنشأه مدير منصة.
+`,
+    },
+    en: {
+      title: "Connecting the platform to other programs (API)", summary: "Make a key that manages companies, subscriptions, users and settings from another program, and receive platform events.", keywords: "api connect platform key n8n make zapier postman openapi webhook automate subscriptions accounting renew create company automatically",
+      body: `
+## What it can do
+Almost everything you manage in the console: create, renew, stop and delete companies; packages and features; users and their permissions; platform and company settings; reports, the log and backups.
+
+## Making a key
+1. Open [[platform.nav.api]] and choose [[integrations.api_new]].
+2. Name it after the program that will use it, and choose when it ends.
+3. If that server has a fixed address, enter it in [[platform.api.ips]].
+4. Choose the fewest permissions that do the job, then [[integrations.api_create]].
+5. Copy the key right away. It is not shown again.
+
+! The key acts in your name. Don't send it in a chat or an email, and revoke it as soon as you doubt it.
+
+## n8n, Make or Postman
+Choose [[platform.api.openapi]] and import the file into the program: every command appears ready to use. Details and examples are in the [[platform.api.docs]].
+
+## A company's customers and chats
+The platform API does not show them. If you need them, it can create a key inside the company, which you use with the [company API](/developers). The company's admin sees that key in their settings, and creating it is logged.
+
+## Outgoing events
+Add an address under [[platform.api.events]] and choose events, such as a new company, a suspended subscription or a disconnected number. Keep the signing secret to check that a request came from us.
+
+## What no key can do
+Make platform keys, change platform team accounts, or touch mail, Google Drive or the recovery key. Those stay in the console.
+
+## The key is refused
+Look at the [[platform.api.log]]: it shows the reason. A key also stops when its time ends, or when whoever made it is no longer a platform admin.
+`,
+    },
+  },
 ];

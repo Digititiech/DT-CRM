@@ -3,6 +3,7 @@ import { withSystem, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import type { MessagingProvider } from "@/lib/messaging/types";
 import { activeCompanyIds } from "@/lib/tenancy";
+import { companyEvent } from "@/lib/platform-api/events";
 import { recordLinkedPhone } from "@/lib/admin/numbers";
 
 /**
@@ -35,11 +36,13 @@ async function checkCompany(companyId: string, provider: MessagingProvider, db?:
     if (phone && phone !== n.phone) await withSystem(companyId, (tx) => recordLinkedPhone(tx, n.id, phone!), db);
     if (to === n.status) continue;
     changes.push({ id: n.id, from: n.status, to });
+    let turned: "number.disconnected" | "number.connected" | null = null as "number.disconnected" | "number.connected" | null;
     await withSystem(companyId, async (tx) => {
       await tx.update(s.whatsappNumber).set({ status: to, lastStatusAt: new Date() }).where(eq(s.whatsappNumber.id, n.id));
       const wentDown = n.status === "connected" && to !== "connected";
       const cameBack = n.status !== "connected" && to === "connected";
       if (!wentDown && !cameBack) return;
+      turned = wentDown ? "number.disconnected" : "number.connected";
       const admins = await tx.select({ id: s.user.id }).from(s.user).where(and(eq(s.user.role, "admin"), eq(s.user.active, true)));
       if (admins.length)
         await tx.insert(s.notification).values(
@@ -51,6 +54,7 @@ async function checkCompany(companyId: string, provider: MessagingProvider, db?:
           })),
         );
     }, db);
+    if (turned) await companyEvent(turned, companyId, { number: { id: n.id, label: n.label, phone: phone ?? n.phone } }, db).catch((e) => console.error("platform event failed", e));
   }
   return changes;
 }

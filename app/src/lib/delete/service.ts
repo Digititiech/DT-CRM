@@ -167,6 +167,8 @@ export async function purgeArchivedCompanies(db: Db = getDb(), now = new Date())
   for (const c of due) {
     const devices = await db.select({ d: s.whatsappNumber.deviceId }).from(s.whatsappNumber).where(and(eq(s.whatsappNumber.companyId, c.id), isNotNull(s.whatsappNumber.deviceId)));
     for (const { d } of devices) if (d) await messaging().deleteDevice(d).catch(() => undefined);
+    const { emitPlatformEvent } = await import("@/lib/platform-api/events");
+    await emitPlatformEvent("company.purged", { company: { id: c.id, name: c.name } }, db);
     const shared = await db.select({ id: s.user.loginUserId }).from(s.user).where(and(eq(s.user.companyId, c.id), isNotNull(s.user.loginUserId)));
     await db.delete(s.company).where(eq(s.company.id, c.id));
     const { settleLogin } = await import("@/lib/platform/people");

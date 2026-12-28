@@ -13,6 +13,7 @@ import { requeueInterruptedImports, runNextImport } from "@/lib/platform/imports
 import { withSystem } from "@/db/client";
 import { deliverPush } from "@/lib/push/service";
 import { purgeArchivedCompanies } from "@/lib/delete/service";
+import { collectPlatformEvents, deliverPlatformWebhooks, prunePlatformApi } from "@/lib/platform-api/events";
 import { sweepSubscriptions } from "@/lib/platform/plans";
 import { deliverWebhooks, pruneDeliveries } from "@/lib/integrations/service";
 import { expireQuotes, markOverdue } from "@/lib/finance/service";
@@ -31,6 +32,9 @@ async function tick() {
   }
   try {
     await purgeArchivedCompanies();
+    await collectPlatformEvents();
+    const pw = await deliverPlatformWebhooks();
+    if (pw) console.log(`${pw} platform events delivered`);
     const sus = await sweepSubscriptions();
     if (sus) console.log(`${sus} companies suspended (trial ended or unpaid past grace)`);
     const res = await resumeDuePauses();
@@ -82,6 +86,7 @@ async function nightly() {
   try {
     const told = await announceChanges().catch((e) => (console.error("search engines were not told:", e instanceof Error ? e.message : e), 0));
     if (told) console.log(`search engines told about ${told} pages`);
+    await prunePlatformApi();
     for (const companyId of await activeCompanyIds()) {
       await pruneDeliveries(companyId).catch(() => null);
       await expireQuotes(companyId).catch(() => null);

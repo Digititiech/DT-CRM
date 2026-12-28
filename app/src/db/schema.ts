@@ -1333,3 +1333,60 @@ export const flowStepLog = pgTable(
   },
   (t) => [index("flow_step_log_run_idx").on(t.runId, t.at), index("flow_step_log_company_idx").on(t.companyId)],
 );
+
+/* ---------- Platform API (lib/platform-api): keys and events of the platform itself, outside every company ---------- */
+
+export const platformApiKey = pgTable("platform_api_key", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  prefix: text("prefix").notNull(),
+  hash: text("hash").notNull().unique(),
+  scopes: text("scopes").array().notNull().default([]),
+  allowedIps: text("allowed_ips").array().notNull().default([]),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  lastIp: text("last_ip"),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});
+
+export const platformApiLog = pgTable("platform_api_log", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  keyId: uuid("key_id").references(() => platformApiKey.id, { onDelete: "cascade" }),
+  method: text("method").notNull(),
+  path: text("path").notNull(),
+  status: integer("status").notNull(),
+  error: text("error"),
+  ip: text("ip"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const platformWebhook = pgTable("platform_webhook", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  events: text("events").array().notNull().default([]),
+  secretSealed: text("secret_sealed").notNull(),
+  active: boolean("active").notNull().default(true),
+  failures: integer("failures").notNull().default(0),
+  lastStatus: integer("last_status"),
+  lastAt: timestamp("last_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const platformWebhookDelivery = pgTable("platform_webhook_delivery", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  webhookId: uuid("webhook_id")
+    .notNull()
+    .references(() => platformWebhook.id, { onDelete: "cascade" }),
+  event: text("event").notNull(),
+  payload: jsonb("payload").notNull(),
+  status: text("status").notNull().default("pending"),
+  attempts: integer("attempts").notNull().default(0),
+  nextAt: timestamp("next_at", { withTimezone: true }).notNull().defaultNow(),
+  responseCode: integer("response_code"),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+});

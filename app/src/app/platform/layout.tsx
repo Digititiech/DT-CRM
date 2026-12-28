@@ -29,6 +29,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     { href: "/platform/audit", label: t("audit"), perm: "audit" },
     { href: "/platform/bin", label: t("bin"), perm: "companies.edit" },
     { href: "/platform/settings", label: t("mail"), perm: "mail" },
+    { href: "/platform/api", label: t("api"), perm: "staff" },
   ];
   const [twoFa] = await getDb().select({ on: s.user.twoFactorEnabled }).from(s.user).where(eq(s.user.id, u.loginId));
   const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
