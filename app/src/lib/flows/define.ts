@@ -259,5 +259,6 @@ export const ISSUE_TEXT: Record<string, { ar: string; en: string }> = {
   needs_conversation: { ar: "تحتاج رسالة واردة", en: "Needs an incoming message" },
   issue_first: { ar: "المستند ما زال مسودة: أضف «إصدار المستند» قبل هذه الخطوة", en: "The document is still a draft: add Issue the document before this step" },
   finance_off: { ar: "خطوة تسجل حركة مالية: فعّل السماح بذلك في خيارات المسار", en: "Posts to the books: allow it in the flow's options" },
+  not_in_plan: { ar: "غير متاح في باقة شركتك", en: "Not in your company's package" },
   missing: { ar: "العنصر المختار محذوف، اختر غيره", en: "What was chosen no longer exists; choose another" },
 };

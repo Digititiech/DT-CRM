@@ -7,11 +7,12 @@ import { and, asc, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { insideStep, withSystem, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { FinanceError } from "@/lib/finance/service";
+import { featuresOf } from "@/lib/platform/rollout";
 import { companyHas } from "@/lib/permissions/features";
 import { EXECUTORS, StepError, type StepResult } from "./actions";
 import { loadFlowCtx, passes } from "./context";
 import { after, settle, stepAt } from "./define";
-import { actionDef } from "./registry";
+import { actionDef, partOf } from "./registry";
 import { alertAdmins, flowsAllowed, getFlowSettings, runSchedules } from "./start";
 import type { FlowCursor } from "./types";
 
@@ -58,8 +59,8 @@ async function advance(tx: Tx, companyId: string, runId: string, o: Required<Run
   const a = actionDef(step.type)!;
   let res: StepResult;
   try {
-    const [co] = await tx.select({ features: s.company.features }).from(s.company).where(eq(s.company.id, companyId));
-    if (a.feature && !companyHas((co?.features ?? {}) as Record<string, boolean>, a.feature)) res = { status: "skipped", note: "not_in_plan" };
+    const has = await featuresOf(tx, companyId);
+    if ((a.feature && !companyHas(has, a.feature)) || (partOf(step.type) && !companyHas(has, partOf(step.type)!))) res = { status: "skipped", note: "not_in_plan" };
     else if (a.money && !def.options.allowFinance) res = { status: "skipped", note: "finance_off" };
     else res = await tx.transaction((sp) => insideStep(sp, companyId, r.depth + 1, () => EXECUTORS[step.type]({ tx: sp, ctx, step, dailyCap, random: o.random })));
   } catch (e) {

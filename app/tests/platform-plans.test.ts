@@ -50,6 +50,17 @@ describe("packages and service", () => {
     expect((await q(`SELECT action FROM audit_log WHERE action='platform.plan'`)).length).toBe(2);
   });
 
+  it("a change can be given to companies already on the package, without touching what was set by hand", async () => {
+    await setCompanyPlan(admin, CO, "pro", app.db);
+    await q(`UPDATE company SET features = features || '{"campaigns":false}' WHERE id=$1`, [CO]);
+    const { pro } = await getPlans(app.db);
+    const on = async () => (await q(`SELECT features FROM company WHERE id=$1`, [CO]))[0].features;
+    await savePlans(admin, { pro: { features: [...pro.features, "flows"] } }, app.db);
+    expect((await on()).flows).toBe(false);
+    await savePlans(admin, { pro: { features: [...pro.features, "flows", "flows_time"] } }, app.db, true);
+    expect(await on()).toMatchObject({ flows_time: true, flows: false, campaigns: false });
+  });
+
   it("prices, a timed offer, and paid extras that raise the limit and survive a package change", async () => {
     expect((await getPlans(app.db)).full.limits).toMatchObject({ users: 20, numbers: 5 });
     await savePlans(admin, { basic: { pricing: { currency: "AED", monthly: "100", yearly: "1000", extraNumber: "25", extraUser: "", offer: { on: true, label: "x", monthly: "70", yearly: "", endsOn: "2026-12-31" } } } }, app.db);

@@ -61,12 +61,16 @@ const legal = z.object({
   termsUpdated: z.string().nullable(),
 });
 
-export const CONFIG_SCHEMA = { general, brand, operator, legal, newCompany, billing, retention, announcement } as const;
+/** Where a new feature is open: only the platform's own CRM, or every company whose package has it. */
+const rollout = z.object({ flows: z.enum(["house", "plans"]) });
+
+export const CONFIG_SCHEMA = { rollout, general, brand, operator, legal, newCompany, billing, retention, announcement } as const;
 export type ConfigSection = keyof typeof CONFIG_SCHEMA;
 export const CONFIG_SECTIONS = Object.keys(CONFIG_SCHEMA) as ConfigSection[];
 export type PlatformConfig = { [K in ConfigSection]: z.infer<(typeof CONFIG_SCHEMA)[K]> };
 
 export const DEFAULT_CONFIG: PlatformConfig = {
+  rollout: { flows: "house" },
   general: { name: "DT-CRM", supportEmail: "", supportPhone: "", website: "" },
   brand: { logo: null },
   operator: { legalNameAr: "", legalNameEn: "", licenseNo: "", trn: "", country: "", address: "", email: "", phone: "" },

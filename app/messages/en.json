@@ -1442,7 +1442,7 @@
     },
     "plans": {
       "title": "Packages",
-      "help": "Choose each package's features and limits. Companies get the change when their package is set from their page.",
+      "help": "Choose each package's features and limits. Companies already on it keep theirs until you change their package, or choose to apply it below.",
       "feature": "Feature",
       "nameAr": "{plan} package name",
       "limit_users": "User limit",
@@ -1467,7 +1467,13 @@
       "offerLabel": "Offer name",
       "offerMonthly": "Monthly price in the offer",
       "offerYearly": "Yearly price in the offer",
-      "offerEnds": "Last day of the offer (optional)"
+      "offerEnds": "Last day of the offer (optional)",
+      "rollout": "Advanced automation: who can use it now?",
+      "rolloutHelp": "During the trial it shows only in the platform CRM, whatever the packages say. Once it works, open it by the table below.",
+      "rollout_house": "Platform CRM only (closed trial)",
+      "rollout_plans": "Every company, by its package",
+      "applyNow": "Also apply what I changed now to companies already on the package",
+      "applyNowHelp": "Adds or removes only the features changed in this save. Limits and what you set by hand for a company stay."
     },
     "staff": {
       "title": "Platform team & permissions",

@@ -2,9 +2,11 @@
 import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
+import { companyHas } from "@/lib/permissions/features";
+import { featuresOf } from "@/lib/platform/rollout";
 import { getCompanySettings } from "@/lib/settings/company";
 import { cleanDef, issuesOf } from "./define";
-import { actionDef } from "./registry";
+import { actionDef, partOf } from "./registry";
 import { refsOf, startRun, saveFlowSettings, getFlowSettings, type FlowSettings } from "./start";
 import { nextFire } from "./time";
 import { EMPTY_FLOW, walkSteps, type FlowDef, type FlowIssue } from "./types";
@@ -26,9 +28,15 @@ async function load(tx: Tx, id: string, lock = false) {
 }
 
 /** The checks of define.ts plus: do the chosen template, workflow, list, people… still exist in this company? */
-async function check(tx: Tx, def: FlowDef): Promise<FlowIssue[]> {
+async function check(tx: Tx, companyId: string, def: FlowDef): Promise<FlowIssue[]> {
   const tz = (await getCompanySettings(tx)).region.timeZone;
   const out = issuesOf(def, new Date(), tz);
+  const has = await featuresOf(tx, companyId);
+  if ((def.trigger.kind === "schedule" || def.trigger.kind === "date") && !companyHas(has, "flows_time")) out.push({ code: "not_in_plan" });
+  for (const st of walkSteps(def.steps)) {
+    const part = partOf(st.type);
+    if (part && !companyHas(has, part)) out.push({ stepId: st.id, code: "not_in_plan" });
+  }
   const want: Record<string, { value: string; stepId?: string; field?: string }[]> = {};
   const add = (k: string, value: unknown, stepId?: string, field?: string) => {
     if (typeof value === "string" && value) (want[k] ??= []).push({ value, stepId, field });
@@ -75,7 +83,7 @@ export async function getFlow(actor: Actor, id: string) {
     const f = await load(tx, id);
     const [v] = f.versionId ? await tx.select().from(s.flowVersion).where(eq(s.flowVersion.id, f.versionId)) : [];
     const [{ going }] = await tx.select({ going: count() }).from(s.flowRun).where(and(eq(s.flowRun.flowId, id), inArray(s.flowRun.status, ["queued", "waiting"])));
-    return { flow: f, published: v ?? null, changed: !v || JSON.stringify(cleanDef(v.definition)) !== JSON.stringify(cleanDef(f.draft)), going, issues: await check(tx, cleanDef(f.draft)) };
+    return { flow: f, published: v ?? null, changed: !v || JSON.stringify(cleanDef(v.definition)) !== JSON.stringify(cleanDef(f.draft)), going, issues: await check(tx, actor.companyId, cleanDef(f.draft)) };
   });
 }
 
@@ -95,12 +103,12 @@ export async function saveFlowDraft(actor: Actor, id: string, v: { name?: string
     const draft = v.def === undefined ? f.draft : cleanDef(v.def);
     if (v.name !== undefined && !v.name.trim()) throw new FlowError("name required");
     await tx.update(s.flow).set({ draft, name: v.name?.trim().slice(0, 120) ?? f.name, updatedAt: new Date() }).where(eq(s.flow.id, id));
-    return check(tx, draft);
+    return check(tx, actor.companyId, draft);
   });
 }
 
 export async function checkFlow(actor: Actor, def: unknown) {
-  return withActor(actor, (tx) => check(tx, cleanDef(def)));
+  return withActor(actor, (tx) => check(tx, actor.companyId, cleanDef(def)));
 }
 
 async function timing(tx: Tx, def: FlowDef) {
@@ -115,7 +123,7 @@ export async function publishFlow(actor: Actor, id: string) {
   return withActor(actor, async (tx) => {
     const f = await load(tx, id, true);
     const def = cleanDef(f.draft);
-    const issues = await check(tx, def);
+    const issues = await check(tx, actor.companyId, def);
     if (issues.length) throw new FlowError("the flow is not ready", issues);
     const [{ last }] = await tx.select({ last: max(s.flowVersion.version) }).from(s.flowVersion).where(eq(s.flowVersion.flowId, id));
     const [v] = await tx.insert(s.flowVersion).values({ flowId: id, version: (last ?? 0) + 1, definition: def, publishedBy: uid(actor) }).returning({ id: s.flowVersion.id, version: s.flowVersion.version });

@@ -23,12 +23,14 @@ beforeEach(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   process.env.BETTER_AUTH_SECRET ??= "test-secret-for-api-only";
   await resetData(owner.pool);
+  await q(`INSERT INTO platform_setting (key, value) VALUES ('config', '{"rollout":{"flows":"plans"}}') ON CONFLICT (key) DO UPDATE SET value=excluded.value`);
   await q(`INSERT INTO "user" (id, name, email, role, company_id, email_verified) VALUES ('adm1','Admin','adm@co.test','admin',$1,true), ('adm2','A2','adm2@co.test','admin',$2,true)`, [CO, OTHER_CO]);
   await q(`INSERT INTO contact (company_id, phone, name) VALUES ($1,'971501112233','Ahmed')`, [CO]);
   await q(`INSERT INTO whatsapp_number (company_id, label, phone, status, type) VALUES ($1,'n','971500000099','connected','customer_service')`, [CO]);
   full = await key(API_SCOPES);
 });
 afterAll(async () => {
+  await q(`DELETE FROM platform_setting WHERE key='config'`);
   const { getPool } = await import("../src/db/client");
   await getPool().end();
   await app.pool.end();

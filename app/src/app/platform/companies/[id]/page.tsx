@@ -164,7 +164,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           <ActionForm action={saveFeaturesAction.bind(null, c.id)} className="grid gap-3">
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map((f) => (
-                <label key={f.key} className="flex items-center gap-2 text-sm">
+                <label key={f.key} className={`flex items-center gap-2 text-sm ${f.partOf ? "ps-5 text-muted" : ""}`}>
                   <input type="checkbox" name={`f_${f.key}`} defaultChecked={companyHas(c.features as CompanyFeatures, f.key)} />
                   {locale === "en" ? f.labelEn : f.labelAr}
                   {!plans[c.plan as "full"]?.features.includes(f.key) && <span className="text-[11px] text-amber-700">({t("outsidePlan")})</span>}

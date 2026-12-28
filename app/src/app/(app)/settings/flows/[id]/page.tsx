@@ -61,7 +61,7 @@ export default async function FlowPage({ params, searchParams }: { params: Promi
       lists: choices.lists,
       items: choices.items,
       accounts: choices.accounts.map((a) => ({ id: a.id, name: L(a.nameAr, a.nameEn), kind: a.kind ?? "" })),
-      off: ["finance", "work", "tasks", "templates", "notes", "inbox", "forms"].filter((k) => !companyHas(user.companyFeatures, k)),
+      off: ["finance", "work", "tasks", "templates", "notes", "inbox", "forms", "flows_time", "flows_branches", "flows_finance"].filter((k) => !companyHas(user.companyFeatures, k)),
     };
     body = <FlowBuilder id={id} name={f.name} def={cleanDef(f.draft)} issues={r.issues} data={data} canWrite={write} canPublish={publish} version={r.published?.version ?? null} changed={r.changed} />;
   } else if (tab === "runs") {

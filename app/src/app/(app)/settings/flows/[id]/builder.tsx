@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Icon, type IconName } from "@/components/icons";
 import { ISSUE_TEXT, haveBefore, issuesOf, triggerRefs } from "@/lib/flows/define";
-import { ACTIONS, DATE_SOURCES, EVENTS, EVENT_KEYS, GROUPS, VARS, actionDef, eventDef, type ActionDef, type InputDef, type ActionType, type DateSource, type EventKey, type Group } from "@/lib/flows/registry";
+import { ACTIONS, DATE_SOURCES, EVENTS, EVENT_KEYS, GROUPS, VARS, actionDef, eventDef, partOf, type ActionDef, type InputDef, type ActionType, type DateSource, type EventKey, type Group } from "@/lib/flows/registry";
 import { walkSteps, type Audience, type FlowDef, type FlowIssue, type FlowStep, type FlowTrigger } from "@/lib/flows/types";
 import { publishFlowAction, saveFlowAction } from "../actions";
 import { Switch } from "../list-controls";
@@ -35,7 +35,7 @@ export function FlowBuilder({ id, name: name0, def: def0, issues: issues0, data,
   }, [dirty]);
 
   // The same checks as the server, live; «deleted» can only be known there, so it stays until the next save.
-  const issues = useMemo(() => [...issuesOf(def), ...server.filter((i) => i.code === "missing")], [def, server]);
+  const issues = useMemo(() => [...issuesOf(def), ...server.filter((i) => i.code === "missing" || (i.code === "not_in_plan" && (i.stepId ? def.steps.length > 0 && [...walkSteps(def.steps)].some((x) => x.id === i.stepId) : def.trigger.kind === "schedule" || def.trigger.kind === "date")))], [def, server]);
   const steps = [...walkSteps(def.steps)];
   const no = (sid: string) => steps.findIndex((x) => x.id === sid) + 1;
   const newId = () => {
@@ -85,7 +85,7 @@ export function FlowBuilder({ id, name: name0, def: def0, issues: issues0, data,
         <Card title={t("options")}>
           <Row label={t("reentry")}><Pick label={t("reentry")} empty={null} value={def.options.reentry} onChange={(v) => opt({ reentry: v as FlowDef["options"]["reentry"] })} options={(["always", "not_while_running", "once"] as const).map((x) => ({ value: x, label: t(`re_${x}`) }))} /></Row>
           <StopOn value={def.options.stopOn} onChange={(stopOn) => opt({ stopOn })} data={data} />
-          {!data.off.includes("finance") && (
+          {!data.off.includes("finance") && !data.off.includes("flows_finance") && (
             <div className="flex items-start gap-3">
               <div className="flex-1"><p className="text-sm font-semibold">{t("allowFinance")}</p><p className="text-xs text-subtle">{t("allowFinanceHelp")}</p></div>
               <Switch on={def.options.allowFinance} disabled={!canWrite} label={t("allowFinance")} onChange={(allowFinance) => opt({ allowFinance })} />
@@ -162,7 +162,7 @@ function TriggerForm({ t0, onChange, data }: { t0: FlowTrigger; onChange: (t: Fl
   const t = useTranslations("flows");
   const L = useL();
   const locale = useLocale();
-  const kinds = [["event", t("k_event")], ["schedule", t("k_schedule")], ["date", t("k_date")], ["manual", t("k_manual")]] as const;
+  const kinds = ([["event", t("k_event")], ["schedule", t("k_schedule")], ["date", t("k_date")], ["manual", t("k_manual")]] as const).filter(([k]) => k === t0.kind || !data.off.includes("flows_time") || k === "event" || k === "manual");
   const fresh: Record<FlowTrigger["kind"], FlowTrigger> = {
     event: { kind: "event", event: "contact.created" },
     schedule: { kind: "schedule", freq: "monthly", day: 1, time: "09:00", audience: { kind: "none" } },
@@ -308,7 +308,7 @@ function StepPicker({ off, allowIf, onPick, onClose }: { off: string[]; allowIf:
   const t = useTranslations("flows");
   const L = useL();
   const [q, setQ] = useState("");
-  const all = (Object.entries(ACTIONS) as [ActionType, ActionDef][]).filter(([k, a]) => !(a.feature && off.includes(a.feature)) && (k !== "if" || allowIf) && (!q.trim() || `${a.ar} ${a.en} ${a.desc.ar} ${a.desc.en}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const all = (Object.entries(ACTIONS) as [ActionType, ActionDef][]).filter(([k, a]) => !(a.feature && off.includes(a.feature)) && !off.includes(partOf(k) ?? "") && (k !== "if" || allowIf) && (!q.trim() || `${a.ar} ${a.en} ${a.desc.ar} ${a.desc.en}`.toLowerCase().includes(q.trim().toLowerCase())));
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-brand bg-surface p-3">
       <div className="flex gap-2">

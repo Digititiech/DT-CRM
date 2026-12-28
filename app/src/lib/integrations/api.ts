@@ -6,6 +6,7 @@ import { emit } from "@/lib/automation/emit";
 import { normalizePhone } from "@/lib/phone/countries";
 import { authenticateApiKey } from "./service";
 import type { ApiScope } from "./catalog";
+import { featuresOf } from "@/lib/platform/rollout";
 import { companyHas } from "@/lib/permissions/features";
 
 /**
@@ -30,7 +31,7 @@ function rateLimit(keyId: string) {
 const FEATURE_OF: Record<string, string> = {
   contacts: "contacts", fields: "contacts", tags: "tags", workflows: "work", cards: "work", notes: "work", tasks: "tasks",
   conversations: "inbox", messages: "inbox", templates: "templates", numbers: "inbox", campaigns: "campaigns",
-  users: "users", forms: "forms", reports: "reports", finance: "finance", automations: "flows",
+  users: "users", forms: "forms", reports: "reports", finance: "finance", automations: "flows_api",
 };
 
 export type ApiCtx = { companyId: string; keyId: string; scopes: ApiScope[]; tx: Tx };
@@ -48,8 +49,7 @@ export function api(scope: ApiScope | null, fn: (c: ApiCtx, req: Request, params
         // A key can't reach a feature the company's plan doesn't include.
         const feature = scope ? FEATURE_OF[scope.split(":")[0]] : undefined;
         if (feature) {
-          const [c] = await tx.select({ features: s.company.features }).from(s.company).where(eq(s.company.id, key.companyId));
-          if (!companyHas((c?.features ?? {}) as Record<string, boolean>, feature)) throw new ApiError(403, "not_in_plan", `the company's plan does not include ${feature}`);
+          if (!companyHas(await featuresOf(tx, key.companyId), feature)) throw new ApiError(403, "not_in_plan", `the company's plan does not include ${feature}`);
         }
         return fn({ ...key, tx }, req, params);
       });

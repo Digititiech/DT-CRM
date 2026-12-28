@@ -289,8 +289,16 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     owner, cards, tasks, alerts, all finance steps, if/wait/wait_until/stop. Guards: no deletes/permissions/campaign launch/voids as actions,
     posting to the books only when the flow allows it, daily message cap per customer, 1000 customers per scheduled start, loop switch-off
     (20 runs/hour/customer), chain depth 3, stop-all switch, stop goals (stopOn). Feature "flows" (extras publish/runs/run) in the top and
-    partner packages only. The old rules (lib/automation) keep running unchanged. Next: phase 2 (remaining events/actions, wait for an event,
+    partner packages by default. The old rules (lib/automation) keep running unchanged. Next: phase 2 (remaining events/actions, wait for an event,
     approval, calculations, company variables, copying old rules), then the canvas, integrations, plain-words drafting.
+  - [x] (owner, 2026-12-28, same branch) Packages choose automation piece by piece: "automations" = simple rules, "flows" = advanced, and
+    its parts (features with `partOf`, package/company only, never in the employee matrix): flows_time, flows_branches, flows_finance,
+    flows_api. Add a part for every later automation function (integrations, plain-words drafting…). Closed trial: config.rollout.flows
+    "house" (default: only the platform CRM, whatever the packages say) or "plans"; switched in Platform → Packages. Read a company's real
+    features with lib/platform/rollout.ts featuresOf(), not company.features. Saving packages can also apply just the changed features to
+    companies already on them.
+  - Decision (owner, 2026-12-28): payment gateways come later, e.g. Thawani and Stripe, and subscriptions will be collected through them.
+    To be discussed with him first.
   - [ ] Later (owner, 2026-12-28: "remember this to build it later"): AI agents (digital employees), spec in
     `docs/ai-agents-build-spec.md` (owner's document, kept as given). Do not start before the owner says so. Read it in full first.
     Its phases 0-6 go in order, each behind its measured gate. Core rules: agents start at "suggest"; no payment, campaign launch,

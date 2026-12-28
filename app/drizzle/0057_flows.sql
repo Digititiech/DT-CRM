@@ -113,11 +113,11 @@ ALTER TABLE fin_doc ADD COLUMN overdue_at timestamptz;
 --> statement-breakpoint
 UPDATE fin_doc SET overdue_at = now() WHERE kind = 'invoice' AND status IN ('issued', 'partially_paid') AND due_date < (now() AT TIME ZONE 'Asia/Dubai')::date;
 --> statement-breakpoint
--- Flows belong to the top package (and partners); a feature missing from a company's switches counts as on, so switch it off for the others.
-UPDATE company SET features = coalesce(features, '{}'::jsonb) || '{"flows":false}'::jsonb WHERE plan IN ('basic', 'pro');
+-- Flows and their parts belong to the top package (and partners); a feature missing from a company's switches counts as on, so switch them off for the others.
+UPDATE company SET features = coalesce(features, '{}'::jsonb) || '{"flows":false,"flows_time":false,"flows_branches":false,"flows_finance":false,"flows_api":false}'::jsonb WHERE plan IN ('basic', 'pro') AND NOT is_operator;
 --> statement-breakpoint
-UPDATE platform_setting SET value = jsonb_set(value, '{full,features}', (value #> '{full,features}') || '"flows"'::jsonb)
+UPDATE platform_setting SET value = jsonb_set(value, '{full,features}', (value #> '{full,features}') || '["flows","flows_time","flows_branches","flows_finance","flows_api"]'::jsonb)
   WHERE key = 'plans' AND jsonb_typeof(value #> '{full,features}') = 'array' AND NOT (value #> '{full,features}') ? 'flows';
 --> statement-breakpoint
-UPDATE platform_setting SET value = jsonb_set(value, '{partner,features}', (value #> '{partner,features}') || '"flows"'::jsonb)
+UPDATE platform_setting SET value = jsonb_set(value, '{partner,features}', (value #> '{partner,features}') || '["flows","flows_time","flows_branches","flows_finance","flows_api"]'::jsonb)
   WHERE key = 'plans' AND jsonb_typeof(value #> '{partner,features}') = 'array' AND NOT (value #> '{partner,features}') ? 'flows';

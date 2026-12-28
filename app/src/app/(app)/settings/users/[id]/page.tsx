@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
-import { FEATURES, PRESETS, HOUSE_PRESETS, companyHas, LEVELS, type Permissions } from "@/lib/permissions/features";
+import { EMPLOYEE_FEATURES, PRESETS, HOUSE_PRESETS, companyHas, LEVELS, type Permissions } from "@/lib/permissions/features";
 import { PLATFORM_PERMS } from "@/lib/platform/staff";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
@@ -41,7 +41,7 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
   const isAdmin = u.role === "admin";
   const perms: Permissions =
     isAdmin && !Object.keys(saved).length
-      ? Object.fromEntries(FEATURES.map((f) => [f.key, { level: "write" as const, extras: Object.fromEntries((f.extras ?? []).map((e) => [e.key, true])) }]))
+      ? Object.fromEntries(EMPLOYEE_FEATURES.map((f) => [f.key, { level: "write" as const, extras: Object.fromEntries((f.extras ?? []).map((e) => [e.key, true])) }]))
       : saved;
   const groups = ["communication", "contacts", "work", "admin"] as const;
   const L = (x: { labelAr: string; labelEn: string }) => (locale === "en" ? x.labelEn : x.labelAr);
@@ -177,7 +177,7 @@ export default async function UserPermissions({ params }: { params: Promise<{ id
             <legend className="px-3 text-sm font-semibold text-brand">{t(`groups.${g}`)}</legend>
             <table className="w-full text-sm">
               <tbody>
-                {FEATURES.filter((f) => f.group === g).map((f) => {
+                {EMPLOYEE_FEATURES.filter((f) => f.group === g).map((f) => {
                   // Staff & permissions always stays with a company admin (no lock-out).
                   const on = companyHas(me.companyFeatures, f.key) && !(isAdmin && f.key === "users");
                   const cur = perms[f.key]?.level ?? "hidden";

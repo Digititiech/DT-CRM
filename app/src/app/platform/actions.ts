@@ -219,8 +219,13 @@ export async function savePlansAction(f: FormData): Promise<Result> {
         },
       ]),
     );
-    await savePlans(p, plans);
-    revalidatePath("/platform/plans");
+    await savePlans(p, plans, undefined, f.get("applyNow") === "on");
+    const flows = f.get("rollout_flows");
+    if (p.platformRole === "admin" && (flows === "house" || flows === "plans")) {
+      const { getPlatformConfig, savePlatformSection } = await import("@/lib/platform/config");
+      if ((await getPlatformConfig()).rollout.flows !== flows) await savePlatformSection(p, "rollout", { flows });
+    }
+    revalidatePath("/", "layout");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: readable(e) };

@@ -2,7 +2,7 @@
 
 A flow is a chain of steps the program runs by itself. It starts from an event or a time, remembers its place while waiting, and never does a step twice.
 
-Where: Settings → Advanced automation. Company admins see it when the company's package includes it.
+Where: Settings → Advanced automation. Company admins see it when the company's package includes it. A package may include only some parts: timed starts, branches, automatic billing and the API.
 
 ## Your first flow
 

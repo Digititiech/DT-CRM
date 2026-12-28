@@ -4,6 +4,7 @@ import { withSystem, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { contactQueryFrom, contactWhere } from "@/lib/contacts/list";
 import { companyHas } from "@/lib/permissions/features";
+import { featuresOf } from "@/lib/platform/rollout";
 import { getCompanySettings } from "@/lib/settings/company";
 import { loadFlowCtx, passes } from "./context";
 import { addDays, dayDiff, dayOf, localDay, nextFire } from "./time";
@@ -30,8 +31,7 @@ export async function saveFlowSettings(tx: Tx, v: Partial<FlowSettings>) {
 }
 
 export async function flowsAllowed(tx: Tx, companyId: string) {
-  const [c] = await tx.select({ features: s.company.features }).from(s.company).where(eq(s.company.id, companyId));
-  return companyHas((c?.features ?? {}) as Record<string, boolean>, "flows");
+  return companyHas(await featuresOf(tx, companyId), "flows");
 }
 
 type FlowRow = typeof s.flow.$inferSelect;
@@ -191,7 +191,7 @@ export async function runSchedules(companyId: string, db?: Db, now = new Date())
     companyId,
     async (tx) => {
       const rows = await tx.select({ id: s.flow.id }).from(s.flow).where(and(eq(s.flow.active, true), isNotNull(s.flow.nextRunAt), lte(s.flow.nextRunAt, now)));
-      return rows.length && !(await getFlowSettings(tx)).paused && (await flowsAllowed(tx, companyId)) ? rows : [];
+      return rows.length && !(await getFlowSettings(tx)).paused && companyHas(await featuresOf(tx, companyId), "flows_time") ? rows : [];
     },
     db,
   );

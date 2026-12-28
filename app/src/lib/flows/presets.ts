@@ -6,11 +6,11 @@ import type { FlowDef, FlowStep } from "./types";
 
 const st = (id: string, type: FlowStep["type"], w: Record<string, unknown> = {}): FlowStep => ({ id, type, with: w, onError: "stop" });
 const opt = (o: Partial<FlowDef["options"]> = {}): FlowDef["options"] => ({ reentry: "always", allowFinance: false, stopOn: [], ...o });
-type Preset = { key: string; ar: string; en: string; descAr: string; descEn: string; finance: boolean; def: FlowDef };
+type Preset = { key: string; ar: string; en: string; descAr: string; descEn: string; finance: boolean; time?: boolean; def: FlowDef };
 
 export const PRESETS: Preset[] = [
   {
-    key: "subscription", finance: true, ar: "فاتورة اشتراك شهرية", en: "Monthly subscription invoice",
+    key: "subscription", finance: true, time: true, ar: "فاتورة اشتراك شهرية", en: "Monthly subscription invoice",
     descAr: "في يوم محدد من كل شهر: فاتورة لكل عميل يحمل وسماً، تُصدر وتُرسل له", descEn: "On a set day each month: an invoice for every customer with a tag, issued and sent",
     def: { trigger: { kind: "schedule", freq: "monthly", day: 1, time: "09:00", audience: { kind: "tag", tag: "" } }, match: "all", conditions: [], steps: [st("s1", "create_invoice", { lines: [{ itemId: "", description: "", qty: "1", price: "" }], days: "7" }), st("s2", "issue_doc"), st("s3", "send_doc", { text: "" })], options: opt({ allowFinance: true }) },
   },
@@ -30,7 +30,7 @@ export const PRESETS: Preset[] = [
     def: { trigger: { kind: "event", event: "quote.sent" }, match: "all", conditions: [], steps: [st("s1", "wait", { amount: "2", unit: "days" }), st("s2", "send_text", { text: "" }), st("s3", "wait", { amount: "2", unit: "days" }), st("s4", "notify", { users: ["owner"], text: "" })], options: opt({ stopOn: ["quote.accepted", "quote.rejected", "quote.expired"] }) },
   },
   {
-    key: "renewal", finance: false, ar: "تنبيه قبل انتهاء عقد", en: "Alert before a contract ends",
+    key: "renewal", finance: false, time: true, ar: "تنبيه قبل انتهاء عقد", en: "Alert before a contract ends",
     descAr: "قبل 30 يوماً من تاريخ في بيانات العميل: مهمة لمسؤوله", descEn: "30 days before a date in the customer's data: a task for their owner",
     def: { trigger: { kind: "date", source: "contact_field", offsetDays: -30, time: "09:00", repeat: "none" }, match: "all", conditions: [], steps: [st("s1", "create_task", { title: "", assignee: "owner", dueHours: "48" })], options: opt() },
   },

@@ -80,7 +80,7 @@ export function subscriptionPrice(plan: Plan, extras: Partial<Extras>, period: "
 
 const limit = (v: unknown) => (v === null || v === "" || v === undefined ? null : Math.max(0, Math.floor(Number(v)) || 0));
 
-export async function savePlans(by: PlatformActor, plans: Record<string, { nameAr?: string; nameEn?: string; features?: string[]; limits?: Partial<Record<keyof Limits, unknown>>; billing?: string; pricing?: PricingInput }>, db: Db = getDb()) {
+export async function savePlans(by: PlatformActor, plans: Record<string, { nameAr?: string; nameEn?: string; features?: string[]; limits?: Partial<Record<keyof Limits, unknown>>; billing?: string; pricing?: PricingInput }>, db: Db = getDb(), applyNow = false) {
   if (!canPlatform(by, "plans")) throw new Error("forbidden");
   const cur = await getPlans(db);
   const value = Object.fromEntries(
@@ -100,7 +100,21 @@ export async function savePlans(by: PlatformActor, plans: Record<string, { nameA
     }),
   );
   await db.insert(s.platformSetting).values({ key: "plans", value }).onConflictDoUpdate({ target: s.platformSetting.key, set: { value, updatedAt: new Date() } });
+  if (applyNow) await applyChanges(by, cur, value as Record<PlanKey, Plan>, db);
   return value as Record<PlanKey, Plan>;
+}
+
+/**
+ * Gives companies already on a package the features switched on or off in this save, and nothing
+ * else: what was set by hand for one company, and the limits, stay.
+ */
+async function applyChanges(by: PlatformActor, before: Record<PlanKey, Plan>, now: Record<PlanKey, Plan>, db: Db) {
+  for (const k of PLAN_KEYS) {
+    const diff = Object.fromEntries(FEATURE_KEYS.filter((f) => before[k].features.includes(f) !== now[k].features.includes(f)).map((f) => [f, now[k].features.includes(f)]));
+    if (!Object.keys(diff).length) continue;
+    const rows = await db.update(s.company).set({ features: sql`${s.company.features} || ${JSON.stringify(diff)}::jsonb` }).where(and(eq(s.company.plan, k), eq(s.company.isOperator, false))).returning({ id: s.company.id });
+    for (const c of rows) await audit(db, c.id, by, "platform.features", { plan: k, ...diff });
+  }
 }
 
 const featureMap = (features: string[]) => Object.fromEntries(FEATURE_KEYS.map((k) => [k, features.includes(k)]));

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin/guard";
-import { FEATURES, PRESETS, HOUSE_PRESETS, type Permissions } from "@/lib/permissions/features";
+import { EMPLOYEE_FEATURES, PRESETS, HOUSE_PRESETS, type Permissions } from "@/lib/permissions/features";
 import { setUserPermissions } from "@/lib/platform/companies";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -17,7 +17,7 @@ export async function savePermissionsAction(userId: string, f: FormData): Promis
     if (preset && all[preset]) perms = all[preset];
     else {
       perms = {};
-      for (const def of FEATURES) {
+      for (const def of EMPLOYEE_FEATURES) {
         const level = String(f.get(`lvl_${def.key}`) ?? "hidden") as Permissions[string]["level"];
         const extras: Record<string, boolean> = {};
         for (const e of def.extras ?? []) if (f.get(`ex_${def.key}_${e.key}`) === "on") extras[e.key] = true;

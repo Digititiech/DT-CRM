@@ -4,7 +4,8 @@ import { Icon } from "@/components/icons";
 import { actorOf } from "@/lib/auth";
 import { companyHas } from "@/lib/permissions/features";
 import { abilities, requireSettings } from "@/lib/guard";
-import { DATE_SOURCES, eventDef } from "@/lib/flows/registry";
+import { DATE_SOURCES, eventDef, partOf } from "@/lib/flows/registry";
+import { walkSteps } from "@/lib/flows/types";
 import { PRESETS } from "@/lib/flows/presets";
 import { flowSettings, listFlows } from "@/lib/flows/service";
 import { FlowToggle, NewFlow, SettingsPanel } from "./list-controls";
@@ -61,7 +62,7 @@ export default async function FlowsPage() {
           <h2 className="font-bold">{t("startFrom")}</h2>
           <p className="text-sm text-muted">{t("startHelp")}</p>
           <ul className="divide-y divide-line-soft rounded-[14px] border border-line bg-surface">
-            {PRESETS.filter((p) => !p.finance || companyHas(user.companyFeatures, "finance")).map((p) => (
+            {PRESETS.filter((p) => (!p.finance || companyHas(user.companyFeatures, "finance")) && (!p.time || companyHas(user.companyFeatures, "flows_time")) && [...walkSteps(p.def.steps)].every((x) => { const part = partOf(x.type); return !part || companyHas(user.companyFeatures, part); })).map((p) => (
               <li key={p.key}><NewFlow preset={p.key} label={en ? p.en : p.ar} help={en ? p.descEn : p.descAr} /></li>
             ))}
           </ul>

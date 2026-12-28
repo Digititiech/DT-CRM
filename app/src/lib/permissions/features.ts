@@ -19,6 +19,8 @@ export type FeatureDef = {
   extras?: { key: string; labelAr: string; labelEn: string }[];
   /** Features that only company admins may ever reach (no read/write grants). */
   adminOnly?: boolean;
+  /** A part of another feature: switched per package or company only, never per employee. Needs its parent on. */
+  partOf?: string;
 };
 
 export const FEATURES: FeatureDef[] = [
@@ -65,12 +67,16 @@ export const FEATURES: FeatureDef[] = [
   { key: "reports", group: "admin", labelAr: "التقارير", labelEn: "Reports", extras: [
     { key: "export", labelAr: "تصدير التقارير", labelEn: "Export reports" },
   ] },
-  { key: "automations", group: "admin", labelAr: "الأتمتة", labelEn: "Automations" },
+  { key: "automations", group: "admin", labelAr: "الأتمتة البسيطة (قواعد)", labelEn: "Simple automation (rules)" },
   { key: "flows", group: "admin", labelAr: "الأتمتة المتقدمة (المسارات)", labelEn: "Advanced automation (flows)", extras: [
     { key: "publish", labelAr: "نشر المسارات وتشغيلها وإيقافها", labelEn: "Publish and switch flows on or off" },
     { key: "runs", labelAr: "سجل التشغيل", labelEn: "Run log" },
     { key: "run", labelAr: "بدء مسار يدوياً وإيقاف التشغيل وإعادته", labelEn: "Start flows by hand, stop and retry runs" },
   ] },
+  { key: "flows_time", partOf: "flows", group: "admin", labelAr: "البدء في موعد أو حول تاريخ", labelEn: "Start at a time or around a date" },
+  { key: "flows_branches", partOf: "flows", group: "admin", labelAr: "الفروع حسب الشروط (إذا / وإلا)", labelEn: "Branches by conditions (if / else)" },
+  { key: "flows_finance", partOf: "flows", group: "admin", labelAr: "الفوترة الآلية (عروض وفواتير ودفعات)", labelEn: "Automatic billing (quotes, invoices, payments)" },
+  { key: "flows_api", partOf: "flows", group: "admin", labelAr: "إدارة المسارات وتشغيلها عبر الـAPI", labelEn: "Manage and start flows through the API" },
   { key: "numbers", group: "admin", labelAr: "أرقام الواتساب", labelEn: "WhatsApp numbers" },
   { key: "users", group: "admin", labelAr: "الموظفون والصلاحيات", labelEn: "Staff & permissions" },
   { key: "company", group: "admin", labelAr: "بيانات الشركة", labelEn: "Company settings" },
@@ -80,6 +86,8 @@ export const FEATURES: FeatureDef[] = [
 ];
 
 export const FEATURE_KEYS = FEATURES.map((f) => f.key);
+/** What an employee's matrix lists: whole features, not the parts a package is made of. */
+export const EMPLOYEE_FEATURES = FEATURES.filter((f) => !f.partOf);
 const byKey = new Map(FEATURES.map((f) => [f.key, f]));
 
 /** Stored on user.permissions: { [feature]: { level, extras: { [extra]: true } } } */
@@ -146,8 +154,9 @@ const permsOf = (subject: Subject): Permissions =>
 const adminPerms = (subject: Subject): Permissions => subject.permissions ?? {};
 
 export function companyHas(features: CompanyFeatures, key: string) {
-  if (!byKey.has(key)) return false;
-  return features[key] !== false;
+  const def = byKey.get(key);
+  if (!def || features[key] === false) return false;
+  return !def.partOf || features[def.partOf] !== false;
 }
 
 /**

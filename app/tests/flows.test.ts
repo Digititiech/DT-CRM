@@ -43,11 +43,13 @@ beforeEach(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   process.env.BETTER_AUTH_URL = "https://x.test";
   await resetData(owner.pool);
+  await q(`INSERT INTO platform_setting (key, value) VALUES ('config', '{"rollout":{"flows":"plans"}}') ON CONFLICT (key) DO UPDATE SET value=excluded.value`);
   await q(`INSERT INTO "user" (id, name, email, role, company_id, email_verified) VALUES ('adm1','Admin','adm@co.test','admin',$1,true), ('agt1','Agent','agt@co.test','agent',$1,true), ('adm2','Admin2','adm2@co.test','admin',$2,true) ON CONFLICT DO NOTHING`, [CO, OTHER_CO]);
   await q(`INSERT INTO whatsapp_number (company_id, label, phone, status, type) VALUES ($1,'خدمة','971500000099','connected','customer_service')`, [CO]);
   [{ id: cid }] = await q(`INSERT INTO contact (company_id, phone, name, owner_user_id) VALUES ($1,'971500000001','سالم علي','agt1') RETURNING id`, [CO]);
 });
 afterAll(async () => {
+  await q(`DELETE FROM platform_setting WHERE key='config'`);
   const { getPool } = await import("../src/db/client");
   await getPool().end();
   await app.pool.end();
@@ -338,6 +340,24 @@ describe("isolation and permissions", () => {
     await fire("contact.created", { contactId: cid });
     await tick();
     expect(await runs(id)).toHaveLength(0);
+    await q(`UPDATE company SET features='{}' WHERE id=$1`, [CO]);
+  });
+  it("on closed trial it works only in the platform's own CRM; package parts are switched one by one", async () => {
+    const tag = [step("a", "add_tag", { tag: "x" })];
+    const id = await live(def({ kind: "event", event: "contact.created" }, tag));
+    await q(`UPDATE platform_setting SET value='{}' WHERE key='config'`); // the default: closed
+    await fire("contact.created", { contactId: cid });
+    await tick();
+    expect(await runs(id)).toHaveLength(0);
+    await q(`UPDATE company SET is_operator=true WHERE id=$1`, [CO]);
+    await fire("contact.created", { contactId: cid });
+    await tick();
+    expect(await runs(id)).toHaveLength(1);
+    await q(`UPDATE company SET is_operator=false WHERE id=$1`, [CO]);
+    await q(`UPDATE platform_setting SET value='{"rollout":{"flows":"plans"}}' WHERE key='config'`);
+    await q(`UPDATE company SET features='{"flows_time":false,"flows_branches":false,"flows_finance":false}' WHERE id=$1`, [CO]);
+    await expect(live(def({ kind: "schedule", freq: "daily", time: "09:00", audience: { kind: "tag", tag: "x" } }, [step("i", "if", {}, { conditions: [{ field: "contact.name", op: "set" }] }), step("r", "create_quote", { lines: [{ description: "x", price: "1" }] })]))).rejects.toMatchObject({ issues: [{ code: "not_in_plan" }, { stepId: "i", code: "not_in_plan" }, { stepId: "r", code: "not_in_plan" }] });
+    await live(def({ kind: "event", event: "contact.created" }, tag));
     await q(`UPDATE company SET features='{}' WHERE id=$1`, [CO]);
   });
   it("chosen things must belong to the company", async () => {

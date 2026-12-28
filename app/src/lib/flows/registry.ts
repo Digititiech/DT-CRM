@@ -120,6 +120,8 @@ export const ACTIONS = {
 } as const satisfies Record<string, ActionDef>;
 export type ActionType = keyof typeof ACTIONS;
 export const ACTION_TYPES = Object.keys(ACTIONS) as ActionType[];
+/** The package part a step belongs to, if any (see "partOf" in lib/permissions/features.ts). */
+export const partOf = (type: string): "flows_finance" | "flows_branches" | null => (type === "if" ? "flows_branches" : actionDef(type)?.group === "finance" ? "flows_finance" : null);
 export const actionDef = (k: string): ActionDef | undefined => (ACTIONS as Record<string, ActionDef>)[k];
 
 /* ------------------------------------------------------------------ variables */

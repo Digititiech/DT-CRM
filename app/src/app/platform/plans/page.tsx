@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { getPlans, PLAN_CURRENCIES, PLAN_KEYS } from "@/lib/platform/plans";
+import { getPlatformConfig } from "@/lib/platform/config";
 import { canPlatform } from "@/lib/platform/staff";
 import { FEATURES } from "@/lib/permissions/features";
 import { ActionForm } from "@/components/action-form";
@@ -15,7 +16,7 @@ export default async function Plans() {
   if (!canPlatform(me, "plans")) redirect("/platform");
   const t = await getTranslations("platform.plans");
   const locale = await getLocale();
-  const plans = await getPlans();
+  const [plans, cfg] = await Promise.all([getPlans(), getPlatformConfig()]);
   const num = "h-9 w-24 rounded-lg border border-line bg-surface px-2 text-center text-sm tabular-nums outline-none focus:border-brand";
   return (
     <div className="flex max-w-5xl flex-col gap-4 px-4 py-6 md:px-8">
@@ -24,6 +25,16 @@ export default async function Plans() {
         <p className="text-sm text-muted">{t("help")}</p>
       </div>
       <ActionForm action={savePlansAction} className="flex flex-col gap-4">
+        {me.platformRole === "admin" && (
+          <label className="flex flex-col gap-1.5 rounded-[14px] border border-line bg-surface p-4">
+            <span className="font-semibold">{t("rollout")}</span>
+            <span className="text-sm text-muted">{t("rolloutHelp")}</span>
+            <select name="rollout_flows" defaultValue={cfg.rollout.flows} className="h-10 max-w-md rounded-lg border border-line bg-surface px-3 text-sm">
+              <option value="house">{t("rollout_house")}</option>
+              <option value="plans">{t("rollout_plans")}</option>
+            </select>
+          </label>
+        )}
         <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
@@ -54,7 +65,7 @@ export default async function Plans() {
               </tr>
               {FEATURES.map((f) => (
                 <tr key={f.key} className="border-t border-line-soft">
-                  <td className="px-4 py-2">{locale === "en" ? f.labelEn : f.labelAr}</td>
+                  <td className={`py-2 pe-4 ${f.partOf ? "ps-9 text-muted" : "ps-4"}`}>{locale === "en" ? f.labelEn : f.labelAr}</td>
                   {PLAN_KEYS.map((k) => (
                     <td key={k} className="px-3 py-2 text-center">
                       <input type="checkbox" name={`${k}_f_${f.key}`} defaultChecked={plans[k].features.includes(f.key)} aria-label={`${plans[k].nameAr}: ${f.labelAr}`} className="h-4 w-4 accent-[var(--brand)]" />
@@ -124,6 +135,10 @@ export default async function Plans() {
           </table>
         </div>
         <p className="text-xs text-muted">{t("note")}</p>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="applyNow" className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
+          <span><span className="font-semibold">{t("applyNow")}</span><span className="block text-xs text-muted">{t("applyNowHelp")}</span></span>
+        </label>
         <button className={`${btnCls} self-start`}>{t("save")}</button>
       </ActionForm>
     </div>
