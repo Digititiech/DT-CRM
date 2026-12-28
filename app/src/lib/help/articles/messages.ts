@@ -339,7 +339,7 @@ A customer whose language is English gets the English text if there is one, othe
   {
     slug: "avoid-ban", category: "messages", related: ["campaigns", "link-number"],
     ar: {
-      title: "حماية رقمك واستمرارية الإرسال", summary: "ما الذي يسبب الحظر، وكيف تقلل خطره.", keywords: "حظر باند ban محظور تقييد سبام ارسال جماعي حماية الرقم",
+      title: "حماية رقمك واستمرارية الإرسال", summary: "ما الذي يسبب الحظر، وكيف تقلل خطره.", keywords: "حظر باند ban محظور تقييد سبام ارسال جماعي حماية الرقم واتساب رسمي معتمد ميتا api",
       body: `
 الربط بالأجهزة المرتبطة ليس خدمة رسمية من واتساب. الاستخدام العادي قليل الخطر، والإرسال الجماعي هو السبب الأول للحظر.
 
@@ -359,11 +359,14 @@ A customer whose language is English gets the English text if there is one, othe
 - لا يرسل لمن فعّل عدم الإزعاج أو كتب كلمة الإيقاف.
 - يطبق حداً يومياً لكل رقم في الحملات.
 
+## واتساب المعتمد: قريباً
+نعمل على إتاحة الربط عبر واتساب للأعمال المعتمد من Meta، بمتطلباته ورسومه الخاصة، لمن يحتاج إرسالاً رسمياً وحملات كبيرة. إذا كان يهمك، فراسل فريقنا ليرشدك إلى الأنسب لحجم إرسالك.
+
 ! هذه الإجراءات تقلل الخطر ولا تلغيه. إذا قُيّد الرقم، فأوقف الحملات فوراً واتبع ما يظهر في واتساب على الهاتف.
 `,
     },
     en: {
-      title: "Protect your number and keep sending", summary: "What causes bans and how to lower the risk.", keywords: "ban banned blocked restricted spam bulk sending protect number",
+      title: "Protect your number and keep sending", summary: "What causes bans and how to lower the risk.", keywords: "ban banned blocked restricted spam bulk sending protect number official whatsapp meta",
       body: `
 Linking through linked devices is not an official WhatsApp service. Ordinary use carries little risk; bulk sending is the main cause of bans.
 
@@ -382,6 +385,9 @@ Linking through linked devices is not an official WhatsApp service. Ordinary use
 - Automatic messages go out slowly, with random gaps.
 - It never writes to customers with do not disturb, or who wrote a stop word.
 - Campaigns have a daily limit per number.
+
+## Official WhatsApp: coming soon
+We are working on linking through Meta's official WhatsApp Business, which has its own requirements and fees, for those who need official sending and large campaigns. If it interests you, write to our team and they will advise what suits your volume.
 
 ! These lower the risk; they don't remove it. If a number is restricted, stop campaigns at once and follow what WhatsApp shows on the phone.
 `,
