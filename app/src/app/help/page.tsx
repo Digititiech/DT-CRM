@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { getPlatformConfig } from "@/lib/platform/config";
-import { articleFor, isLang, visible } from "@/lib/help";
+import { articleFor, isLang, searchDocs, visible } from "@/lib/help";
 import { CATEGORIES } from "@/lib/help/types";
 import { Icon, type IconName } from "@/components/icons";
 import { HelpContact, HelpFrame, helpLabels } from "@/components/help/help-frame";
@@ -37,7 +37,7 @@ export default async function Help({ searchParams }: { searchParams: Promise<{ f
         <h1 className="text-3xl font-bold leading-snug md:text-4xl">{t("heading")}</h1>
         <p className="mb-6 mt-2 text-gray-600">{t("lead")}</p>
       </div>
-      <div className="mx-auto max-w-2xl"><HelpSearch big lang={lang} labels={await helpLabels()} initial={typeof sp.q === "string" ? sp.q.slice(0, 100) : ""} /></div>
+      <HelpSearch big lang={lang} labels={await helpLabels()} docs={searchDocs(lang, platform)} initial={typeof sp.q === "string" ? sp.q.slice(0, 100) : ""}>
       <div className="mt-12 grid gap-x-10 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
         {cats.map((c) => (
           <section key={c.key} id={c.key} aria-labelledby={`c-${c.key}`} className="scroll-mt-24">
@@ -55,6 +55,7 @@ export default async function Help({ searchParams }: { searchParams: Promise<{ f
           </section>
         ))}
       </div>
+      </HelpSearch>
       <HelpContact />
     </HelpFrame>
   );

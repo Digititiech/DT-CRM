@@ -7,15 +7,19 @@ import { buildIndex, highlight, search, type SearchDoc } from "@/lib/help/search
 
 type Labels = { search: string; clear: string; none: string; noneHint: string; loading: string; failed: string; found: string };
 
-/** The help center's search box: answers as you type, "/" jumps to it, arrows and Enter pick. */
-export function HelpSearch({ lang, labels, initial = "", big = false, children }: { lang: string; labels: Labels; initial?: string; big?: boolean; children?: React.ReactNode }) {
+/**
+ * The help center's search box: answers as you type, "/" jumps to it, arrows and Enter pick.
+ * The help page hands over `docs`, so nothing is asked of the server; articles fetch them on first use.
+ * `children` (the list of categories) gives way to the matching articles while there is a search.
+ */
+export function HelpSearch({ lang, labels, initial = "", big = false, docs: ready, children }: { lang: string; labels: Labels; initial?: string; big?: boolean; docs?: SearchDoc[]; children?: React.ReactNode }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState(initial);
-  const [docs, setDocs] = useState<SearchDoc[] | null>(null);
+  const [docs, setDocs] = useState<SearchDoc[] | null>(ready ?? null);
   const [failed, setFailed] = useState(false);
   const [at, setAt] = useState(0);
-  const asked = useRef(false);
+  const asked = useRef(!!ready);
 
   const load = () => {
     if (asked.current) return;
@@ -62,7 +66,7 @@ export function HelpSearch({ lang, labels, initial = "", big = false, children }
       ) : hits.length === 0 ? (
         <div className="p-3">
           <p className="font-semibold">{labels.none}</p>
-          <p className="mt-1 text-sm text-gray-600">{labels.noneHint}</p>
+          <a href="#support" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-brand">{labels.noneHint}</a>
         </div>
       ) : (
         <ul id="help-results" className={big ? "divide-y divide-gray-200 border-y border-gray-200" : ""}>
@@ -83,7 +87,7 @@ export function HelpSearch({ lang, labels, initial = "", big = false, children }
 
   return (
     <>
-      <div className="relative" role="search">
+      <div className={`relative ${big ? "mx-auto max-w-2xl" : ""}`} role="search">
         <span className="pointer-events-none absolute inset-y-0 start-3.5 flex items-center text-gray-500"><Icon name="search" size={big ? 20 : 17} /></span>
         <input
           ref={input}
@@ -110,7 +114,7 @@ export function HelpSearch({ lang, labels, initial = "", big = false, children }
         )}
         {!big && results}
       </div>
-      {big && (results || children)}
+      {big && (results ? <div className="mx-auto max-w-2xl">{results}</div> : children)}
     </>
   );
 }

@@ -339,7 +339,7 @@ A customer whose language is English gets the English text if there is one, othe
   {
     slug: "avoid-ban", category: "messages", related: ["campaigns", "link-number"],
     ar: {
-      title: "حماية رقمك من حظر واتساب", summary: "ما الذي يسبب الحظر، وكيف تقلل خطره.", keywords: "حظر باند ban محظور تقييد سبام ارسال جماعي حماية الرقم",
+      title: "حماية رقمك واستمرارية الإرسال", summary: "ما الذي يسبب الحظر، وكيف تقلل خطره.", keywords: "حظر باند ban محظور تقييد سبام ارسال جماعي حماية الرقم",
       body: `
 الربط بالأجهزة المرتبطة ليس خدمة رسمية من واتساب. الاستخدام العادي قليل الخطر، والإرسال الجماعي هو السبب الأول للحظر.
 
@@ -363,7 +363,7 @@ A customer whose language is English gets the English text if there is one, othe
 `,
     },
     en: {
-      title: "Protect your number from a WhatsApp ban", summary: "What causes bans and how to lower the risk.", keywords: "ban banned blocked restricted spam bulk sending protect number",
+      title: "Protect your number and keep sending", summary: "What causes bans and how to lower the risk.", keywords: "ban banned blocked restricted spam bulk sending protect number",
       body: `
 Linking through linked devices is not an official WhatsApp service. Ordinary use carries little risk; bulk sending is the main cause of bans.
 

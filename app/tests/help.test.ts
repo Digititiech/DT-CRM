@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
-import { articleFor, fillBody, headingsOf, label, searchDocs, visible } from "@/lib/help";
+import { articleBy, articleFor, fillBody, headingsOf, label, searchDocs, visible } from "@/lib/help";
 import { ARTICLES } from "@/lib/help/articles";
 import { buildIndex, search } from "@/lib/help/search";
 import { FEATURES } from "@/lib/permissions/features";
@@ -94,6 +94,10 @@ describe("search", () => {
       ["ختم", "document-design"], ["الدوام", "company-settings"], ["حملة", "campaigns"], ["فاتورة شهرية تلقائية", "flows"], ["اشعارات الايفون", "install-app"],
       ["من غير الصلاحيات سجل", "audit-log"], ["api", "api"], ["جدولة رسالة", "files-and-scheduling"], ["تقييم جوجل", "complaints-and-ratings"], ["نقل عملاء موظف", "share-and-transfer"],
     ] as const) expect(top(q), q).toContain(slug);
+  });
+  it("the number-protection article keeps its address, is still found by «حظر», and its title does not scare", () => {
+    expect(articleBy("avoid-ban", false)!.ar.title).toBe("حماية رقمك واستمرارية الإرسال");
+    expect(top("حظر", 1)).toEqual(["avoid-ban"]);
   });
   it("finds what people type in English", () => {
     for (const [q, slug] of [["link whatsapp number", "link-number"], ["cancel invoice", "invoices"], ["forgot password", "sign-in"], ["import excel", "import-customers"], ["add employee", "employees"], ["stamp", "document-design"], ["webhooks", "webhooks"]] as const) expect(top(q, 3, en), q).toContain(slug);

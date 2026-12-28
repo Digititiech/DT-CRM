@@ -302,6 +302,8 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     written from lib/flows/registry.ts. Search runs in the browser (lib/help/search.ts + lib/text-search.ts, shared with the settings menu):
     Arabic spelling variants, plurals, dialect words in `keywords`, one wrong letter; opens the section that answers. "?" in the top bar
     (phones: More) opens the article of the page you are on via /help?from=<path>. docs/help/ is gone.
+  - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
+    when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
   - Decision (owner, 2026-12-28): payment gateways come later, e.g. Thawani and Stripe, and subscriptions will be collected through them.
     To be discussed with him first.
   - [ ] Later (owner, 2026-12-28: "remember this to build it later"): AI agents (digital employees), spec in

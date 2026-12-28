@@ -46,7 +46,7 @@ export async function HelpContact() {
   if (!g.supportEmail && !g.supportPhone) return null;
   const btn = "inline-flex min-h-11 items-center rounded-xl border border-gray-300 px-4 text-sm font-semibold text-gray-900 hover:border-brand hover:text-brand";
   return (
-    <section className="mt-12 border-t border-gray-200 pt-6">
+    <section id="support" className="mt-12 border-t border-gray-200 pt-6">
       <h2 className="font-semibold">{t("contactTitle")}</h2>
       <p className="mt-1 text-sm leading-6 text-gray-600">{t("contactBody")}</p>
       <div className="mt-3 flex flex-wrap gap-2">
