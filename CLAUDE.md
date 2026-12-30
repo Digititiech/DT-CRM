@@ -149,7 +149,7 @@ Scale and shape, not "simple": ~29.5k contacts, ~58k opportunities.
   Better Auth, shadcn/ui + Tailwind (RTL), next-intl (Arabic default), BullMQ
   on Redis, Server-Sent Events for the inbox, local-disk file storage behind an
   interface, Vitest + Playwright.
-- **Deadline:** GoHighLevel ends 2026-12-31, no extension. Follow the cut-over
+- **GoHighLevel cut-over finished** (owner, 2026-12-30: every customer imported; Google Drive backups linked). Was the deadline: 2026-12-31, no extension. Follow the cut-over
   sprint in `docs/plan.md`; defer anything not in it.
 
 ## Hosting
