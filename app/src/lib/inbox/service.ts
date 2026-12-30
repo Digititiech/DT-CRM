@@ -155,6 +155,8 @@ export type Outgoing =
   | { kind: MediaKind; data: Buffer; filename: string; mime: string; caption?: string; voice?: boolean; seconds?: number };
 
 export type SendOpts = {
+  /** The message's id, chosen by the sender's browser: the same id again is the same message, never a second one. */
+  id?: string;
   /** Our number to send from. Left out: the one the customer last wrote to, if the sender may use it. */
   fromNumberId?: string | null;
   /** Our message id being replied to (must be in the same thread). */
@@ -254,6 +256,32 @@ async function deliver(actor: Actor, messageId: string) {
   }
 }
 
+/** This person's message of that id, if it is already here. One that did not go is tried once more. */
+async function sentBefore(actor: Actor, id: string) {
+  const [m] = await withActor(actor, (tx) => tx.select().from(s.message).where(and(eq(s.message.id, id), eq(s.message.sentByUserId, uidOf(actor)))));
+  return m?.status === "failed" ? { ...m, ...(await resendMessage(actor, id)) } : m;
+}
+
+/** Tries a message that did not go once more: the sender's own, or any employee's for a manager. */
+export async function resendMessage(actor: Actor, id: string) {
+  if (actor.kind !== "user") throw new Error("only users send from the inbox");
+  await withActor(actor, async (tx) => {
+    const [m] = await tx
+      .select({ conversationId: s.message.conversationId, by: s.message.sentByUserId, contactId: s.conversation.contactId, numberId: s.conversation.numberId })
+      .from(s.message)
+      .innerJoin(s.conversation, eq(s.conversation.id, s.message.conversationId))
+      .where(and(eq(s.message.id, id), eq(s.message.direction, "out")));
+    if (!m?.by || (actor.role === "agent" && m.by !== actor.userId)) throw new Error("message not found");
+    const leg = await sendLeg(tx, actor, m.contactId, m.numberId, true, m.conversationId);
+    if (!leg) throw new Error("you are not assigned to this number");
+    // Only one press counts: the second finds it already on its way.
+    const [mine] = await tx.update(s.message).set({ status: "sending" }).where(and(eq(s.message.id, id), eq(s.message.status, "failed"))).returning({ id: s.message.id });
+    if (!mine) throw new Error("message is not waiting for a retry");
+    await notifyChange(tx, m.conversationId);
+  });
+  return deliver(actor, id);
+}
+
 /**
  * Send from a conversation the actor can see. Notes stay internal (and notify
  * @mentioned colleagues). A scheduled message is stored and the worker sends it.
@@ -263,6 +291,10 @@ export async function sendInConversation(actor: Actor, conversationId: string, o
   if (actor.kind !== "user") throw new Error("only users send from the inbox");
   if (opts.scheduleAt && opts.scheduleAt.getTime() <= Date.now()) throw new Error("schedule time must be in the future");
   if (opts.scheduleAt && out.kind === "note") throw new Error("notes cannot be scheduled");
+  if (opts.id) {
+    const was = await sentBefore(actor, opts.id);
+    if (was) return was;
+  }
   const isMedia = out.kind !== "text" && out.kind !== "note";
   const mediaPath = isMedia ? `file:${await saveFile(out.data, out.mime, out.filename)}` : null;
   const voice = isMedia && out.kind === "audio" && !!out.voice;
@@ -285,6 +317,7 @@ export async function sendInConversation(actor: Actor, conversationId: string, o
     const [row] = await tx
       .insert(s.message)
       .values({
+        ...(opts.id ? { id: opts.id } : {}),
         conversationId,
         direction: "out",
         kind: out.kind,
@@ -300,7 +333,9 @@ export async function sendInConversation(actor: Actor, conversationId: string, o
         durationSec: voice ? Math.max(1, Math.min(3600, Math.round((out as { seconds?: number }).seconds ?? 1))) : null,
         sentByUserId: actor.userId,
       })
+      .onConflictDoNothing({ target: s.message.id })
       .returning();
+    if (!row) return null; // the same message arrived twice at the same moment; the other one is sending it
     // Whoever answers has read what was written.
     if (out.kind !== "note" && !opts.scheduleAt) await markLegsRead(tx, t.legs, { userId: actor.userId, via: "app" });
     const others = mentions.filter((m) => m !== actor.userId);
@@ -311,9 +346,18 @@ export async function sendInConversation(actor: Actor, conversationId: string, o
     if (out.kind === "note" || opts.scheduleAt) await notifyChange(tx, conversationId);
     return row;
   });
+  if (!msg) {
+    const was = await sentBefore(actor, opts.id!);
+    if (!was) throw new Error("message id taken");
+    return was;
+  }
   if (out.kind === "note" || opts.scheduleAt) return msg;
-  const r = await deliver(actor, msg.id);
-  return { ...msg, ...r };
+  try {
+    return { ...msg, ...(await deliver(actor, msg.id)) };
+  } catch (e) {
+    // It is in the chat as "not sent", with a button to try again: the message box must not keep a second copy.
+    throw Object.assign(e instanceof Error ? e : new Error("send failed"), { stored: true });
+  }
 }
 
 /** Forward a message the actor can see into another conversation they can see. */

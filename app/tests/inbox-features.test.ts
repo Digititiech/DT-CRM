@@ -17,6 +17,7 @@ import {
   toggleStar,
   transferConversation,
 } from "../src/lib/inbox/service";
+import { resendMessage } from "../src/lib/inbox/service";
 import { getPool, withActor } from "../src/db/client";
 
 const app = appDb();
@@ -181,5 +182,46 @@ describe("inbox features", () => {
 
   it("unread filter", async () => {
     expect((await listConversations(ali, "unread")).map((c) => c.id)).toEqual([teamConv]);
+  });
+});
+
+describe("a file sent from the outbox", () => {
+  const file = { kind: "video", data: Buffer.from("film"), filename: "a.mp4", mime: "video/mp4", caption: "الفيديو" } as const;
+  const id = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  const rows = async () => (await owner.pool.query(`SELECT id, status, body FROM message WHERE direction = 'out'`)).rows;
+
+  it("is one message however often the browser offers it", async () => {
+    await sendInConversation(ali, aliConv, file, { id });
+    await sendInConversation(ali, aliConv, file, { id });
+    expect(sent).toHaveLength(1);
+    expect(await rows()).toEqual([{ id, status: "sent", body: "الفيديو" }]);
+    // Both at the same moment: still one.
+    const other = "7c9e6679-7425-40de-944b-e07fc1f90ae8";
+    await Promise.all([sendInConversation(ali, aliConv, file, { id: other }), sendInConversation(ali, aliConv, file, { id: other })]);
+    expect(sent).toHaveLength(2);
+    expect(await rows()).toHaveLength(2);
+  });
+  it("that did not go stays in the chat and goes with one press, once", async () => {
+    setMessagingForTests({ ...fake, sendMedia: async () => { throw new Error("offline"); } });
+    await expect(sendInConversation(ali, aliConv, file, { id })).rejects.toMatchObject({ message: "offline", stored: true });
+    expect((await rows())[0].status).toBe("failed");
+    setMessagingForTests(fake);
+    await expect(resendMessage(sara, id)).rejects.toThrow("message not found");
+    const two = await Promise.allSettled([resendMessage(ali, id), resendMessage(ali, id)]);
+    expect(two.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(sent).toHaveLength(1);
+    expect((await rows())[0].status).toBe("sent");
+  });
+  it("two first messages on a number at the same moment both go", async () => {
+    const boss = { kind: "user", userId: "boss", role: "admin", companyId: CO } as const;
+    const [{ id: cs }] = (await owner.pool.query(`SELECT id FROM whatsapp_number WHERE label = 'CS'`)).rows as { id: string }[];
+    await Promise.all(["a", "b", "c"].map((text) => sendInConversation(boss, aliConv, { kind: "text", text }, { fromNumberId: cs })));
+    expect(sent).toHaveLength(3);
+  });
+  it("cannot take the id of someone else's message", async () => {
+    await sendInConversation(ali, aliConv, file, { id });
+    const boss = { kind: "user", userId: "boss", role: "admin", companyId: CO } as const;
+    await expect(sendInConversation(boss, teamConv, file, { id })).rejects.toThrow("message id taken");
+    expect(sent).toHaveLength(1);
   });
 });

@@ -8,6 +8,7 @@ import { unreadCount } from "@/lib/work/service";
 import { myOpenCounts } from "@/lib/tasks/service";
 import { Rail, type RailItem } from "@/components/shell/rail";
 import { Icon } from "@/components/icons";
+import { OutboxHost } from "@/components/outbox-host";
 import { VisibleHeight } from "@/components/visible-height";
 import { CompanySwitcher, CompanyWatch } from "@/components/shell/company-switcher";
 import { TopBar } from "@/components/shell/top-bar";
@@ -78,6 +79,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         />
         <main className={`min-w-0 flex-1 pb-16 md:pb-0 ${companies.list.length ? "max-md:[--strip:3rem]" : ""}`}>
           <VisibleHeight />
+          <OutboxHost />
           <CompanyWatch companyId={user.companyId} loginId={user.loginId} />
           {companies.list.length > 0 && (
             <div className="flex h-12 items-center border-b border-line bg-surface px-3 md:hidden">

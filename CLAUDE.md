@@ -371,6 +371,10 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     double press), move between the chat's media, download, close. In the side drawer it asks the browser for the real full screen. The message box
     starts at 3 lines (2 on phones) and grows. On phones the send button is always shown and stays above the keyboard: screens pinned to the whole
     height use --vvh/--vvt (components/visible-height.tsx), never plain 100vh. A scroll box holding sr-only text must be `relative`, or the page itself grows.
+  - [x] (owner, 2026-12-30) Chat messages and files leave through the tab's outbox (lib/client/outbox.ts, POST /api/inbox/send/<conversation>), never
+    through a server action (those run one at a time, so an upload held everything). They show in the chat at once (inbox/[id]/outgoing.tsx) with
+    progress, cancel and retry; the browser picks the message id, so a repeat is never sent twice; uploads survive changing chat and closing the drawer.
+    sendAction keeps only notes and template files. A failed own message has a retry button (resendMessage).
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).

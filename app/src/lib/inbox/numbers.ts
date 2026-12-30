@@ -62,5 +62,8 @@ export async function sendLeg(tx: Tx, actor: Actor, contactId: string, wanted?: 
   if (have) return { conversationId: have.id, numberId: pick.id };
   if (!make) return { conversationId: "", numberId: pick.id };
   const [made] = await tx.insert(s.conversation).values({ contactId, numberId: pick.id }).onConflictDoNothing().returning({ id: s.conversation.id });
-  return made ? { conversationId: made.id, numberId: pick.id } : null;
+  if (made) return { conversationId: made.id, numberId: pick.id };
+  // Another message to this customer, sent at the same moment, has just made it.
+  const [theirs] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(and(eq(s.conversation.contactId, contactId), eq(s.conversation.numberId, pick.id))).limit(1);
+  return theirs ? { conversationId: theirs.id, numberId: pick.id } : null;
 }

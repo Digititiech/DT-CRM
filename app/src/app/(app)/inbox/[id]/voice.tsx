@@ -61,7 +61,7 @@ const TYPES = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/mp4", "
  * The recording bar that takes the composer's place: recording (time, cancel, finish), then listening before
  * sending (delete, play, send). It starts as soon as it is shown; leaving it turns the microphone off.
  */
-export function VoiceRecorder({ onClose, onSend, sending }: { onClose: () => void; onSend: (file: File, seconds: number) => void; sending: boolean }) {
+export function VoiceRecorder({ onClose, onSend }: { onClose: () => void; onSend: (file: File, seconds: number) => void }) {
   const t = useTranslations("inbox.voice");
   const [phase, setPhase] = useState<"asking" | "recording" | "ready" | "error">("asking");
   const [error, setError] = useState<"denied" | "missing" | "failed">("failed");
@@ -123,7 +123,7 @@ export function VoiceRecorder({ onClose, onSend, sending }: { onClose: () => voi
   const round = "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface disabled:opacity-50";
   return (
     <div className="flex min-h-11 items-center gap-2">
-      <button type="button" disabled={sending} onClick={onClose} aria-label={t("cancel")} title={t("cancel")} className={`${round} text-red-700 hover:bg-red-50`}>
+      <button type="button" onClick={onClose} aria-label={t("cancel")} title={t("cancel")} className={`${round} text-red-700 hover:bg-red-50`}>
         <Icon name="trash" size={20} />
       </button>
       <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl border border-line bg-surface px-3" role="status">
@@ -144,7 +144,7 @@ export function VoiceRecorder({ onClose, onSend, sending }: { onClose: () => voi
         </button>
       )}
       {phase === "ready" && clip && (
-        <button type="button" disabled={sending} onClick={() => onSend(clip.file, clip.seconds)} aria-label={t("send")} title={t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50">
+        <button type="button" onClick={() => onSend(clip.file, clip.seconds)} aria-label={t("send")} title={t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50">
           <Icon name="send" size={20} flip />
         </button>
       )}

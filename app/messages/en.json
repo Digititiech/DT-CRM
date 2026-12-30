@@ -286,6 +286,21 @@
       "count": "{n} of {total}",
       "loading": "Loading…",
       "failed": "This file could not be opened. It may no longer be on WhatsApp."
+    },
+    "outbox": {
+      "uploading": "Uploading: {done} of {total} MB",
+      "sending": "Sending to the customer…",
+      "saving": "Saving…",
+      "waiting": "Connection lost. It will continue by itself.",
+      "queued": "Waiting its turn",
+      "cancel": "Cancel sending",
+      "retry": "Try again",
+      "remove": "Remove",
+      "noNetwork": "The upload failed because of the connection. Check the internet, then try again.",
+      "signedOut": "Your session ended. Sign in, then send the file again.",
+      "forbidden": "You don't have permission to send attachments.",
+      "awayGoing": "{n, plural, one {1 file being sent} other {# files being sent}}",
+      "awayFailed": "{n, plural, one {1 file not sent} other {# files not sent}}"
     }
   },
   "settings": {

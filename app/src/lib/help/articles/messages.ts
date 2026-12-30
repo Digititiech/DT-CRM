@@ -224,6 +224,12 @@ Search by name or number. If nothing shows, choose [[inbox.addCustomer]] and sta
 ## الملفات
 اضغط [[inbox.attach]] واختر حتى 10 ملفات. حد الملف الواحد 16 ميغابايت. يمكن إزالة أي ملف قبل الإرسال، ويصبح النص تعليقاً على الملف الأول.
 
+### أثناء الإرسال
+يظهر الملف في المحادثة فوراً مع نسبة الرفع، وتفرغ خانة الكتابة لترسل غيره. يمكنك فتح محادثة أخرى والرفع مستمر. لا تغلق البرنامج قبل أن يكتمل.
+- لإيقاف الرفع اضغط × على الملف.
+- إذا انقطع الإنترنت، يُعاد الرفع تلقائياً ولا يصل الملف مرتين.
+- إذا لم تُرسل الرسالة، اضغط [[inbox.outbox.retry]] تحتها.
+
 ## الصور والفيديو بملء الشاشة
 اضغط أي صورة أو فيديو في المحادثة. بعدها:
 - للتكبير: زرّا [[inbox.viewer.zoomIn]] و[[inbox.viewer.zoomOut]]، أو عجلة الفأرة، أو إصبعان على الهاتف، أو ضغطتان على الصورة. اسحب الصورة المكبّرة لترى بقيتها.
@@ -258,6 +264,12 @@ Search by name or number. If nothing shows, choose [[inbox.addCustomer]] and sta
       body: `
 ## Files
 Choose [[inbox.attach]] and pick up to 10 files. Each may be up to 16 MB. You can remove any file before sending; your text becomes the caption of the first one.
+
+### While it is being sent
+The file shows in the chat at once with how much has uploaded, and the message box is free for the next message. You can open another chat while it uploads. Don't close the program before it finishes.
+- To stop an upload, press × on the file.
+- If the internet drops, the upload starts again by itself, and the file never arrives twice.
+- If a message was not sent, press [[inbox.outbox.retry]] under it.
 
 ## Photos and videos on the full screen
 Press any photo or video in a chat. Then:

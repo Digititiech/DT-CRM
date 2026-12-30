@@ -6,23 +6,13 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { assertFeature } from "@/lib/guard";
-import { cancelScheduled, claimConversation, forwardMessage, notifyTyping, searchCustomers, sendInConversation, setRead, toggleStar, transferConversation } from "@/lib/inbox/service";
+import { cancelScheduled, claimConversation, forwardMessage, notifyTyping, resendMessage, searchCustomers, sendInConversation, setRead, toggleStar, transferConversation } from "@/lib/inbox/service";
 import { createContact } from "@/lib/work/service";
 import { redirect } from "next/navigation";
-import type { MediaKind } from "@/lib/messaging/types";
 import { openedThread } from "@/lib/inbox/reads";
 
-const MAX_BYTES = 16 * 1024 * 1024;
-const MAX_FILES = 10;
-
-function kindOf(mime: string): MediaKind {
-  if (mime.startsWith("image/")) return "image";
-  if (mime.startsWith("video/")) return "video";
-  if (mime.startsWith("audio/")) return "audio";
-  return "document";
-}
-
-export async function sendAction(conversationId: string, form: FormData): Promise<{ ok: boolean; error?: string }> {
+/** Internal notes and a template's file. Written messages and files from the device go through /api/inbox/send (lib/client/outbox.ts). */
+export async function sendAction(conversationId: string, form: FormData): Promise<{ ok: boolean; error?: string; stored?: boolean }> {
   let user;
   try {
     user = await assertFeature("inbox", "write");
@@ -44,29 +34,8 @@ export async function sendAction(conversationId: string, form: FormData): Promis
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "forbidden" };
   }
-  const files = [...form.getAll("files"), form.get("file")].filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length > MAX_FILES) return { ok: false, error: `up to ${MAX_FILES} files at once` };
-  if (files.some((f) => f.size > MAX_BYTES)) return { ok: false, error: "a file is larger than 16 MB" };
   try {
-    const voice = form.get("voice");
-    if (voice instanceof File && voice.size > 0) {
-      if (voice.size > MAX_BYTES) return { ok: false, error: "a file is larger than 16 MB" };
-      await sendInConversation(actorOf(user), conversationId, {
-        kind: "audio", voice: true, seconds: Number(form.get("seconds")) || 1,
-        data: Buffer.from(await voice.arrayBuffer()), filename: voice.name, mime: voice.type || "audio/webm",
-      }, opts);
-    } else if (files.length) {
-      // One WhatsApp message per file, in order; the text goes as the first file's caption.
-      for (const [i, file] of files.entries()) {
-        await sendInConversation(actorOf(user), conversationId, {
-          kind: kindOf(file.type),
-          data: Buffer.from(await file.arrayBuffer()),
-          filename: file.name,
-          mime: file.type || "application/octet-stream",
-          caption: i === 0 ? text || undefined : undefined,
-        }, i === 0 ? opts : { ...opts, replyToId: null, mentions: [] });
-      }
-    } else if (!asNote && form.get("templateAttachment")) {
+    if (!asNote && form.get("templateAttachment")) {
       // A template's file goes out with the (edited) text as its caption.
       const a = actorOf(user);
       const [tpl] = await withActor(a, (tx) => tx.select().from(s.messageTemplate).where(eq(s.messageTemplate.id, String(form.get("templateAttachment")))));
@@ -85,7 +54,7 @@ export async function sendAction(conversationId: string, form: FormData): Promis
     return { ok: true };
   } catch (e) {
     revalidatePath(`/inbox/${conversationId}`);
-    return { ok: false, error: e instanceof Error ? e.message : "send failed" };
+    return { ok: false, error: e instanceof Error ? e.message : "send failed", stored: !!(e as { stored?: boolean })?.stored };
   }
 }
 
@@ -105,6 +74,10 @@ async function run(feature: string, fn: (a: ReturnType<typeof actorOf>, name: st
 
 export async function forwardAction(messageId: string, toConversationId: string) {
   return run("inbox", (a) => forwardMessage(a, messageId, toConversationId), `/inbox/${toConversationId}`);
+}
+/** Try a message that did not go once more. */
+export async function resendAction(messageId: string) {
+  return run("inbox", (a) => resendMessage(a, messageId), "/inbox");
 }
 export async function readAction(ids: string[], read: boolean) {
   return run("inbox", (a) => setRead(a, ids, read), "/inbox");

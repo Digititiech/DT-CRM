@@ -1,13 +1,16 @@
 "use client";
 import { DateInput } from "@/components/date-input";
 import { useDates } from "@/lib/use-dates";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
-import { cancelScheduledAction, deleteMessagesAction, forwardAction, openedAction, sendAction, typingAction } from "../actions";
+import { cancelScheduledAction, deleteMessagesAction, forwardAction, openedAction, resendAction, sendAction, typingAction } from "../actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { MediaViewer, type ViewerItem } from "@/components/media-viewer";
+import { getOutbox, outboxStore } from "@/lib/client/outbox";
+import { MAX_FILE, MAX_FILES } from "@/lib/files/kind";
+import { Outgoing, whyNot } from "./outgoing";
 import { VoicePlayer, VoiceRecorder } from "./voice";
 
 export type Msg = {
@@ -232,9 +235,18 @@ export function Thread({
       }))
     : [];
 
+  // Files on their way, until the server's own message takes their place.
+  const outbox = useSyncExternalStore(outboxStore.subscribe, outboxStore.get, outboxStore.server);
+  const going = outbox.filter((x) => channelIds.includes(x.conversationId) && !byId.has(x.id));
+  const settled = outbox.filter((x) => byId.has(x.id) && (x.state === "done" || x.state === "failed")).map((x) => x.id).join(",");
+  useEffect(() => { for (const id of settled.split(",").filter(Boolean)) getOutbox().drop(id); }, [settled]);
+  const arrived = going.filter((x) => x.state === "done").map((x) => x.id).join(",");
+  useEffect(() => { if (arrived) router.refresh(); }, [arrived, router]);
+
+  const newest = messages.length + going.length;
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+  }, [newest]);
   // Read means seen: only while the page is really in front of the person. The server decides whether it was
   // the responsible employee; a manager looking in changes nothing.
   useEffect(() => {
@@ -345,6 +357,7 @@ export function Thread({
                       {t("cameTo", { number: m.number.label })}
                     </div>
                   )}
+                  {m.status === "failed" && m.mine && can.write && <Retry id={m.id} />}
                   {info === m.id && <Details m={m} />}
                 </div>
                 {!picked && can.deleteMessages && (
@@ -368,6 +381,7 @@ export function Thread({
             </Fragment>
           );
         })}
+        {going.map((x) => <Outgoing key={x.id} m={x} />)}
         {scheduled.length > 0 && (
           <li className="mt-2 flex flex-col items-end gap-1.5">
             <span className="flex items-center gap-3 text-xs font-semibold text-muted">
@@ -422,6 +436,21 @@ export function Thread({
       )}
       {forwarding && <ForwardDialog msg={forwarding} targets={targets} onClose={() => setForwarding(null)} />}
     </>
+  );
+}
+
+/** A message that did not go: try it once more from here. */
+function Retry({ id }: { id: string }) {
+  const t = useTranslations("inbox");
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="mt-1 text-xs text-red-800">
+      <button type="button" disabled={pending} onClick={() => start(async () => { const r = await resendAction(id); setErr(r.ok ? null : whyNot(t, r.error)); })} className="h-8 rounded-lg bg-red-700 px-3 font-semibold text-white disabled:opacity-50">
+        {t(pending ? "sending" : "outbox.retry")}
+      </button>
+      {err && <p role="alert" className="mt-1">{err}</p>}
+    </div>
   );
 }
 
@@ -580,55 +609,58 @@ function Composer({
     }
   }
 
+  function clear() {
+    form.current?.reset();
+    setText("");
+    setWhen("");
+    setShowSchedule(false);
+    setMentions([]);
+    setFiles([]);
+    setTplFile(null);
+    onClearReply();
+  }
+  const later = () => (when ? new Date(when).toISOString() : null);
+  const past = () => !!when && new Date(when).getTime() <= Date.now();
+
   function submit(fd: FormData) {
     setError(null);
+    if (files.length && !note) {
+      if (past()) return setError(t("err.past"));
+      // They show in the chat at once and upload behind it; the box is free for the next message.
+      getOutbox().add(conversationId, files.map((file, i) => ({ file, caption: i === 0 ? text.trim() : null })), { replyTo: replyTo?.id, fromNumber: from, scheduleAt: later() });
+      return clear();
+    }
+    if (!note && !tplFile) {
+      if (!text.trim()) return;
+      if (past()) return setError(t("err.past"));
+      getOutbox().addText(conversationId, text.trim(), { replyTo: replyTo?.id, fromNumber: from, scheduleAt: later() });
+      return clear();
+    }
+    // An internal note, or a template with its file.
     fd.set("text", text);
     if (replyTo) fd.set("replyTo", replyTo.id);
     if (note) fd.set("note", "on");
-    if (when) fd.set("scheduleAt", new Date(when).toISOString());
+    if (when) fd.set("scheduleAt", later()!);
     fd.set("mentions", mentions.filter((m) => text.includes(`@${m.name}`)).map((m) => m.id).join(","));
-    fd.delete("file");
-    fd.delete("files");
-    if (!note) for (const f of files) fd.append("files", f);
     if (from) fd.set("fromNumber", from);
     start(async () => {
-      const r = await sendAction(conversationId, fd);
-      if (r.ok) {
-        form.current?.reset();
-        setText("");
-        setWhen("");
-        setShowSchedule(false);
-        setMentions([]);
-        setFiles([]);
-        setTplFile(null);
-        onClearReply();
-      } else setError(why(r.error));
+      const r = await sendAction(conversationId, fd).catch(() => ({ ok: false, error: undefined, stored: false }));
+      if (r.ok || r.stored) clear();
+      if (!r.ok) setError(whyNot(t, r.error));
     });
   }
 
   function sendVoice(file: File, seconds: number) {
+    if (past()) return setError(t("err.past"));
     setError(null);
-    const fd = new FormData();
-    fd.set("voice", file);
-    fd.set("seconds", String(seconds));
-    if (replyTo) fd.set("replyTo", replyTo.id);
-    if (from) fd.set("fromNumber", from);
-    if (when) fd.set("scheduleAt", new Date(when).toISOString());
-    start(async () => {
-      // The recording stays in the bar until it is sent, so a lost connection does not lose it.
-      const r = await sendAction(conversationId, fd).catch(() => ({ ok: false, error: undefined }));
-      if (r.ok) {
-        setRecording(false);
-        setWhen("");
-        setShowSchedule(false);
-        onClearReply();
-      } else setError(why(r.error));
-    });
+    getOutbox().add(conversationId, [{ file, voice: true, seconds }], { replyTo: replyTo?.id, fromNumber: from, scheduleAt: later() });
+    setRecording(false);
+    setWhen("");
+    setShowSchedule(false);
+    onClearReply();
   }
 
   const canRecord = can.attach && !note && !byMail && !text.trim() && !files.length && !tplFile;
-  /** Why it did not go, in the person's language: our own reasons by name, anything the network said as one sentence. */
-  const why = (e?: string) => (e === "you are not assigned to this number" || e === "no number to send from" ? t("noNumber") : e === "schedule time must be in the future" ? t("err.past") : e?.includes("16 MB") ? t("err.big") : t("err.send"));
 
   const iconBtn = "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:bg-background disabled:opacity-50";
   return (
@@ -716,7 +748,7 @@ function Composer({
           </label>
         )}
       </div>
-      {recording && <VoiceRecorder sending={pending} onClose={() => setRecording(false)} onSend={sendVoice} />}
+      {recording && <VoiceRecorder onClose={() => setRecording(false)} onSend={sendVoice} />}
       <div className={`relative items-end gap-2 ${recording ? "hidden" : "flex"}`}>
         {suggestions.length > 0 && (
           <ul role="listbox" aria-label={t("mention")} className="absolute bottom-full start-12 z-20 mb-1 w-56 rounded-xl border border-line bg-surface p-1 shadow-lg">
@@ -738,9 +770,9 @@ function Composer({
               className="sr-only"
               onChange={(e) => {
                 const picked = Array.from(e.target.files ?? []);
-                const big = picked.find((f) => f.size > 16 * 1024 * 1024);
+                const big = picked.find((f) => f.size > MAX_FILE);
                 if (big) setError(t("fileTooBig", { name: big.name }));
-                setFiles((cur) => [...cur, ...picked.filter((f) => f.size <= 16 * 1024 * 1024)].slice(0, 10));
+                setFiles((cur) => [...cur, ...picked.filter((f) => f.size <= MAX_FILE)].slice(0, MAX_FILES));
                 e.target.value = "";
               }}
             />
