@@ -386,5 +386,9 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     `meta-integration-builder-spec.md` has not reached us; read it in full before any code. Built on branch feat/meta, never straight on main.
     Decision (owner, 2026-12-30): no billing of Meta's message fees through us and no service margin on them; do not add it, nor a place for it.
     Each customer pays Meta directly (Tech Provider model).
+    More decisions (owner, 2026-12-30): (1) Instagram/Messenger automatic replies only within 24 h, also when the customer came from an ad; an employee
+    may answer up to 7 days. (2) Extra packs: a "request a pack" button the platform admin activates by hand until a payment gateway exists.
+    (3) Meta automation is built on the existing flows (lib/flows), no drag-and-drop canvas. (4) Instagram and Messenger are channels inside the
+    customer's ONE thread, each with its own badge and reply-window countdown.
   - [ ] Auto-reply menu tree (owner: not now); WhatsApp alerts to employees; push for each new customer message
 - [ ] v1 features
