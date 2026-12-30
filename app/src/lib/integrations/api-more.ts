@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { emit } from "@/lib/automation/emit";
-import { legsOf } from "@/lib/inbox/reads";
+import { legsOf, markThreads } from "@/lib/inbox/reads";
 import { fieldOut } from "./api-forms";
 import { ApiError, contactOut, findContact, getCard } from "./api";
 
@@ -237,6 +237,12 @@ export async function conversationMessages(tx: Tx, id: string, u: URL) {
     limit,
     offset,
   };
+}
+
+export async function markConversationRead(tx: Tx, id: string, read: boolean) {
+  if (!isUuid(id) || !(await legsOf(tx, id))) throw new ApiError(404, "not_found", "conversation not found");
+  await markThreads(tx, [id], read, null);
+  return { id, read };
 }
 
 /** Is this one of the company's live WhatsApp numbers? */

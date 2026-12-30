@@ -37,6 +37,7 @@ export const SCOPE_GROUPS = [
     key: "messages", ar: "الرسائل والواتساب", en: "Messages and WhatsApp",
     scopes: [
       { scope: "conversations:read", ar: "قراءة المحادثات ورسائلها", en: "Read conversations and their messages" },
+      { scope: "conversations:write", ar: "تعيين المحادثات كمقروءة أو غير مقروءة", en: "Mark conversations read or unread" },
       { scope: "messages:send", ar: "إرسال رسائل واتساب (نص أو قالب)", en: "Send WhatsApp messages (text or template)" },
       { scope: "templates:read", ar: "قراءة قوالب الرسائل", en: "Read message templates" },
       { scope: "numbers:read", ar: "قراءة أرقام الواتساب وحالة ربطها", en: "Read WhatsApp numbers and their connection" },
@@ -142,6 +143,8 @@ export const ENDPOINTS: EndpointGroup[] = [
     endpoints: [
       { method: "GET", path: "/conversations", scope: "conversations:read", ar: "محادثة واحدة لكل عميل، الأحدث أولاً. channels فيها كل رقم أو بريد تواصل عليه، و unread رسائله التي لم يقرأها الموظف المسؤول", en: "One conversation per customer, newest first. channels lists every number or mailbox they used; unread is what the responsible employee has not read", query: [{ name: "contact_id", type: "string", ar: "محادثة عميل", en: "One customer's conversation" }, { name: "number_id", type: "string", ar: "من تواصلوا على رقم", en: "Customers who used a number" }, { name: "unread", type: "true", ar: "غير المقروءة فقط", en: "Unread only" }, ...pg] },
       { method: "GET", path: "/conversations/{id}/messages", scope: "conversations:read", ar: "كل رسائل العميل من كل الأرقام (الأحدث أولاً)، ومع كل رسالة رقمها ومن أرسلها ووقت الوصول والقراءة", en: "All the customer's messages over every number (newest first), each with its number, sender, delivery and read times", query: pg },
+      { method: "POST", path: "/conversations/{id}/read", scope: "conversations:write", ar: "تعيين المحادثة كمقروءة، ويظهر ذلك للعميل في واتساب", en: "Mark the conversation read; the customer sees it on WhatsApp" },
+      { method: "DELETE", path: "/conversations/{id}/read", scope: "conversations:write", ar: "إعادتها إلى غير المقروءة عندنا فقط", en: "Make it unread again, on our side only" },
       { method: "POST", path: "/messages", scope: "messages:send", ar: "إرسال نص أو قالب لعميل موجود، بالتدريج وفي ساعات العمل", en: "Send text or a template to an existing customer, paced and in working hours", body: [{ name: "contact_id | phone", type: "string", required: true, ar: "العميل", en: "The customer" }, { name: "text", type: "string", ar: "النص (حتى 4000 حرف)", en: "Text (up to 4000 characters)" }, { name: "template_id", type: "string", ar: "بدل النص: قالب تُملأ متغيراته", en: "Instead of text: a template, variables filled in" }, { name: "from", type: "chat | owner | number id", ar: "رقم الإرسال: المحادثة الحالية (الافتراضي)، أو رقم الموظف المسؤول، أو رقم محدد", en: "The number to send from: the current chat (default), the responsible employee's, or a given number" }], example: '{"phone":"+971501234567","text":"Your appointment is confirmed"}' },
       { method: "GET", path: "/templates", scope: "templates:read", ar: "قوالب الرسائل", en: "Message templates" },
       { method: "GET", path: "/numbers", scope: "numbers:read", ar: "أرقام الواتساب ونوعها وحالة ربطها", en: "WhatsApp numbers, their type and connection" },

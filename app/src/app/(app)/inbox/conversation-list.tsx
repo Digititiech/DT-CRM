@@ -23,6 +23,10 @@ export function ConversationList({ items, unread, userId, showTeam }: { items: T
   const [q, setQ] = useState("");
   const [num, setNum] = useState<string | null>(null);
   const [, start] = useTransition();
+  // Picking chats to mark read or unread; null = not picking. Holds customers, since a chat's newest channel can change.
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [pending, startMark] = useTransition();
+  const [markError, setMarkError] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const router = useRouter();
@@ -75,15 +79,30 @@ export function ConversationList({ items, unread, userId, showTeam }: { items: T
       await readAction([id], read);
       if (!read && items.some((c) => c.id === id && c.legIds.includes(params.id ?? ""))) router.push("/inbox");
     });
+  const chosen = picked ? shown.filter((c) => picked.has(c.contactId)) : [];
+  const allChosen = shown.length > 0 && chosen.length === shown.length;
+  const togglePick = (id: string) => setPicked((cur) => { const n = new Set(cur ?? []); if (!n.delete(id)) n.add(id); return n; });
+  const markChosen = (read: boolean) =>
+    startMark(async () => {
+      const r = await readAction(chosen.map((c) => c.id), read).catch(() => ({ ok: false }));
+      setMarkError(!r.ok);
+      if (!r.ok) return;
+      setPicked(null);
+      // Left open, the chat would be read again at once.
+      if (!read && chosen.some((c) => c.legIds.includes(params.id ?? ""))) router.push("/inbox");
+    });
   const down = numbers.filter(([, n]) => n.status !== "connected" && n.status !== "archive");
   return (
     <>
       <div className="space-y-3 px-4 pt-4">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-bold">{t("title")}</h1>
+          <span className="flex gap-1.5">
+          {!picked && shown.length > 0 && <button onClick={() => setPicked(new Set())} className="rounded-lg border border-line px-2.5 py-1 text-xs">{t("pickChats")}</button>}
           <button onClick={() => setTab(tab === "mine" ? "all" : "mine")} aria-pressed={tab === "mine"} className={`rounded-lg border px-2.5 py-1 text-xs ${tab === "mine" ? "border-brand bg-brand-soft text-brand-dark" : "border-line"}`}>
             {t("filters.mine")}
           </button>
+          </span>
         </div>
         <label className="flex h-10 items-center gap-2 rounded-xl bg-line-soft px-3 text-subtle">
           <Icon name="search" size={16} />
@@ -133,12 +152,22 @@ export function ConversationList({ items, unread, userId, showTeam }: { items: T
           {t("numberDown")}: {down.map(([, n]) => n.label).join("، ")}
         </p>
       )}
-      {tab === "unread" && counts.unread > 0 && (
-        <div className="flex justify-end px-4 py-1.5">
-          <button onClick={() => start(() => void readAction(shown.filter((c) => c.unread > 0).map((c) => c.id), true))} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-soft">
-            <Icon name="check" size={14} />
-            {t("markAllRead")}
-          </button>
+      {picked && (
+        <div role="toolbar" aria-label={t("pickChats")} className="flex flex-wrap items-center gap-1.5 border-b border-line bg-brand-soft px-4 py-2 text-xs">
+          <label className="flex cursor-pointer items-center gap-1.5 font-semibold">
+            <input type="checkbox" checked={allChosen} onChange={() => setPicked(allChosen ? new Set() : new Set(shown.map((c) => c.contactId)))} className="h-4 w-4 accent-brand" />
+            {t("pickAll", { n: shown.length })}
+          </label>
+          <span className="ms-auto tabular-nums text-muted">{t("pickedChats", { n: chosen.length })}</span>
+          <span className="flex w-full gap-1.5">
+            <button disabled={pending || !chosen.some((c) => c.unread > 0)} onClick={() => markChosen(true)} className="flex h-8 items-center gap-1 rounded-lg bg-brand px-2.5 font-semibold text-brand-ink disabled:opacity-40">
+              <Icon name="check" size={14} />
+              {t("markRead")}
+            </button>
+            <button disabled={pending || !chosen.some((c) => c.unread === 0)} onClick={() => markChosen(false)} className="h-8 rounded-lg border border-line bg-surface px-2.5 disabled:opacity-40">{t("markUnread")}</button>
+            <button disabled={pending} onClick={() => { setPicked(null); setMarkError(false); }} className="ms-auto h-8 rounded-lg px-2 text-muted">{t("cancel")}</button>
+          </span>
+          {markError && <p role="alert" className="w-full text-danger">{t("markFailed")}</p>}
         </div>
       )}
       {tab === "groups" && (
@@ -159,7 +188,12 @@ export function ConversationList({ items, unread, userId, showTeam }: { items: T
           const name = c.contactName ?? (c.isGroup ? t("group") : `+${c.contactPhone}`);
           return (
             <li key={c.contactId} ref={active ? activeRow : undefined} className="relative">
-              <Link href={`/inbox/${c.id}`} aria-current={active ? "page" : undefined} className={`relative flex gap-3 border-t border-line-soft px-4 py-3 transition-colors ${active ? "bg-brand-soft shadow-[inset_0_0_0_1px_var(--brand-tint)]" : dim ? "bg-[#F3F4F6] text-gray-500 hover:bg-[#ECEEF1] hover:text-foreground focus-visible:text-foreground" : "hover:bg-background"}`}>
+              <Link
+                href={`/inbox/${c.id}`}
+                onClick={picked ? (e) => { e.preventDefault(); togglePick(c.contactId); } : undefined}
+                aria-current={active ? "page" : undefined}
+                className={`${picked?.has(c.contactId) ? "!bg-brand-soft" : ""} relative flex gap-3 border-t border-line-soft px-4 py-3 transition-colors ${active ? "bg-brand-soft shadow-[inset_0_0_0_1px_var(--brand-tint)]" : dim ? "bg-[#F3F4F6] text-gray-500 hover:bg-[#ECEEF1] hover:text-foreground focus-visible:text-foreground" : "hover:bg-background"}`}>
+                {picked && <input type="checkbox" aria-label={name} checked={picked.has(c.contactId)} onChange={() => togglePick(c.contactId)} onClick={(e) => e.stopPropagation()} className="h-4 w-4 shrink-0 self-center accent-brand" />}
                 {active && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-1 bg-brand" />}
                 <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold ${dim ? "opacity-60 grayscale" : ""} ${active ? "ring-2 ring-brand ring-offset-2 ring-offset-brand-soft" : ""}`} style={avatarColors(c.contactPhone)}>
                   {c.isGroup ? <Icon name="contacts" size={20} /> : initialOf(c.contactName)}
@@ -184,6 +218,7 @@ export function ConversationList({ items, unread, userId, showTeam }: { items: T
                   </span>
                 </span>
               </Link>
+              {!picked && <>
               <button
                 aria-label={`${c.unread > 0 ? t("markRead") : t("markUnread")}: ${name}`}
                 title={c.unread > 0 ? t("markRead") : t("markUnread")}
@@ -206,6 +241,7 @@ export function ConversationList({ items, unread, userId, showTeam }: { items: T
                   <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" />
                 </svg>
               </button>
+              </>}
             </li>
           );
         })}

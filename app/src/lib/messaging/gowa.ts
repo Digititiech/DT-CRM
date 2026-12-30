@@ -191,6 +191,10 @@ export class GowaProvider implements MessagingProvider {
     await this.post(`/message/${encodeURIComponent(externalId)}/revoke`, deviceId, { phone: this.jid(toPhone) });
   }
 
+  async markRead(deviceId: string, chat: string, externalId: string) {
+    await this.post(`/message/${encodeURIComponent(externalId)}/read`, deviceId, { phone: this.jid(chat) });
+  }
+
   async listGroups(deviceId: string) {
     const r = await this.call("/user/my/groups", { method: "GET", deviceId });
     const res = (r.results ?? {}) as Json;

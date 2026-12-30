@@ -8,7 +8,7 @@ import { getPool, withActor, withSystem } from "../src/db/client";
 import * as s from "../src/db/schema";
 import { mergeContacts } from "../src/lib/contacts/merge";
 import { ingestEvent } from "../src/lib/inbox/ingest";
-import { openedThread, setRead, unreadTotals } from "../src/lib/inbox/reads";
+import { openedThread, sendReceipts, setRead, unreadTotals } from "../src/lib/inbox/reads";
 import { getThread, listConversations, sendInConversation } from "../src/lib/inbox/service";
 import { chatForContact } from "../src/lib/inbox/start";
 import { GowaProvider } from "../src/lib/messaging/gowa";
@@ -25,7 +25,10 @@ const sent: { device: string; to: string; text?: string; voice?: boolean; reply?
 const fake = {
   sendText: async (device: string, to: string, text: string, o?: { replyToExternalId?: string | null }) => { sent.push({ device, to, text, reply: o?.replyToExternalId }); return { externalId: `out-${sent.length}` }; },
   sendMedia: async (device: string, to: string, m: { voice?: boolean }, o?: { replyToExternalId?: string | null }) => { sent.push({ device, to, voice: m.voice, reply: o?.replyToExternalId }); return { externalId: `out-${sent.length}` }; },
+  markRead: async (device: string, chat: string, id: string) => { if (offline) throw new Error("offline"); ticks.push([device, chat, id]); },
 } as unknown as MessagingProvider;
+const ticks: string[][] = [];
+let offline = false;
 
 let nAli: string, nSara: string, nCs: string, contact: string;
 let k = 0;
@@ -45,6 +48,8 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   sent.length = 0;
+  ticks.length = 0;
+  offline = false;
   k = 0;
   await resetData(owner.pool);
   for (const [id, role] of [["ali", "agent"], ["sara", "agent"], ["cs", "agent"], ["boss", "admin"]] as const) await owner.db.insert(s.user).values({ id, name: id, email: `${id}@x.test`, role });
@@ -174,6 +179,68 @@ describe("unread count", () => {
     await write("d-sara"); // in-4, on Sara's phone; Ali is responsible
     await ack(["in-4"], "read", new Date("2026-01-05T09:05:00Z"));
     expect(await unread(boss)).toBe(2);
+  });
+});
+
+describe("customer service with all chats", () => {
+  const cs = { kind: "user", userId: "cs", role: "agent", companyId: CO, allChats: true } as const;
+  it("sees the whole thread once the customer writes to their number, not before, and answers from it only", async () => {
+    const id = (await listConversations(boss))[0].id;
+    expect(await getThread(cs, id)).toBeNull();
+    expect(await chatForContact(cs, contact)).toBeNull();
+    await write("d-cs");
+    const t = (await getThread(cs, id))!;
+    expect(t.messages.map((m) => m.body)).toEqual(["m1", "m2"]);
+    expect(t.sendFrom).toBe(nCs);
+    expect(await chatForContact(cs, contact)).not.toBeNull();
+    await expect(sendInConversation(cs, id, { kind: "text", text: "x" }, { fromNumberId: nAli })).rejects.toThrow("not assigned");
+    // Without the permission, nothing.
+    expect(await getThread({ ...cs, allChats: false }, id)).toBeNull();
+    // Looking is not the responsible's reading.
+    await openedThread(cs, id);
+    expect(await unread(boss)).toBe(2);
+  });
+  it("old history alone opens nothing", async () => {
+    await owner.pool.query(`UPDATE whatsapp_number SET status = 'archive' WHERE id = $1`, [nAli]);
+    expect((await listConversations(cs)).map((r) => r.contactId)).toEqual([]);
+  });
+});
+
+describe("blue ticks", () => {
+  it("go to the customer when the responsible reads, once, on the number they wrote to; not when a manager looks", async () => {
+    await write("d-cs");
+    const id = (await listConversations(boss))[0].id;
+    await openedThread(boss, id);
+    expect(await sendReceipts(CO, app.db, new Date(Date.now() + 1000))).toBe(0);
+    await openedThread(ali, id);
+    expect(await sendReceipts(CO, app.db, new Date(Date.now() + 1000))).toBe(2);
+    expect(ticks.sort()).toEqual([["d-ali", PHONE, "in-1"], ["d-cs", PHONE, "in-2"]]);
+    expect(await sendReceipts(CO, app.db, new Date(Date.now() + 1000))).toBe(0);
+  });
+  it("wait for a number that is offline, and are not repeated for what was read on the phone", async () => {
+    offline = true;
+    await openedThread(ali, (await listConversations(ali))[0].id);
+    expect(await sendReceipts(CO, app.db, new Date(Date.now() + 1000))).toBe(0);
+    offline = false;
+    expect(await sendReceipts(CO, app.db, new Date(Date.now() + 1000))).toBe(0); // not yet time to try again
+    expect(await sendReceipts(CO, app.db, new Date(Date.now() + 6 * 60e3))).toBe(1);
+    await write("d-ali");
+    await ack(["in-2"], "read", new Date());
+    expect(await sendReceipts(CO, app.db, new Date(Date.now() + 1000))).toBe(0);
+  });
+});
+
+describe("marking picked chats", () => {
+  it("changes only the picked ones, and only chats the person can see", async () => {
+    await write("d-ali", { contactPhone: "971509990003" });
+    await write("d-sara", { contactPhone: "971509990004" });
+    const rows = await listConversations(boss);
+    const of = (p: string) => rows.find((r) => r.contactPhone === p)!;
+    expect(await setRead(ali, [of(PHONE).id, of("971509990004").id], true)).toBe(1);
+    const now = new Map((await listConversations(boss)).map((r) => [r.contactPhone, r.unread]));
+    expect([now.get(PHONE), now.get("971509990003"), now.get("971509990004")]).toEqual([0, 1, 1]);
+    await setRead(ali, [of(PHONE).id], false);
+    expect(await unread(boss)).toBe(1);
   });
 });
 

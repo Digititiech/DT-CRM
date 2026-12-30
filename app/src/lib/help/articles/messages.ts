@@ -127,6 +127,14 @@ They are still on the phone. After linking, choose [[settings.historySync]] if t
 
 فتح المدير لمحادثة موظف لا يغيّر العدد، فيبقى المدير يعرف ما لم يُقرأ. وإذا كان العميل بلا مسؤول، فأول من يفتحها يُعد قارئها.
 
+### تعيين محادثات تختارها كمقروءة
+1. اضغط [[inbox.pickChats]] أعلى القائمة.
+2. حدد المحادثات التي تريدها، أو كل الظاهر. لتضييق الظاهر استخدم التبويبات والأرقام والبحث.
+3. اضغط [[inbox.markRead]] أو [[inbox.markUnread]].
+
+### ماذا يرى العميل؟
+عندما تُعد الرسالة مقروءة في البرنامج تظهر للعميل علامة القراءة الزرقاء خلال ثوانٍ، وكذلك عند [[inbox.markRead]]. لا تظهر إذا كانت علامات القراءة متوقفة في واتساب على هاتف الرقم. وفتح المدير لمحادثة موظف لا يُظهرها.
+
 ## من أرسل، ومتى وصلت، ومتى قُرئت
 اضغط الوقت تحت أي رسالة. الصادرة تعرض وقت الإرسال والوصول وقراءة العميل. والواردة تعرض وقت الوصول ومن قرأها ومتى. الرسائل الأقدم من هذا التحديث قد لا يكون وقتها مسجلاً، والعميل الذي أوقف علامات القراءة في واتساب لا يظهر وقت قراءته.
 
@@ -171,6 +179,14 @@ The count is the customer's messages their owner has not read. It goes, for the 
 - anyone answers the customer, or chooses [[inbox.markRead]].
 
 A manager opening an employee's chat doesn't change the count, so they still know what wasn't read. If a customer has no owner, the first person to open the chat counts as its reader.
+
+### Marking the chats you choose
+1. Choose [[inbox.pickChats]] above the list.
+2. Tick the chats you want, or everything shown. Narrow what is shown with the tabs, numbers and search.
+3. Choose [[inbox.markRead]] or [[inbox.markUnread]].
+
+### What the customer sees
+When a message counts as read in the program, the customer gets the blue ticks within seconds, also after [[inbox.markRead]]. They don't show if read receipts are off in WhatsApp on that number's phone. A manager opening an employee's chat doesn't show them.
 
 ## Who sent it, when it arrived, when it was read
 Press the time under any message. Sent ones show when they were sent, delivered and read by the customer. Received ones show when they came, who read them and when. Messages older than this update may have no time, and a customer who switched off read receipts in WhatsApp shows no reading time.

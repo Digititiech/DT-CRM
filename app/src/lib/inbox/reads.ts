@@ -1,5 +1,6 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { withActor, type Actor, type Tx } from "@/db/client";
+import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
+import { messaging } from "@/lib/messaging";
 import * as s from "@/db/schema";
 
 /**
@@ -26,6 +27,12 @@ export async function markLegsRead(tx: Tx, legs: { id: string; unreadCount: numb
     await tx.execute(sql`
       UPDATE message SET read_at = ${at.toISOString()}::timestamptz, read_by_user_id = ${by.userId}, read_via = ${by.via}
       WHERE read_at IS NULL AND id IN (SELECT id FROM message WHERE conversation_id = ${l.id} AND direction = 'in' ORDER BY created_at DESC LIMIT ${l.unreadCount})`);
+    // Read here: the customer sees it on WhatsApp too. The worker sends the receipts (sendReceipts).
+    if (by.via === "app")
+      await tx.execute(sql`
+        UPDATE message SET receipt_at = now()
+        WHERE external_id IS NOT NULL AND id IN (SELECT id FROM message WHERE conversation_id = ${l.id} AND direction = 'in' ORDER BY created_at DESC LIMIT ${l.unreadCount})
+          AND EXISTS (SELECT 1 FROM conversation cv JOIN whatsapp_number n ON n.id = cv.number_id WHERE cv.id = ${l.id} AND n.device_id IS NOT NULL AND n.type <> 'email' AND n.status <> 'archive')`);
     await tx.update(s.conversation).set({ unreadCount: 0 }).where(eq(s.conversation.id, l.id));
   }
   if (open.length) await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: open[0].id })})`);
@@ -70,24 +77,78 @@ export async function readOnPhone(tx: Tx, conversationId: string, upTo: Date, at
   return true;
 }
 
-/** The "read" and "unread" buttons of the list: the whole thread, by name. */
-export async function setRead(actor: Actor, conversationIds: string[] | "all", read: boolean) {
-  return withActor(actor, async (tx) => {
-    const uid = actor.kind === "user" ? actor.userId : null;
-    if (conversationIds !== "all" && !conversationIds.length) return 0;
-    if (read) {
-      const legs = await tx
-        .select()
-        .from(s.conversation)
-        .where(and(sql`${s.conversation.unreadCount} > 0`, conversationIds === "all" ? undefined : inArray(s.conversation.contactId, tx.select({ c: s.conversation.contactId }).from(s.conversation).where(inArray(s.conversation.id, conversationIds)))));
-      await markLegsRead(tx, legs, { userId: uid, via: "app" });
-      return legs.length;
+/** The "read" and "unread" buttons: the whole thread of each picked chat, by name. Within the caller's transaction. */
+export async function markThreads(tx: Tx, conversationIds: string[], read: boolean, userId: string | null) {
+  if (!conversationIds.length) return 0;
+  const threads = tx.select({ c: s.conversation.contactId }).from(s.conversation).where(inArray(s.conversation.id, conversationIds));
+  if (read) {
+    const legs = await tx.select().from(s.conversation).where(and(sql`${s.conversation.unreadCount} > 0`, inArray(s.conversation.contactId, threads)));
+    await markLegsRead(tx, legs, { userId, via: "app" });
+    return new Set(legs.map((l) => l.contactId)).size;
+  }
+  // Unread again: one is enough, on the channel written on last; a thread that already has unread ones stays as it is.
+  const legs = await tx.select().from(s.conversation).where(inArray(s.conversation.contactId, threads)).orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`);
+  const first = new Map<string, string>();
+  for (const l of legs) if (!first.has(l.contactId)) first.set(l.contactId, l.id);
+  for (const l of legs) if (l.unreadCount > 0) first.delete(l.contactId);
+  if (!first.size) return 0;
+  const done = await tx.update(s.conversation).set({ unreadCount: 1 }).where(inArray(s.conversation.id, [...first.values()])).returning({ id: s.conversation.id });
+  await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: done[0].id })})`);
+  return done.length;
+}
+
+export async function setRead(actor: Actor, conversationIds: string[], read: boolean) {
+  return withActor(actor, (tx) => markThreads(tx, conversationIds.slice(0, 1000), read, actor.kind === "user" ? actor.userId : null));
+}
+
+const RETRY_MS = 5 * 60e3;
+const GIVE_UP_MS = 24 * 3600e3;
+
+/**
+ * Worker: the blue ticks for messages read in the program, oldest first. A number that is offline is tried
+ * again for a day; after that a tick would say nothing useful.
+ */
+export async function sendReceipts(companyId: string, db?: Db, now = new Date(), limit = 40) {
+  const wa = messaging();
+  const due = await withSystem(
+    companyId,
+    (tx) =>
+      tx
+        .select({ id: s.message.id, external: s.message.externalId, readAt: s.message.readAt, device: s.whatsappNumber.deviceId, status: s.whatsappNumber.status, chat: sql<string>`coalesce(nullif(${s.conversation.peerPhone}, ''), ${s.contact.phone})` })
+        .from(s.message)
+        .innerJoin(s.conversation, eq(s.conversation.id, s.message.conversationId))
+        .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
+        .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
+        .where(and(eq(s.message.companyId, companyId), isNotNull(s.message.receiptAt), lte(s.message.receiptAt, now)))
+        .orderBy(asc(s.message.receiptAt), asc(s.message.createdAt))
+        .limit(limit),
+    db,
+  );
+  const done: string[] = [], later: string[] = [];
+  let sent = 0;
+  const off = new Set<string>();
+  for (const m of due) {
+    if (!wa.markRead || !m.device || !m.external || (m.readAt && now.getTime() - m.readAt.getTime() > GIVE_UP_MS)) { done.push(m.id); continue; }
+    if (m.status !== "connected" || off.has(m.device)) { later.push(m.id); continue; }
+    try {
+      await wa.markRead(m.device, m.chat, m.external);
+      done.push(m.id);
+      sent++;
+    } catch {
+      off.add(m.device); // the rest of this number waits with it
+      later.push(m.id);
     }
-    if (conversationIds === "all") return 0;
-    const done = await tx.update(s.conversation).set({ unreadCount: sql`greatest(${s.conversation.unreadCount}, 1)` }).where(inArray(s.conversation.id, conversationIds)).returning({ id: s.conversation.id });
-    if (done.length) await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: done[0].id })})`);
-    return done.length;
-  });
+  }
+  if (due.length)
+    await withSystem(
+      companyId,
+      async (tx) => {
+        if (done.length) await tx.update(s.message).set({ receiptAt: null }).where(inArray(s.message.id, done));
+        if (later.length) await tx.update(s.message).set({ receiptAt: new Date(now.getTime() + RETRY_MS) }).where(inArray(s.message.id, later));
+      },
+      db,
+    );
+  return sent;
 }
 
 /** How many customer messages wait to be read, and in how many threads (groups apart). */

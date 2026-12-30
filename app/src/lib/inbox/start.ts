@@ -11,11 +11,11 @@ export async function chatForContact(actor: Actor, contactId: string): Promise<s
   return withActor(actor, async (tx) => {
     const [c] = await tx.select({ id: s.contact.id, ownerUserId: s.contact.ownerUserId, phone: s.contact.phone }).from(s.contact).where(eq(s.contact.id, contactId));
     if (!c || c.phone.startsWith("tenant-")) return null; // a platform-CRM record with no phone yet: nothing to message
-    // An employee opens chats only with customers they are responsible for (owner, 2026-12-26).
-    if (actor.kind === "user" && actor.role === "agent" && c.ownerUserId !== actor.userId) return null;
     // One thread per customer: any channel they have opens it, and a reply picks its own number (sendLeg).
     const [have] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.contactId, c.id)).orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`).limit(1);
     if (have) return have.id;
+    // An employee starts chats only with customers they are responsible for (owner, 2026-12-26).
+    if (actor.kind === "user" && actor.role === "agent" && c.ownerUserId !== actor.userId) return null;
     // The user's own numbers only (an employee never starts a chat on someone else's number); their default first.
     const { numbers, defaultId } = await sendableNumbers(tx, actor);
     const pick =

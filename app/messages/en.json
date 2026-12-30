@@ -161,7 +161,6 @@
     "removeAttachment": "Remove attachment",
     "deleteTitle": "Delete the conversation with {name}",
     "deleteBody": "Messages are removed from DT-CRM only; they stay on the customer's phone. The customer and their cards stay. A new message starts a new conversation.",
-    "markAllRead": "Mark all as read",
     "markRead": "Mark as read",
     "markUnread": "Mark as unread",
     "otherCustomers": "Other customers",
@@ -270,7 +269,11 @@
       "past": "Pick a time in the future.",
       "big": "The file is larger than 16 MB.",
       "send": "The message was not sent. Check that the number is linked, then try again."
-    }
+    },
+    "pickChats": "Select",
+    "pickAll": "Select all ({n})",
+    "pickedChats": "{n} selected",
+    "markFailed": "Nothing changed. Try again."
   },
   "settings": {
     "title": "Settings",

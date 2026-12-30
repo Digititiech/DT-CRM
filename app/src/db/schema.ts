@@ -423,6 +423,8 @@ export const message = pgTable(
     /** Outgoing: read by the customer. Incoming: read by our side (who, and whether in the program or on the phone). */
     readAt: timestamp("read_at", { withTimezone: true }),
     readByUserId: text("read_by_user_id"),
+    /** When to tell WhatsApp that a customer's message was read; null = nothing to tell. */
+    receiptAt: timestamp("receipt_at", { withTimezone: true }),
     readVia: text("read_via"), // app | phone
     /** A recorded voice note (not an attached sound file), and its length. */
     voice: boolean("voice").notNull().default(false),

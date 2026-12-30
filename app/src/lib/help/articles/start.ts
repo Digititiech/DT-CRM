@@ -189,7 +189,7 @@ Each device is turned on separately. Do it on your phone and your computer if yo
 ## المحادثات
 المسؤول عن العميل يرى محادثته كاملة، من كل الأرقام ومن كل من رد عليه قبله. ويرسل من أرقامه هو فقط.
 
-المتابع يرى ملف العميل، ولا يرى محادثاته. وخدمة العملاء يمكن أن تُعطى صلاحية كل محادثات أرقامها والرد عليها، فترى من محادثة عميل غيرها ما مرّ على أرقامها فقط.
+المتابع يرى ملف العميل، ولا يرى محادثاته. وخدمة العملاء يمكن أن تُعطى صلاحية كل محادثات أرقامها والرد عليها. إذا كتب عميل على رقم تعمل عليه، ترى محادثته كاملة حتى لو كان مسؤوله موظفاً آخر.
 
 ## المسؤول والبطاقات يتحركان معاً
 إسناد بطاقة إلى موظف يجعله مسؤول العميل. وتغيير مسؤول العميل ينقل بطاقاته المفتوحة.
@@ -213,7 +213,7 @@ Every customer has one owner, and may have followers. Everything people see foll
 ## Chats
 The customer's owner sees the whole chat, on every number and with everyone who answered before them. They send only from their own numbers.
 
-A follower sees the customer's file, not the chats. Customer service can be given all chats on their numbers, and reply. Of another employee's customer they see only what went through those numbers.
+A follower sees the customer's file, not the chats. Customer service can be given all chats on their numbers, and reply. When a customer writes to a number they work on, they see the whole chat, even if another employee owns the customer.
 
 ## Owner and cards move together
 Assigning a card to an employee makes them the customer's owner. Changing a customer's owner moves their open cards.

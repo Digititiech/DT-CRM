@@ -91,7 +91,7 @@ describe("deleting", () => {
   it("chats can be marked read and unread; search finds customers beyond the loaded chats", async () => {
     const { setRead, searchCustomers } = await import("../src/lib/inbox/service");
     await q(`UPDATE conversation SET unread_count = 3`);
-    expect(await setRead(agent, "all", true)).toBe(1);
+    expect(await setRead(agent, [conv], true)).toBe(1);
     expect((await q(`SELECT unread_count FROM conversation`))[0].unread_count).toBe(0);
     await setRead(agent, [conv], false);
     expect((await q(`SELECT unread_count FROM conversation`))[0].unread_count).toBe(1);

@@ -1,4 +1,5 @@
 /** Background worker: connection monitoring (more jobs join here: automations, campaigns). */
+import { sendReceipts } from "@/lib/inbox/reads";
 import { announceChanges } from "@/lib/indexnow";
 import { messaging } from "@/lib/messaging";
 import { checkConnections } from "@/lib/monitor/connections";
@@ -72,6 +73,7 @@ async function pushLoop() {
   for (;;) {
     try {
       for (const companyId of await activeCompanyIds()) {
+        await sendReceipts(companyId).catch((e) => console.error("read receipts failed", e instanceof Error ? e.message : e));
         const n = await deliverPush(companyId);
         if (n) console.log(`company ${companyId}: ${n} push notifications`);
       }

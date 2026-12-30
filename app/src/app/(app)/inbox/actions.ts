@@ -106,7 +106,7 @@ async function run(feature: string, fn: (a: ReturnType<typeof actorOf>, name: st
 export async function forwardAction(messageId: string, toConversationId: string) {
   return run("inbox", (a) => forwardMessage(a, messageId, toConversationId), `/inbox/${toConversationId}`);
 }
-export async function readAction(ids: string[] | "all", read: boolean) {
+export async function readAction(ids: string[], read: boolean) {
   return run("inbox", (a) => setRead(a, ids, read), "/inbox");
 }
 /** The thread is on this person's screen (sent by the page only while it is visible). */

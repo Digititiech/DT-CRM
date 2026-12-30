@@ -356,10 +356,13 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     mailbox × the customer's address, peer_phone); the THREAD is all channels of the contact, and any channel's id opens it. Lists, thread, API,
     profile and reports count threads, never channels; never create a "new conversation". This replaces the number half of 0040: the responsible
     employee sees the whole thread on every number, and still SENDS only from their own (lib/inbox/numbers.ts sendLeg picks: chosen → where the
-    customer last wrote → default). "All chats" and groups stay limited to the numbers one works on. A merge keeps the other phone/email in
+    customer last wrote → default). "All chats" staff (customer service) see the WHOLE thread of any
+    customer who is on a live number they work on (0064); groups stay limited to the numbers one works on. A merge keeps the other phone/email in
     contact_phone; look customers up with contactByPhone (lib/contacts/lookup.ts), never by contact.phone alone.
     Unread (lib/inbox/reads.ts) belongs to the responsible: cleared when they open the thread on a visible page, read on their number's phone, when
-    anyone answers, or by the button; a manager looking changes nothing. message.delivered_at/read_at/read_by_user_id/read_via.
+    anyone answers, or by the button; a manager looking changes nothing. Read in
+    the program = blue ticks for the customer (message.receipt_at, sendReceipts in the worker, retried for a day; owner said yes 2026-12-30). The list's
+    «تحديد» marks picked chats read or unread; there is no one-press "mark all". message.delivered_at/read_at/read_by_user_id/read_via.
     Voice notes: recorder in inbox/[id]/voice.tsx, message.voice + duration_sec, GOWA `ptt=true`; GOWA refuses the declared type audio/webm, so the
     adapter declares audio/mp4 and GOWA converts by the file itself. Message steps (rules, flows, API) have `from`: chat | owner | number id.
   - [x] (owner, 2026-12-30) Dates are dd-mm-yyyy everywhere (setting region.dateFormat, two other forms). Show dates only through lib/dates.ts
