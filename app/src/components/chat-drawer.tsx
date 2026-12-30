@@ -39,7 +39,7 @@ export function ChatDrawerButton({ contactId, title, className, children, ariaLa
       </button>
       {open &&
         createPortal(
-          <div className="fixed inset-0 z-[70] flex justify-end" onClick={() => setOpen(false)}>
+          <div className="fixed inset-x-0 top-[var(--vvt,0px)] z-[70] flex h-[var(--vvh,100dvh)] justify-end" onClick={() => setOpen(false)}>
             <div className="absolute inset-0 bg-black/20" aria-hidden />
             <aside
               role="dialog"

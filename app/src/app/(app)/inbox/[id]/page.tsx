@@ -82,7 +82,7 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
     { key: "", out: [] },
   ).out;
   return (
-    <div className={embed ? "flex h-full bg-surface" : "fixed inset-0 z-50 flex bg-surface md:static md:z-auto md:min-w-0 md:flex-1"}>
+    <div className={embed ? "flex h-full bg-surface" : "fixed inset-x-0 top-[var(--vvt,0px)] z-50 flex h-[var(--vvh,100dvh)] bg-surface md:static md:z-auto md:h-auto md:min-w-0 md:flex-1"}>
       <section aria-label={name} className="flex min-w-0 flex-1 flex-col bg-chat">
         <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
           {!embed && (

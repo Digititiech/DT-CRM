@@ -19,7 +19,7 @@ export default async function ChatPane({ params }: { params: Promise<{ id: strin
     return <main className="flex h-screen items-center justify-center p-6 text-center text-sm text-muted">{t("noChatHere")}</main>;
   }
   return (
-    <main className="h-screen overflow-hidden">
+    <main className="h-dvh overflow-hidden">
       <LiveRefresh />
       <ThreadView id={id} embed />
     </main>

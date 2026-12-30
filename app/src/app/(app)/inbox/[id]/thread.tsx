@@ -206,6 +206,18 @@ export function Thread({
     if (numbers.some((n) => n.id === m.number.id)) setPicks(m.number.id);
   };
   const end = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  // The keyboard or a longer message box makes the list shorter: someone at the last message stays there.
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    let last = true;
+    const scrolled = () => { last = el.scrollHeight - el.scrollTop - el.clientHeight < 40; };
+    const o = new ResizeObserver(() => { if (last) el.scrollTop = el.scrollHeight; });
+    el.addEventListener("scroll", scrolled, { passive: true });
+    o.observe(el);
+    return () => { el.removeEventListener("scroll", scrolled); o.disconnect(); };
+  }, []);
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const shown = messages.filter((m) => m.status !== "scheduled");
   const scheduled = messages.filter((m) => m.status === "scheduled");
@@ -254,7 +266,7 @@ export function Thread({
     <>
       {viewing && <MediaViewer items={gallery} openId={viewing} onChange={setViewing} onClose={closeViewer} />}
       {/* relative: hidden screen-reader text inside must count toward this box, not the page (it made the page scroll on and on). */}
-      <ol className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7">
+      <ol ref={list} className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7">
         {shown.map((m, i) => {
           const out = m.direction === "out";
           const note = m.kind === "note";
@@ -691,6 +703,12 @@ function Composer({
             </select>
           </label>
         )}
+        {/* On a phone the clock sits here, so the box below has room beside the send button. */}
+        {can.schedule && !note && (
+          <button type="button" onClick={() => setShowSchedule((v) => !v)} aria-pressed={showSchedule} aria-label={t("schedule")} title={t("schedule")} className={`flex h-8 w-9 items-center justify-center rounded-full border bg-surface sm:hidden ${showSchedule ? "border-brand text-brand" : "border-line text-muted"}`}>
+            <Icon name="clock" size={16} />
+          </button>
+        )}
         {showSchedule && !note && (
           <label className="ms-auto flex items-center gap-2 text-xs">
             {t("scheduleAt")}
@@ -728,7 +746,7 @@ function Composer({
             />
           </label>
         )}
-        <label className="flex min-h-11 flex-1 flex-col justify-center rounded-xl border border-line bg-surface px-3 py-1.5 focus-within:border-brand">
+        <label className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-xl border border-line bg-surface px-3 py-1.5 focus-within:border-brand">
           <span className="sr-only">{t("write")}</span>
           {files.length > 0 && (
             <span className="flex flex-wrap gap-1.5 py-0.5">
@@ -754,7 +772,7 @@ function Composer({
             value={text}
             onChange={(e) => onType(e.target.value)}
             placeholder={note ? t("note") : t("write")}
-            className="max-h-[min(10lh,40vh)] min-h-[2lh] resize-none overflow-y-auto bg-transparent leading-relaxed outline-none md:min-h-[3lh]"
+            className="max-h-[min(10lh,calc(var(--vvh,100dvh)*0.35))] min-h-[2lh] w-full min-w-0 resize-none overflow-y-auto bg-transparent leading-relaxed !outline-none md:min-h-[3lh]"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && suggestions.length === 0) {
                 e.preventDefault();
@@ -764,17 +782,17 @@ function Composer({
           />
         </label>
         {can.schedule && !note && (
-          <button type="button" onClick={() => setShowSchedule((v) => !v)} aria-pressed={showSchedule} aria-label={t("schedule")} title={t("schedule")} className={`${iconBtn} ${showSchedule ? "border-brand text-brand" : ""}`}>
+          <button type="button" onClick={() => setShowSchedule((v) => !v)} aria-pressed={showSchedule} aria-label={t("schedule")} title={t("schedule")} className={`${iconBtn} max-sm:hidden ${showSchedule ? "border-brand text-brand" : ""}`}>
             <Icon name="clock" size={20} />
           </button>
         )}
-        {/* Next to the send button; on a phone it takes that button's place until something is written. */}
+        {/* The send button is always there, dimmed until there is something to send. */}
         {canRecord && (
           <button type="button" onClick={() => { setError(null); setRecording(true); }} aria-label={t("voice.record")} title={t("voice.record")} className={iconBtn}>
             <Icon name="mic" size={20} />
           </button>
         )}
-        <button disabled={pending || (!note && !from) || (!text.trim() && !files.length && !tplFile)} aria-label={when ? t("schedule") : t("send")} className={`h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50 ${canRecord ? "hidden sm:flex" : "flex"}`}>
+        <button disabled={pending || (!note && !from) || (!text.trim() && !files.length && !tplFile)} aria-label={when ? t("schedule") : t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50">
           {when ? <Icon name="clock" size={20} /> : <Icon name="send" size={20} flip />}
         </button>
       </div>
