@@ -179,7 +179,7 @@ export function ConversationList({ items, unread, userId, showTeam }: { items: T
         </div>
       )}
       {tab === "groups" && syncMsg && <p role="status" className="px-4 pb-1 text-xs text-emerald-700">{syncMsg}</p>}
-      <ul className="flex-1 overflow-y-auto">
+      <ul className="relative flex-1 overflow-y-auto">
         {shown.length === 0 && !searching && <li className="p-4 text-sm text-muted">{t("empty")}</li>}
         {shown.map((c) => {
           const active = !!params.id && c.legIds.includes(params.id);

@@ -82,7 +82,7 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
     { key: "", out: [] },
   ).out;
   return (
-    <div className={embed ? "flex h-full bg-surface" : "fixed inset-0 z-50 flex bg-surface md:static md:z-auto md:flex-1"}>
+    <div className={embed ? "flex h-full bg-surface" : "fixed inset-0 z-50 flex bg-surface md:static md:z-auto md:min-w-0 md:flex-1"}>
       <section aria-label={name} className="flex min-w-0 flex-1 flex-col bg-chat">
         <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
           {!embed && (
@@ -165,7 +165,7 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
         />
       </section>
 
-      <aside aria-label={t("openContact")} className="hidden w-[300px] shrink-0 overflow-y-auto border-s border-line bg-surface xl:block">
+      <aside aria-label={t("openContact")} className="relative hidden w-[300px] shrink-0 overflow-y-auto border-s border-line bg-surface xl:block">
         <div className="flex flex-col items-center gap-2 border-b border-line-soft px-5 pb-4 pt-6">
           <span className="flex h-16 w-16 items-center justify-center rounded-full text-2xl font-bold" style={avatarColors(conv.contactPhone)}>
             {conv.isGroup ? <Icon name="contacts" size={28} /> : initialOf(conv.contactName)}

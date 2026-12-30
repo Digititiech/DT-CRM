@@ -1,7 +1,7 @@
 "use client";
 import { DateInput } from "@/components/date-input";
 import { useDates } from "@/lib/use-dates";
-import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
@@ -230,7 +230,8 @@ export function Thread({
   const dayOf = (iso: string) => new Date(iso).toDateString();
   return (
     <>
-      <ol className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7">
+      {/* relative: hidden screen-reader text inside must count toward this box, not the page (it made the page scroll on and on). */}
+      <ol className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7">
         {shown.map((m, i) => {
           const out = m.direction === "out";
           const note = m.kind === "note";
@@ -521,6 +522,14 @@ function Composer({
     requestAnimationFrame(() => el.setSelectionRange(a + 1, b + 1));
   }
 
+  // Grows with the text, up to its largest height; back to its first size once sent.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
+
   function pickMention(p: { id: string; name: string }) {
     setText(text.replace(/@([^\s@]*)$/, `@${p.name} `));
     setMentions((m) => (m.some((x) => x.id === p.id) ? m : [...m, p]));
@@ -718,11 +727,11 @@ function Composer({
           <textarea
             ref={box}
             name="text"
-            rows={1}
+            rows={2}
             value={text}
             onChange={(e) => onType(e.target.value)}
             placeholder={note ? t("note") : t("write")}
-            className="max-h-40 min-h-7 resize-none bg-transparent leading-relaxed outline-none"
+            className="max-h-[min(10lh,40vh)] min-h-[2lh] resize-none overflow-y-auto bg-transparent leading-relaxed outline-none md:min-h-[3lh]"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && suggestions.length === 0) {
                 e.preventDefault();
