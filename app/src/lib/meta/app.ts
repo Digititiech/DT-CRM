@@ -13,13 +13,15 @@ const PURPOSE = "meta-app";
 export const META_MODULES = ["messages", "comments", "whatsapp"] as const;
 export type MetaModule = (typeof META_MODULES)[number];
 
-type Saved = { appId: string; secret: string; verifyToken: string; graphVersion: string; approved: MetaModule[]; humanAgent: boolean; testers: string[] };
+/** Login configurations made in the Meta app, one per module: each asks only for that module's permissions. */
+export type MetaConfigs = Partial<Record<MetaModule, string>>;
+type Saved = { configs: MetaConfigs; appId: string; secret: string; verifyToken: string; graphVersion: string; approved: MetaModule[]; humanAgent: boolean; testers: string[] };
 export type MetaAppStatus = Omit<Saved, "secret"> & { hasSecret: boolean };
 
 export async function metaAppStatus(db: Db = getDb()): Promise<MetaAppStatus | null> {
   const v = await readPlatform<Saved>(KEY, db);
   if (!v) return null;
-  const { secret, ...rest } = v;
+  const { secret, ...rest } = { ...v, configs: v.configs ?? {} };
   return { ...rest, hasSecret: !!secret };
 }
 
@@ -28,7 +30,7 @@ export async function metaAppSecret(db: Db = getDb()) {
   return v?.secret ? unseal(v.secret, PURPOSE) : null;
 }
 
-export type MetaAppInput = { appId: string; secret?: string; graphVersion: string; approved?: string[]; humanAgent?: boolean; testers?: string[] };
+export type MetaAppInput = { configs?: Record<string, string>; appId: string; secret?: string; graphVersion: string; approved?: string[]; humanAgent?: boolean; testers?: string[] };
 /** A blank secret keeps the saved one, but never for another app. */
 export async function saveMetaApp(v: MetaAppInput, db: Db = getDb()) {
   const appId = v.appId.trim(), secret = v.secret?.trim() ?? "", graphVersion = v.graphVersion.trim();
@@ -38,7 +40,15 @@ export async function saveMetaApp(v: MetaAppInput, db: Db = getDb()) {
   const same = cur?.appId === appId ? cur : null;
   if (!secret && !same?.secret) throw new Error("secret");
   if (secret && !/^[0-9a-f]{32}$/i.test(secret)) throw new Error("secret");
+  const wanted = v.configs ?? same?.configs ?? {};
+  const configs: MetaConfigs = {};
+  for (const m of META_MODULES) {
+    const c = String(wanted[m as keyof typeof wanted] ?? "").trim();
+    if (c && !/^\d{5,25}$/.test(c)) throw new Error("configs");
+    if (c) configs[m] = c;
+  }
   const next: Saved = {
+    configs,
     appId,
     secret: secret ? seal(secret, PURPOSE) : same!.secret,
     verifyToken: same?.verifyToken ?? randomBytes(24).toString("hex"),

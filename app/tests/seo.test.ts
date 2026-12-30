@@ -34,7 +34,7 @@ describe("search engines see the public pages only", () => {
     for (const a of visible(true).filter((x) => x.platform)) expect(urls.join(" ")).not.toContain(`/help/${a.slug}`);
     expect(new Set(urls).size).toBe(urls.length);
     for (const u of urls) expect(isPublicPath(new URL(u).pathname.replace(/^\/en(?=\/)/, "")), u).toBe(true);
-    expect(urls.join(" ")).not.toContain("/legal/"); // no text written yet: the page does not exist
+    expect(urls.join(" ")).not.toMatch(/\/legal\/(privacy|terms)/); // no text written yet: those pages do not exist
   });
   it("can be switched off, and a test site is never offered", async () => {
     expect((await robots()).sitemap).toBe("https://crm.test/sitemap.xml");

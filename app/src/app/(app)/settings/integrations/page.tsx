@@ -1,4 +1,4 @@
-import { requireSettings } from "@/lib/guard";
+import { abilities, requireSettings } from "@/lib/guard";
 import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { CATEGORIES, INTEGRATIONS } from "@/lib/integrations/catalog";
@@ -28,7 +28,7 @@ export default async function IntegrationsPage() {
       <IntegrationsGrid
         lang={locale === "en" ? "en" : "ar"}
         categories={CATEGORIES}
-        items={INTEGRATIONS}
+        items={INTEGRATIONS.filter((i) => i.key !== "meta" || abilities(u).can("meta"))}
         requested={requested}
         connected={connected}
         demo={u.companyIsDemo}

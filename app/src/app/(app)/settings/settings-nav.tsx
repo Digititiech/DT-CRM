@@ -25,7 +25,7 @@ export function SettingsNav({ title, groups, labels }: { title: string; groups: 
   const active = (href: string) => {
     const [p, qs] = href.split("?");
     const want = new URLSearchParams(qs ?? "").get("tab");
-    const onPage = p === "/settings" ? path === "/settings" : path.startsWith(p);
+    const onPage = p === "/settings" ? path === "/settings" : path.startsWith(p) && !groups.some((g) => g.items.some((i) => i.href.length > p.length && i.href.startsWith(`${p}/`) && path.startsWith(i.href)));
     if (!onPage) return false;
     if (want) return tab === want;
     const siblings = groups.flatMap((g) => g.items).filter((i) => i.href.startsWith(`${p}?tab=`));

@@ -1,6 +1,5 @@
 /** The signed-in user's company, role and permissions (no sign-in service imports, so it is testable). */
-import { getPlatformConfig } from "@/lib/platform/config";
-import { released } from "@/lib/platform/rollout";
+import { released, rolloutNow } from "@/lib/platform/rollout";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb, type Actor, type Db } from "@/db/client";
 import * as schema from "@/db/schema";
@@ -90,7 +89,7 @@ export async function loadSessionUser(userId: string, sessionId: string | null, 
     }
     else {
       companyName = c.name;
-      companyFeatures = released(c.features as CompanyFeatures, c.isOperator, (await getPlatformConfig(db)).rollout);
+      companyFeatures = released(c.features as CompanyFeatures, c.isOperator, await rolloutNow(db));
       companyIsOperator = c.isOperator;
       companyIsDemo = c.isDemo;
     }

@@ -78,6 +78,7 @@ export const FEATURES: FeatureDef[] = [
   { key: "flows_finance", partOf: "flows", group: "admin", labelAr: "الفوترة الآلية (عروض وفواتير ودفعات)", labelEn: "Automatic billing (quotes, invoices, payments)" },
   { key: "flows_api", partOf: "flows", group: "admin", labelAr: "إدارة المسارات وتشغيلها عبر الـAPI", labelEn: "Manage and start flows through the API" },
   { key: "numbers", group: "admin", labelAr: "أرقام الواتساب", labelEn: "WhatsApp numbers" },
+  { key: "meta", group: "admin", labelAr: "تكامل Meta (إنستغرام وماسنجر وواتساب Meta الرسمي)", labelEn: "Meta integration (Instagram, Messenger, official WhatsApp)" },
   { key: "users", group: "admin", labelAr: "الموظفون والصلاحيات", labelEn: "Staff & permissions" },
   { key: "company", group: "admin", labelAr: "بيانات الشركة", labelEn: "Company settings" },
   { key: "pipelines_setup", group: "admin", labelAr: "إعداد سير العمل والحقول", labelEn: "Workflow & fields setup" },

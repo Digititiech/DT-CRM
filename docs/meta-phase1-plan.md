@@ -6,8 +6,13 @@ Branch `feat/meta`. Nothing goes to main without his go-ahead. Every step ends w
 - [x] 1. Foundation (migration 0065): channel types, sign-ins and assets (one asset, one company, enforced by the database), raw signed event
       queue with repeat protection and retries, reply-window rules, platform Meta app settings (sealed), module access (approved / testers).
       `type <> 'email'` filters now name the QR types, so Meta channels can't leak into campaigns or QR-only sends.
-- [ ] 2. Platform page for the Meta app (id, secret, version, approvals, testers, webhook address and token). Data-deletion page and callback.
-- [ ] 3. Settings → Integrations → Meta: official sign-in, asset picker, modules, states, test button, reconnect, unlink with typed confirmation, audit.
+- [x] 2. Platform page for the Meta app (id, secret, version, approvals, testers, webhook address and token). Data-deletion page and callback.
+- [x] 3. Settings → Integrations → Meta (own entry in the settings menu): official sign-in, asset picker, modules, states, test button, reconnect,
+      unlink with typed confirmation, audit. Sign-in is Meta's Unified Login through Facebook Login for Business (Graph v27.0, a login configuration
+      per module, business system-user token). Nothing shows to companies until the platform's Meta app is saved (lib/platform/rollout.ts).
+      Still to do with it: the worker runs processEvents and checks links from time to time (with step 4).
+      To confirm on a real app: assets are listed from debug_token granular_scopes; permission names in links.ts NEEDS; the person's id in Meta's
+      deletion callback being the one we stored.
 - [ ] 4. Instagram and Messenger in the inbox: receive, send, media, buttons, reactions, receipts, window countdown, human-agent tag; customer identity
       without a phone (`ig:` / `fb:` address in contact_phone), profile, link and merge.
 - [ ] 5. Official WhatsApp: Embedded Signup, sending, templates (create, submit, status, send), fee shown before sending, QR ⇄ official move with comparison.
@@ -16,6 +21,9 @@ Branch `feat/meta`. Nothing goes to main without his go-ahead. Every step ends w
 - [ ] 8. Flows: events, actions, limits (3 in a row, hourly, daily, hours, stop words, monthly spend), ready-message library, test on own account.
 - [ ] 9. Add-on: feature, included amounts, meters, alerts at 80 % and 100 %, "request a pack", stop at the spend limit.
 - [ ] 10. API, help, permissions, isolation tests, acceptance list with evidence, then the owner's own trial on «تجريبي 1» or Digiti Tech.
+
+Owner's answers (2026-12-30): trial company Digiti Tech. The 1,000 automatic replies count Instagram and Messenger only; official WhatsApp has no
+quota. An official WhatsApp number does not count in the package's numbers. The Meta app and business verification are being made by him.
 
 Where the documents disagree:
 - Margin on Meta fees (spec §10, §16; order §6): dropped by the owner. Customers pay Meta directly.

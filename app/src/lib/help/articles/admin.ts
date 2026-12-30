@@ -223,6 +223,55 @@ Choose [[integrations.ask]] and write what you need. We set priorities by what c
     },
   },
   {
+    slug: "meta", category: "connect", features: ["meta"], pages: ["/settings/integrations/meta"], related: ["integrations", "inbox"],
+    ar: {
+      title: "ربط إنستغرام وصفحة فيسبوك", summary: "تسجيل دخول Meta الرسمي، واختيار ما تربطه، وإصلاح الربط المنقطع.", keywords: "انستقرام انستا إنستغرام فيسبوك ماسنجر ميتا meta صفحة ربط منقطع تعليقات",
+      body: `
+الربط لمدير الشركة فقط. تحتاج حساب إنستغرام احترافياً (أعمال أو منشئ محتوى)، فالحساب الشخصي لا يُربط. إذا لم تجد الصفحة في إعداداتك، فالتكامل لم يُفتح لشركتك بعد.
+
+## الربط
+1. من [[nav.settings]] افتح [[settings.menu.meta]].
+2. اضغط [[meta.signIn]]. تفتح صفحة Meta الرسمية، ولا نرى كلمة مرورك.
+3. اختر الصفحات والحسابات ووافق على الصلاحيات، ثم تعود إلى البرنامج.
+4. حدد الوحدات لكل حساب، واضغط [[meta.link]].
+
+إذا ظهر «[[meta.m_waiting_approval]]»، فالوحدة تنتظر موافقة Meta ولا يمكن تفعيلها بعد.
+
+## الحساب مربوط بشركة أخرى
+كل صفحة أو حساب يُربط بشركة واحدة في البرنامج. فك ربطه من الشركة الأولى، ثم اربطه هنا.
+
+## الربط منقطع
+يحدث إذا غيّرت كلمة مرورك في Meta أو سحبت الصلاحية. اضغط [[meta.reconnect]]، ومحادثاتك محفوظة. وللتأكد في أي وقت اضغط [[meta.test]].
+
+## فك الربط
+اضغط [[meta.unlink]] واكتب الكلمة المطلوبة. يتوقف الاستقبال والإرسال فوراً ويُحذف رمز الوصول، وتبقى المحادثات السابقة.
+`,
+    },
+    en: {
+      title: "Linking Instagram and a Facebook page", summary: "Meta's official sign-in, choosing what to link, and fixing a link that stopped.", keywords: "instagram insta facebook messenger meta page link disconnected comments",
+      body: `
+Only the company admin can link. You need a professional Instagram account (business or creator); a personal one can't be linked. If the page is not in your settings, the integration is not open for your company yet.
+
+## Linking
+1. In [[nav.settings]] open [[settings.menu.meta]].
+2. Press [[meta.signIn]]. Meta's own page opens; we never see your password.
+3. Choose the pages and accounts, accept the permissions, and you return to the program.
+4. Tick the modules for each account and press [[meta.link]].
+
+If you see “[[meta.m_waiting_approval]]”, the module is waiting for Meta and can't be switched on yet.
+
+## The account is linked to another company
+A page or account is linked to one company in the program. Unlink it there, then link it here.
+
+## The link stopped
+This happens when you change your Meta password or withdraw a permission. Press [[meta.reconnect]]; your chats are kept. To check at any time, press [[meta.test]].
+
+## Unlinking
+Press [[meta.unlink]] and type the word. Receiving and sending stop at once and the access token is deleted. Past chats stay.
+`,
+    },
+  },
+  {
     slug: "webhooks", category: "connect", pages: ["/settings/integrations/webhooks"], related: ["api", "integrations"],
     ar: {
       title: "Webhooks: أبلغ أنظمتك بما يحدث", summary: "يرسل البرنامج الحدث إلى رابطك لحظة وقوعه.", keywords: "ويب هوك webhook اشعار رابط حدث توقيع hmac n8n make",

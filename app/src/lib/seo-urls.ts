@@ -16,6 +16,7 @@ export function publicPages(cfg: PlatformConfig, host: "app" | "site"): PublicPa
   const l = cfg.legal;
   return [
     { path: "/login" }, { path: "/help" }, { path: "/developers" },
+    { path: "/legal/data-deletion", at: null },
     ...(l.privacyAr || l.privacyEn ? [{ path: "/legal/privacy", at: l.privacyUpdated }] : []),
     ...(l.termsAr || l.termsEn ? [{ path: "/legal/terms", at: l.termsUpdated }] : []),
     ...visible(false).map((a) => ({ path: `/help/${a.slug}` })),

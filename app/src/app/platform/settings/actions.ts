@@ -49,6 +49,23 @@ export async function recoveryKeyAction(): Promise<{ ok: true; key: string } | {
   return r.ok ? { ok: true, key } : r;
 }
 
+export async function saveMetaAppAction(v: import("@/lib/meta/app").MetaAppInput) {
+  return admin(async (u) => {
+    const { metaAppStatus, saveMetaApp } = await import("@/lib/meta/app");
+    const before = await metaAppStatus();
+    await saveMetaApp(v);
+    const after = await metaAppStatus();
+    const seen = (x: typeof before) => x && { appId: x.appId, version: x.graphVersion, configs: x.configs, approved: x.approved, humanAgent: x.humanAgent, testers: x.testers };
+    const { getDb } = await import("@/db/client");
+    const { auditLog } = await import("@/db/schema");
+    await getDb().transaction(async (tx) => {
+      const { sql } = await import("drizzle-orm");
+      await tx.execute(sql`select set_config('app.role', 'admin', true)`);
+      await tx.insert(auditLog).values({ companyId: sql`NULL`, actorUserId: u.id, entity: "platform", entityId: "meta_app", action: "platform.meta_app", data: { before: seen(before), after: seen(after), secretChanged: !!v.secret?.trim() } });
+    });
+  });
+}
+
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 /** Platform logo: PNG, JPG or WEBP up to 1 MB (no SVG: it can carry scripts). */

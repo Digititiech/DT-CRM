@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { getPlatformConfig } from "@/lib/platform/config";
+import { getDb } from "@/db/client";
 import { actorIn, getPerson } from "@/lib/platform/people";
-import { released } from "@/lib/platform/rollout";
+import { released, rolloutNow } from "@/lib/platform/rollout";
 import type { CompanyFeatures } from "@/lib/permissions/features";
 import { ActionForm } from "@/components/action-form";
 import { ConfirmDelete } from "@/components/confirm-delete";
@@ -23,7 +23,7 @@ export default async function Seat({ params }: { params: Promise<{ id: string; c
   const t = await getTranslations("platform.staff");
   const u = seat.row;
   const { others, sources, load, nums } = await employeeData(actorIn(me, companyId), u.id);
-  const features = released(seat.features as CompanyFeatures, seat.isOperator, (await getPlatformConfig()).rollout);
+  const features = released(seat.features as CompanyFeatures, seat.isOperator, await rolloutNow(getDb()));
   const last = p.seats.length === 1 && !p.login.platformRole;
   return (
     <div className="flex max-w-5xl flex-col gap-4 px-4 py-6 md:px-8">

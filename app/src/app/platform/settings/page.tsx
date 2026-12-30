@@ -15,14 +15,15 @@ import { btnCls, inputCls } from "@/components/ui-classes";
 import { testSmtpAction } from "../actions";
 import { PlatformMailForm } from "./mail-form";
 import { DrivePanel } from "./drive-panel";
+import { MetaPanel } from "./meta-panel";
 import { AnnouncementForm, BillingForm, GeneralForm, LegalForm, LogoForm, NewCompanyForm, OperatorForm, SeoForm } from "./config-forms";
 import { siteUrl, siteWords } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-const TABS = ["general", "seo", "operator", "legal", "companies", "billing", "announcement", "integrations", "mail", "system"] as const;
+const TABS = ["general", "seo", "operator", "legal", "companies", "billing", "announcement", "integrations", "meta", "mail", "system"] as const;
 type Tab = (typeof TABS)[number];
-const ICONS: Record<Tab, string> = { general: "settings", seo: "search", operator: "work", legal: "forms", integrations: "settings", companies: "contacts", billing: "reports", announcement: "campaigns", mail: "inbox", system: "shield" };
+const ICONS: Record<Tab, string> = { general: "settings", seo: "search", operator: "work", legal: "forms", integrations: "settings", meta: "inbox", companies: "contacts", billing: "reports", announcement: "campaigns", mail: "inbox", system: "shield" };
 
 /** Platform → Settings: everything the platform admin sets once for all companies. Platform admin only. */
 export default async function PlatformSettings({ searchParams }: { searchParams: Promise<{ tab?: string; drive?: string }> }) {
@@ -94,6 +95,7 @@ export default async function PlatformSettings({ searchParams }: { searchParams:
               <DemandTab />
             </>
           )}
+          {tab === "meta" && <MetaTab legal={!!(cfg.legal.privacyAr || cfg.legal.privacyEn) && !!(cfg.legal.termsAr || cfg.legal.termsEn)} />}
           {tab === "mail" && <MailTab email={u.email} smtp={smtp} />}
           {tab === "system" && <SystemTab />}
         </section>
@@ -208,6 +210,25 @@ async function DriveSection({ result }: { result?: string }) {
   const [drive, backup] = await Promise.all([driveStatus(), backupStatus()]);
   const base = (process.env.BETTER_AUTH_URL ?? "").replace(/\/$/, "");
   return <DrivePanel drive={drive} backup={backup} redirectUri={`${base}/api/platform/google/callback`} result={result} />;
+}
+
+/** The operator's Meta app: what to paste at Meta, what Meta approved, and the companies that may try the rest. */
+async function MetaTab({ legal }: { legal: boolean }) {
+  const { metaAppStatus } = await import("@/lib/meta/app");
+  const { listCompanies } = await import("@/lib/platform/companies");
+  const u = await getSessionUser();
+  const [app, companies] = await Promise.all([metaAppStatus(), listCompanies({ id: u!.loginId, platformRole: u!.platformRole })]);
+  const base = (process.env.BETTER_AUTH_URL ?? "").replace(/\/$/, "");
+  const addresses = [
+    { key: "webhook", value: `${base}/api/meta/webhook` },
+    ...(app ? [{ key: "verify", value: app.verifyToken }] : []),
+    { key: "redirect", value: `${base}/api/meta/callback` },
+    { key: "deauthorize", value: `${base}/api/meta/deauthorize` },
+    { key: "deletion", value: `${base}/api/meta/deletion` },
+    { key: "privacy", value: `${base}/legal/privacy` },
+    { key: "terms", value: `${base}/legal/terms` },
+  ];
+  return <MetaPanel app={app} addresses={addresses} companies={companies.map((c) => ({ id: c.id, name: c.name }))} legal={legal} />;
 }
 
 /** What subscribers ask for among the integrations not built yet, most wanted first. */

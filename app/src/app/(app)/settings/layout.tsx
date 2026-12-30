@@ -15,7 +15,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   if (u?.role !== "admin") redirect("/");
   const t = await getTranslations("settings");
   const m = await getTranslations("settings.menu");
-  const FEATURE: Record<string, string> = { general: "company", region: "company", mail: "company", customers: "company", complaints: "company", rating: "company", campaigns: "company", audit: "company", users: "users", numbers: "numbers", types: "pipelines_setup", fields: "pipelines_setup", lists: "tags", templates: "templates", forms: "forms", automations: "automations", flows: "flows", finance: "finance", design: "finance", integrations: "api", email: "numbers" };
+  const FEATURE: Record<string, string> = { general: "company", region: "company", mail: "company", customers: "company", complaints: "company", rating: "company", campaigns: "company", audit: "company", users: "users", numbers: "numbers", types: "pipelines_setup", fields: "pipelines_setup", lists: "tags", templates: "templates", forms: "forms", automations: "automations", flows: "flows", finance: "finance", design: "finance", integrations: "api", meta: "meta", email: "numbers" };
   const ab = abilities(u);
   const featureOf = new Map<string, string>();
   const item = (href: string, key: string, icon: NavItem["icon"]): NavItem => {
@@ -35,7 +35,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     },
     {
       title: m("g_team"),
-      items: [item("/settings/users", "users", "contacts"), item("/settings/numbers", "numbers", "phone"), ...(email ? [item("/settings/email", "email", "mail")] : [])],
+      items: [item("/settings/users", "users", "contacts"), item("/settings/numbers", "numbers", "phone"), ...(companyHas(u.companyFeatures, "meta") ? [item("/settings/integrations/meta", "meta", "chat")] : []), ...(email ? [item("/settings/email", "email", "mail")] : [])],
     },
     {
       title: m("g_work"),

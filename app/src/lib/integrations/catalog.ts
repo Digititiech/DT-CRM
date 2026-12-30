@@ -36,6 +36,7 @@ export const CATEGORIES: { key: IntegrationCategory; ar: string; en: string }[] 
 
 export const INTEGRATIONS: Integration[] = [
   { key: "whatsapp_qr", category: "messaging", status: "builtin", nameAr: "واتساب (رمز QR)", nameEn: "WhatsApp (QR)", descAr: "ربط أرقامك الحالية برمز QR، وهو المستخدم الآن.", descEn: "Link your current numbers by QR code; this is what you use today.", mark: "WA", color: "#25D366", href: "/settings/numbers" },
+  { key: "meta", category: "messaging", status: "builtin", href: "/settings/integrations/meta", nameAr: "إنستغرام وماسنجر (Meta)", nameEn: "Instagram and Messenger (Meta)", descAr: "اربط صفحة فيسبوك وحساب إنستغرام الاحترافي بتسجيل دخول Meta الرسمي.", descEn: "Link your Facebook page and professional Instagram account with Meta's official sign-in.", mark: "M", color: "#0866FF" },
   { key: "whatsapp_cloud", category: "messaging", status: "soon", nameAr: "واتساب الرسمي (Meta Cloud API)", nameEn: "Official WhatsApp (Meta Cloud API)", descAr: "الربط الرسمي من Meta: قوالب معتمدة، ولا خطر حظر الرقم بسبب الربط.", descEn: "Meta's official channel: approved templates and no ban risk from the link itself.", mark: "WA", color: "#128C7E" },
   { key: "email", category: "messaging", status: "builtin", nameAr: "البريد الإلكتروني", nameEn: "Email", descAr: "خادم بريد الشركة (Gmail أو SMTP) للدعوات والتنبيهات.", descEn: "The company's mail server (Gmail or SMTP) for invites and alerts.", mark: "@", color: "#64748b", href: "/settings#mail" },
 

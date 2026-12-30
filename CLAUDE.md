@@ -385,9 +385,11 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
   - [ ] Meta integration (Instagram, Messenger, official WhatsApp), phase 1 in progress on branch feat/meta, never straight on main. Governing spec
     `docs/meta-integration-builder-spec.md`, order `docs/meta-phase1-order.md`, steps and progress `docs/meta-phase1-plan.md`. A channel is still a
     whatsapp_number row (types instagram, messenger, whatsapp_meta; lib/channels.ts): filter QR numbers with QR_TYPES, never with "not email".
-    Every send on a Meta channel must pass maySend (lib/meta/window.ts) first. First trial only on «تجريبي 1» or Digiti Tech.
+    Every send on a Meta channel must pass maySend (lib/meta/window.ts) first. First trial only on Digiti Tech.
     Decision (owner, 2026-12-30): no billing of Meta's message fees through us and no service margin on them; do not add it, nor a place for it.
     Each customer pays Meta directly (Tech Provider model).
+    The 1,000 automatic replies count Instagram and Messenger only, never official WhatsApp; an official WhatsApp number is not counted in the package's numbers.
+    The integration shows to no company until the platform's Meta app is saved (Platform → Settings → «تطبيق Meta»; rollout.ts).
     More decisions (owner, 2026-12-30): (1) Instagram/Messenger automatic replies only within 24 h, also when the customer came from an ad; an employee
     may answer up to 7 days. (2) Extra packs: a "request a pack" button the platform admin activates by hand until a payment gateway exists.
     (3) Meta automation is built on the existing flows (lib/flows), no drag-and-drop canvas. (4) Instagram and Messenger are channels inside the
