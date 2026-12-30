@@ -120,7 +120,8 @@
       "image": "Photo",
       "video": "Video",
       "audio": "Voice message",
-      "document": "File"
+      "document": "File",
+      "text": "Message"
     },
     "notLinked": "“{number}” is offline now, so your message will not go out until it is linked again.",
     "search": "Search by name or number",
