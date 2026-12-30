@@ -375,6 +375,9 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     through a server action (those run one at a time, so an upload held everything). They show in the chat at once (inbox/[id]/outgoing.tsx) with
     progress, cancel and retry; the browser picks the message id, so a repeat is never sent twice; uploads survive changing chat and closing the drawer.
     sendAction keeps only notes and template files. A failed own message has a retry button (resendMessage).
+  - [x] (2026-12-31) Automatic messages not sent yet show at the top of Settings → Automation by number and origin, with cancel (lib/automation/waiting.ts;
+    API GET/DELETE /messages/waiting). Switching a rule off never cancels what it already wrote. Cause: an outside AI system loaded ~5,500 changes through
+    a company API key in one evening and a rule wrote messages for them; the owner revoked that key.
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).

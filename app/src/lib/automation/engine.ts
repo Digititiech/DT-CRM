@@ -173,7 +173,7 @@ async function conversationFor(tx: Tx, ctx: Ctx, from: SendFrom = "chat"): Promi
  * Automatic messages waiting in the slow-send queue (automations, API, finance). Messages an
  * employee scheduled for later are not part of the queue and never hold it back.
  */
-const AUTO_QUEUED = sql`(m.origin IN ('automation', 'api', 'finance') OR (m.origin IS NULL AND m.sent_by_user_id IS NULL))`;
+export const AUTO_QUEUED = sql`(m.origin IN ('automation', 'api', 'finance') OR (m.origin IS NULL AND m.sent_by_user_id IS NULL))`;
 
 /**
  * Re-times the company's waiting automatic messages after the sending hours or the

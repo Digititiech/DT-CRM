@@ -2414,7 +2414,20 @@
     "routing_byNumber_help": "Someone writing for the first time to a sales number becomes that owner's customer. When off, they go to the default assignee.",
     "routing_follow": "Follow when writing to another number",
     "routing_follow_help": "When an owned customer writes to another employee's number (e.g. customer service), that employee is added as a follower and the owner is alerted.",
-    "deleteTitle": "Delete rule “{name}”"
+    "deleteTitle": "Delete rule “{name}”",
+    "waiting": {
+      "title": "{n, plural, one {1 automatic message not sent yet} other {# automatic messages not sent yet}}",
+      "help": "They leave each number one after the other. Switching a rule off does not cancel what it has already written.",
+      "row": "{number}: {n}",
+      "from_automation": "From automation",
+      "from_api": "From an outside system through the API",
+      "from_finance": "From finance",
+      "span": "From {first} to {last}",
+      "cancel": "Cancel these messages",
+      "cancelAll": "Cancel all waiting",
+      "confirmTitle": "Cancel {n} waiting messages",
+      "confirmBody": "They are deleted before reaching customers and can't be brought back. Messages your employees scheduled and campaigns are not affected."
+    }
   },
   "templates": {
     "title": "Message templates",

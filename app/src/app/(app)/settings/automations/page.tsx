@@ -4,6 +4,8 @@ import { actorOf } from "@/lib/auth";
 import { abilities, requireFeature } from "@/lib/guard";
 import { listRules, recentJobs } from "@/lib/automation/rules";
 import { Icon } from "@/components/icons";
+import { waitingMessages } from "@/lib/automation/waiting";
+import { Waiting } from "./waiting";
 import { RuleToggle } from "./rule-toggle";
 import { getRouting } from "@/lib/settings/company";
 
@@ -16,7 +18,7 @@ export default async function Automations() {
   const t = await getTranslations("automation");
   const fmt = await getFormatter();
   const canWrite = abilities(user).can("automations", "write") && user.role === "admin";
-  const [rules, jobs, routing] = await Promise.all([listRules(actor), recentJobs(actor, 25), getRouting(actor)]);
+  const [rules, jobs, routing, waiting] = await Promise.all([listRules(actor), recentJobs(actor, 25), getRouting(actor), waitingMessages(actor)]);
   const ruleName = new Map(rules.map((r) => [r.id, r.name]));
   return (
     <div className="flex min-w-0 flex-col gap-5 px-4 py-6 md:px-8">
@@ -30,6 +32,8 @@ export default async function Automations() {
         )}
       </div>
       <p className="max-w-3xl text-sm text-gray-600">{t("help")}</p>
+
+      <Waiting groups={waiting} canCancel={canWrite} />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-bold text-gray-700">{t("builtIn")}</h2>

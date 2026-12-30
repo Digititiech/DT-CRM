@@ -206,3 +206,27 @@ describe("engine", () => {
     expect((await owner.pool.query(`SELECT body, user_id FROM work_item_note`)).rows).toEqual([{ body: "نُقلت تلقائياً للعميل مريم الكعبي", user_id: null }]);
   });
 });
+
+describe("automatic messages waiting to go", () => {
+  it("are counted by number and origin, and cancelled without touching what people scheduled or campaigns", async () => {
+    const { waitingMessages, cancelWaiting } = await import("../src/lib/automation/waiting");
+    process.env.DATABASE_URL = app.pool.options.connectionString;
+    const boss = { kind: "user", userId: "boss", role: "admin", companyId: CO } as const;
+    const conv = (await owner.pool.query(`INSERT INTO conversation (company_id, contact_id, number_id) VALUES ($1,$2,$3) RETURNING id`, [CO, contact, number])).rows[0].id;
+    const put = (origin: string | null, by: string | null, n: number, status = "scheduled") =>
+      owner.pool.query(`INSERT INTO message (company_id, conversation_id, direction, body, status, scheduled_at, origin, sent_by_user_id) SELECT $1,$2,'out','أهلاً '||g,$3,now()+interval '9 hours'+g*interval '40 seconds',$4,$5 FROM generate_series(1,$6) g`, [CO, conv, status, origin, by, n]);
+    await put("automation", null, 30);
+    await put("api", null, 5);
+    await put(null, "ali", 2); // an employee's own
+    await put("campaign", null, 3);
+    await put("automation", null, 1, "sent");
+    const g = await waitingMessages(boss);
+    expect(g.map((x) => [x.number, x.origin, x.count, x.sample])).toEqual([["CS", "automation", 30, "أهلاً 1"], ["CS", "api", 5, "أهلاً 1"]]);
+    await expect(cancelWaiting(boss, {}, "نعم")).rejects.toThrow("type the word");
+    await expect(cancelWaiting({ ...boss, userId: "ali", role: "agent" }, {}, "حذف")).rejects.toThrow("only a company admin");
+    expect(await cancelWaiting(boss, { origin: "api" }, "حذف")).toBe(5);
+    expect(await cancelWaiting(boss, {}, "حذف")).toBe(30);
+    expect((await owner.pool.query(`SELECT origin, status, count(*)::int n FROM message GROUP BY 1,2 ORDER BY 3`)).rows).toEqual([{ origin: "automation", status: "sent", n: 1 }, { origin: null, status: "scheduled", n: 2 }, { origin: "campaign", status: "scheduled", n: 3 }]);
+    expect((await owner.pool.query(`SELECT data->>'count' n FROM audit_log WHERE action = 'waiting.cancelled' ORDER BY id`)).rows.map((x) => x.n)).toEqual(["5", "30"]);
+  });
+});

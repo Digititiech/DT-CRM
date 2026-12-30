@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { assertFeature } from "@/lib/guard";
 import { setRouting } from "@/lib/settings/company";
+import { cancelWaiting, type WaitingPick } from "@/lib/automation/waiting";
 import { deleteRule, saveRule, setRuleActive, type RuleInput } from "@/lib/automation/rules";
 
 type Result = { ok: true; id?: string } | { ok: false; error: string };
@@ -31,6 +32,16 @@ export async function toggleRuleAction(id: string, active: boolean): Promise<Res
 export async function deleteRuleAction(id: string): Promise<Result> {
   try {
     await deleteRule(actorOf(await assertFeature("automations", "write")), id);
+    revalidatePath("/settings/automations");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function cancelWaitingAction(numberId: string | null, origin: WaitingPick["origin"], word: string): Promise<Result> {
+  try {
+    await cancelWaiting(actorOf(await assertFeature("automations", "write")), { numberId, origin }, word);
     revalidatePath("/settings/automations");
     return { ok: true };
   } catch (e) {

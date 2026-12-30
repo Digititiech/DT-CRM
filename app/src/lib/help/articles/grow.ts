@@ -90,6 +90,9 @@ Save the campaign as a draft, then pick customers on [[nav.contacts]] and add th
 ## الرسائل والدوام
 الرسائل الآلية تلتزم بساعات الدوام إذا فعّلت ذلك من [[settings.menu.region]]. ولا تصل من فعّل عدم الإزعاج.
 
+## إلغاء رسائل آلية لم تُرسل بعد
+إذا كتبت قاعدة أو نظام خارجي رسائل كثيرة بالخطأ، فإيقاف القاعدة لا يلغي ما كُتب. افتح [[settings.menu.automations]]، ويظهر أعلى الصفحة عدد الرسائل المنتظرة لكل رقم ونموذج من نصها. اضغط [[automation.waiting.cancel]] أو [[automation.waiting.cancelAll]] واكتب كلمة التأكيد. لا يتأثر ما جدوله الموظفون ولا الحملات.
+
 > لا يكتب البرنامج أي نص من عنده. كل رسالة من قوالبك أو من نص كتبته.
 
 ## بسيطة أم متقدمة؟
@@ -125,6 +128,9 @@ Advanced automation has the same choice.
 Automatic messages keep to company hours if you turned that on in [[settings.menu.region]]. They never go to customers with do not disturb.
 
 > The program writes no text of its own. Every message comes from your templates or a text you wrote.
+
+## Cancelling automatic messages not sent yet
+If a rule or an outside system wrote many messages by mistake, switching the rule off does not cancel them. Open [[settings.menu.automations]]: the top of the page shows how many are waiting on each number, with a sample of the text. Press [[automation.waiting.cancel]] or [[automation.waiting.cancelAll]] and type the word to confirm. What employees scheduled and campaigns are not affected.
 
 ## Simple or advanced?
 To wait for days, start at a set time or issue invoices, use [Advanced automation](help:flows).
