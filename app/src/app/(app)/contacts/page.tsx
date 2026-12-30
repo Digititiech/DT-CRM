@@ -1,3 +1,4 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { listSavedLists } from "@/lib/contacts/lists";
 import { SaveList } from "./save-list";
@@ -34,6 +35,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const actor = actorOf(user);
   const t = await getTranslations("contacts");
   const fmt = await getFormatter();
+  const dt = await getDates();
   const view = (VIEWS.includes(sp.view as ContactView) ? sp.view : "all") as ContactView;
   const currentQuery = new URLSearchParams(Object.entries(sp).filter(([k, v]) => ["view", "q", "tag", "owner", "number", "days", "sort", "rules"].includes(k) && v && !(k === "view" && v === "all")) as [string, string][]).toString();
   const q: ContactQuery = {
@@ -259,7 +261,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                       {r.tags.length > 2 && <span className="text-xs text-subtle">+{r.tags.length - 2}</span>}
                     </span>
                   </td>
-                  <td className="px-2 py-2.5 text-gray-600">{fmt.dateTime(r.createdAt, { day: "numeric", month: "short", year: "numeric" })}</td>
+                  <td className="px-2 py-2.5 text-gray-600">{dt.day(r.createdAt)}</td>
                   <td className="px-2 py-2.5 pe-4 text-gray-600">
                     {r.lastActivityAt && (
                       <span className="inline-flex items-center gap-1.5">

@@ -2,12 +2,12 @@ import { getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
-import { getSessionUser } from "@/lib/auth";
+import { requireSession } from "@/lib/guard";
 import { TwoFactorPanel } from "./two-factor-panel";
 
 /** Two-step sign-in for the signed-in platform account. */
 export default async function Security() {
-  const u = (await getSessionUser())!;
+  const u = await requireSession();
   const t = await getTranslations("platform.security");
   const [row] = await getDb().select({ on: s.user.twoFactorEnabled }).from(s.user).where(eq(s.user.id, u.loginId));
   return (

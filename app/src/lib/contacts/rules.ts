@@ -147,7 +147,7 @@ export function ruleSql(r: Rule): SQL | undefined {
     return dateRule(sql`(SELECT max(m.created_at) FROM message m JOIN conversation cv ON cv.id = m.conversation_id WHERE cv.contact_id = ${CID} AND m.direction = 'out' AND m.kind <> 'note')`, op, v, v2);
   }
   if (f === "waiting") {
-    const ex = sql`EXISTS (SELECT 1 FROM conversation cv WHERE cv.contact_id = ${CID} AND (SELECT m.direction FROM message m WHERE m.conversation_id = cv.id AND m.kind <> 'note' ORDER BY m.created_at DESC LIMIT 1) = 'in')`;
+    const ex = sql`coalesce((SELECT m.direction FROM message m JOIN conversation cv ON cv.id = m.conversation_id WHERE cv.contact_id = ${CID} AND m.kind <> 'note' ORDER BY m.created_at DESC LIMIT 1) = 'in', false)`;
     return op === "no" ? sql`NOT ${ex}` : ex;
   }
   if (f === "unread") {

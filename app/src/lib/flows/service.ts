@@ -1,5 +1,5 @@
 /** Managing flows: drafts, publishing versions, switching on and off, the run log. Used by the screens and the public API. */
-import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, max, ne, sql } from "drizzle-orm";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { companyHas } from "@/lib/permissions/features";
@@ -49,6 +49,7 @@ async function check(tx: Tx, companyId: string, def: FlowDef): Promise<FlowIssue
     for (const i of actionDef(st.type)!.inputs) {
       const v = st.with[i.key];
       if (i.kind === "template" || i.kind === "type") add(i.kind, v, st.id, i.key);
+      if (i.kind === "sender" && !["chat", "owner"].includes(String(v))) add("number", v, st.id, i.key);
       if (i.kind === "expense_account" || i.kind === "money_account") add("account", v, st.id, i.key);
       if (i.kind === "person" && !["owner", "item_assignee", "default"].includes(String(v))) add("user", v, st.id, i.key);
       if (i.kind === "people") for (const p of Array.isArray(v) ? v : []) if (!["owner", "item_assignee", "managers", "rating_alert", "intake_alert"].includes(String(p))) add("user", p, st.id, i.key);
@@ -58,6 +59,7 @@ async function check(tx: Tx, companyId: string, def: FlowDef): Promise<FlowIssue
     list: async () => (await tx.select({ id: s.contactList.id }).from(s.contactList)).map((x) => x.id),
     type: async () => (await tx.select({ id: s.workItemType.key }).from(s.workItemType)).map((x) => x.id),
     template: async () => (await tx.select({ id: s.messageTemplate.id }).from(s.messageTemplate)).map((x) => x.id),
+    number: async () => (await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email")))).map((x) => x.id),
     account: async () => (await tx.select({ id: s.finAccount.id }).from(s.finAccount)).map((x) => x.id),
     item: async () => (await tx.select({ id: s.finItem.id }).from(s.finItem)).map((x) => x.id),
     user: async () => (await tx.select({ id: s.user.id }).from(s.user).where(eq(s.user.active, true))).map((x) => x.id),

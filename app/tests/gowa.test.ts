@@ -62,7 +62,7 @@ describe("GOWA webhook parsing", () => {
 
   it("parses acks and logged-out events", () => {
     const a = JSON.stringify({ event: "message.ack", device_id: "971500000009@s.whatsapp.net", payload: { ids: ["x1"], receipt_type: "read" } });
-    expect(parseGowaWebhook(a, sign(a), secret)).toEqual({ type: "ack", deviceId: null, devicePhone: "971500000009", externalIds: ["x1"], status: "read" });
+    expect(parseGowaWebhook(a, sign(a), secret)).toEqual({ type: "ack", deviceId: null, devicePhone: "971500000009", externalIds: ["x1"], status: "read", at: expect.any(Date) });
     const l = JSON.stringify({ event: "device.logged_out", session_id: "num-1", payload: { reason: "logged out from another device" } });
     expect(parseGowaWebhook(l, sign(l), secret)).toMatchObject({ type: "logged_out", deviceId: "num-1", reason: "logged out from another device" });
   });

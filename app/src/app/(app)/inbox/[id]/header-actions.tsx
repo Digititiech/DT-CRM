@@ -51,7 +51,7 @@ export function ThreadHeaderActions({
         </button>
       )}
       {canTransfer && !unowned && team.length > 0 && (
-        <label className={`${btn} cursor-pointer`}>
+        <label className={`${btn} relative cursor-pointer`}>
           <Icon name="transfer" size={16} />
           <span className="sr-only">{t("transfer")}</span>
           <select
@@ -63,7 +63,7 @@ export function ThreadHeaderActions({
               if (to) run(() => transferAction(conversationId, to));
               e.target.value = "";
             }}
-            className="cursor-pointer bg-transparent outline-none"
+            className="cursor-pointer bg-transparent outline-none max-sm:absolute max-sm:inset-0 max-sm:w-full max-sm:opacity-0"
           >
             <option value="">{t("transfer")}</option>
             {team.map((p) => (

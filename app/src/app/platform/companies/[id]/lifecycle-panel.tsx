@@ -1,4 +1,6 @@
 "use client";
+import { useDates } from "@/lib/use-dates";
+import { DateInput } from "@/components/date-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -28,7 +30,8 @@ export function LifecyclePanel(p: Props) {
       const r = await fn();
       if (r.ok) { setMode(null); router.refresh(); } else setErr(r.error ?? "error");
     });
-  const d = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("ar-AE", { dateStyle: "medium", timeZone: "Asia/Dubai" }) : "");
+  const dt = useDates();
+  const d = (iso: string | null) => (iso ? dt.day(iso) : "");
   const [tomorrow] = useState(() => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
   const btn = "h-10 rounded-[10px] px-4 text-sm font-semibold disabled:opacity-50";
   const STEPS = ["active", "paused", "cancelled", "archived"] as const;
@@ -83,7 +86,7 @@ export function LifecyclePanel(p: Props) {
         >
           <div className="font-semibold">{t("pauseTitle", { name: p.name })}</div>
           <p className="text-muted">{t("pauseBody")}</p>
-          <label className="grid gap-1">{t("resumeOn")}<input type="date" name="resumeAt" min={tomorrow} className={`${inputCls} !w-56`} /></label>
+          <label className="grid gap-1">{t("resumeOn")}<DateInput name="resumeAt" min={tomorrow} className={`${inputCls} !w-56`} /></label>
           <span className="-mt-2 text-xs text-muted">{t("resumeOnHelp")}</span>
           <label className="flex items-center gap-2"><input type="checkbox" name="extend" defaultChecked /> {t("extend")}</label>
           <div className="flex gap-2">

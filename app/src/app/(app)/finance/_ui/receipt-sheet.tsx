@@ -1,4 +1,6 @@
-import { getFormatter, getTranslations } from "next-intl/server";
+import type { DateFormat } from "@/lib/dates";
+import { getDates } from "@/lib/dates-server";
+import { getTranslations } from "next-intl/server";
 import type * as s from "@/db/schema";
 import { formatMoney, toMinor } from "@/lib/finance/money";
 import type { Design } from "@/lib/finance/design";
@@ -8,9 +10,9 @@ type Payment = typeof s.finPayment.$inferSelect;
 type Doc = typeof s.finDoc.$inferSelect;
 
 /** A payment receipt as the customer sees and prints it. */
-export async function ReceiptSheet({ payment, doc, receivedBy, note, locale, design, assets }: { payment: Payment; doc: Doc; receivedBy: string | null; note: string; locale: string; design: Design; assets: SheetAssets }) {
+export async function ReceiptSheet({ payment, doc, receivedBy, note, locale, design, assets, dateFormat }: { payment: Payment; doc: Doc; receivedBy: string | null; note: string; locale: string; design: Design; assets: SheetAssets; dateFormat?: DateFormat }) {
   const t = await getTranslations("finance");
-  const fmt = await getFormatter();
+  const dt = await getDates(dateFormat);
   const L = look(design);
   const cur = doc.currency;
   const m = (v: string | number) => formatMoney(typeof v === "number" ? v : toMinor(v, cur), cur, locale === "ar" ? "ar" : "en");
@@ -32,7 +34,7 @@ export async function ReceiptSheet({ payment, doc, receivedBy, note, locale, des
         </div>
         <dl className="grid gap-x-10 sm:grid-cols-2">
           {row(t("rc_from"), doc.buyer.name || "—")}
-          {row(t("rc_date"), fmt.dateTime(new Date(`${payment.date}T12:00:00`), { dateStyle: "long" }))}
+          {row(t("rc_date"), dt.day(payment.date))}
           {row(t("pay_method"), t(`m_${payment.method}`))}
           {payment.reference ? row(t("pay_ref"), <bdi dir="ltr">{payment.reference}</bdi>) : row(t("pay_ref"), "—")}
           {row(t("rc_for"), <bdi dir="ltr">{doc.number}</bdi>)}

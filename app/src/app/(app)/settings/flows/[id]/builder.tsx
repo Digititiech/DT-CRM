@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/components/date-input";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -202,7 +203,7 @@ function TriggerForm({ t0, onChange, data }: { t0: FlowTrigger; onChange: (t: Fl
     form = (
       <>
         <Row label={t("freq")}><Pick label={t("freq")} empty={null} value={t0.freq} onChange={(freq) => onChange({ ...t0, freq: freq as typeof t0.freq })} options={(["once", "daily", "weekly", "monthly", "yearly"] as const).map((x) => ({ value: x, label: t(x) }))} /></Row>
-        {t0.freq === "once" && <Row label={t("date")}><input type="date" value={t0.date ?? ""} onChange={(e) => onChange({ ...t0, date: e.target.value })} className={inp} /></Row>}
+        {t0.freq === "once" && <Row label={t("date")}><DateInput value={t0.date ?? ""} onChange={(date) => onChange({ ...t0, date })} className={inp} /></Row>}
         {t0.freq === "weekly" && (
           <div role="group" aria-label={t("weekly")} className="flex flex-wrap gap-2">
             {[0, 1, 2, 3, 4, 5, 6].map((d) => {

@@ -1,5 +1,6 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
-import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature } from "@/lib/guard";
 import { listPayments } from "@/lib/finance/service";
@@ -14,7 +15,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
   const user = await requireFeature("finance");
   const a = actorOf(user);
   const t = await getTranslations("finance");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const locale = await getLocale();
   const per = periodOf(await searchParams);
   const rows = await listPayments(a, per);
@@ -44,7 +45,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
               {rows.map(({ p, number, buyer, account, accountEn }) => (
                 <tr key={p.id} className={`relative border-t border-line-soft hover:bg-background ${p.voidedAt ? "opacity-50" : ""}`}>
                   <td className="px-3 py-2.5"><Link href={`/finance/payments/${p.id}`} dir="ltr" className="font-medium after:absolute after:inset-0">{p.number ?? "—"}</Link></td>
-                  <td className="px-3 py-2.5">{fmt.dateTime(new Date(`${p.date}T12:00:00`), { dateStyle: "medium" })}</td>
+                  <td className="px-3 py-2.5">{dt.day(p.date)}</td>
                   <td className="px-3 py-2.5"><Link href={`/finance/docs/${p.docId}`} dir="ltr" className="relative z-10 text-brand underline">{number}</Link></td>
                   <td className="px-3 py-2.5">{buyer.name}</td>
                   <td className="px-3 py-2.5">{t(`m_${p.method}`)}{p.reference ? <span className="text-subtle"> · {p.reference}</span> : null}</td>

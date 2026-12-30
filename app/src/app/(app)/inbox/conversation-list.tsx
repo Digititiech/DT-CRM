@@ -7,30 +7,15 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { addCustomerAction, readAction, searchCustomersAction, starAction, syncGroupsAction } from "./actions";
+import type { ThreadRow } from "@/lib/inbox/service";
 import { ActionForm, inputCls } from "@/components/action-form";
 import { PhoneInput } from "@/components/phone-input";
-
-export type ListItem = {
-  id: string;
-  lastMessageAt: Date | null;
-  unread: number;
-  contactName: string | null;
-  contactPhone: string;
-  isGroup: boolean;
-  ownerUserId: string | null;
-  numberId: string;
-  numberLabel: string;
-  numberStatus: string;
-  starred: boolean;
-  lastBody: string | null;
-  lastKind: string | null;
-};
 
 const tabs = ["unread", "all", "unassigned", "groups", "starred"] as const;
 type Tab = (typeof tabs)[number] | "mine";
 
 /** Conversation list from the design: search, tabs with counts, per-number filter, stars. */
-export function ConversationList({ items, userId, showTeam }: { items: ListItem[]; userId: string; showTeam: boolean }) {
+export function ConversationList({ items, unread, userId, showTeam }: { items: ThreadRow[]; /** Customer messages nobody responsible has read. */ unread: number; userId: string; showTeam: boolean }) {
   const t = useTranslations("inbox");
   const fmt = useFormatter();
   const params = useParams<{ id?: string }>();
@@ -45,12 +30,12 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
   const numbers = useMemo(() => {
     const m = new Map<string, { label: string; status: string }>();
     // Live numbers get a chip each; past numbers (GoHighLevel log, removed numbers) share one.
-    for (const c of items) if (c.numberStatus !== "archive") m.set(c.numberId, { label: c.numberLabel, status: c.numberStatus });
+    for (const c of items) for (const n of c.numbers) if (n.status !== "archive") m.set(n.id, { label: n.label, status: n.status });
     return [...m.entries()];
   }, [items]);
-  const hasPast = items.some((c) => c.numberStatus === "archive");
+  const hasPast = items.some((c) => c.numbers.some((n) => n.status === "archive"));
   const counts = {
-    unread: items.filter((c) => c.unread > 0 && !c.isGroup).length,
+    unread,
     unassigned: items.filter((c) => !c.ownerUserId && !c.isGroup).length,
   };
   const needle = q.trim().toLowerCase();
@@ -61,12 +46,12 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
     if (tab === "groups" ? !c.isGroup : c.isGroup) return false;
     if (tab === "starred" && !c.starred) return false;
     if (tab === "mine" && c.ownerUserId !== userId) return false;
-    if (num === "past" ? c.numberStatus !== "archive" : num && c.numberId !== num) return false;
+    if (num && !c.numbers.some((n) => (num === "past" ? n.status === "archive" : n.id === num))) return false;
     if (needle && !(c.contactName ?? "").toLowerCase().includes(needle) && !c.contactPhone.includes(needle.replace(/\D/g, "") || "\u0000")) return false;
     return true;
   });
   // Grey the others only when the open chat is in the list, so there is always one clear row.
-  const activeShown = !!params.id && shown.some((c) => c.id === params.id);
+  const activeShown = !!params.id && shown.some((c) => c.legIds.includes(params.id!));
   const activeRow = useRef<HTMLLIElement>(null);
   useEffect(() => {
     activeRow.current?.scrollIntoView({ block: "nearest" });
@@ -81,14 +66,14 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
     return () => clearTimeout(id);
   }, [q]);
   const searching = needle.length >= 2;
-  const listed = new Set(shown.map((c) => c.id));
+  const listed = new Set(shown.flatMap((c) => c.legIds));
   const others = searching && found?.q === q.trim() ? found.rows.filter((r) => !r.chatId || !listed.has(r.chatId)) : [];
   const nothing = searching && found?.q === q.trim() && shown.length === 0 && others.length === 0;
   const qDigits = q.replace(/\D/g, "");
   const markRead = (id: string, read: boolean) =>
     start(async () => {
       await readAction([id], read);
-      if (!read && params.id === id) router.push("/inbox");
+      if (!read && items.some((c) => c.id === id && c.legIds.includes(params.id ?? ""))) router.push("/inbox");
     });
   const down = numbers.filter(([, n]) => n.status !== "connected" && n.status !== "archive");
   return (
@@ -168,12 +153,12 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
       <ul className="flex-1 overflow-y-auto">
         {shown.length === 0 && !searching && <li className="p-4 text-sm text-muted">{t("empty")}</li>}
         {shown.map((c) => {
-          const active = params.id === c.id;
+          const active = !!params.id && c.legIds.includes(params.id);
           // With a chat open, the others step back (grey) so the agent sees at a glance which customer they are writing to.
           const dim = activeShown && !active;
           const name = c.contactName ?? (c.isGroup ? t("group") : `+${c.contactPhone}`);
           return (
-            <li key={c.id} ref={active ? activeRow : undefined} className="relative">
+            <li key={c.contactId} ref={active ? activeRow : undefined} className="relative">
               <Link href={`/inbox/${c.id}`} aria-current={active ? "page" : undefined} className={`relative flex gap-3 border-t border-line-soft px-4 py-3 transition-colors ${active ? "bg-brand-soft shadow-[inset_0_0_0_1px_var(--brand-tint)]" : dim ? "bg-[#F3F4F6] text-gray-500 hover:bg-[#ECEEF1] hover:text-foreground focus-visible:text-foreground" : "hover:bg-background"}`}>
                 {active && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-1 bg-brand" />}
                 <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold ${dim ? "opacity-60 grayscale" : ""} ${active ? "ring-2 ring-brand ring-offset-2 ring-offset-brand-soft" : ""}`} style={avatarColors(c.contactPhone)}>
@@ -189,7 +174,11 @@ export function ConversationList({ items, userId, showTeam }: { items: ListItem[
                     {c.unread > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-600 px-1.5 text-[11px] font-bold text-white">{c.unread}</span>}
                   </span>
                   <span className="flex items-center gap-1.5 pe-6 text-[11px]">
-                    <span className="rounded-md bg-line-soft px-2 py-0.5 text-muted">{c.numberLabel}</span>
+                    <span className="flex min-w-0 items-center gap-1 rounded-md bg-line-soft px-2 py-0.5 text-muted" title={c.numbers.map((n) => n.label).join("، ")}>
+                      {c.numbers.some((n) => n.type === "email") && <Icon name="mail" size={11} />}
+                      <span className="truncate">{c.numberLabel}</span>
+                      {c.numbers.length > 1 && <span dir="ltr" className="font-semibold">+{c.numbers.length - 1}</span>}
+                    </span>
                     {c.isGroup && <span className="rounded-md bg-sky-100 px-2 py-0.5 text-sky-800">{t("group")}</span>}
                     {!c.ownerUserId && !c.isGroup && <span className="rounded-md bg-orange-100 px-2 py-0.5 text-orange-800">{t("filters.unassigned")}</span>}
                   </span>

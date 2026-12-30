@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
@@ -35,11 +36,12 @@ export async function getSessionIds(): Promise<{ userId: string; sessionId: stri
   return s ? { userId: s.user.id, sessionId: s.session.id } : null;
 }
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+/** Once per page: the layout, the page and the texts all ask for it. */
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const s = await auth.api.getSession({ headers: await headers() });
   if (!s) return null;
   return loadSessionUser(s.user.id, s.session.id);
-}
+});
 
 /** For pages: the signed-in user inside a company, or a redirect (sign-in, or the platform page). */
 export async function requireUser(): Promise<SessionUser & { companyId: string }> {

@@ -1,7 +1,9 @@
+import { getCompanySettings } from "@/lib/settings/company";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { emit } from "@/lib/automation/emit";
+import { legsOf } from "@/lib/inbox/reads";
 import { fieldOut } from "./api-forms";
 import { ApiError, contactOut, findContact, getCard } from "./api";
 
@@ -189,37 +191,59 @@ export async function patchTask(tx: Tx, id: string, b: Record<string, unknown>) 
 
 /* ---------------------------------------------------------------- conversations, templates, numbers */
 
+/** One conversation per customer, whatever the numbers and mailboxes. The id of any of its channels opens it. */
 export async function listConversationsApi(tx: Tx, u: URL) {
   const { limit, offset } = page(u);
-  const contact = u.searchParams.get("contact_id");
-  const number = u.searchParams.get("number_id");
-  const rows = await tx
-    .select({ c: s.conversation, name: s.contact.name, phone: s.contact.phone, isGroup: s.contact.isGroup, number: s.whatsappNumber.label })
-    .from(s.conversation)
-    .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
-    .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
-    .where(and(contact && isUuid(contact) ? eq(s.conversation.contactId, contact) : undefined, number && isUuid(number) ? eq(s.conversation.numberId, number) : undefined, u.searchParams.get("unread") === "true" ? sql`${s.conversation.unreadCount} > 0` : undefined))
-    .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`)
-    .limit(limit)
-    .offset(offset);
+  const contact = u.searchParams.get("contact_id"), number = u.searchParams.get("number_id"), unread = u.searchParams.get("unread") === "true";
+  const f = [contact && isUuid(contact) ? sql`cv.contact_id = ${contact}` : null, number && isUuid(number) ? sql`EXISTS (SELECT 1 FROM conversation o WHERE o.contact_id = cv.contact_id AND o.number_id = ${number})` : null].filter((x) => !!x);
+  const rows = (
+    await tx.execute<{ contact_id: string; name: string | null; phone: string; is_group: boolean; owner_user_id: string | null; last: Date | null; unread: number; channels: { id: string; number_id: string; number: string; type: string; unread: number }[] }>(sql`
+      SELECT c.id AS contact_id, c.name, c.phone, c.is_group, c.owner_user_id, max(cv.last_message_at) AS last, sum(cv.unread_count)::int AS unread,
+        json_agg(json_build_object('id', cv.id, 'number_id', n.id, 'number', n.label, 'type', n.type, 'unread', cv.unread_count) ORDER BY cv.last_message_at DESC NULLS LAST) AS channels
+      FROM conversation cv JOIN contact c ON c.id = cv.contact_id JOIN whatsapp_number n ON n.id = cv.number_id
+      ${f.length ? sql`WHERE ${sql.join(f, sql` AND `)}` : sql``}
+      GROUP BY c.id ${unread ? sql`HAVING sum(cv.unread_count) > 0` : sql``}
+      ORDER BY last DESC NULLS LAST, c.id LIMIT ${limit} OFFSET ${offset}`)
+  ).rows;
   return {
-    items: rows.map((r) => ({ id: r.c.id, contact_id: r.c.contactId, contact_name: r.name, phone: r.isGroup ? null : r.phone, is_group: r.isGroup, number_id: r.c.numberId, number: r.number, unread: r.c.unreadCount, last_message_at: r.c.lastMessageAt })),
+    items: rows.map((r) => ({
+      id: r.channels[0].id, contact_id: r.contact_id, contact_name: r.name, phone: r.is_group ? null : r.phone, is_group: r.is_group, owner_user_id: r.owner_user_id,
+      number_id: r.channels[0].number_id, number: r.channels[0].number, unread: r.unread, last_message_at: r.last,
+      channels: r.channels.map((x) => ({ id: x.id, number_id: x.number_id, number: x.number, kind: x.type === "email" ? "email" : "whatsapp", unread: x.unread })),
+    })),
     limit,
     offset,
   };
 }
 
 export async function conversationMessages(tx: Tx, id: string, u: URL) {
-  if (!isUuid(id)) throw new ApiError(404, "not_found", "conversation not found");
-  const [cv] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.id, id));
-  if (!cv) throw new ApiError(404, "not_found", "conversation not found");
+  const t = isUuid(id) ? await legsOf(tx, id) : null;
+  if (!t) throw new ApiError(404, "not_found", "conversation not found");
   const { limit, offset } = page(u);
-  const rows = await tx.select().from(s.message).where(and(eq(s.message.conversationId, id), sql`${s.message.kind} <> 'note'`)).orderBy(desc(s.message.createdAt)).limit(limit).offset(offset);
+  const rows = await tx
+    .select({ m: s.message, numberId: s.whatsappNumber.id, number: s.whatsappNumber.label })
+    .from(s.message)
+    .innerJoin(s.conversation, eq(s.conversation.id, s.message.conversationId))
+    .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
+    .where(and(inArray(s.message.conversationId, t.ids), sql`${s.message.kind} <> 'note'`))
+    .orderBy(desc(s.message.createdAt))
+    .limit(limit)
+    .offset(offset);
   return {
-    items: rows.map((m) => ({ id: m.id, direction: m.direction, kind: m.kind, body: m.body, status: m.status, has_media: !!m.mediaPath, sent_by_user_id: m.sentByUserId, origin: m.origin, sender_name: m.senderName, created_at: m.createdAt })),
+    items: rows.map(({ m, numberId, number }) => ({
+      id: m.id, direction: m.direction, kind: m.kind, body: m.body, status: m.status, has_media: !!m.mediaPath, voice: m.voice, duration_seconds: m.durationSec, sent_by_user_id: m.sentByUserId, origin: m.origin, sender_name: m.senderName,
+      number_id: numberId, number, created_at: m.createdAt, delivered_at: m.deliveredAt, read_at: m.readAt, read_by_user_id: m.readByUserId, read_via: m.readVia,
+    })),
     limit,
     offset,
   };
+}
+
+/** Is this one of the company's live WhatsApp numbers? */
+export async function sendableId(tx: Tx, id: string) {
+  if (!isUuid(id)) return false;
+  const [n] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(and(eq(s.whatsappNumber.id, id), sql`${s.whatsappNumber.status} <> 'archive' AND ${s.whatsappNumber.type} <> 'email'`));
+  return !!n;
 }
 
 export async function listTemplatesApi(tx: Tx) {
@@ -236,7 +260,7 @@ export async function templateText(tx: Tx, templateId: string, contactId: string
   const [co] = await tx.select({ name: s.company.name, slug: s.company.slug }).from(s.company).where(eq(s.company.id, sql`app.cid()`));
   const { render } = await import("@/lib/templates/render");
   const { contactFieldDefs } = await import("@/lib/contacts/fields-admin");
-  return render(t.bodyAr || t.bodyEn || "", { contact: { id: c.id, name: c.name, phone: c.phone, custom: c.custom as Record<string, unknown> }, fields: await contactFieldDefs(tx), company: co, baseUrl: process.env.BETTER_AUTH_URL }).trim();
+  return render(t.bodyAr || t.bodyEn || "", { contact: { id: c.id, name: c.name, phone: c.phone, custom: c.custom as Record<string, unknown> }, fields: await contactFieldDefs(tx), company: co, baseUrl: process.env.BETTER_AUTH_URL, dateFormat: (await getCompanySettings(tx)).region.dateFormat }).trim();
 }
 
 export async function listNumbersApi(tx: Tx) {

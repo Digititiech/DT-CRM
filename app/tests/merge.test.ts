@@ -37,7 +37,9 @@ describe("merging customers", () => {
     expect(k).toEqual({ name: "مريم", email: "m@x.test", owner_user_id: "ali", custom: { a: "keep", b: "filled" } });
     expect((await owner.pool.query(`SELECT count(*)::int n FROM contact`)).rows[0].n).toBe(1);
     const convs = (await owner.pool.query(`SELECT unread_count, (SELECT count(*)::int FROM message m WHERE m.conversation_id = c.id) AS msgs FROM conversation c`)).rows;
-    expect(convs).toEqual([{ unread_count: 2, msgs: 2 }]);
+    // Two channels of one thread: each keeps the phone it is with, so a reply reaches the right one.
+    expect(convs).toEqual([{ unread_count: 1, msgs: 1 }, { unread_count: 1, msgs: 1 }]);
+    expect((await owner.pool.query(`SELECT count(*)::int n FROM contact_phone WHERE contact_id = $1`, [keep])).rows[0].n).toBe(1);
     expect((await owner.pool.query(`SELECT contact_id FROM work_item`)).rows).toEqual([{ contact_id: keep }]);
   });
   it("only managers, never into itself", async () => {

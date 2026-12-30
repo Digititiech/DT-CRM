@@ -13,7 +13,7 @@ const base = {
 
 describe("card title templates", () => {
   it("builds the GoHighLevel-style title", () => {
-    expect(buildTitle({ ...base, template: "{phone} | {field.priority} | {created}" })).toBe("0501551570 | Medium | 24/12/2026@15:33");
+    expect(buildTitle({ ...base, template: "{phone} | {field.priority} | {created}" })).toBe("0501551570 | Medium | 24-12-2026@15:33");
   });
   it("drops empty parts and reads customer fields", () => {
     expect(buildTitle({ ...base, data: {}, template: "{name} | {field.priority} | {contact.nationality} | {ref}" })).toBe("مريم | UAE | #4182");

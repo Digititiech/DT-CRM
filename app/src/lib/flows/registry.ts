@@ -65,7 +65,7 @@ export type DateSource = keyof typeof DATE_SOURCES;
 /* ------------------------------------------------------------------ actions */
 export type InputKind =
   | "text" | "line" | "number" | "template" | "tag" | "person" | "people" | "type" | "stage" | "choice"
-  | "lines" | "expense_account" | "money_account" | "minutes";
+  | "sender" | "lines" | "expense_account" | "money_account" | "minutes";
 export type InputDef = T & { key: string; kind: InputKind; required?: boolean; options?: ({ value: string } & T)[]; default?: unknown; help?: T };
 export type ActionDef = T & {
   group: Group;
@@ -87,13 +87,15 @@ const METHOD_OPTIONS = [
   { value: "bank_transfer", ar: "تحويل بنكي", en: "Bank transfer" }, { value: "cash", ar: "نقداً", en: "Cash" }, { value: "card", ar: "بطاقة", en: "Card" },
   { value: "cheque", ar: "شيك", en: "Cheque" }, { value: "online", ar: "دفع إلكتروني", en: "Online" }, { value: "other", ar: "أخرى", en: "Other" },
 ];
+/** "chat", "owner" or the id of one of our numbers. */
+const FROM: InputDef = { key: "from", kind: "sender", ar: "الإرسال من", en: "Send from", help: { ar: "رقم المحادثة الحالية، أو رقم الموظف المسؤول عن العميل والبطاقة وقت الإرسال، أو رقم تختاره", en: "The current chat's number, the number of whoever is responsible for the customer and card at that moment, or one you choose" } };
 const LINES: InputDef = { key: "lines", kind: "lines", required: true, ar: "البنود", en: "Lines" };
 const NOTES: InputDef = { key: "notes", kind: "text", ar: "ملاحظات على المستند", en: "Notes on the document" };
 const DOC_OUT = [{ key: "number", ar: "رقم المستند", en: "Document number" }, { key: "total", ar: "الإجمالي", en: "Total" }, { key: "link", ar: "رابط المستند", en: "Document link" }];
 
 export const ACTIONS = {
-  send_text: { ar: "إرسال رسالة", en: "Send a message", group: "messages", desc: { ar: "رسالة واتساب للعميل، ضمن الإرسال البطيء وساعات العمل، وتُتجاهل لمن فعّل عدم الإزعاج", en: "A WhatsApp message to the customer, in the slow queue and working hours; skipped for do-not-disturb" }, needs: "contact", inputs: [{ key: "text", kind: "text", required: true, ar: "نص الرسالة", en: "Message text" }], feature: "inbox", api: "POST /messages" },
-  send_template: { ar: "إرسال قالب", en: "Send a template", group: "messages", desc: { ar: "قالب من قوالب الشركة بمرفقه ولغة العميل", en: "One of the company's templates, with its attachment and in the customer's language" }, needs: "contact", inputs: [{ key: "templateId", kind: "template", required: true, ar: "القالب", en: "Template" }], feature: "templates", api: "POST /messages" },
+  send_text: { ar: "إرسال رسالة", en: "Send a message", group: "messages", desc: { ar: "رسالة واتساب للعميل، ضمن الإرسال البطيء وساعات العمل، وتُتجاهل لمن فعّل عدم الإزعاج", en: "A WhatsApp message to the customer, in the slow queue and working hours; skipped for do-not-disturb" }, needs: "contact", inputs: [{ key: "text", kind: "text", required: true, ar: "نص الرسالة", en: "Message text" }, FROM], feature: "inbox", api: "POST /messages" },
+  send_template: { ar: "إرسال قالب", en: "Send a template", group: "messages", desc: { ar: "قالب من قوالب الشركة بمرفقه ولغة العميل", en: "One of the company's templates, with its attachment and in the customer's language" }, needs: "contact", inputs: [{ key: "templateId", kind: "template", required: true, ar: "القالب", en: "Template" }, FROM], feature: "templates", api: "POST /messages" },
   add_tag: { ar: "إضافة وسم", en: "Add a tag", group: "contacts", desc: { ar: "يضيف وسماً للعميل، وينشئه إن لم يوجد", en: "Tags the customer, creating the tag if needed" }, needs: "contact", inputs: [{ key: "tag", kind: "tag", required: true, ar: "الوسم", en: "Tag" }], api: "POST /contacts/{id}/tags" },
   remove_tag: { ar: "إزالة وسم", en: "Remove a tag", group: "contacts", desc: { ar: "يزيل وسماً من العميل", en: "Removes a tag from the customer" }, needs: "contact", inputs: [{ key: "tag", kind: "tag", required: true, ar: "الوسم", en: "Tag" }], api: "DELETE /contacts/{id}/tags" },
   assign_owner: { ar: "تعيين المسؤول", en: "Set the owner", group: "contacts", desc: { ar: "يعيّن موظفاً مسؤولاً عن العميل، وتنتقل معه بطاقاته المفتوحة", en: "Makes an employee responsible for the customer; open cards move with them" }, needs: "contact", inputs: [{ key: "userId", kind: "person", required: true, ar: "الموظف", en: "Employee", default: "default" }], api: "PATCH /contacts/{id}" },
@@ -190,6 +192,7 @@ export const OPS: (T & { op: string; kinds: VarDef["kind"][]; value?: false })[]
 /** Plain words for what a step did, kept as a code in the run log. */
 export const NOTES_TEXT: Record<string, T> = {
   queued: { ar: "في طابور الإرسال", en: "In the sending queue" },
+  queued_chat: { ar: "في طابور الإرسال من رقم المحادثة، لأن المسؤول ليس له رقم", en: "In the sending queue from the chat's number, because the responsible employee has none" },
   dnd: { ar: "لم تُرسل: العميل فعّل عدم الإزعاج", en: "Not sent: the customer asked not to be contacted" },
   day_cap: { ar: "لم تُرسل: وصل العميل إلى حد الرسائل الآلية لهذا اليوم", en: "Not sent: the customer reached today's limit of automated messages" },
   no_contact: { ar: "لا يوجد عميل", en: "There is no customer" },

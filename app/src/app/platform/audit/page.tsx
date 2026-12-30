@@ -1,7 +1,8 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
-import { getSessionUser } from "@/lib/auth";
+import { getTranslations } from "next-intl/server";
+import { requireSession } from "@/lib/guard";
 import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { platformAudit } from "@/lib/platform/stats";
@@ -9,11 +10,11 @@ import { canPlatform } from "@/lib/platform/staff";
 
 /** Everything the platform team did, entering companies included. */
 export default async function PlatformAudit({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
-  const u = (await getSessionUser())!;
+  const u = await requireSession();
   const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   if (!canPlatform(me, "audit")) redirect("/platform");
   const t = await getTranslations("platform.audit");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const before = Number((await searchParams).before) || null;
   const [rows, companies, people] = await Promise.all([
     platformAudit(me, before),
@@ -42,7 +43,7 @@ export default async function PlatformAudit({ searchParams }: { searchParams: Pr
             {rows.length === 0 && <tr><td colSpan={4} className="p-8 text-center text-muted">{t("empty")}</td></tr>}
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-line-soft">
-                <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt.dateTime(new Date(r.at), { dateStyle: "short", timeStyle: "short" })}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{dt.at(r.at)}</td>
                 <td className="px-3 py-2.5">{r.actor_user_id ? (pname.get(r.actor_user_id) ?? r.actor_user_id) : t("system")}</td>
                 <td className="px-3 py-2.5">{r.company_id ? <Link href={`/platform/companies/${r.company_id}`}>{cname.get(r.company_id) ?? "—"}</Link> : "—"}</td>
                 <td className="px-3 py-2.5">{t.has(`actions.${r.action.replace("platform.", "")}`) ? t(`actions.${r.action.replace("platform.", "")}` as "actions.entered") : r.action}</td>

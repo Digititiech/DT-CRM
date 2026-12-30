@@ -1,7 +1,8 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, asc, eq, ne } from "drizzle-orm";
-import { getTranslations, getFormatter } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature, abilities } from "@/lib/guard";
 import { withActor } from "@/db/client";
@@ -18,7 +19,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
   const user = await requireFeature("campaigns");
   const a = actorOf(user);
   const t = await getTranslations("campaigns");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const canWrite = abilities(user).can("campaigns", "write") && user.role !== "agent";
   const [rows, data] = await Promise.all([
     user.role === "agent" ? [] : listCampaigns(a),
@@ -61,14 +62,14 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
                   {c.bodyAr}
                 </p>
               )}
-              <div className="mt-1 text-xs text-subtle">{c.attachmentName && <span className="me-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-sky-800">📎 {c.attachmentName}</span>}{c.schedule?.mode && <span className="me-1.5">{t(`builder.mode_${c.schedule.mode}`)}{c.endAt ? ` · ${t("until", { at: fmt.dateTime(c.endAt, { dateStyle: "short", timeStyle: "short" }) })}` : ""} ·</span>}{t("meta", { template: template ?? t("ownMessage"), number: c.sendFrom === "owner" ? t("ownerNumbers", { number: number ?? "—" }) : number ?? "—", date: fmt.dateTime(c.createdAt, { dateStyle: "medium", timeStyle: "short" }) })}</div>
+              <div className="mt-1 text-xs text-subtle">{c.attachmentName && <span className="me-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-sky-800">📎 {c.attachmentName}</span>}{c.schedule?.mode && <span className="me-1.5">{t(`builder.mode_${c.schedule.mode}`)}{c.endAt ? ` · ${t("until", { at: dt.at(c.endAt) })}` : ""} ·</span>}{t("meta", { template: template ?? t("ownMessage"), number: c.sendFrom === "owner" ? t("ownerNumbers", { number: number ?? "—" }) : number ?? "—", date: dt.at(c.createdAt) })}</div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-line-soft" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("progress")}>
                 <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
               </div>
               <div className="mt-1.5 flex flex-wrap gap-4 text-xs text-gray-600">
                 <span>{t("sent", { n: c.sent, total: c.total })}</span>
                 {c.skipped > 0 && <span>{t("skipped", { n: c.skipped })}</span>}
-                {c.status === "running" && c.nextBatchAt && <span>{t("next", { at: fmt.dateTime(c.nextBatchAt, { timeStyle: "short", dateStyle: "short" }) })}</span>}
+                {c.status === "running" && c.nextBatchAt && <span>{t("next", { at: dt.at(c.nextBatchAt) })}</span>}
               </div>
             </li>
           );

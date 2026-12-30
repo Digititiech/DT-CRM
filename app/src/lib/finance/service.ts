@@ -632,7 +632,7 @@ export async function docByToken(token: string, db: Db = getDb(), markViewed = t
       const out = await readDoc(tx, r.doc_id);
       if (markViewed && !out.doc.viewedAt) await tx.update(s.finDoc).set({ viewedAt: new Date() }).where(eq(s.finDoc.id, r.doc_id));
       const fin = await getFinanceSettings(tx);
-      return { ...out, companyId: r.company_id, design: await getDesign(tx), acceptRule: out.doc.kind === "delivery" ? fin.deliveryConfirm : fin.quoteAcceptance };
+      return { ...out, companyId: r.company_id, dateFormat: (await getCompanySettings(tx)).region.dateFormat, design: await getDesign(tx), acceptRule: out.doc.kind === "delivery" ? fin.deliveryConfirm : fin.quoteAcceptance };
     },
     db,
   );
@@ -795,7 +795,7 @@ export async function receiptByToken(token: string, db: Db = getDb()) {
   if (!/^[\w-]{20,40}$/.test(token)) return null;
   const r = (await db.execute<{ company_id: string; payment_id: string }>(sql`select * from app.fin_payment_by_token(${token})`)).rows[0];
   if (!r) return null;
-  return withSystem(r.company_id, async (tx) => ({ ...(await readPayment(tx, r.payment_id)), companyId: r.company_id, design: await getDesign(tx), note: (await getFinanceSettings(tx)).receiptNote }), db);
+  return withSystem(r.company_id, async (tx) => ({ ...(await readPayment(tx, r.payment_id)), companyId: r.company_id, dateFormat: (await getCompanySettings(tx)).region.dateFormat, design: await getDesign(tx), note: (await getFinanceSettings(tx)).receiptNote }), db);
 }
 
 /** Sends a receipt's link to the customer on WhatsApp, like documents. */

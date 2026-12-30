@@ -1,4 +1,5 @@
-import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { getDates } from "@/lib/dates-server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { actorOf } from "@/lib/auth";
 import { requireFeature, abilities } from "@/lib/guard";
@@ -19,7 +20,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
   if (!ab.extra("finance", "expenses")) redirect("/finance");
   const a = actorOf(user);
   const t = await getTranslations("finance");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const locale = await getLocale();
   const sp = await searchParams;
   const per = periodOf(sp);
@@ -62,7 +63,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
             <tbody>
               {rows.map(({ e, account, accountEn, invoice }) => (
                 <tr key={e.id} className={`border-t border-line-soft ${e.voidedAt ? "opacity-50" : ""}`}>
-                  <td className="px-3 py-2.5">{fmt.dateTime(new Date(`${e.date}T12:00:00`), { dateStyle: "medium" })}</td>
+                  <td className="px-3 py-2.5">{dt.day(e.date)}</td>
                   <td className="px-3 py-2.5">{locale === "ar" ? account : accountEn}{e.note ? <span className="block text-xs text-subtle">{e.note}</span> : null}</td>
                   <td className="px-3 py-2.5">{e.supplierName ?? "—"}{e.reference ? <span className="block text-xs text-subtle">{e.reference}</span> : null}</td>
                   <td className="px-3 py-2.5">{e.docId ? <Link href={`/finance/docs/${e.docId}`} dir="ltr" className="text-brand underline">{invoice}</Link> : "—"}</td>

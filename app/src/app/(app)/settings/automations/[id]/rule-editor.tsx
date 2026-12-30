@@ -104,6 +104,16 @@ export function RuleEditor({ id, data, initial }: { id: string | null; data: Edi
               {(a.type === "send_text" || a.type === "add_note") && (
                 <VariableText label={t("editor.text")} value={a.text} onChange={(v) => up({ text: v })} rows={2} extra={data.formTokens} className="flex-1" />
               )}
+              {(a.type === "send_text" || a.type === "send_template") && (
+                <label className="flex w-full items-center gap-2 text-xs text-gray-600">
+                  {t("editor.from")}
+                  <select value={a.from || "chat"} onChange={(e) => up({ from: e.target.value })} className={`${sel} flex-1`}>
+                    <option value="chat">{t("editor.fromChat")}</option>
+                    <option value="owner">{t("editor.fromOwner")}</option>
+                    {data.numbers.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+                  </select>
+                </label>
+              )}
               {(a.type === "add_tag" || a.type === "remove_tag") && (
                 <>
                   <input aria-label={t("editor.tag")} list="tags" value={a.tag} onChange={(e) => up({ tag: e.target.value })} className={`${inp} flex-1`} />

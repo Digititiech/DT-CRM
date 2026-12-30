@@ -7,6 +7,7 @@
  * (pollEmailAccount); replies from the inbox go out over SMTP (sendEmailMessage),
  * threaded with In-Reply-To / References so they land in the customer's thread.
  */
+import { contactByPhone } from "@/lib/contacts/lookup";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { ImapFlow } from "imapflow";
@@ -283,6 +284,11 @@ export async function storeIncomingEmail(tx: Tx, numberId: string, accountAddres
   if (dup) return false;
 
   let [contact] = await tx.select().from(s.contact).where(sql`lower(${s.contact.email}) = ${addr} AND NOT ${s.contact.isGroup}`).orderBy(desc(s.contact.lastActivityAt)).limit(1);
+  let peer = "";
+  if (!contact) {
+    const other = await contactByPhone(tx, `email:${addr}`);
+    if (other) [contact, peer] = [other.contact, other.peer];
+  }
   if (!contact) {
     // A new person: a customer record that is reached by email (its "phone" can never be dialled).
     [contact] = await tx
@@ -292,8 +298,8 @@ export async function storeIncomingEmail(tx: Tx, numberId: string, accountAddres
       .returning();
     if (!contact) [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, `email:${addr}`));
   }
-  let [conv] = await tx.select().from(s.conversation).where(and(eq(s.conversation.contactId, contact.id), eq(s.conversation.numberId, numberId)));
-  if (!conv) [conv] = await tx.insert(s.conversation).values({ contactId: contact.id, numberId }).returning();
+  let [conv] = await tx.select().from(s.conversation).where(and(eq(s.conversation.contactId, contact.id), eq(s.conversation.numberId, numberId), eq(s.conversation.peerPhone, peer)));
+  if (!conv) [conv] = await tx.insert(s.conversation).values({ contactId: contact.id, numberId, peerPhone: peer }).returning();
 
   const at = mail.date && mail.date.getTime() <= Date.now() + 60_000 ? mail.date : new Date();
   const subject = (mail.subject ?? "").trim().slice(0, 500) || null;
@@ -366,7 +372,7 @@ export async function sendEmailMessage(companyId: string, messageId: string, db?
     companyId,
     async (tx) => {
       const [m] = await tx
-        .select({ m: s.message, numberId: s.conversation.numberId, to: s.contact.email, name: s.contact.name, companyName: s.company.name })
+        .select({ m: s.message, numberId: s.conversation.numberId, to: sql<string | null>`CASE WHEN ${s.conversation.peerPhone} LIKE 'email:%' THEN substr(${s.conversation.peerPhone}, 7) ELSE ${s.contact.email} END`, name: s.contact.name, companyName: s.company.name })
         .from(s.message)
         .innerJoin(s.conversation, eq(s.conversation.id, s.message.conversationId))
         .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))

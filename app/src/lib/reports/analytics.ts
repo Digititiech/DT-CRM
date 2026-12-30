@@ -127,7 +127,7 @@ async function kpis(tx: Tx, f: ReportFilter) {
       (SELECT count(*)::int FROM message m JOIN conversation cv ON cv.id = m.conversation_id
         WHERE m.direction = 'out' AND m.kind <> 'note' AND m.status IN ('sent','delivered','read') AND ${inRange(f, sql`m.created_at`)} ${numCv(f)}
         ${f.employee ? sql`AND m.sent_by_user_id = ${f.employee}` : sql``}) AS outbound,
-      (SELECT count(DISTINCT m.conversation_id)::int FROM message m JOIN conversation cv ON cv.id = m.conversation_id JOIN contact c ON c.id = cv.contact_id
+      (SELECT count(DISTINCT cv.contact_id)::int FROM message m JOIN conversation cv ON cv.id = m.conversation_id JOIN contact c ON c.id = cv.contact_id
         WHERE m.direction = 'in' AND ${inRange(f, sql`m.created_at`)} ${numCv(f)} ${empC(f)}) AS chats,
       (SELECT count(*)::int FROM work_item w WHERE ${inRange(f, sql`w.created_at`)} ${empW(f)} ${typeW(f)}) AS created,
       (SELECT count(*)::int FROM work_item w WHERE w.status = 'won' AND ${inRange(f, sql`w.closed_at`)} ${empW(f)} ${typeW(f)}) AS won,
@@ -148,15 +148,15 @@ async function kpis(tx: Tx, f: ReportFilter) {
 async function firstReply(tx: Tx, f: ReportFilter) {
   const waits = await rows<{ minutes: number; by: string | null }>(tx, sql`
     WITH m AS (
-      SELECT m.id, m.conversation_id, m.created_at, m.direction,
-        lag(m.direction) OVER (PARTITION BY m.conversation_id ORDER BY m.created_at) AS prev
+      SELECT m.id, cv.contact_id, m.created_at, m.direction,
+        lag(m.direction) OVER (PARTITION BY cv.contact_id ORDER BY m.created_at) AS prev
       FROM message m JOIN conversation cv ON cv.id = m.conversation_id JOIN contact c ON c.id = cv.contact_id
       WHERE m.kind <> 'note' AND ${inRange(f, sql`m.created_at`)} ${numCv(f)} ${empC(f)}
     )
     SELECT round(extract(epoch FROM r.created_at - m.created_at) / 60)::int AS minutes, r.sent_by_user_id AS by
     FROM m CROSS JOIN LATERAL (
-      SELECT o.created_at, o.sent_by_user_id FROM message o
-      WHERE o.conversation_id = m.conversation_id AND o.direction = 'out' AND o.sent_by_user_id IS NOT NULL AND o.kind <> 'note' AND o.created_at > m.created_at
+      SELECT o.created_at, o.sent_by_user_id FROM message o JOIN conversation oc ON oc.id = o.conversation_id
+      WHERE oc.contact_id = m.contact_id AND o.direction = 'out' AND o.sent_by_user_id IS NOT NULL AND o.kind <> 'note' AND o.created_at > m.created_at
       ORDER BY o.created_at LIMIT 1
     ) r
     WHERE m.direction = 'in' AND (m.prev IS NULL OR m.prev <> 'in')
@@ -283,9 +283,10 @@ export async function conversationReport(actor: Actor, f: ReportFilter) {
       WHERE m.direction = 'in' AND ${inRange(f, sql`m.created_at`)} ${numCv(f)} ${empC(f)} GROUP BY 1, 2`);
     const [waiting] = await rows<{ n: number; over1h: number }>(tx, sql`
       SELECT count(*)::int AS n, count(*) FILTER (WHERE last_at < now() - interval '1 hour')::int AS over1h FROM (
-        SELECT cv.id, (SELECT m.created_at FROM message m WHERE m.conversation_id = cv.id AND m.kind <> 'note' ORDER BY m.created_at DESC LIMIT 1) AS last_at,
-          (SELECT m.direction FROM message m WHERE m.conversation_id = cv.id AND m.kind <> 'note' ORDER BY m.created_at DESC LIMIT 1) AS last_dir
-        FROM conversation cv JOIN contact c ON c.id = cv.contact_id WHERE cv.last_message_at >= now() - interval '7 days' ${numCv(f)} ${empC(f)}
+        SELECT c.id, l.created_at AS last_at, l.direction AS last_dir
+        FROM (SELECT DISTINCT cv.contact_id FROM conversation cv JOIN contact c ON c.id = cv.contact_id WHERE cv.last_message_at >= now() - interval '7 days' ${numCv(f)} ${empC(f)}) c0
+        JOIN contact c ON c.id = c0.contact_id
+        CROSS JOIN LATERAL (SELECT m.created_at, m.direction FROM conversation o JOIN message m ON m.conversation_id = o.id WHERE o.contact_id = c.id AND m.kind <> 'note' ORDER BY m.created_at DESC LIMIT 1) l
       ) x WHERE last_dir = 'in'`);
     const reply = await firstReply(tx, f);
     return { unit: bucketOf(f), inbound: inMap, outbound: outMap, byNumber, heat, waiting, reply: { median: reply.median, n: reply.n, buckets: reply.buckets } };
@@ -299,7 +300,7 @@ export async function teamReport(actor: Actor, f: ReportFilter) {
     const people = await rows<{ id: string; name: string; sent: number; chats: number; won: number; lost: number; open_now: number; tasks_done: number; tasks_late: number }>(tx, sql`
       SELECT u.id, u.name,
         (SELECT count(*)::int FROM message m JOIN conversation cv ON cv.id = m.conversation_id WHERE m.sent_by_user_id = u.id AND m.direction = 'out' AND m.kind <> 'note' AND ${inRange(f, sql`m.created_at`)} ${numCv(f)}) AS sent,
-        (SELECT count(DISTINCT m.conversation_id)::int FROM message m JOIN conversation cv ON cv.id = m.conversation_id WHERE m.sent_by_user_id = u.id AND m.direction = 'out' AND ${inRange(f, sql`m.created_at`)} ${numCv(f)}) AS chats,
+        (SELECT count(DISTINCT cv.contact_id)::int FROM message m JOIN conversation cv ON cv.id = m.conversation_id WHERE m.sent_by_user_id = u.id AND m.direction = 'out' AND ${inRange(f, sql`m.created_at`)} ${numCv(f)}) AS chats,
         (SELECT count(*)::int FROM work_item w WHERE w.assignee_user_id = u.id AND w.status = 'won' AND ${inRange(f, sql`w.closed_at`)} ${typeW(f)}) AS won,
         (SELECT count(*)::int FROM work_item w WHERE w.assignee_user_id = u.id AND w.status IN ('lost','abandoned') AND ${inRange(f, sql`w.closed_at`)} ${typeW(f)}) AS lost,
         (SELECT count(*)::int FROM work_item w WHERE w.assignee_user_id = u.id AND w.status = 'open' AND w.archived_at IS NULL ${typeW(f)}) AS open_now,

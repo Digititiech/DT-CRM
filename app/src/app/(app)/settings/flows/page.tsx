@@ -1,3 +1,4 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { Icon } from "@/components/icons";
@@ -16,6 +17,7 @@ export default async function FlowsPage() {
   const actor = actorOf(user);
   const ab = abilities(user);
   const [t, fmt, locale, flows, settings] = [await getTranslations("flows"), await getFormatter(), await getLocale(), await listFlows(actor), await flowSettings(actor)];
+  const dt = await getDates();
   const en = locale === "en";
   const write = ab.can("flows", "write");
   const publish = write && ab.extra("flows", "publish");
@@ -47,7 +49,7 @@ export default async function FlowsPage() {
                   {startOf(f)} · {f.version ? t("version", { n: f.version }) : t("draft")} · {t("runsN", { n: fmt.number(f.runs) })}
                   {f.going > 0 && <> · {t("goingN", { n: fmt.number(f.going) })}</>}
                 </span>
-                {f.active && f.nextRunAt && <span className="text-xs text-subtle">{t("next", { when: fmt.dateTime(f.nextRunAt, { dateStyle: "medium", timeStyle: "short" }) })}</span>}
+                {f.active && f.nextRunAt && <span className="text-xs text-subtle">{t("next", { when: dt.at(f.nextRunAt) })}</span>}
                 {f.pausedReason && <span className="text-xs font-semibold text-warn">{t(f.pausedReason === "loop" ? "loop" : "finished")}</span>}
                 {f.failed > 0 && <Link href={`/settings/flows/${f.id}?tab=runs&status=failed`} className="self-start text-xs font-semibold text-danger underline">{t("failedN", { n: fmt.number(f.failed) })}</Link>}
               </div>

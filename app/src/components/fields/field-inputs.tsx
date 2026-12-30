@@ -1,3 +1,5 @@
+import { writeDay, type DateFormat } from "@/lib/dates";
+import { DateInput } from "@/components/date-input";
 import type { FieldDef } from "@/lib/work/defaults";
 import type { StoredFile } from "@/lib/work/form";
 import { inputCls } from "@/components/ui-classes";
@@ -40,7 +42,7 @@ export function FieldInputs({
                 {f.type === "money" && <span className="text-sm text-muted">{locale === "en" ? "AED" : "درهم"}</span>}
               </div>
             )}
-            {f.type === "date" && <input name={name} type="date" defaultValue={(v as string) ?? ""} className={inputCls} />}
+            {f.type === "date" && <DateInput name={name} defaultValue={(v as string) ?? ""} className={inputCls} />}
             {f.type === "select" && (
               <select name={name} defaultValue={(v as string) ?? ""} className={inputCls}>
                 <option value="">—</option>
@@ -79,7 +81,7 @@ export function FieldInputs({
 }
 
 /** Read-only display value for a field (cards, lists). */
-export function fieldText(f: FieldDef | undefined, v: unknown, locale: string): string {
+export function fieldText(f: FieldDef | undefined, v: unknown, locale: string, dateFormat?: DateFormat): string {
   if (!f || v == null || v === "") return "";
   if (f.type === "select") {
     const o = f.options?.find((x) => x.value === v);
@@ -87,6 +89,7 @@ export function fieldText(f: FieldDef | undefined, v: unknown, locale: string): 
   }
   if (f.type === "multiselect" && Array.isArray(v)) return v.map((x) => fieldText({ ...f, type: "select" }, x, locale)).join("، ");
   if (f.type === "money") return `${Number(v).toLocaleString(locale === "en" ? "en-AE" : "ar-AE")} ${locale === "en" ? "AED" : "درهم"}`;
+  if (f.type === "date") return writeDay(String(v).slice(0, 10), dateFormat) || String(v);
   if (f.type === "file") return Array.isArray(v) ? `(${v.length})` : "";
   return String(v);
 }

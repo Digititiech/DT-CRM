@@ -218,7 +218,7 @@ Choose [[contacts.export]] to download the results as a file. It needs its own p
 1. افتح الملف الذي تريد إبقاءه.
 2. اضغط [[contacts.profile.merge]] واكتب رقم العميل المكرر.
 
-تنتقل المحادثات والبطاقات والوسوم إلى الملف الباقي، ثم يُحذف المكرر. عند اختلاف البيانات تبقى بيانات الملف الذي فتحته.
+تنتقل المحادثات والبطاقات والوسوم إلى الملف الباقي، ثم يُحذف المكرر. رقمه وبريده يبقيان في الملف، فما يكتبه منهما لاحقاً يصل إلى المحادثة نفسها، ويصله ردك على الرقم الذي كتب منه. عند اختلاف البيانات تبقى بيانات الملف الذي فتحته.
 
 ## الأرشفة: إخفاء دون حذف
 اضغط [[contacts.profile.archive]]. يختفي من القوائم، وتجده في تبويب [[contacts.views.archived]]. ويمكن إرجاعه في أي وقت.
@@ -239,7 +239,7 @@ Choose [[contacts.export]] to download the results as a file. It needs its own p
 1. Open the file you want to keep.
 2. Choose [[contacts.profile.merge]] and enter the duplicate's phone number.
 
-Chats, cards and tags move to the file you keep, then the duplicate is deleted. Where data differs, the file you opened wins.
+Chats, cards and tags move to the file you keep, then the duplicate is deleted. Its phone and email stay on the file, so what they write from it later joins the same chat, and your answer goes back to the phone they used. Where data differs, the file you opened wins.
 
 ## Archive: hide without deleting
 Choose [[contacts.profile.archive]]. The customer leaves the lists and is found in the [[contacts.views.archived]] tab. You can bring them back at any time.

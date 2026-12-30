@@ -1,3 +1,6 @@
+import { writeDay } from "@/lib/dates";
+import { Fragment } from "react";
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { ChatDrawerButton } from "@/components/chat-drawer";
 import { formatPhone } from "@/lib/ui/phone";
@@ -53,6 +56,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const tf = await getTranslations("finance");
   const locale = await getLocale();
   const fmt = await getFormatter();
+  const when = await getDates();
   const data = await getContact(a, id);
   if (!data) notFound();
   const { contact, followers, tags, items } = data;
@@ -101,6 +105,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
       );
     const opt = (x: unknown) => { const o = f.options?.find((y) => y.value === x); return o ? label(o.labelAr, o.labelEn) : String(x); };
     if (v === undefined || v === null || v === "") return <span className="text-subtle">—</span>;
+    if (f.type === "date") return <bdi dir="ltr">{writeDay(String(v).slice(0, 10), when.format) || String(v)}</bdi>;
     if (f.type === "phone") return <bdi dir="ltr">{formatPhone(String(v))}</bdi>;
     return Array.isArray(v) ? v.map(opt).join("، ") : opt(v);
   };
@@ -145,6 +150,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
                 <bdi dir="ltr" className="font-medium text-foreground">{formatPhone(contact.phone)}</bdi>
               </span>
               {contact.email && <bdi dir="ltr">{contact.email}</bdi>}
+              {data.aliases.length > 0 && <span>{tp("otherPhones")}: {data.aliases.map((x, i) => <Fragment key={x}>{i > 0 && "، "}<bdi dir="ltr">{x.startsWith("email:") ? x.slice(6) : formatPhone(x)}</bdi></Fragment>)}</span>}
               <span>{tp("since", { date: fmt.dateTime(contact.createdAt, { month: "long", year: "numeric" }) })}</span>
             </div>
           </div>
@@ -242,7 +248,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             <h2 className="text-[15px] font-bold">{tp("contact")}</h2>
             <DndSwitch id={id} on={contact.dnd} canWrite={canWrite} />
             <p className="text-xs text-gray-600">
-              {consent?.source ? tp("consent", { source: consent.source, date: consent.at ? fmt.dateTime(new Date(consent.at), { dateStyle: "medium" }) : "" }) : tp("noConsent")}
+              {consent?.source ? tp("consent", { source: consent.source, date: consent.at ? when.day(consent.at) : "" }) : tp("noConsent")}
             </p>
           </section>
         </aside>
@@ -325,7 +331,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
                       </span>
                       <div className="flex flex-1 flex-col gap-0.5">
                         <span className="text-[13px]">{text}</span>
-                        <span className="text-xs text-gray-500">{fmt.dateTime(h.at, { dateStyle: "medium", timeStyle: "short" })}</span>
+                        <span className="text-xs text-gray-500">{when.at(h.at)}</span>
                       </div>
                       {h.archived && <span className="self-center rounded-md bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600">{t("archived")} · {tp("open")}</span>}
                     </>

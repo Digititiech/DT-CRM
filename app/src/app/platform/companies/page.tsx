@@ -1,6 +1,7 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { getSessionUser } from "@/lib/auth";
+import { requireSession } from "@/lib/guard";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { getPlans, PLAN_KEYS, totalLimit } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
@@ -14,10 +15,11 @@ const STATUS: Record<string, string> = { active: "bg-green-100 text-green-800", 
 
 /** All companies with their package, state and usage against limits. */
 export default async function Companies({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; plan?: string; new?: string }> }) {
-  const u = (await getSessionUser())!;
+  const u = await requireSession();
   const sp = await searchParams;
   const t = await getTranslations("platform.companiesPage");
   const fmt = await getFormatter();
+  const dt = await getDates();
   const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   const [all, plans, cfg] = await Promise.all([companiesWithStats(me), getPlans(), getPlatformConfig()]);
   const q = (sp.q ?? "").trim().toLowerCase();
@@ -111,7 +113,7 @@ export default async function Companies({ searchParams }: { searchParams: Promis
                   <td className={`px-3 py-2.5 tabular-nums ${c.stats?.numbers_down ? "text-danger" : ""}`}>{of(c.stats?.numbers, lim.numbers)}{c.stats?.numbers_down ? ` · ${t("down", { n: c.stats.numbers_down })}` : ""}</td>
                   <td className="px-3 py-2.5 tabular-nums">{fmt.number(c.stats?.contacts ?? 0)}</td>
                   <td className="px-3 py-2.5 text-gray-600">{c.stats?.last_login ? fmt.relativeTime(new Date(c.stats.last_login)) : "—"}</td>
-                  <td className="px-3 py-2.5 text-gray-600">{c.status === "trial" && c.trialEndsAt ? t("trialUntil", { date: fmt.dateTime(c.trialEndsAt, { dateStyle: "medium" }) }) : c.subscriptionEndsAt ? fmt.dateTime(c.subscriptionEndsAt, { dateStyle: "medium" }) : "—"}</td>
+                  <td className="px-3 py-2.5 text-gray-600">{c.status === "trial" && c.trialEndsAt ? t("trialUntil", { date: dt.day(c.trialEndsAt) }) : c.subscriptionEndsAt ? dt.day(c.subscriptionEndsAt) : "—"}</td>
                   <td className="px-3 py-2.5">
                     {canEnter && (
                       <form action={enterCompanyAction.bind(null, c.id)}>

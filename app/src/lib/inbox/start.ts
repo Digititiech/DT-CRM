@@ -1,12 +1,11 @@
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
 import { sendableNumbers } from "./numbers";
 
 /**
- * The chat to open for a customer: their newest one on a linked number, else a
- * new empty one on the owner's number (or the shared one, or any linked number),
- * else their newest past chat. Null only when they have no chat and no number is linked.
+ * The customer's one thread, opened by any of its channels. A customer with none gets an empty channel on the
+ * owner's number (or the shared one, or any linked number). Null when no number is linked.
  */
 export async function chatForContact(actor: Actor, contactId: string): Promise<string | null> {
   return withActor(actor, async (tx) => {
@@ -14,14 +13,9 @@ export async function chatForContact(actor: Actor, contactId: string): Promise<s
     if (!c || c.phone.startsWith("tenant-")) return null; // a platform-CRM record with no phone yet: nothing to message
     // An employee opens chats only with customers they are responsible for (owner, 2026-12-26).
     if (actor.kind === "user" && actor.role === "agent" && c.ownerUserId !== actor.userId) return null;
-    const [live] = await tx
-      .select({ id: s.conversation.id })
-      .from(s.conversation)
-      .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
-      .where(and(eq(s.conversation.contactId, c.id), ne(s.whatsappNumber.status, "archive")))
-      .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`)
-      .limit(1);
-    if (live) return live.id;
+    // One thread per customer: any channel they have opens it, and a reply picks its own number (sendLeg).
+    const [have] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.contactId, c.id)).orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`).limit(1);
+    if (have) return have.id;
     // The user's own numbers only (an employee never starts a chat on someone else's number); their default first.
     const { numbers, defaultId } = await sendableNumbers(tx, actor);
     const pick =
@@ -36,7 +30,6 @@ export async function chatForContact(actor: Actor, contactId: string): Promise<s
       const [again] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(and(eq(s.conversation.contactId, c.id), eq(s.conversation.numberId, pick.id)));
       if (again) return again.id;
     }
-    const [past] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.contactId, c.id)).orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`).limit(1);
-    return past?.id ?? null;
+    return null;
   });
 }

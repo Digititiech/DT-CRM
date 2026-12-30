@@ -87,8 +87,10 @@ export function valueOf(c: FlowCtx, key: string): unknown {
   return undefined;
 }
 
-/** Fills {{variables}} of any kind in a text. */
-export const fill = (c: FlowCtx, text: unknown) => render(String(text ?? ""), renderCtx(c.base, c.baseUrl)).trim();
+/** Fills {{variables}} of any kind in a setting the program reads (a date stays yyyy-mm-dd). */
+export const fill = (c: FlowCtx, text: unknown) => render(String(text ?? ""), { ...renderCtx(c.base, c.baseUrl), dateFormat: undefined }).trim();
+/** The same in words a person reads: dates the company's way. */
+export const words = (c: FlowCtx, text: unknown) => render(String(text ?? ""), renderCtx(c.base, c.baseUrl)).trim();
 
 export function holds(c: FlowCtx, cond: FlowCond): boolean {
   const want = (cond.value ?? "").trim();

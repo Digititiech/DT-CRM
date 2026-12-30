@@ -2,6 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
+import { DATE_FORMATS, DEFAULT_DATE_FORMAT } from "@/lib/dates";
 import { seal } from "@/lib/crypto/seal";
 import { DEFAULT_ASSIGNEE_KEY, COMPLAINT_WATCHERS_KEY, DUPLICATE_RULE_KEY, ROUTING_BY_NUMBER_KEY, ROUTING_FOLLOW_KEY } from "./keys";
 
@@ -55,6 +56,8 @@ const schemas = {
     workingHours: z.object(Object.fromEntries(DAYS.map((d) => [d, hoursDay])) as Record<Day, typeof hoursDay>),
     /** Automated messages (automations, API, finance links) wait for working hours; off = sent any time. */
     sendInHoursOnly: z.boolean().default(true),
+    /** How dates are written on every page and document. */
+    dateFormat: z.enum(DATE_FORMATS).default(DEFAULT_DATE_FORMAT),
   }),
   customers: z.object({
     defaultAssignee: z.string().nullable(),
@@ -99,6 +102,7 @@ export const DEFAULTS: { [K in Section]: Stored<K> } = {
     defaultLocale: "ar",
     workingHours: { sun: open("08:00", "20:00"), mon: open("08:00", "20:00"), tue: open("08:00", "20:00"), wed: open("08:00", "20:00"), thu: open("08:00", "20:00"), fri: { open: false, from: "08:00", to: "20:00" }, sat: open("08:00", "20:00") },
     sendInHoursOnly: true,
+    dateFormat: DEFAULT_DATE_FORMAT,
   },
   customers: { defaultAssignee: null, intakeAlertUsers: [], duplicateRule: "phone", archiveDays: 90, autoArchive: true },
   complaints: { sales: [], admin: [], general: [] },

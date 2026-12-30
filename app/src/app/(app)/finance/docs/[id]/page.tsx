@@ -1,6 +1,7 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature, abilities } from "@/lib/guard";
 import { getDoc, listAccounts, METHODS, docLink, designFor, deliveryStatus, jobProfit, jobExpenses } from "@/lib/finance/service";
@@ -21,7 +22,7 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
   const r = await getDoc(a, id).catch(() => null);
   if (!r) notFound();
   const t = await getTranslations("finance");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const locale = await getLocale();
   const { doc, lines, payments, related } = r;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date());
@@ -35,7 +36,7 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
   const accounts = (await listAccounts(a)).filter((x) => (x.kind === "cash" || x.kind === "bank") && x.active);
   const source = related.find((x) => x.id === doc.sourceDocId);
   const invoice = doc.kind === "quote" ? related.find((x) => x.kind === "invoice") : undefined;
-  const at = (d: Date | null) => (d ? fmt.dateTime(d, { dateStyle: "medium", timeStyle: "short" }) : "");
+  const at = (d: Date | null) => (d ? dt.at(d) : "");
   const cur = doc.currency;
   const balance = fromMinor(toMinor(doc.total, cur) - toMinor(doc.paidTotal, cur), cur);
   const back = doc.kind === "quote" ? "/finance/quotes" : doc.kind === "delivery" ? "/finance/deliveries" : "/finance/invoices";
@@ -78,7 +79,7 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
                   <li key={p.id} className={`flex flex-col gap-0.5 ${p.voidedAt ? "opacity-60" : ""}`}>
                     <div className="flex items-center justify-between gap-2">
                       <Money v={p.amount} cur={cur} locale={locale} className={`font-semibold ${p.voidedAt ? "line-through" : ""}`} />
-                      <span className="text-xs text-muted">{fmt.dateTime(new Date(`${p.date}T12:00:00`), { dateStyle: "medium" })}</span>
+                      <span className="text-xs text-muted">{dt.day(p.date)}</span>
                     </div>
                     <span className="text-xs text-gray-600">{t(`m_${p.method}`)} · {account}{p.reference ? ` · ${p.reference}` : ""}</span>
                     {p.number && <Link href={`/finance/payments/${p.id}`} className="text-xs text-brand underline">{t("receipt")} <span dir="ltr">{p.number}</span></Link>}

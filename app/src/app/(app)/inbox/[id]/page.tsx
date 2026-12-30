@@ -39,7 +39,11 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
   const locale = await getLocale();
   const thread = await getThread(actor, id);
   if (!thread) notFound();
-  const { conv, messages } = thread;
+  const { conv, channels, messages } = thread;
+  const channelOf = new Map(channels.map((c) => [c.conversationId, c]));
+  const labels = [...new Map(channels.map((c) => [c.numberId, c])).values()];
+  // The customer's messages nobody responsible has read: the last ones of each channel, as many as it counts.
+  const unread = new Set(channels.flatMap((c) => (c.unread ? messages.filter((m) => m.conversationId === c.conversationId && m.direction === "in").slice(-c.unread).map((m) => m.id) : [])));
   const [people, contact, targets, templates, company] = await Promise.all([
     userNames(actor),
     getContact(actor, conv.contactId),
@@ -49,14 +53,18 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
   ]);
   const cs = await withActor(actor, (tx) => getCompanySettings(tx));
   const mine = await myNumbers(actor);
-  const sendFrom = mine.numbers.map((n) => ({ id: n.id, label: n.label, down: n.status !== "connected" }));
-  const fromId = sendFrom.some((n) => n.id === conv.numberId) ? conv.numberId : (mine.defaultId ?? conv.numberId);
+  // Only numbers that can reach this customer (a mailbox needs an address, a group its own numbers).
+  const dialable = !conv.contactPhone.includes(":") && !conv.contactPhone.startsWith("tenant-");
+  const sendFrom = mine.numbers
+    .filter((n) => channels.some((c) => c.numberId === n.id) || (!conv.isGroup && (n.type === "email" ? !!contact?.contact.email : dialable)))
+    .map((n) => ({ id: n.id, label: n.label, down: n.status !== "connected", email: n.type === "email" }));
   const tctx = {
     contact: { id: conv.contactId, name: conv.contactName, phone: conv.contactPhone, custom: (contact?.contact.custom ?? {}) as Record<string, unknown> },
     fields: await withActor(actor, (tx) => contactFieldDefs(tx)),
     user: { name: user.name },
     company: { ...company, legalName: cs.company.legalNameAr, phone: cs.company.phone, email: cs.company.email, website: cs.company.website, reviewLink: cs.rating.reviewLink },
     baseUrl: process.env.BETTER_AUTH_URL,
+    dateFormat: cs.region.dateFormat,
   };
   const quick = templates.map((tp) => ({ id: tp.id, name: tp.name, text: render((locale === "en" && tp.bodyEn) || tp.bodyAr || tp.bodyEn, tctx), attachment: tp.attachmentName ?? null }));
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
@@ -87,7 +95,7 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-bold">{name}</div>
             <div className="truncate text-xs text-subtle">
-              {conv.isGroup ? t("group") : <bdi dir="ltr">{formatPhone(conv.contactPhone)}</bdi>} · {conv.numberLabel}
+              {conv.isGroup ? t("group") : <bdi dir="ltr">{formatPhone(conv.contactPhone)}</bdi>} · <span title={labels.map((c) => c.label).join("، ")}>{labels.map((c) => c.label).join("، ")}</span>
             </div>
           </div>
           {conv.isGroup && <GroupButton conversationId={conv.id} canWrite={a.can("inbox", "write")} />}
@@ -110,13 +118,20 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
           </div>
         )}
         <Thread
-          base={embed ? "/chat" : "/inbox"}
           conversationId={conv.id}
-          numberDown={conv.numberStatus !== "connected"}
+          channelIds={channels.map((c) => c.conversationId)}
+          unread={conv.unread}
           numbers={sendFrom}
-          numberLabel={conv.numberLabel}
-          numberId={fromId}
+          numberId={thread.sendFrom}
           messages={messages.map((m, i) => ({
+            number: { id: channelOf.get(m.conversationId)?.numberId ?? "", label: channelOf.get(m.conversationId)?.label ?? "", email: channelOf.get(m.conversationId)?.type === "email" },
+            voice: m.voice,
+            seconds: m.durationSec,
+            deliveredAt: m.deliveredAt?.toISOString() ?? null,
+            readAt: m.readAt?.toISOString() ?? null,
+            readBy: m.readByUserId ? (nameOf.get(m.readByUserId) ?? null) : null,
+            readOnPhone: m.readVia === "phone",
+            unread: unread.has(m.id),
             id: m.id,
             direction: m.direction,
             kind: m.kind,
@@ -137,7 +152,7 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
           contactName={name}
           templates={quick}
           team={team}
-          targets={targets.filter((c) => c.id !== conv.id).map((c) => ({ id: c.id, name: c.contactName ?? `+${c.contactPhone}`, number: c.numberLabel }))}
+          targets={targets.filter((c) => c.contactId !== conv.contactId).map((c) => ({ id: c.id, name: c.contactName ?? `+${c.contactPhone}`, number: c.numberLabel }))}
           can={{
             write: a.can("inbox", "write"),
             notes: a.can("notes", "write"),

@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/components/date-input";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -157,11 +158,11 @@ export function RuleBuilder({ src }: { src: RuleSources }) {
         );
       return (
         <span className="flex items-center gap-1.5 text-[13px]">
-          <input type="date" value={r.v ?? ""} onChange={(e) => update(i, { v: e.target.value })} className={input} aria-label={t("value")} />
+          <DateInput value={r.v ?? ""} onChange={(v) => update(i, { v })} className={input} label={t("value")} />
           {r.op === "between" && (
             <>
               {t("and")}
-              <input type="date" value={r.v2 ?? ""} onChange={(e) => update(i, { v2: e.target.value })} className={input} aria-label={t("value2")} />
+              <DateInput value={r.v2 ?? ""} onChange={(v2) => update(i, { v2 })} className={input} label={t("value2")} />
             </>
           )}
         </span>

@@ -1,3 +1,4 @@
+import { contactByPhone } from "@/lib/contacts/lookup";
 import { eq, inArray } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
@@ -79,7 +80,7 @@ export async function importContactsCsv(actor: Actor, text: string): Promise<Imp
         else custom[f.key] = v;
       });
       const owner = owners.find((o) => o.email === get("owner").toLowerCase())?.id ?? null;
-      const [cur] = await tx.select().from(s.contact).where(eq(s.contact.phone, phone));
+      const cur = (await contactByPhone(tx, phone))?.contact;
       let id: string;
       if (cur) {
         const old = (cur.custom as Record<string, unknown>) ?? {};

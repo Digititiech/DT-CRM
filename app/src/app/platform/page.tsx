@@ -1,16 +1,18 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { getSessionUser } from "@/lib/auth";
+import { requireSession } from "@/lib/guard";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { getPlans, serviceNotice, PLAN_KEYS } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
 
 /** What needs the platform team today: companies by state, numbers down, renewals due. */
 export default async function PlatformHome() {
-  const u = (await getSessionUser())!;
+  const u = await requireSession();
   const t = await getTranslations("platform.home");
   const tc = await getTranslations("platform.companiesPage");
   const fmt = await getFormatter();
+  const dt = await getDates();
   const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   const [list, plans, cfg] = await Promise.all([companiesWithStats(me), getPlans(), getPlatformConfig()]);
   const live = list.filter((c) => c.status !== "archived");
@@ -74,14 +76,14 @@ export default async function PlatformHome() {
               <li key={`r${c.id}`} className="flex items-center gap-2 py-2 text-sm">
                 <span className={`h-2 w-2 rounded-full ${n!.kind === "grace" ? "bg-danger" : "bg-amber-500"}`} />
                 <Link href={`/platform/companies/${c.id}`} className="flex-1 font-semibold text-foreground">{c.name}</Link>
-                <span className="text-gray-600">{t(`notice_${n!.kind}`, { n: n!.days, date: fmt.dateTime(n!.date, { dateStyle: "medium" }) })}</span>
+                <span className="text-gray-600">{t(`notice_${n!.kind}`, { n: n!.days, date: dt.day(n!.date) })}</span>
               </li>
             ))}
             {quiet.map((c) => (
               <li key={`q${c.id}`} className="flex items-center gap-2 py-2 text-sm">
                 <span className="h-2 w-2 rounded-full bg-gray-400" />
                 <Link href={`/platform/companies/${c.id}`} className="flex-1 font-semibold text-foreground">{c.name}</Link>
-                <span className="text-gray-600">{c.stats?.last_login ? t("quiet", { date: fmt.dateTime(new Date(c.stats.last_login), { dateStyle: "medium" }) }) : t("neverSignedIn")}</span>
+                <span className="text-gray-600">{c.stats?.last_login ? t("quiet", { date: dt.day(c.stats.last_login) }) : t("neverSignedIn")}</span>
               </li>
             ))}
           </ul>

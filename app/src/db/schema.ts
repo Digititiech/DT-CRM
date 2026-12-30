@@ -347,9 +347,26 @@ export const conversation = pgTable(
       .notNull()
       .references(() => whatsappNumber.id),
     lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+    /** Customer messages the responsible employee has not read yet. */
     unreadCount: integer("unread_count").notNull().default(0),
+    /** The customer's address on this channel when it is not their main phone (a merged second phone). */
+    peerPhone: text("peer_phone").notNull().default(""),
   },
-  (t) => [uniqueIndex("conversation_contact_number_uq").on(t.contactId, t.numberId)],
+  (t) => [uniqueIndex("conversation_contact_number_uq").on(t.contactId, t.numberId, t.peerPhone)],
+);
+
+/** Other phones (or "email:…") of a customer, kept when two records are merged. */
+export const contactPhone = pgTable(
+  "contact_phone",
+  {
+    companyId: companyId(),
+    phone: text("phone").notNull(),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contact.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.phone] }), index("contact_phone_contact_idx").on(t.contactId)],
 );
 
 /** Per-user star on a conversation ("Starred" tab). */
@@ -401,6 +418,15 @@ export const message = pgTable(
     /** Email channel: subject and Message-ID (threading). */
     emailSubject: text("email_subject"),
     emailMessageId: text("email_message_id"),
+    /** Outgoing: when it reached the customer's phone, and when they read it. */
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    /** Outgoing: read by the customer. Incoming: read by our side (who, and whether in the program or on the phone). */
+    readAt: timestamp("read_at", { withTimezone: true }),
+    readByUserId: text("read_by_user_id"),
+    readVia: text("read_via"), // app | phone
+    /** A recorded voice note (not an attached sound file), and its length. */
+    voice: boolean("voice").notNull().default(false),
+    durationSec: integer("duration_sec"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -737,9 +763,11 @@ export const formSubmission = pgTable(
 );
 
 export type RuleCondition = { field: string; op: "eq" | "neq" | "contains" | "gte" | "lte" | "set" | "unset" | "has_tag" | "no_tag"; value?: string };
+/** Which number an automatic message goes from: the customer's current chat, their responsible employee's, or one number (its id). */
+export type SendFrom = "chat" | "owner" | (string & {});
 export type RuleAction =
-  | { type: "send_template"; templateId: string }
-  | { type: "send_text"; text: string }
+  | { type: "send_template"; templateId: string; from?: SendFrom }
+  | { type: "send_text"; text: string; from?: SendFrom }
   | { type: "add_tag"; tag: string }
   | { type: "remove_tag"; tag: string }
   | { type: "create_task"; title: string; assignee: "owner" | "item_assignee" | string; dueHours?: number }

@@ -187,11 +187,9 @@ Each device is turned on separately. Do it on your phone and your computer if yo
 - خيار «يرى كل العملاء» في صلاحيات الموظف يفتح له كل العملاء. يناسب المحاسب مثلاً.
 
 ## المحادثات
-يرى الموظف المحادثة إذا تحقق الشرطان معاً:
-- هو المسؤول عن العميل.
-- المحادثة على رقم يملكه أو يعمل عليه.
+المسؤول عن العميل يرى محادثته كاملة، من كل الأرقام ومن كل من رد عليه قبله. ويرسل من أرقامه هو فقط.
 
-المتابع يرى ملف العميل، ولا يرى محادثاته. وخدمة العملاء يمكن أن تُعطى صلاحية كل محادثات أرقامها والرد عليها.
+المتابع يرى ملف العميل، ولا يرى محادثاته. وخدمة العملاء يمكن أن تُعطى صلاحية كل محادثات أرقامها والرد عليها، فترى من محادثة عميل غيرها ما مرّ على أرقامها فقط.
 
 ## المسؤول والبطاقات يتحركان معاً
 إسناد بطاقة إلى موظف يجعله مسؤول العميل. وتغيير مسؤول العميل ينقل بطاقاته المفتوحة.
@@ -213,11 +211,9 @@ Every customer has one owner, and may have followers. Everything people see foll
 - The permission to see all customers opens every customer to an employee. It suits an accountant, for example.
 
 ## Chats
-An employee sees a chat when both are true:
-- They own the customer.
-- The chat is on a number they own or work on.
+The customer's owner sees the whole chat, on every number and with everyone who answered before them. They send only from their own numbers.
 
-A follower sees the customer's file, not the chats. Customer service can be given all chats on their numbers, and reply.
+A follower sees the customer's file, not the chats. Customer service can be given all chats on their numbers, and reply. Of another employee's customer they see only what went through those numbers.
 
 ## Owner and cards move together
 Assigning a card to an employee makes them the customer's owner. Changing a customer's owner moves their open cards.

@@ -1,3 +1,5 @@
+import { getDates } from "@/lib/dates-server";
+import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
@@ -25,6 +27,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
   const a = actorOf(user);
   const ab = abilities(user);
   const t = await getTranslations("work.board");
+  const dt = await getDates();
   const tw = await getTranslations("work");
   const locale = await getLocale();
   const fmt = await getFormatter();
@@ -61,7 +64,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       ref: i.ref,
       stage: i.stage,
       title: i.title || i.contactName || formatPhone(i.contactPhone),
-      chips: chipFields.map((f) => fieldText(f, d[f.key], locale)).filter(Boolean) as string[],
+      chips: chipFields.map((f) => fieldText(f, d[f.key], locale, dt.format)).filter(Boolean) as string[],
       assignee: i.assigneeUserId ? (name.get(i.assigneeUserId) ?? "") : "",
       assigneeId: i.assigneeUserId,
       amount: money && i.amount ? aed(i.amount) : null,
@@ -141,16 +144,16 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
           <option value="closed">{t("status")}: {t("closedAll")}</option>
           <option value="all">{t("status")}: {t("allStatuses")}</option>
         </select>
-        <fieldset className="flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2 text-[13px]">
+        <fieldset className="flex max-w-full flex-wrap items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2 text-[13px]">
           <legend className="sr-only">{t("dateRange")}</legend>
           <select name="dateBy" defaultValue={q.dateBy === "activity" ? "activity" : ""} aria-label={t("dateBy")} className="h-8 bg-transparent">
             <option value="">{t("byCreated")}</option>
             <option value="activity">{t("byActivity")}</option>
           </select>
           <span className="text-muted">{t("from")}</span>
-          <input type="date" name="from" defaultValue={q.from ?? ""} aria-label={t("from")} className="h-8 bg-transparent" />
+          <DateInput name="from" defaultValue={q.from ?? ""} label={t("from")} />
           <span className="text-muted">{t("to")}</span>
-          <input type="date" name="to" defaultValue={q.to ?? ""} aria-label={t("to")} className="h-8 bg-transparent" />
+          <DateInput name="to" defaultValue={q.to ?? ""} label={t("to")} />
         </fieldset>
         <label className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 text-[13px]">
           <input type="checkbox" name="archived" value="1" defaultChecked={q.archived} />

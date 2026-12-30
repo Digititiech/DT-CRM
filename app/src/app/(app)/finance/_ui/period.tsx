@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
@@ -31,11 +32,11 @@ export async function PeriodBar({ path, from, to, preset }: { path: string; from
       <form className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col text-xs text-muted">
           {t("from")}
-          <input type="date" name="from" defaultValue={from} className="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" />
+          <DateInput name="from" defaultValue={from} className="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" />
         </label>
         <label className="flex flex-col text-xs text-muted">
           {t("to")}
-          <input type="date" name="to" defaultValue={to} className="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" />
+          <DateInput name="to" defaultValue={to} className="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" />
         </label>
         <button className="h-9 rounded-[10px] border border-line px-3 text-sm hover:bg-background">{t("apply")}</button>
       </form>

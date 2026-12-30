@@ -1,3 +1,4 @@
+import { contactByPhone } from "@/lib/contacts/lookup";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { isLive } from "@/lib/platform/lifecycle";
 import { getDb, withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
@@ -12,7 +13,7 @@ import { toInternational } from "./phone";
 
 export { DUPLICATE_RULE_KEY } from "@/lib/settings/keys";
 import { DUPLICATE_RULE_KEY } from "@/lib/settings/keys";
-import { applyTitleTemplate } from "@/lib/work/title";
+import { applyTitleTemplate } from "@/lib/work/title-apply";
 export const DUPLICATE_RULES = ["phone", "email", "both", "allow"] as const;
 export type DuplicateRule = (typeof DUPLICATE_RULES)[number];
 const MAX_FILE = 16 * 1024 * 1024;
@@ -158,13 +159,13 @@ export async function submitForm(companySlug: string, formSlug: string, data: Fo
       let contact: { id: string; ownerUserId: string | null; custom: unknown; name: string | null; email: string | null } | undefined;
       if (personal) [contact] = await tx.select().from(s.contact).where(eq(s.contact.id, personal));
       if (!contact && rule !== "allow") {
-        const byPhone = rule === "phone" || rule === "both" ? (await tx.select().from(s.contact).where(eq(s.contact.phone, phone)))[0] : undefined;
+        const byPhone = rule === "phone" || rule === "both" ? (await contactByPhone(tx, phone))?.contact : undefined;
         const byEmail = email && (rule === "email" || rule === "both") ? (await tx.select().from(s.contact).where(sql`lower(${s.contact.email}) = ${email}`))[0] : undefined;
         contact = byPhone ?? byEmail;
       }
       if (!contact && rule === "allow") {
         // Phone stays unique per company, so "allow" only means: don't merge by email.
-        [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, phone));
+        contact = (await contactByPhone(tx, phone))?.contact;
       }
       const created = !contact;
       const contactPatch: Record<string, unknown> = {};

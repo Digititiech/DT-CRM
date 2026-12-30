@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/components/date-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -130,7 +131,7 @@ export function DocActions(p: DocActionsProps) {
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t("pay_date")}
-            <input name="date" type="date" defaultValue={p.today} className={field} />
+            <DateInput name="date" defaultValue={p.today} className={field} />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t("pay_method")}

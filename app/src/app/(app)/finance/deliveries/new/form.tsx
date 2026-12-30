@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/components/date-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -62,7 +63,7 @@ export function DeliveryForm({ invoiceId, today, address, lines }: { invoiceId: 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">
           {t("dv_deliveryDate")}
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
+          <DateInput value={date} onChange={setDate} className={field} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t("dn_address")}

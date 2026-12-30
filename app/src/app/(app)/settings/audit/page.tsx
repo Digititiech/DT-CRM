@@ -1,6 +1,7 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { asc } from "drizzle-orm";
-import { getTranslations, getFormatter } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireSettings } from "@/lib/guard";
 import { withActor } from "@/db/client";
@@ -13,7 +14,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
   const u = await requireSettings("company");
   const a = actorOf(u);
   const t = await getTranslations("settings.audit");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const sp = await searchParams;
   const before = Number(sp.before) || null;
   const [rows, { people, entities }] = await Promise.all([
@@ -72,7 +73,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
             {rows.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-muted">{t("empty")}</td></tr>}
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-line-soft align-top">
-                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{fmt.dateTime(new Date(r.at), { dateStyle: "short", timeStyle: "short" })}</td>
+                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{dt.at(r.at)}</td>
                 <td className="px-3 py-2">{r.actor ?? t("system")}</td>
                 <td className="px-3 py-2"><span className="font-semibold">{ent(r.entity)}</span> · <span dir="ltr">{r.action.replace(/[._]/g, " ")}</span></td>
                 <td className="max-w-[380px] break-words px-3 py-2 text-xs text-muted" dir="auto">{summary(r.data ?? {})}</td>

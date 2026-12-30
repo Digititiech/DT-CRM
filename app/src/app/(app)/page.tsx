@@ -1,3 +1,4 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
@@ -19,6 +20,7 @@ export default async function Home() {
   const actor = actorOf(user);
   const t = await getTranslations("home");
   const fmt = await getFormatter();
+  const dt = await getDates();
   const now = new Date(nowMs());
   const [d, people, fresh, setup] = await Promise.all([homeData(actor, now), userNames(actor), newTodayByType(actor, now), user.role === "admin" && !user.companyIsDemo ? setupProgress(actor) : null]);
   const name = new Map(people.map((p) => [p.id, p.name]));
@@ -41,7 +43,7 @@ export default async function Home() {
     <div className="flex min-w-0 flex-col gap-5 px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-1 flex-col gap-1">
-          <span className="text-[13px] text-gray-500">{fmt.dateTime(now, { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Dubai" })}</span>
+          <span className="text-[13px] text-gray-500">{dt.long(now)}</span>
           <h1 className="text-[26px] font-bold">{dubaiHour < 12 ? t("morning", { name: first }) : t("evening", { name: first })}</h1>
         </div>
         {ab.can("inbox") && (

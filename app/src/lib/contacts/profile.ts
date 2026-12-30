@@ -67,12 +67,14 @@ export async function contactTimeline(actor: Actor, id: string, filter: "all" | 
       }
     }
     if (filter === "all" || filter === "message") {
+      // One thread per customer: its last message, and every number it runs on.
       const convs = await tx
         .select({ id: s.conversation.id, label: s.whatsappNumber.label, at: s.conversation.lastMessageAt })
         .from(s.conversation)
         .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
-        .where(eq(s.conversation.contactId, id));
-      for (const c of convs) if (c.at) out.push({ at: c.at, kind: "message", key: "msgThread", vars: { number: c.label }, href: `/inbox/${c.id}` });
+        .where(and(eq(s.conversation.contactId, id), sql`${s.conversation.lastMessageAt} is not null`))
+        .orderBy(desc(s.conversation.lastMessageAt));
+      if (convs[0]?.at) out.push({ at: convs[0].at, kind: "message", key: "msgThread", vars: { number: [...new Set(convs.map((c) => c.label))].join("، ") }, href: `/inbox/${convs[0].id}` });
     }
     if (filter === "all") {
       const changes = await tx

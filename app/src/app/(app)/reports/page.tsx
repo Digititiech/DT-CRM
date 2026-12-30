@@ -1,3 +1,4 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
@@ -9,7 +10,6 @@ import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { ne } from "drizzle-orm";
 import { DateInput } from "@/components/date-input";
-import { isoToDmy } from "@/lib/dmy";
 import { AutoFilter } from "@/components/auto-filter";
 import { Columns, HeatGrid, Lines, STATUS } from "@/components/charts/charts";
 import { TableCard } from "@/components/charts/table-card";
@@ -122,7 +122,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(d);
   const lastDay = ymd(new Date(range.to.getTime() - 1));
   const firstDay = ymd(range.from);
-  const periodText = firstDay === lastDay ? isoToDmy(firstDay) : `${isoToDmy(firstDay)} – ${isoToDmy(lastDay)}`;
+  const dt = await getDates();
+  const periodText = firstDay === lastDay ? dt.day(firstDay) : `${dt.day(firstDay)} – ${dt.day(lastDay)}`;
   const keep = (over: Record<string, string | null>) => {
     const p = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]);
     for (const [k, v] of Object.entries(over)) {
@@ -162,9 +163,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         {range.key === "custom" || sp.range === "custom" ? (
           <span className="flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2 text-[13px]">
             <span className="text-muted">{t("from")}</span>
-            <DateInput key={`f${ymd(range.from)}`} name="from" defaultValue={ymd(range.from)} label={t("from")} calendarLabel={t("calendar")} />
+            <DateInput key={`f${ymd(range.from)}`} name="from" defaultValue={ymd(range.from)} label={t("from")} />
             <span className="text-muted">{t("to")}</span>
-            <DateInput key={`t${lastDay}`} name="to" defaultValue={lastDay} label={t("to")} calendarLabel={t("calendar")} />
+            <DateInput key={`t${lastDay}`} name="to" defaultValue={lastDay} label={t("to")} />
           </span>
         ) : null}
         {tab !== "customers" && (

@@ -1,3 +1,4 @@
+import { getDates } from "@/lib/dates-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -44,7 +45,7 @@ export default async function LegalPage({ params }: { params: Promise<{ page: st
       </header>
       <main className="mx-auto max-w-3xl px-6 py-10">
         <h1 className="text-[28px] font-bold">{t(key)}</h1>
-        {updated && <p className="mt-1 text-sm text-gray-500">{t("updated", { date: new Date(`${updated}T12:00:00Z`).toLocaleDateString(locale === "en" ? "en-GB" : "ar-AE", { dateStyle: "long" }) })}</p>}
+        {updated && <p className="mt-1 text-sm text-gray-500">{t("updated", { date: (await getDates()).day(updated) })}</p>}
         <div className="mt-8"><LegalText text={text} /></div>
         {owner && (
           <section className="mt-12 rounded-xl border border-gray-200 bg-gray-50 p-5 text-sm leading-7 text-gray-700">

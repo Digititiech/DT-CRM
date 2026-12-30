@@ -1,10 +1,13 @@
 "use client";
+import { DateInput } from "@/components/date-input";
+import { useDates } from "@/lib/use-dates";
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
-import { cancelScheduledAction, deleteMessagesAction, forwardAction, sendAction, typingAction } from "../actions";
+import { cancelScheduledAction, deleteMessagesAction, forwardAction, openedAction, sendAction, typingAction } from "../actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { VoicePlayer, VoiceRecorder } from "./voice";
 
 export type Msg = {
   id: string;
@@ -26,8 +29,20 @@ export type Msg = {
   origin?: string | null;
   /** Email chats: the subject, shown when it changes. */
   subject?: string | null;
+  /** The number or mailbox it went through. */
+  number: { id: string; label: string; email: boolean };
+  /** A recorded voice note and its length. */
+  voice: boolean;
+  seconds: number | null;
+  /** Ours: reached the customer's phone, was read by them. Theirs: read by us, by whom, or on the phone. */
+  deliveredAt: string | null;
+  readAt: string | null;
+  readBy: string | null;
+  readOnPhone: boolean;
+  /** Theirs: the responsible employee has not read it yet. */
+  unread: boolean;
 };
-type SendFrom = { id: string; label: string; down: boolean };
+type SendFrom = { id: string; label: string; down: boolean; email: boolean };
 
 /** WhatsApp formatting: *bold* _italic_ ~strike~ */
 function Wa({ text }: { text: string }) {
@@ -72,6 +87,7 @@ function Media({ m, label, dl }: { m: Msg; label: string; dl: string }) {
         {save}
       </span>
     );
+  if (m.kind === "audio" && m.seconds) return <span className="mb-1 block"><VoicePlayer src={src} seconds={m.seconds} /></span>;
   if (m.kind === "audio")
     return (
       <span className="mb-1 flex flex-col items-start gap-0.5">
@@ -94,36 +110,65 @@ function Media({ m, label, dl }: { m: Msg; label: string; dl: string }) {
   );
 }
 
+/** Everything known about one message: who, through which number, and each time. */
+function Details({ m }: { m: Msg }) {
+  const t = useTranslations("inbox.info");
+  const dt = useDates();
+  const out = m.direction === "out";
+  const at = (iso: string | null) => (iso ? <bdi dir="ltr">{dt.at(iso)}</bdi> : null);
+  const rows: [string, React.ReactNode][] = out
+    ? [
+        [t("sentAt"), at(m.at)],
+        [t("deliveredAt"), at(m.deliveredAt) ?? (m.status === "delivered" || m.status === "read" ? t("noTime") : m.status === "failed" ? t("failed") : t("notYet"))],
+        [t("readAt"), at(m.readAt) ?? (m.status === "read" ? t("noTime") : m.status === "failed" ? t("failed") : t("notYet"))],
+      ]
+    : [
+        [t("to"), m.number.label],
+        [t("receivedAt"), at(m.at)],
+        [t("readHere"), m.unread ? t("unread") : (at(m.readAt) ?? t("noTime"))],
+        ...(m.readAt && (m.readBy || m.readOnPhone) ? [[t("readBy"), m.readBy ?? t("onPhone")] as [string, React.ReactNode]] : []),
+      ];
+  return (
+    <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-black/5 pt-1 text-[11px] text-muted">
+      {rows.map(([k, v]) => (
+        <Fragment key={k}>
+          <dt>{k}</dt>
+          <dd className="font-medium text-foreground">{v}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
 export function Thread({
-  base = "/inbox",
   conversationId,
   messages,
   contactName,
   templates,
   team,
   targets,
-  numberDown,
+  channelIds,
+  unread,
   numbers,
   numberId,
-  numberLabel,
   can,
 }: {
-  /** Where a conversation opens: the inbox, or the side drawer (/chat). */
-  base?: string;
   conversationId: string;
+  /** Every channel of this customer's thread: an event on any of them is about this page. */
+  channelIds: string[];
+  unread: number;
   numbers: SendFrom[];
-  numberId: string;
-  numberLabel: string;
+  /** The number a reply goes from unless another is picked; null: this person may send from none. */
+  numberId: string | null;
   messages: Msg[];
   contactName: string;
   templates: { id: string; name: string; text: string; attachment: string | null }[];
   team: { id: string; name: string }[];
   targets: { id: string; name: string; number: string }[];
-  numberDown: boolean;
   can: { write: boolean; notes: boolean; schedule: boolean; attach: boolean; forward: boolean; deleteMessages?: boolean };
 }) {
   const t = useTranslations("inbox");
-  const fmt = useFormatter();
+  const dt = useDates();
   const router = useRouter();
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [picked, setPicked] = useState<Set<string> | null>(null);
@@ -137,6 +182,17 @@ export function Thread({
   });
   const [forwarding, setForwarding] = useState<Msg | null>(null);
   const [typing, setTyping] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [picks, setPicks] = useState<string | null>(null);
+  // The picked number while it is still offered; otherwise the one the server suggests now.
+  const from = picks && numbers.some((n) => n.id === picks) ? picks : numberId;
+  const sender = numbers.find((n) => n.id === from);
+  const manyChannels = new Set(messages.map((m) => m.number.id)).size > 1;
+  const reply = (m: Msg) => {
+    setReplyTo(m);
+    // WhatsApp quotes a message only in the chat it is in.
+    if (numbers.some((n) => n.id === m.number.id)) setPicks(m.number.id);
+  };
   const end = useRef<HTMLDivElement>(null);
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const shown = messages.filter((m) => m.status !== "scheduled");
@@ -145,11 +201,21 @@ export function Thread({
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages.length]);
+  // Read means seen: only while the page is really in front of the person. The server decides whether it was
+  // the responsible employee; a manager looking in changes nothing.
+  useEffect(() => {
+    if (!unread) return;
+    const seen = () => { if (document.visibilityState === "visible") void openedAction(conversationId).catch(() => undefined); };
+    seen();
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [unread, conversationId]);
+  const channelKey = channelIds.join(",");
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const on = (e: Event) => {
       const d = (e as CustomEvent<{ conversationId: string; name: string }>).detail;
-      if (d.conversationId !== conversationId) return;
+      if (!channelKey.split(",").includes(d.conversationId)) return;
       setTyping(d.name);
       clearTimeout(timer);
       timer = setTimeout(() => setTyping(null), 8000);
@@ -159,7 +225,7 @@ export function Thread({
       window.removeEventListener("dtcrm:typing", on);
       clearTimeout(timer);
     };
-  }, [conversationId]);
+  }, [channelKey]);
 
   const dayOf = (iso: string) => new Date(iso).toDateString();
   return (
@@ -174,7 +240,7 @@ export function Thread({
             <Fragment key={m.id}>
               {newDay && (
                 <li className="self-center rounded-lg bg-white/80 px-3 py-1 text-xs text-muted">
-                  {fmt.dateTime(new Date(m.at), { weekday: "long", day: "numeric", month: "long" })}
+                  {dt.long(m.at)}
                 </li>
               )}
               <li
@@ -213,15 +279,37 @@ export function Thread({
                       <Wa text={m.body} />
                     </p>
                   )}
-                  <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-subtle">
-                    {fmt.dateTime(new Date(m.at), { hour: "2-digit", minute: "2-digit" })}
-                    {out && !note && <Ticks status={m.status} />}
-                  </div>
-                  {out && !note && (
-                    <div className="mt-0.5 border-t border-black/5 pt-0.5 text-[11px] text-subtle">
-                      {t("sentVia", { number: numberLabel, who: m.senderName ?? t(`origin.${m.origin && ["phone", "automation", "campaign", "api", "finance"].includes(m.origin) ? m.origin : "unknown"}` as "origin.phone") })}
+                  {note ? (
+                    <div className="mt-1 text-end text-[11px] text-subtle">{dt.time(m.at)}</div>
+                  ) : (
+                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-subtle">
+                      {!out && m.unread && <span className="rounded-full bg-orange-100 px-1.5 font-semibold text-orange-800">{t("info.unread")}</span>}
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setInfo((v) => (v === m.id ? null : m.id)); }}
+                        aria-expanded={info === m.id}
+                        title={t("info.title")}
+                        className="ms-auto flex items-center gap-1 rounded hover:text-brand"
+                      >
+                        {dt.time(m.at)}
+                        {out && <span>{t(["failed", "sending", "sent", "delivered", "read"].includes(m.status) ? (m.status as "read") : "sent")}</span>}
+                        {out && <Ticks status={m.status} />}
+                        <span className="sr-only">{t("info.title")}</span>
+                      </button>
                     </div>
                   )}
+                  {out && !note && (
+                    <div className="mt-0.5 border-t border-black/5 pt-0.5 text-[11px] text-subtle">
+                      {t(m.number.email ? "sentViaMail" : "sentVia", { number: m.number.label, who: m.senderName ?? t(`origin.${m.origin && ["phone", "automation", "campaign", "api", "finance"].includes(m.origin) ? m.origin : "unknown"}` as "origin.phone") })}
+                    </div>
+                  )}
+                  {!out && !note && manyChannels && (
+                    <div className="mt-0.5 flex items-center gap-1 border-t border-black/5 pt-0.5 text-[11px] text-subtle">
+                      {m.number.email && <Icon name="mail" size={11} />}
+                      {t("cameTo", { number: m.number.label })}
+                    </div>
+                  )}
+                  {info === m.id && <Details m={m} />}
                 </div>
                 {!picked && can.deleteMessages && (
                   <button onClick={() => setPicked(new Set([m.id]))} aria-label={t("deleteMessages")} title={t("deleteMessages")} className="self-center rounded-lg p-1.5 text-gray-400 opacity-0 transition hover:bg-red-50 hover:text-red-700 group-focus-within:opacity-100 group-hover:opacity-100">
@@ -230,7 +318,7 @@ export function Thread({
                 )}
                 {!note && can.write && !picked && (
                   <div role="toolbar" aria-label={t("reply")} className="flex gap-0.5 rounded-xl border border-line bg-surface p-0.5 opacity-0 shadow transition group-focus-within:opacity-100 group-hover:opacity-100">
-                    <button onClick={() => setReplyTo(m)} aria-label={t("reply")} title={t("reply")} className="rounded-lg p-1.5 text-brand hover:bg-brand-soft">
+                    <button onClick={() => reply(m)} aria-label={t("reply")} title={t("reply")} className="rounded-lg p-1.5 text-brand hover:bg-brand-soft">
                       <Icon name="reply" size={16} flip />
                     </button>
                     {can.forward && (
@@ -263,7 +351,8 @@ export function Thread({
           {t("typing", { name: typing })}
         </div>
       )}
-      {numberDown && <div className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{t("notLinked")}</div>}
+      {can.write && !sender && <div className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{t("noNumber")}</div>}
+      {sender?.down && <div className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{t("notLinked", { number: sender.label })}</div>}
       {picked && (
         <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-red-200 bg-red-50 px-4 py-3 text-sm">
           <span className="font-semibold text-red-900">{t("pickedCount", { n: picked.size })}</span>
@@ -293,7 +382,7 @@ export function Thread({
         </div>
       )}
       {can.write && !picked && (
-        <Composer base={base} conversationId={conversationId} numbers={numbers} numberId={numberId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} templates={templates} can={can} />
+        <Composer conversationId={conversationId} numbers={numbers} from={from} setFrom={setPicks} replyTo={replyTo} onClearReply={() => setReplyTo(null)} contactName={contactName} team={team} templates={templates} can={can} />
       )}
       {forwarding && <ForwardDialog msg={forwarding} targets={targets} onClose={() => setForwarding(null)} />}
     </>
@@ -316,13 +405,13 @@ function CancelAll({ conversationId }: { conversationId: string }) {
 
 function ScheduledChip({ m, conversationId }: { m: Msg; conversationId: string }) {
   const t = useTranslations("inbox");
-  const fmt = useFormatter();
+  const dt = useDates();
   const [pending, start] = useTransition();
   return (
     <div className="flex max-w-[75%] items-center gap-2 rounded-xl border border-dashed border-brand bg-brand-soft px-3 py-2 text-xs text-brand-dark">
       <Icon name="clock" size={14} />
       <span className="truncate">
-        {t("scheduledFor", { time: fmt.dateTime(new Date(m.scheduledAt!), { weekday: "short", hour: "2-digit", minute: "2-digit" }) })}: «{m.body}»
+        {t("scheduledFor", { time: `${dt.weekday(m.scheduledAt!)} ${dt.at(m.scheduledAt!)}` })}: «{m.body}»
       </span>
       {m.cancellable && (
         <button disabled={pending} onClick={() => start(() => void cancelScheduledAction(m.id, conversationId))} className="shrink-0 font-semibold underline">
@@ -374,7 +463,6 @@ function ForwardDialog({ msg, targets, onClose }: { msg: Msg; targets: { id: str
 }
 
 function Composer({
-  base,
   conversationId,
   replyTo,
   onClearReply,
@@ -383,12 +471,13 @@ function Composer({
   templates,
   can,
   numbers,
-  numberId,
+  from,
+  setFrom,
 }: {
-  base: string;
   conversationId: string;
   numbers: SendFrom[];
-  numberId: string;
+  from: string | null;
+  setFrom: (id: string) => void;
   replyTo: Msg | null;
   onClearReply: () => void;
   contactName: string;
@@ -402,14 +491,16 @@ function Composer({
   const lastTyping = useRef(0);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState(false);
+  const [asNote, setNote] = useState(false);
+  // Without a number to send from, only an internal note can be written.
+  const note = asNote || (!from && can.notes);
+  const [recording, setRecording] = useState(false);
+  const byMail = !!numbers.find((n) => n.id === from)?.email;
   const [text, setText] = useState("");
   const [showSchedule, setShowSchedule] = useState(false);
   const [when, setWhen] = useState("");
   const [mentions, setMentions] = useState<{ id: string; name: string }[]>([]);
-  const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
-  const [from, setFrom] = useState(numberId);
   const fileInput = useRef<HTMLInputElement>(null);
   const [tplFile, setTplFile] = useState<{ id: string; name: string } | null>(null);
   const [picking, setPicking] = useState(false);
@@ -458,10 +549,6 @@ function Composer({
     if (from) fd.set("fromNumber", from);
     start(async () => {
       const r = await sendAction(conversationId, fd);
-      if (r.ok && r.conversationId && r.conversationId !== conversationId) {
-        router.push(`${base}/${r.conversationId}`);
-        return;
-      }
       if (r.ok) {
         form.current?.reset();
         setText("");
@@ -471,9 +558,33 @@ function Composer({
         setFiles([]);
         setTplFile(null);
         onClearReply();
-      } else setError(r.error ?? t("failed"));
+      } else setError(why(r.error));
     });
   }
+
+  function sendVoice(file: File, seconds: number) {
+    setError(null);
+    const fd = new FormData();
+    fd.set("voice", file);
+    fd.set("seconds", String(seconds));
+    if (replyTo) fd.set("replyTo", replyTo.id);
+    if (from) fd.set("fromNumber", from);
+    if (when) fd.set("scheduleAt", new Date(when).toISOString());
+    start(async () => {
+      // The recording stays in the bar until it is sent, so a lost connection does not lose it.
+      const r = await sendAction(conversationId, fd).catch(() => ({ ok: false, error: undefined }));
+      if (r.ok) {
+        setRecording(false);
+        setWhen("");
+        setShowSchedule(false);
+        onClearReply();
+      } else setError(why(r.error));
+    });
+  }
+
+  const canRecord = can.attach && !note && !byMail && !text.trim() && !files.length && !tplFile;
+  /** Why it did not go, in the person's language: our own reasons by name, anything the network said as one sentence. */
+  const why = (e?: string) => (e === "you are not assigned to this number" || e === "no number to send from" ? t("noNumber") : e === "schedule time must be in the future" ? t("err.past") : e?.includes("16 MB") ? t("err.big") : t("err.send"));
 
   const iconBtn = "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:bg-background disabled:opacity-50";
   return (
@@ -500,7 +611,7 @@ function Composer({
         </span>
         {can.notes && (
           <label className={`ms-1 flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 ${note ? "border-yellow-500 bg-note text-yellow-900" : "border-line bg-surface"}`}>
-            <input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} className="sr-only" />
+            <input type="checkbox" checked={note} disabled={!from} onChange={(e) => setNote(e.target.checked)} className="sr-only" />
             <Icon name="note" size={14} />
             {t("note")}
           </label>
@@ -541,7 +652,7 @@ function Composer({
         {!note && numbers.length > 1 && (
           <label className="ms-1 flex items-center gap-1.5 rounded-full border border-line bg-surface ps-3 text-xs text-muted">
             {t("sendFrom")}
-            <select value={from} onChange={(e) => setFrom(e.target.value)} className="h-7 rounded-full bg-transparent pe-2 text-[13px] font-semibold text-ink outline-none">
+            <select value={from ?? ""} onChange={(e) => setFrom(e.target.value)} className="h-7 rounded-full bg-transparent pe-2 text-[13px] font-semibold text-ink outline-none">
               {numbers.map((n) => (
                 <option key={n.id} value={n.id}>{n.label}{n.down ? ` (${t("numberOff")})` : ""}</option>
               ))}
@@ -551,11 +662,12 @@ function Composer({
         {showSchedule && !note && (
           <label className="ms-auto flex items-center gap-2 text-xs">
             {t("scheduleAt")}
-            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="h-8 rounded-lg border border-line px-2" />
+            <DateInput time value={when} onChange={setWhen} className="h-8 rounded-lg border border-line px-2" />
           </label>
         )}
       </div>
-      <div className="relative flex items-end gap-2">
+      {recording && <VoiceRecorder sending={pending} onClose={() => setRecording(false)} onSend={sendVoice} />}
+      <div className={`relative items-end gap-2 ${recording ? "hidden" : "flex"}`}>
         {suggestions.length > 0 && (
           <ul role="listbox" aria-label={t("mention")} className="absolute bottom-full start-12 z-20 mb-1 w-56 rounded-xl border border-line bg-surface p-1 shadow-lg">
             {suggestions.map((p) => (
@@ -624,7 +736,13 @@ function Composer({
             <Icon name="clock" size={20} />
           </button>
         )}
-        <button disabled={pending || (!text.trim() && !files.length && !tplFile)} aria-label={when ? t("schedule") : t("send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50">
+        {/* Next to the send button; on a phone it takes that button's place until something is written. */}
+        {canRecord && (
+          <button type="button" onClick={() => { setError(null); setRecording(true); }} aria-label={t("voice.record")} title={t("voice.record")} className={iconBtn}>
+            <Icon name="mic" size={20} />
+          </button>
+        )}
+        <button disabled={pending || (!note && !from) || (!text.trim() && !files.length && !tplFile)} aria-label={when ? t("schedule") : t("send")} className={`h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink disabled:opacity-50 ${canRecord ? "hidden sm:flex" : "flex"}`}>
           {when ? <Icon name="clock" size={20} /> : <Icon name="send" size={20} flip />}
         </button>
       </div>

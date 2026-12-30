@@ -4,8 +4,8 @@ import * as s from "@/db/schema";
 
 /**
  * Merges a duplicate customer into another (spec: "contacts … merge").
- * Everything moves to `keepId`: conversations (two on the same number become
- * one), requests, tasks, tags, followers, form submissions. The kept
+ * Everything moves to `keepId`: every channel of the duplicate's thread
+ * (its phone is kept as another phone of the customer, so new messages from it land here), requests, tasks, tags, followers, form submissions. The kept
  * customer's own values win; its empty ones are filled from the duplicate.
  * The duplicate is then deleted. Company managers only.
  */
@@ -17,16 +17,17 @@ export async function mergeContacts(actor: Actor, keepId: string, dupId: string)
     const [dup] = await tx.select().from(s.contact).where(eq(s.contact.id, dupId));
     if (!keep || !dup) throw new Error("customer not found");
 
-    // Conversations: same number → move messages into the kept one; else re-point.
+    // The duplicate's channels join the kept thread, each remembering which phone (or email) it talks to.
     const convs = await tx.select().from(s.conversation).where(eq(s.conversation.contactId, dupId));
     for (const cv of convs) {
-      const [mine] = await tx.select().from(s.conversation).where(and(eq(s.conversation.contactId, keepId), eq(s.conversation.numberId, cv.numberId)));
+      const peer = cv.peerPhone || dup.phone;
+      const [mine] = await tx.select().from(s.conversation).where(and(eq(s.conversation.contactId, keepId), eq(s.conversation.numberId, cv.numberId), eq(s.conversation.peerPhone, peer)));
       if (mine) {
         await tx.update(s.message).set({ conversationId: mine.id }).where(eq(s.message.conversationId, cv.id));
         await tx.execute(sql`UPDATE conversation SET last_message_at = greatest(last_message_at, ${cv.lastMessageAt}), unread_count = unread_count + ${cv.unreadCount} WHERE id = ${mine.id}`);
         await tx.delete(s.conversation).where(eq(s.conversation.id, cv.id));
       } else {
-        await tx.update(s.conversation).set({ contactId: keepId }).where(eq(s.conversation.id, cv.id));
+        await tx.update(s.conversation).set({ contactId: keepId, peerPhone: peer }).where(eq(s.conversation.id, cv.id));
       }
     }
     await tx.update(s.workItem).set({ contactId: keepId }).where(eq(s.workItem.contactId, dupId));
@@ -38,7 +39,10 @@ export async function mergeContacts(actor: Actor, keepId: string, dupId: string)
     await tx.execute(sql`DELETE FROM campaign_recipient WHERE contact_id = ${dupId}`);
 
     const custom = { ...((dup.custom as Record<string, unknown>) ?? {}), ...Object.fromEntries(Object.entries((keep.custom as Record<string, unknown>) ?? {}).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && !v.length))) };
+    await tx.update(s.contactPhone).set({ contactId: keepId }).where(eq(s.contactPhone.contactId, dupId));
     await tx.delete(s.contact).where(eq(s.contact.id, dupId));
+    if (!dup.isGroup && !dup.phone.startsWith("tenant-")) await tx.insert(s.contactPhone).values({ phone: dup.phone, contactId: keepId }).onConflictDoNothing();
+    if (dup.email && keep.email && dup.email.toLowerCase() !== keep.email.toLowerCase()) await tx.insert(s.contactPhone).values({ phone: `email:${dup.email.toLowerCase()}`, contactId: keepId }).onConflictDoNothing();
     await tx
       .update(s.contact)
       .set({

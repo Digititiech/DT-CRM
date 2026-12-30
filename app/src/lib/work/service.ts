@@ -1,9 +1,10 @@
+import { contactByPhone } from "@/lib/contacts/lookup";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { emit } from "@/lib/automation/emit";
 import { COMPLAINT_WATCHERS_KEY, type FieldDef, type StageDef, type TypeDef } from "./defaults";
-import { applyTitleTemplate } from "@/lib/work/title";
+import { applyTitleTemplate } from "@/lib/work/title-apply";
 
 export class RuleError extends Error {}
 
@@ -62,11 +63,8 @@ export async function getContact(actor: Actor, id: string) {
     if (!c) return null;
     const followers = await tx.select({ userId: s.contactFollower.userId }).from(s.contactFollower).where(eq(s.contactFollower.contactId, id));
     const tags = await tx.select({ id: s.tag.id, name: s.tag.name }).from(s.contactTag).innerJoin(s.tag, eq(s.tag.id, s.contactTag.tagId)).where(eq(s.contactTag.contactId, id));
-    const conversations = await tx
-      .select({ id: s.conversation.id, numberLabel: s.whatsappNumber.label, lastMessageAt: s.conversation.lastMessageAt })
-      .from(s.conversation)
-      .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
-      .where(eq(s.conversation.contactId, id));
+    // Other phones and mail addresses of the same person, kept when two records were merged.
+    const aliases = (await tx.select({ phone: s.contactPhone.phone }).from(s.contactPhone).where(eq(s.contactPhone.contactId, id))).map((x) => x.phone);
     const items = await tx
       .select({ id: s.workItem.id, ref: s.workItem.ref, typeKey: s.workItemType.key, typeName: s.workItemType.nameAr, typeNameEn: s.workItemType.nameEn, title: s.workItem.title, assigneeUserId: s.workItem.assigneeUserId, stage: s.workItem.stage, status: s.workItem.status, archivedAt: s.workItem.archivedAt, createdAt: s.workItem.createdAt })
       .from(s.workItem)
@@ -76,7 +74,7 @@ export async function getContact(actor: Actor, id: string) {
     const history = privileged(actor)
       ? await tx.select().from(s.auditLog).where(and(eq(s.auditLog.entity, "contact"), eq(s.auditLog.entityId, id))).orderBy(desc(s.auditLog.at)).limit(50)
       : [];
-    return { contact: c, followers: followers.map((f) => f.userId), tags, conversations, items, history };
+    return { contact: c, followers: followers.map((f) => f.userId), tags, aliases, items, history };
   });
 }
 
@@ -94,8 +92,8 @@ export async function updateContact(actor: Actor, id: string, v: { name?: string
     let phone = c.phone;
     if (v.phone && v.phone !== c.phone) {
       if (!/^\d{8,15}$/.test(v.phone)) throw new RuleError("invalid phone");
-      const [other] = await tx.select({ id: s.contact.id }).from(s.contact).where(eq(s.contact.phone, v.phone));
-      if (other) throw new PhoneTakenError(other.id);
+      const other = (await contactByPhone(tx, v.phone))?.contact;
+      if (other && other.id !== id) throw new PhoneTakenError(other.id);
       phone = v.phone;
     }
     await tx.update(s.contact).set({ name: v.name ?? c.name, email: v.email ?? c.email, phone, custom, updatedAt: new Date() }).where(eq(s.contact.id, id));
@@ -376,6 +374,7 @@ export async function createContact(actor: Actor, v: { phone: string; name?: str
   if (phone.length < 8 || phone.length > 15) throw new RuleError("invalid phone");
   return withActor(actor, async (tx) => {
     const owner = privileged(actor) ? (v.ownerUserId ?? null) : actorId(actor);
+    if (await contactByPhone(tx, phone)) throw new RuleError("a customer with this number already exists");
     const [c] = await tx.insert(s.contact).values({ phone, name: v.name?.trim() || null, ownerUserId: owner, source: "manual" }).onConflictDoNothing().returning();
     if (!c) throw new RuleError("a customer with this number already exists");
     await audit(tx, actor, "contact", c.id, "created", { owner });

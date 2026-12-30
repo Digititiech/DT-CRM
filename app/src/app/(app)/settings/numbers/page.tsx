@@ -1,3 +1,4 @@
+import { getDates } from "@/lib/dates-server";
 import { requireSettings } from "@/lib/guard";
 import { eq, ne } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
@@ -14,6 +15,7 @@ import { ConfirmDelete } from "@/components/confirm-delete";
 export default async function Numbers() {
   const u = (await requireSettings("numbers"));
   const t = await getTranslations("settings");
+  const dt = await getDates();
   const { numbers, users, handlers } = await withActor(actorOf(u), async (tx) => ({
     numbers: await tx.select().from(s.whatsappNumber).where(ne(s.whatsappNumber.type, "email")).orderBy(s.whatsappNumber.createdAt),
     users: await tx.select({ id: s.user.id, name: s.user.name }).from(s.user).where(eq(s.user.active, true)).orderBy(s.user.name),
@@ -88,7 +90,7 @@ export default async function Numbers() {
                   {n.historyRequestedAt && (!n.historySyncedAt || n.historyRequestedAt > n.historySyncedAt)
                     ? t("historyPending")
                     : n.historySyncedAt
-                      ? t("historyDone", { at: n.historySyncedAt.toLocaleString("ar-AE", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) })
+                      ? t("historyDone", { at: dt.at(n.historySyncedAt) })
                       : t("historyFirst")}
                 </span>
                 <button className="rounded-lg border border-line bg-surface px-3 py-1.5 font-semibold text-ink">{t("historySync")}</button>

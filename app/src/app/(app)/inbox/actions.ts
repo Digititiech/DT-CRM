@@ -10,7 +10,7 @@ import { cancelScheduled, claimConversation, forwardMessage, notifyTyping, searc
 import { createContact } from "@/lib/work/service";
 import { redirect } from "next/navigation";
 import type { MediaKind } from "@/lib/messaging/types";
-import { conversationOn } from "@/lib/inbox/numbers";
+import { openedThread } from "@/lib/inbox/reads";
 
 const MAX_BYTES = 16 * 1024 * 1024;
 const MAX_FILES = 10;
@@ -22,7 +22,7 @@ function kindOf(mime: string): MediaKind {
   return "document";
 }
 
-export async function sendAction(conversationId: string, form: FormData): Promise<{ ok: boolean; error?: string; conversationId?: string }> {
+export async function sendAction(conversationId: string, form: FormData): Promise<{ ok: boolean; error?: string }> {
   let user;
   try {
     user = await assertFeature("inbox", "write");
@@ -35,7 +35,9 @@ export async function sendAction(conversationId: string, form: FormData): Promis
   const when = String(form.get("scheduleAt") ?? "");
   const scheduleAt = when ? new Date(when) : null;
   const mentions = String(form.get("mentions") ?? "").split(",").filter(Boolean);
-  const opts: { replyToId: string | null; scheduleAt: Date | null; mentions: string[] } = { replyToId, scheduleAt, mentions };
+  // The number picked in the "send from" box; the thread is one whatever the number.
+  const fromNumberId = asNote ? null : String(form.get("fromNumber") ?? "") || null;
+  const opts = { replyToId, scheduleAt, mentions, fromNumberId };
   try {
     if (scheduleAt) await assertFeature("scheduled", "write");
     if (asNote) await assertFeature("notes", "write");
@@ -45,21 +47,15 @@ export async function sendAction(conversationId: string, form: FormData): Promis
   const files = [...form.getAll("files"), form.get("file")].filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length > MAX_FILES) return { ok: false, error: `up to ${MAX_FILES} files at once` };
   if (files.some((f) => f.size > MAX_BYTES)) return { ok: false, error: "a file is larger than 16 MB" };
-  // Sending from another of the user's numbers: the chat with this customer on that number.
-  const from = String(form.get("fromNumber") ?? "");
-  if (from && !asNote) {
-    const a = actorOf(user);
-    const [cur] = await withActor(a, (tx) => tx.select({ contactId: s.conversation.contactId, numberId: s.conversation.numberId }).from(s.conversation).where(eq(s.conversation.id, conversationId)));
-    if (!cur) return { ok: false, error: "not found" };
-    if (cur.numberId !== from) {
-      const target = await conversationOn(a, cur.contactId, from);
-      if (!target) return { ok: false, error: "you are not assigned to this number" };
-      conversationId = target;
-      opts.replyToId = null; // a quoted message belongs to the other chat
-    }
-  }
   try {
-    if (files.length) {
+    const voice = form.get("voice");
+    if (voice instanceof File && voice.size > 0) {
+      if (voice.size > MAX_BYTES) return { ok: false, error: "a file is larger than 16 MB" };
+      await sendInConversation(actorOf(user), conversationId, {
+        kind: "audio", voice: true, seconds: Number(form.get("seconds")) || 1,
+        data: Buffer.from(await voice.arrayBuffer()), filename: voice.name, mime: voice.type || "audio/webm",
+      }, opts);
+    } else if (files.length) {
       // One WhatsApp message per file, in order; the text goes as the first file's caption.
       for (const [i, file] of files.entries()) {
         await sendInConversation(actorOf(user), conversationId, {
@@ -86,7 +82,7 @@ export async function sendAction(conversationId: string, form: FormData): Promis
       await sendInConversation(actorOf(user), conversationId, { kind: asNote ? "note" : "text", text }, opts);
     }
     revalidatePath(`/inbox/${conversationId}`);
-    return { ok: true, conversationId };
+    return { ok: true };
   } catch (e) {
     revalidatePath(`/inbox/${conversationId}`);
     return { ok: false, error: e instanceof Error ? e.message : "send failed" };
@@ -112,6 +108,11 @@ export async function forwardAction(messageId: string, toConversationId: string)
 }
 export async function readAction(ids: string[] | "all", read: boolean) {
   return run("inbox", (a) => setRead(a, ids, read), "/inbox");
+}
+/** The thread is on this person's screen (sent by the page only while it is visible). */
+export async function openedAction(conversationId: string): Promise<void> {
+  const u = await assertFeature("inbox", "read");
+  await openedThread(actorOf(u), conversationId);
 }
 export async function searchCustomersAction(q: string) {
   const u = await assertFeature("inbox", "read");

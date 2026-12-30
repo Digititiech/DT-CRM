@@ -1,5 +1,6 @@
+import { getDates } from "@/lib/dates-server";
 import { eq } from "drizzle-orm";
-import { getTranslations, getFormatter } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireSettings } from "@/lib/guard";
 import { actorOf } from "@/lib/auth";
@@ -16,7 +17,7 @@ export default async function EmailAccounts() {
   const u = await requireSettings("numbers");
   if (!u.companyId || !(await emailAllowed(u.companyId))) notFound();
   const t = await getTranslations("settings.email");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const actor = actorOf(u);
   const accounts = await listEmailAccounts(actor);
   const { users, handlers } = await withActor(actor, async (tx) => ({
@@ -69,7 +70,7 @@ export default async function EmailAccounts() {
               <div>
                 <div className="font-semibold" dir="ltr">{a.address}</div>
                 <div className={`text-xs ${a.lastError ? "text-red-700" : "text-subtle"}`}>
-                  {a.lastError ? t("error", { error: a.lastError }) : a.lastCheckAt ? t("checked", { at: fmt.dateTime(a.lastCheckAt, { dateStyle: "short", timeStyle: "short" }) }) : t("notYet")}
+                  {a.lastError ? t("error", { error: a.lastError }) : a.lastCheckAt ? t("checked", { at: dt.at(a.lastCheckAt) }) : t("notYet")}
                 </div>
               </div>
               <div className="flex items-center gap-2">

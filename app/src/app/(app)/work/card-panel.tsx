@@ -1,6 +1,7 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { ChatDrawerButton } from "@/components/chat-drawer";
-import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf, type SessionUser } from "@/lib/auth";
 import { abilities } from "@/lib/guard";
 import { getWorkItem, userNames } from "@/lib/work/service";
@@ -29,7 +30,7 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
   const tp = await getTranslations("work.panel");
   const tw = await getTranslations("work");
   const locale = await getLocale();
-  const fmt = await getFormatter();
+  const when = await getDates();
   const data = await getWorkItem(a, id);
   if (!data) return null;
   const { item, type, contact, history } = data;
@@ -104,13 +105,13 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
           </div>
           <div className="flex flex-col gap-0.5">
             <dt className={dt}>{t("created")}</dt>
-            <dd className="font-medium">{fmt.dateTime(item.createdAt, { dateStyle: "medium", timeStyle: "short" })}</dd>
+            <dd className="font-medium">{when.at(item.createdAt)}</dd>
           </div>
           <CardOrigin item={item} names={name} form={data.formName} dt={dt} />
           {shown.map((f) => (
             <div key={f.key} className={`flex flex-col gap-0.5 ${f.type === "longtext" ? "col-span-2" : ""}`}>
               <dt className={dt}>{label(f.labelAr, f.labelEn)}</dt>
-              <dd className="break-words font-medium">{fieldText(f, d[f.key], locale) || String(d[f.key])}</dd>
+              <dd className="break-words font-medium">{fieldText(f, d[f.key], locale, when.format) || String(d[f.key])}</dd>
             </div>
           ))}
         </dl>
@@ -150,7 +151,7 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
                 <span className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${e.kind === "note" ? "bg-amber-500" : "bg-gray-300"}`} />
                 <div className="min-w-0 flex-1">
                   <div className="whitespace-pre-wrap break-words text-[13px]">{e.text}</div>
-                  <div className="text-xs text-gray-500">{e.who && `${e.who} · `}{fmt.dateTime(e.at, { dateStyle: "short", timeStyle: "short" })}</div>
+                  <div className="text-xs text-gray-500">{e.who && `${e.who} · `}{when.at(e.at)}</div>
                 </div>
               </li>
             ))}

@@ -6,7 +6,6 @@ import { toInternational } from "../src/lib/forms/phone";
 import { contactToken } from "../src/lib/templates/render";
 import { getPool } from "../src/db/client";
 import { createWorkItem, getWorkItem } from "../src/lib/work/service";
-import { dmyToIso, isoToDmy } from "../src/lib/dmy";
 
 const app = appDb();
 const owner = ownerDb();
@@ -81,7 +80,7 @@ describe("public forms", () => {
   it("each form can build its own card title from its answers; empty falls back to the workflow's", async () => {
     await owner.pool.query(`UPDATE work_item_type SET rules = rules || '{"titleTemplate":"{name} | {date}"}' WHERE key='vip_request'`);
     await submitForm(slug, "vip", fd({ q_name: "مريم", q_phone: "050 111 2222", q_score: "4" }), app.db);
-    expect((await owner.pool.query(`SELECT title FROM work_item`)).rows[0].title).toMatch(/^مريم \| \d\d\/\d\d\/\d{4}$/);
+    expect((await owner.pool.query(`SELECT title FROM work_item`)).rows[0].title).toMatch(/^مريم \| \d\d-\d\d-\d{4}$/);
     await owner.pool.query(`UPDATE form SET card_title_template = '{phone} | {answer.score}' WHERE slug='vip'`);
     await submitForm(slug, "vip", fd({ q_name: "سارة", q_phone: "050 333 4444", q_score: "5" }), app.db);
     const titles = (await owner.pool.query(`SELECT title FROM work_item ORDER BY created_at`)).rows.map((r) => r.title);
@@ -136,13 +135,5 @@ describe("who created a card", () => {
     expect(await card(w.id)).toEqual({ source: "staff", uid: "mgr", name: "mgr" });
     await owner.pool.query(`DELETE FROM "user" WHERE id = 'mgr'`);
     expect(await card(w.id)).toEqual({ source: "staff", uid: null, name: "mgr" });
-  });
-});
-
-describe("dates as dd/mm/yyyy", () => {
-  it("reads what people type and refuses days that do not exist", () => {
-    expect(isoToDmy("2026-12-05")).toBe("05/12/2026");
-    for (const x of ["05/12/2026", "5/12/2026", "05-12-2026", "05122026", "٠٥/١٢/٢٠٢٦"]) expect(dmyToIso(x), x).toBe("2026-12-05");
-    for (const x of ["31/02/2026", "12/2026", "2026", "13/13/2026", ""]) expect(dmyToIso(x), x).toBeNull();
   });
 });

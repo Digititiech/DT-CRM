@@ -1,3 +1,4 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc, sql } from "drizzle-orm";
@@ -145,6 +146,7 @@ async function MailTab({ email, smtp }: { email: string; smtp: Awaited<ReturnTyp
 /** Read-only health of the installation: version, database, sizes, mail. */
 async function SystemTab() {
   const t = await getTranslations("platform.config");
+  const dt = await getDates();
   const fmt = await getFormatter();
   const db = getDb();
   const [info, rows, smtp] = await Promise.all([
@@ -164,7 +166,7 @@ async function SystemTab() {
     [t("s_dbSize"), i?.size ?? "—"],
     [t("s_dbUp"), i ? fmt.relativeTime(new Date(i.started)) : "—"],
     [t("s_mail"), smtp ? `${t("s_mailOn")} · ${smtp.fromEmail || smtp.user}` : t("m_missing")],
-    [t("s_clock"), i ? new Date(i.now).toLocaleString("en-GB", { timeZone: "Asia/Dubai" }) + " (UAE)" : "—"],
+    [t("s_clock"), i ? dt.at(i.now) + " (UAE)" : "—"],
   ];
   const counts: [string, string][] = [
     ["company", t("s_companies")], ["user", t("s_users")], ["contact", t("s_contacts")], ["message", t("s_messages")],

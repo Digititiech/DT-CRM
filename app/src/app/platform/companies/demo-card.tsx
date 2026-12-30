@@ -1,4 +1,5 @@
 "use client";
+import { useDates } from "@/lib/use-dates";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -10,6 +11,7 @@ type Names = { company: string; manager: string; staff: string[] };
 /** The demo account: create, enter, reset, and an optional visitor link for prospects. */
 export function DemoCard(p: { id: string | null; isAdmin: boolean; canEnter: boolean; linkOn: boolean; link: string | null; resetAt: string | null; counts: { contacts: number; chats: number; cards: number } | null; names: Names; daily: boolean }) {
   const t = useTranslations("platform.demo");
+  const dt = useDates();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function DemoCard(p: { id: string | null; isAdmin: boolean; canEnter: boo
         <div className="min-w-0 flex-[1_1_18rem]">
           <h2 className="font-bold">{t("title")}</h2>
           <p className="text-sm text-muted">{t("help")}</p>
-          {p.counts && <p className="mt-1 text-xs text-violet-900">{t("counts", p.counts)}{p.resetAt ? ` · ${t("resetAt", { date: new Date(p.resetAt).toLocaleString("ar-AE", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) })}` : ""}</p>}
+          {p.counts && <p className="mt-1 text-xs text-violet-900">{t("counts", p.counts)}{p.resetAt ? ` · ${t("resetAt", { date: dt.at(p.resetAt) })}` : ""}</p>}
         </div>
         {!p.id ? (
           <button disabled={pending} onClick={() => run(createDemoAction)} className={`${btn} bg-violet-700 text-white`}>{pending ? t("working") : t("create")}</button>

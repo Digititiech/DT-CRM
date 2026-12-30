@@ -1,3 +1,5 @@
+import { isoDay, writeDay } from "@/lib/dates";
+import { getDates } from "@/lib/dates-server";
 import { getLocale } from "next-intl/server";
 import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
@@ -14,7 +16,6 @@ const cell = (v: unknown) => {
   const x = v == null ? "" : String(v);
   return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
 };
-const dubai = (d: Date | null) => (d ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", dateStyle: "short", timeStyle: "short" }).format(d) : "");
 
 /** Cards as CSV (Excel, Arabic): the picked ones (?ids=) or every card in the board's filters. Audited. */
 export async function GET(req: Request) {
@@ -38,13 +39,16 @@ export async function GET(req: Request) {
   const actor = actorOf(u);
   const locale = await getLocale();
   const t = await getTranslations("work");
+  const dt = await getDates();
+  // Plain characters only: a spreadsheet has to see a date here.
+  const at = (d: Date | null) => (d ? `${writeDay(isoDay(d, "Asia/Dubai"), dt.format)} ${new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit" }).format(d)}` : "");
   const { type, rows } = await exportCards(actor, typeKey, ids, (typeId) => boardWhere(actor, typeId, q));
   const fields = (type.fields as FieldDef[]).filter((f) => f.type !== "file");
   const stage = new Map((type.stages as { key: string; nameAr: string; nameEn: string }[]).map((x) => [x.key, locale === "en" ? x.nameEn : x.nameAr]));
   const head = [t("export.ref"), t("export.title"), t("export.customer"), t("export.phone"), t("export.stage"), t("export.status"), t("export.reason"), t("export.assignee"), t("export.created"), t("export.activity"), ...fields.map((f) => (locale === "en" ? f.labelEn : f.labelAr))];
   const body = rows.map((r) => [
-    r.ref, r.title, r.contactName, `+${r.contactPhone}`, stage.get(r.stage) ?? r.stage, t(`statuses.${r.status as "open"}`), r.reason, r.assignee, dubai(r.createdAt), dubai(r.lastActivityAt),
-    ...fields.map((f) => fieldText(f, (r.data as Record<string, unknown>)[f.key], locale)),
+    r.ref, r.title, r.contactName, `+${r.contactPhone}`, stage.get(r.stage) ?? r.stage, t(`statuses.${r.status as "open"}`), r.reason, r.assignee, at(r.createdAt), at(r.lastActivityAt),
+    ...fields.map((f) => fieldText(f, (r.data as Record<string, unknown>)[f.key], locale, dt.format)),
   ]);
   await withActor(actor, (tx) => tx.insert(s.auditLog).values({ actorUserId: u.id, entity: "work_item", entityId: typeKey, action: "exported", data: { n: rows.length, picked: !!ids } }));
   const csv = "\uFEFF" + [head, ...body].map((r) => r.map(cell).join(",")).join("\r\n");

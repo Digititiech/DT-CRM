@@ -1,6 +1,7 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, ne } from "drizzle-orm";
+import { and, asc, ne } from "drizzle-orm";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { withActor } from "@/db/client";
@@ -29,6 +30,7 @@ export default async function FlowPage({ params, searchParams }: { params: Promi
   const r = await getFlow(actor, id).catch(() => null);
   if (!r) notFound();
   const [t, fmt, locale] = [await getTranslations("flows"), await getFormatter(), await getLocale()];
+  const dt = await getDates();
   const write = ab.can("flows", "write");
   const publish = write && ab.extra("flows", "publish");
   const seeRuns = ab.extra("flows", "runs");
@@ -46,7 +48,7 @@ export default async function FlowPage({ params, searchParams }: { params: Promi
         templates: await tx.select({ id: s.messageTemplate.id, name: s.messageTemplate.name }).from(s.messageTemplate).orderBy(asc(s.messageTemplate.name)),
         forms: await tx.select({ id: s.form.id, name: s.form.name }).from(s.form).orderBy(asc(s.form.name)),
         tags: (await tx.select({ name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name))).map((x) => x.name),
-        numbers: await tx.select({ id: s.whatsappNumber.id, name: s.whatsappNumber.label }).from(s.whatsappNumber).where(ne(s.whatsappNumber.status, "archive")).orderBy(asc(s.whatsappNumber.label)),
+        numbers: await tx.select({ id: s.whatsappNumber.id, name: s.whatsappNumber.label }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email"))).orderBy(asc(s.whatsappNumber.label)),
         fields: await contactFieldDefs(tx),
       })),
     ]);
@@ -80,8 +82,8 @@ export default async function FlowPage({ params, searchParams }: { params: Promi
                 <Link href={`/settings/flows/runs/${x.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-brand-soft">
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-semibold">{x.contactName || (x.contactPhone ? `+${x.contactPhone}` : t("noCustomer"))}</span>
-                    <span className="text-xs text-subtle">{fmt.dateTime(x.createdAt, { dateStyle: "medium", timeStyle: "short" })} · {t(`by_${x.startedBy}` as "by_event")} · {t("version", { n: x.version })}</span>
-                    {x.status === "waiting" && <span className="text-xs text-subtle">{t("resumes", { when: fmt.dateTime(x.wakeAt, { dateStyle: "medium", timeStyle: "short" }) })}</span>}
+                    <span className="text-xs text-subtle">{dt.at(x.createdAt)} · {t(`by_${x.startedBy}` as "by_event")} · {t("version", { n: x.version })}</span>
+                    {x.status === "waiting" && <span className="text-xs text-subtle">{t("resumes", { when: dt.at(x.wakeAt) })}</span>}
                   </span>
                   <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${TONE[x.status] ?? "bg-line-soft text-muted"}`}>{t(`st_${x.status}` as "st_done")}</span>
                 </Link>
@@ -100,7 +102,7 @@ export default async function FlowPage({ params, searchParams }: { params: Promi
           <li key={v.id} className="flex items-center gap-3 px-4 py-3">
             <span className="flex flex-1 flex-col">
               <span className="font-semibold">{t("version", { n: v.version })}{v.id === f.versionId && <span className="ms-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">{t("live")}</span>}</span>
-              <span className="text-xs text-subtle">{t("publishedAt", { when: fmt.dateTime(v.publishedAt, { dateStyle: "medium", timeStyle: "short" }) })}{v.by ? ` · ${v.by}` : ""}</span>
+              <span className="text-xs text-subtle">{t("publishedAt", { when: dt.at(v.publishedAt) })}{v.by ? ` · ${v.by}` : ""}</span>
             </span>
             {write && <RestoreButton id={id} version={v.version} />}
           </li>

@@ -1,7 +1,8 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { abilities, requireFeature } from "@/lib/guard";
 import { TasksBox } from "@/components/tasks-box";
@@ -36,7 +37,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
   const tf = await getTranslations("finance");
   const tw = await getTranslations("work");
   const locale = await getLocale();
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const data = await getWorkItem(a, id);
   if (!data) notFound();
   const { item, type, contact, watchers, history } = data;
@@ -141,7 +142,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
               </div>
               <div className="flex flex-col gap-0.5">
                 <dt className="text-xs text-gray-500">{t("created")}</dt>
-                <dd className="font-medium">{fmt.dateTime(item.createdAt, { dateStyle: "medium" })}</dd>
+                <dd className="font-medium">{dt.day(item.createdAt)}</dd>
               </div>
               <CardOrigin item={item} names={name} form={data.formName} dt="text-xs text-gray-500" />
               {watchers.length > 0 && (
@@ -154,7 +155,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
                 shown.map((f) => (
                   <div key={f.key} className="flex flex-col gap-0.5">
                     <dt className="text-xs text-gray-500">{label(f.labelAr, f.labelEn)}</dt>
-                    <dd className="break-words font-medium">{fieldText(f, d[f.key], locale) || String(d[f.key])}</dd>
+                    <dd className="break-words font-medium">{fieldText(f, d[f.key], locale, dt.format) || String(d[f.key])}</dd>
                   </div>
                 ))}
             </dl>
@@ -229,7 +230,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
                     </span>
                     <div className="flex flex-1 flex-col gap-0.5">
                       <span className={`whitespace-pre-wrap text-[13px] ${e.kind === "note" ? "rounded-lg bg-[#FFFBEB] px-2.5 py-1.5" : ""}`}>{e.text}</span>
-                      <span className="text-xs text-gray-500">{e.who && `${e.who} · `}{fmt.dateTime(e.at, { dateStyle: "medium", timeStyle: "short" })}</span>
+                      <span className="text-xs text-gray-500">{e.who && `${e.who} · `}{dt.at(e.at)}</span>
                     </div>
                   </li>
                 ))}

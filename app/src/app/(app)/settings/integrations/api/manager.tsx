@@ -1,4 +1,5 @@
 "use client";
+import { useDates } from "@/lib/use-dates";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -17,7 +18,8 @@ export function ApiKeysManager({ scopes, keys, demo }: { scopes: string[]; keys:
   const [made, setMade] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<string[]>(["contacts:read", "contacts:write", "cards:read", "cards:write"]);
-  const d = (iso: string | null) => (iso ? new Date(iso).toLocaleString("ar-AE", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) : "—");
+  const dt = useDates();
+  const d = (iso: string | null) => (iso ? dt.at(iso) : "—");
   return (
     <div className="flex flex-col gap-4">
       {made && (

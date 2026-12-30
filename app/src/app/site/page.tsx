@@ -6,7 +6,7 @@ import { getLocale } from "next-intl/server";
 import { BrandMark } from "@/components/brand/brand";
 import { JsonLd } from "@/components/json-ld";
 import { articleBy } from "@/lib/help";
-import { isoToDmy } from "@/lib/dmy";
+import { writeDay } from "@/lib/dates";
 import { getPlatformConfig } from "@/lib/platform/config";
 import { getPlans, offerRunning, type Plan } from "@/lib/platform/plans";
 import { appUrl, hostOrigin, publicMeta, salesGraph } from "@/lib/seo";
@@ -57,7 +57,7 @@ export default async function Site() {
             {r.now !== r.full && r.full !== null && <s>{money(r.full, x.currency)}</s>} <b>{money(r.now!, x.currency)}</b> {r.k === "monthly" ? w.plans.month : w.plans.year}
           </span>
         ))}
-        {on && (x.offer.label || x.offer.endsOn) && <small>{[x.offer.label, x.offer.endsOn && w.plans.until.replace("{d}", isoToDmy(x.offer.endsOn))].filter(Boolean).join(" ")}</small>}
+        {on && (x.offer.label || x.offer.endsOn) && <small>{[x.offer.label, x.offer.endsOn && w.plans.until.replace("{d}", writeDay(x.offer.endsOn))].filter(Boolean).join(" ")}</small>}
       </>
     );
   };

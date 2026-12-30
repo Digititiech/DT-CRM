@@ -1,4 +1,5 @@
 "use client";
+import { useDates } from "@/lib/use-dates";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -19,6 +20,7 @@ export type WebhookActions = {
 /** Addresses that receive events: a company's (settings) and the platform's own (console). */
 export function WebhooksManager({ events, hooks, demo, actions, defaults }: { events: { key: string; name: string }[]; hooks: Hook[]; demo: boolean; actions: WebhookActions; defaults: string[] }) {
   const t = useTranslations("integrations");
+  const dt = useDates();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export function WebhooksManager({ events, hooks, demo, actions, defaults }: { ev
                   <tr key={d.id} className="border-t border-line-soft">
                     <td className="py-1.5">{d.event === "ping" ? t("wh_ping") : evName(d.event)}</td>
                     <td><span className={`rounded-full px-2 py-0.5 ${badge(d.status, d.responseCode)}`}>{t(`st_${d.status}`)}{d.responseCode ? ` · ${d.responseCode}` : ""}</span>{d.error && d.status !== "done" && <span dir="ltr" className="ms-2 text-muted">{d.error.slice(0, 60)}</span>}</td>
-                    <td className="text-muted">{new Date(d.createdAt).toLocaleString("ar-AE", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Dubai" })}</td>
+                    <td className="text-muted">{dt.at(d.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

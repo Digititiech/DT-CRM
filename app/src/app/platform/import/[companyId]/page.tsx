@@ -1,5 +1,7 @@
+import { DateInput } from "@/components/date-input";
+import { getDates } from "@/lib/dates-server";
 import { notFound, redirect } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
 import { listCompanies } from "@/lib/platform/companies";
 import { IMPORT_STEPS, listImports } from "@/lib/platform/imports";
@@ -20,7 +22,7 @@ export default async function ImportPage({ params }: { params: Promise<{ company
   const company = (await listCompanies(by)).find((c) => c.id === companyId);
   if (!company) notFound();
   const t = await getTranslations("import");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const jobs = await listImports(by, companyId);
   const active = jobs.some((j) => j.status === "queued" || j.status === "running");
   const badge: Record<string, string> = {
@@ -63,7 +65,7 @@ export default async function ImportPage({ params }: { params: Promise<{ company
               </fieldset>
               <label className="grid gap-1 text-sm">
                 <span className="font-medium">{t("since")}</span>
-                <input name="since" type="date" dir="ltr" className={inputCls} />
+                <DateInput name="since" className={inputCls} />
                 <span className="text-xs text-subtle">{t("sinceHelp")}</span>
               </label>
               <button className={btnCls}>{t("run")}</button>
@@ -78,7 +80,7 @@ export default async function ImportPage({ params }: { params: Promise<{ company
                 <span className={`rounded px-2 py-0.5 text-xs font-semibold ${badge[j.status]}`}>{t(`status.${j.status}`)}</span>
                 <b>{j.locationName ?? j.locationId}</b>
                 <span className="text-muted">{(j.steps as string[]).map((s) => t(`step.${s}`)).join(" · ")}</span>
-                <span className="ms-auto text-xs text-subtle">{fmt.dateTime(j.createdAt, { dateStyle: "medium", timeStyle: "short" })}</span>
+                <span className="ms-auto text-xs text-subtle">{dt.at(j.createdAt)}</span>
               </div>
               {j.error && <p className="rounded bg-red-50 p-2 text-sm text-red-800" dir="ltr">{j.error}</p>}
               {j.report != null && (

@@ -1,5 +1,6 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
-import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { WebhooksManager } from "@/components/webhooks-manager";
 import { PLATFORM_EVENTS } from "@/lib/platform-api/reference";
 import { listPlatformKeys, listPlatformWebhooks, platformApiLog } from "@/lib/platform-api/service";
@@ -13,10 +14,10 @@ export const dynamic = "force-dynamic";
 export default async function PlatformApiPage() {
   const by = await platformAdminOnly();
   const t = await getTranslations("platform.api");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const en = (await getLocale()) === "en";
   const [keys, hooks, log] = await Promise.all([listPlatformKeys(by), listPlatformWebhooks(by), platformApiLog(by)]);
-  const when = (d: Date) => fmt.dateTime(d, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" });
+  const when = (d: Date) => dt.at(d);
   const btn = "inline-flex h-10 items-center rounded-[10px] border border-line px-4 text-sm font-semibold hover:border-brand hover:text-brand";
   return (
     <div className="flex max-w-5xl flex-col gap-8 px-4 py-6 md:px-8">

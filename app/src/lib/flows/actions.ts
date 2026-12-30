@@ -6,7 +6,7 @@ import type { RuleAction } from "@/db/schema";
 import { runActions } from "@/lib/automation/engine";
 import * as fin from "@/lib/finance/service";
 import { getFinanceSettings } from "@/lib/finance/settings";
-import { fill, lastPayment, passes, type FlowCtx } from "./context";
+import { fill, words, lastPayment, passes, type FlowCtx } from "./context";
 import type { ActionType } from "./registry";
 import { addDays, isRealDay, localDay, zoned } from "./time";
 import type { DocLineInput, FlowRefs, FlowStep } from "./types";
@@ -31,6 +31,7 @@ const done = (r: Omit<StepResult, "status"> = {}): StepResult => ({ status: "don
 const skip = (note: string, data?: Record<string, unknown>): StepResult => ({ status: "skipped", note, data });
 const sys = (x: Exec) => ({ kind: "system" as const, companyId: x.ctx.companyId });
 const val = (x: Exec, k: string) => fill(x.ctx, x.step.with[k]);
+const say = (x: Exec, k: string) => words(x.ctx, x.step.with[k]);
 const num = (x: Exec, k: string) => {
   const t = val(x, k).replace(/,/g, "");
   if (!t) return undefined;
@@ -66,7 +67,8 @@ async function shared(x: Exec, a: RuleAction): Promise<StepResult & { line: stri
   const bad = LINES.find(([re]) => re.test(line));
   if (bad) return { ...skip(bad[1]), line };
   const at = /queued for (\S+)/.exec(line)?.[1];
-  return { ...done(at ? { note: "queued", data: { at } } : {}), line };
+  const moved = log.some((l) => l.includes("responsible employee has no number"));
+  return { ...done(at ? { note: moved ? "queued_chat" : "queued", data: { at } } : {}), line };
 }
 
 async function docOf(x: Exec, id = x.ctx.refs.docId) {
@@ -90,17 +92,17 @@ async function createDoc(x: Exec, kind: "quote" | "invoice"): Promise<StepResult
     if (l.itemId && !item) throw new StepError("the product or service was deleted");
     const price = fill(x.ctx, l.price) || item?.price;
     if (!price) throw new StepError("a line has no price");
-    return { itemId: item?.id ?? null, description: fill(x.ctx, l.description) || item?.name || "", qty: fill(x.ctx, l.qty) || "1", unitPrice: price.replace(/,/g, ""), discountPct: 0, taxRate: item?.taxRate ?? f.defaultTaxRate };
+    return { itemId: item?.id ?? null, description: words(x.ctx, l.description) || item?.name || "", qty: fill(x.ctx, l.qty) || "1", unitPrice: price.replace(/,/g, ""), discountPct: 0, taxRate: item?.taxRate ?? f.defaultTaxRate };
   });
   const days = num(x, "days");
   const end = days === undefined ? null : addDays(localDay(x.ctx.tz, x.ctx.now), Math.trunc(days));
-  const id = await fin.saveDraft(sys(x), { kind, contactId: c.id, workItemId: x.ctx.refs.workItemId ?? null, lines, notes: val(x, "notes") || null, ...(kind === "invoice" ? { dueDate: end } : { validUntil: end }) });
+  const id = await fin.saveDraft(sys(x), { kind, contactId: c.id, workItemId: x.ctx.refs.workItemId ?? null, lines, notes: say(x, "notes") || null, ...(kind === "invoice" ? { dueDate: end } : { validUntil: end }) });
   return docResult(x, id);
 }
 
 export const EXECUTORS: Record<ActionType, (x: Exec) => Promise<StepResult>> = {
-  send_text: async (x) => (await mayWrite(x)) ?? shared(x, { type: "send_text", text: String(x.step.with.text ?? "") }),
-  send_template: async (x) => (await mayWrite(x)) ?? shared(x, { type: "send_template", templateId: String(x.step.with.templateId) }),
+  send_text: async (x) => (await mayWrite(x)) ?? shared(x, { type: "send_text", text: String(x.step.with.text ?? ""), from: String(x.step.with.from ?? "") }),
+  send_template: async (x) => (await mayWrite(x)) ?? shared(x, { type: "send_template", templateId: String(x.step.with.templateId), from: String(x.step.with.from ?? "") }),
   add_tag: (x) => shared(x, { type: "add_tag", tag: val(x, "tag") }),
   remove_tag: (x) => shared(x, { type: "remove_tag", tag: val(x, "tag") }),
   assign_owner: (x) => shared(x, { type: "assign_owner", userId: String(x.step.with.userId) }),
@@ -133,7 +135,7 @@ export const EXECUTORS: Record<ActionType, (x: Exec) => Promise<StepResult>> = {
     if (no) return no;
     const d = await docOf(x);
     if (!d) return skip("no_doc");
-    const r = await fin.sendDocWhatsApp(sys(x), d.id, x.ctx.baseUrl, val(x, "text") || undefined);
+    const r = await fin.sendDocWhatsApp(sys(x), d.id, x.ctx.baseUrl, say(x, "text") || undefined);
     return done({ note: "queued", data: { at: r.scheduledAt.toISOString(), docId: d.id } });
   },
   record_payment: async (x) => {
@@ -157,10 +159,10 @@ export const EXECUTORS: Record<ActionType, (x: Exec) => Promise<StepResult>> = {
     if (!d) return skip("no_doc");
     const left = (await fin.deliveryStatus(sys(x), d.id)).lines.map((l) => ({ lineId: l.lineId, qty: l.ordered - l.delivered })).filter((l) => l.qty > 0);
     if (!left.length) return skip("nothing");
-    return docResult(x, (await fin.createDelivery(sys(x), d.id, { lines: left, notes: val(x, "notes") })).id);
+    return docResult(x, (await fin.createDelivery(sys(x), d.id, { lines: left, notes: say(x, "notes") })).id);
   },
   add_expense: async (x) => {
-    const id = await fin.addExpense(sys(x), { accountId: String(x.step.with.accountId), paidFromAccountId: String(x.step.with.paidFromAccountId), net: val(x, "net"), tax: val(x, "tax") || undefined, supplierName: val(x, "supplier"), note: val(x, "notes") });
+    const id = await fin.addExpense(sys(x), { accountId: String(x.step.with.accountId), paidFromAccountId: String(x.step.with.paidFromAccountId), net: val(x, "net"), tax: val(x, "tax") || undefined, supplierName: val(x, "supplier"), note: say(x, "notes") });
     const [e] = await x.tx.select({ total: s.finExpense.total, currency: s.finExpense.currency }).from(s.finExpense).where(eq(s.finExpense.id, id));
     return done({ outputs: { total: e.total }, data: { total: e.total, currency: e.currency } });
   },

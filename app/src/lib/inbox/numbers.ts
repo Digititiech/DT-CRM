@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, or, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, ne, or, inArray, sql } from "drizzle-orm";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 
@@ -31,14 +31,35 @@ export async function myNumbers(actor: Actor) {
   return withActor(actor, (tx) => sendableNumbers(tx, actor));
 }
 
-/** The chat with this customer on that number (made when missing). Null when the user may not use the number. */
-export async function conversationOn(actor: Actor, contactId: string, numberId: string) {
-  return withActor(actor, async (tx) => {
-    const { numbers } = await sendableNumbers(tx, actor);
-    if (!numbers.some((n) => n.id === numberId)) return null;
-    const [have] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(and(eq(s.conversation.contactId, contactId), eq(s.conversation.numberId, numberId)));
-    if (have) return have.id;
-    const [made] = await tx.insert(s.conversation).values({ contactId, numberId }).onConflictDoNothing().returning({ id: s.conversation.id });
-    return made?.id ?? null;
-  });
+/**
+ * Where this person's message to the customer goes out: the channel (customer × number), made when missing.
+ * `wanted` first; unless it was picked on purpose (`strict`), the number the customer last wrote to, then the
+ * sender's default. `make` false only says which number it would be. Only numbers the sender may use, and only channels that can reach this customer.
+ */
+export async function sendLeg(tx: Tx, actor: Actor, contactId: string, wanted?: string | null, strict = false, preferLeg?: string, make = true): Promise<{ conversationId: string; numberId: string } | null> {
+  const [c] = await tx.select({ phone: s.contact.phone, email: s.contact.email, isGroup: s.contact.isGroup }).from(s.contact).where(eq(s.contact.id, contactId));
+  if (!c) return null;
+  const { numbers, defaultId } = await sendableNumbers(tx, actor);
+  const legs = await tx.select().from(s.conversation).where(eq(s.conversation.contactId, contactId)).orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`);
+  const dialable = !c.phone.startsWith("email:") && !c.phone.startsWith("tenant-");
+  const reach = numbers.filter((n) => (n.type === "email" ? !!c.email : dialable || legs.some((l) => l.numberId === n.id && l.peerPhone)));
+  // A group exists only on the numbers that are in it.
+  const usable = c.isGroup ? reach.filter((n) => legs.some((l) => l.numberId === n.id)) : reach;
+  const ok = (id: string | null | undefined) => (id ? usable.find((n) => n.id === id) : undefined);
+  let pick = ok(wanted);
+  if (!pick && strict) return null;
+  if (!pick) {
+    const wrote = legs.length
+      ? await tx.select({ n: s.conversation.numberId }).from(s.message).innerJoin(s.conversation, eq(s.conversation.id, s.message.conversationId)).where(and(inArray(s.message.conversationId, legs.map((l) => l.id)), eq(s.message.direction, "in"))).orderBy(desc(s.message.createdAt)).limit(1)
+      : [];
+    const order = [ok(wrote[0]?.n), ...legs.map((l) => ok(l.numberId)), ok(defaultId), ...usable].filter((n) => !!n);
+    pick = order.find((n) => n.status === "connected") ?? order[0];
+  }
+  if (!pick) return null;
+  const mine = legs.filter((l) => l.numberId === pick.id);
+  const have = mine.find((l) => l.id === preferLeg) ?? mine[0];
+  if (have) return { conversationId: have.id, numberId: pick.id };
+  if (!make) return { conversationId: "", numberId: pick.id };
+  const [made] = await tx.insert(s.conversation).values({ contactId, numberId: pick.id }).onConflictDoNothing().returning({ id: s.conversation.id });
+  return made ? { conversationId: made.id, numberId: pick.id } : null;
 }

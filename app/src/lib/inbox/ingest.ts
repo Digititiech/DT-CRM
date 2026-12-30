@@ -4,6 +4,8 @@ import * as s from "@/db/schema";
 import type { InboundEvent } from "@/lib/messaging/types";
 import { emit } from "@/lib/automation/emit";
 import { alertNewCustomer } from "@/lib/settings/company";
+import { contactByPhone } from "@/lib/contacts/lookup";
+import { readOnPhone } from "./reads";
 import { applyOptOut } from "@/lib/campaigns/service";
 
 export { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
@@ -55,11 +57,27 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
   if (ev.type === "ignored") return { kind: "ignored", reason: ev.reason };
 
   if (ev.type === "ack") {
+    const at = ev.at ?? new Date();
+    // Receipts arrive out of order: a late "delivered" never takes "read" back, and the first time counts.
     const rows = await tx
       .update(s.message)
-      .set({ status: ev.status })
+      .set({
+        status: ev.status === "read" ? "read" : sql`CASE WHEN ${s.message.status} = 'read' THEN 'read' ELSE 'delivered' END`,
+        deliveredAt: sql`coalesce(${s.message.deliveredAt}, ${at.toISOString()}::timestamptz)`,
+        ...(ev.status === "read" ? { readAt: sql`coalesce(${s.message.readAt}, ${at.toISOString()}::timestamptz)` } : {}),
+      })
       .where(and(inArray(s.message.externalId, ev.externalIds), eq(s.message.direction, "out")))
-      .returning({ id: s.message.id });
+      .returning({ id: s.message.id, c: s.message.conversationId });
+    // A receipt for the customer's own message: the number's phone read it.
+    if (ev.status === "read") {
+      const theirs = await tx
+        .select({ c: s.message.conversationId, last: sql<string>`max(${s.message.createdAt})` })
+        .from(s.message)
+        .where(and(inArray(s.message.externalId, ev.externalIds), eq(s.message.direction, "in")))
+        .groupBy(s.message.conversationId);
+      for (const t of theirs) if (await readOnPhone(tx, t.c, new Date(t.last), at)) rows.push({ id: "", c: t.c });
+    }
+    for (const c of new Set(rows.filter((r) => r.id).map((r) => r.c))) await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: c })})`);
     return { kind: "ack", updated: rows.length };
   }
 
@@ -116,7 +134,10 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
   const numberPeople = [...new Set([...(number.ownerUserId ? [number.ownerUserId] : []), ...handlers])];
 
   // Contact: find or create, applying routing rules 1 and 2.
-  let [contact] = await tx.select().from(s.contact).where(eq(s.contact.phone, contactPhone));
+  // A second phone of a customer we know (merged earlier) belongs to the same thread.
+  const known = await contactByPhone(tx, contactPhone);
+  const peerPhone = known?.peer ?? "";
+  let contact = known?.contact;
   let isNewContact = false;
   if (!contact) {
     isNewContact = true;
@@ -184,12 +205,12 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
     });
   }
 
-  // Conversation per (contact, number).
+  // The channel of the customer's one thread: their address × our number.
   const [conv] = await tx
     .insert(s.conversation)
-    .values({ contactId: contact.id, numberId: number.id, lastMessageAt: ev.at })
+    .values({ contactId: contact.id, numberId: number.id, peerPhone, lastMessageAt: ev.at })
     .onConflictDoUpdate({
-      target: [s.conversation.contactId, s.conversation.numberId],
+      target: [s.conversation.contactId, s.conversation.numberId, s.conversation.peerPhone],
       set: { lastMessageAt: sql`greatest(${s.conversation.lastMessageAt}, excluded.last_message_at)` },
     })
     .returning();
@@ -217,6 +238,8 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
       .set({ unreadCount: sql`${s.conversation.unreadCount} + 1` })
       .where(eq(s.conversation.id, conv.id));
   }
+  // Answered from the phone itself: what came before the answer was read there.
+  if (!duplicate && ev.fromMe && !history) await readOnPhone(tx, conv.id, ev.at, ev.at, true);
   if (!duplicate && !history) {
     await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: conv.id, contactId: contact.id })})`);
   }
@@ -278,7 +301,7 @@ async function ingestGroupMessage(tx: Tx, ev: MessageEvent, number: NumberRow, h
     .insert(s.conversation)
     .values({ contactId: contact.id, numberId: number.id, lastMessageAt: ev.at })
     .onConflictDoUpdate({
-      target: [s.conversation.contactId, s.conversation.numberId],
+      target: [s.conversation.contactId, s.conversation.numberId, s.conversation.peerPhone],
       set: { lastMessageAt: sql`greatest(${s.conversation.lastMessageAt}, excluded.last_message_at)` },
     })
     .returning();
@@ -303,6 +326,7 @@ async function ingestGroupMessage(tx: Tx, ev: MessageEvent, number: NumberRow, h
   if (!duplicate && !ev.fromMe && !history) {
     await tx.update(s.conversation).set({ unreadCount: sql`${s.conversation.unreadCount} + 1` }).where(eq(s.conversation.id, conv.id));
   }
+  if (!duplicate && ev.fromMe && !history) await readOnPhone(tx, conv.id, ev.at, ev.at, true);
   if (!duplicate && !history) await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: conv.id, contactId: contact.id })})`);
   return { kind: "message", conversationId: conv.id, contactId: contact.id, messageId: inserted[0]?.id ?? null, isNewContact: false, duplicate };
 }

@@ -1,4 +1,5 @@
 "use client";
+import { DATE_FORMATS, writeDay, type DateFormat } from "@/lib/dates";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { SettingsTabs, type SettingsTab } from "@/components/settings-tabs";
@@ -229,6 +230,13 @@ function RegionCard({ initial }: { initial: CompanySettings["region"] }) {
             <option value="ar">العربية</option>
             <option value="en">English</option>
           </select>
+        </label>
+        <label className={label}>
+          <span className={nameCls}>{t("region_dateFormat")}</span>
+          <select value={s.value.dateFormat} onChange={(e) => s.set({ dateFormat: e.target.value as DateFormat })} className={input}>
+            {DATE_FORMATS.map((f) => <option key={f} value={f}>{`${writeDay("2026-12-31", f)}  (${f})`}</option>)}
+          </select>
+          <span className="text-xs text-muted">{t("region_dateFormatHelp")}</span>
         </label>
       </div>
       <fieldset className="grid gap-2">

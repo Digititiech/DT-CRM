@@ -1,15 +1,17 @@
+import { getDates } from "@/lib/dates-server";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getPlatformConfig } from "@/lib/platform/config";
-import { getSessionUser } from "@/lib/auth";
+import { requireSession } from "@/lib/guard";
 import { archivedCompanies } from "@/lib/delete/service";
 import { ActionForm } from "@/components/action-form";
 import { restoreCompanyAction } from "../actions";
 
 /** Archived companies, waiting 48 hours before they are deleted for good. */
 export default async function Bin() {
-  const u = (await getSessionUser())!;
+  const u = await requireSession();
   const t = await getTranslations("platform.bin");
   const fmt = await getFormatter();
+  const dt = await getDates();
   const list = await archivedCompanies();
   return (
     <div className="flex max-w-4xl flex-col gap-4 px-4 py-6 md:px-8">
@@ -24,7 +26,7 @@ export default async function Bin() {
             <div className="flex-1">
               <div className="font-semibold">{c.name}</div>
               <div className="text-sm text-muted">
-                {t("archivedAt", { date: fmt.dateTime(c.archivedAt!, { dateStyle: "medium", timeStyle: "short" }) })} · {c.purgeAt && t("purgeIn", { when: fmt.relativeTime(c.purgeAt) })}
+                {t("archivedAt", { date: dt.at(c.archivedAt!) })} · {c.purgeAt && t("purgeIn", { when: fmt.relativeTime(c.purgeAt) })}
               </div>
             </div>
             {u.platformRole === "admin" && (

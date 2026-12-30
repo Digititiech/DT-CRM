@@ -122,7 +122,7 @@
       "audio": "Voice message",
       "document": "File"
     },
-    "notLinked": "This number is not linked",
+    "notLinked": "“{number}” is offline now, so your message will not go out until it is linked again.",
     "search": "Search by name or number",
     "reply": "Reply",
     "forward": "Forward",
@@ -232,7 +232,45 @@
     "drawerNarrow": "Narrower",
     "delMsgTitle": "Delete {n, plural, one {# message} other {# messages}} from the chat",
     "delMsgBody": "Removed from the CRM only; they stay on the customer's WhatsApp. The rest of the chat is untouched.",
-    "download": "Download"
+    "download": "Download",
+    "noNumber": "You have no number to write to this customer from. Ask a manager to assign you one. You can still write an internal note.",
+    "sentViaMail": "Sent from the mailbox {number} · {who}",
+    "cameTo": "Came to {number}",
+    "info": {
+      "title": "Message details",
+      "sentAt": "Sent",
+      "deliveredAt": "Delivered",
+      "readAt": "Read by the customer",
+      "to": "Came to",
+      "receivedAt": "Received",
+      "readHere": "Read",
+      "readBy": "Read by",
+      "onPhone": "The owner, on their phone",
+      "unread": "Not read by the owner",
+      "notYet": "Not yet",
+      "noTime": "Yes, time not recorded",
+      "failed": "Not sent"
+    },
+    "voice": {
+      "record": "Record a voice message",
+      "recording": "Recording",
+      "asking": "Allow the browser to use the microphone…",
+      "denied": "The microphone is blocked. Allow this site to use it in the browser settings, then try again.",
+      "missing": "No microphone was found, or this browser cannot record.",
+      "failed": "Recording failed. Try again.",
+      "cancel": "Cancel recording",
+      "finish": "Finish and listen",
+      "send": "Send voice message",
+      "play": "Play",
+      "pause": "Pause",
+      "position": "Position",
+      "cannotPlay": "This browser cannot play it"
+    },
+    "err": {
+      "past": "Pick a time in the future.",
+      "big": "The file is larger than 16 MB.",
+      "send": "The message was not sent. Check that the number is linked, then try again."
+    }
   },
   "settings": {
     "title": "Settings",
@@ -361,7 +399,9 @@
       "mail_remove": "Remove the server and use the platform's mail",
       "region_sendInHours": "Send automated messages in working hours only",
       "region_sendInHoursOn": "On: automation, API and finance-link messages that come outside hours wait for the next working hour. Campaigns keep their own schedule; messages typed by staff always go at once.",
-      "region_sendInHoursOff": "Off: automated messages go at any time (still paced). Campaigns keep their own schedule."
+      "region_sendInHoursOff": "Off: automated messages go at any time (still paced). Campaigns keep their own schedule.",
+      "region_dateFormat": "Date format",
+      "region_dateFormatHelp": "On every page, document and message"
     },
     "defaultAssignee": "Default owner for new customers",
     "defaultAssigneeHelp": "New customers who write to the customer-service number, or a number without an owner, go to this person.",
@@ -710,8 +750,8 @@
       "general_d": "Name, logo, address and contacts",
       "general_k": "logo name address phone email website legal",
       "region": "Region & working hours",
-      "region_d": "Time zone, currency, language and hours",
-      "region_k": "hours timezone currency language",
+      "region_d": "Time zone, currency, date format and hours",
+      "region_k": "hours timezone currency language date format day month year",
       "mail": "Email",
       "mail_d": "Send mail from the company's server (Gmail or SMTP)",
       "mail_k": "email smtp gmail server",
@@ -896,7 +936,8 @@
       "sections": "Customer profile sections",
       "tasks": "Tasks",
       "phoneTaken": "This number belongs to another customer. If they are the same person, use Merge.",
-      "openTenant": "Subscriber · open in the platform console"
+      "openTenant": "Subscriber · open in the platform console",
+      "otherPhones": "Other numbers"
     },
     "cancel": "Cancel",
     "import": {
@@ -2252,7 +2293,10 @@
       "ratingAlert": "Low-rating alert people (settings)",
       "intakeAlert": "New-customer alert people (settings)",
       "toPerson": "To",
-      "anyPerson": "Any employee"
+      "anyPerson": "Any employee",
+      "from": "Send from",
+      "fromChat": "The latest chat with the customer",
+      "fromOwner": "The responsible employee's number"
     },
     "fields": {
       "contact_owner": "Customer owner",
@@ -2749,8 +2793,7 @@
     "t_tasksDone": "Tasks done",
     "t_tasksLate": "Tasks late",
     "unknownSource": "Not recorded",
-    "r_yesterday": "Yesterday",
-    "calendar": "Pick from calendar"
+    "r_yesterday": "Yesterday"
   },
   "confirmDelete": {
     "word": "حذف",
@@ -3555,7 +3598,9 @@
     "c_open": "Open",
     "c_won": "Won",
     "c_lost": "Lost",
-    "c_abandoned": "Abandoned"
+    "c_abandoned": "Abandoned",
+    "fromChat": "The latest chat with the customer",
+    "fromOwner": "The responsible employee's number"
   },
   "help": {
     "title": "Help center",
@@ -3583,5 +3628,9 @@
   "seo": {
     "title": "{name}: WhatsApp CRM for business teams",
     "description": "Your team's WhatsApp chats in one inbox, requests and complaints in clear stages, quotes and invoices. Arabic and English, for Gulf businesses."
+  },
+  "dateInput": {
+    "calendar": "Pick from the calendar",
+    "time": "Time"
   }
 }

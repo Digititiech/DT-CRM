@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/components/date-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -268,7 +269,7 @@ export function AnnouncementForm({ initial }: { initial: PlatformConfig["announc
         </select>
       </Row>
       <Row label={t("a_until")} help={t("a_untilHelp")}>
-        <input type="datetime-local" value={v.until ?? ""} onChange={(e) => set("until", e.target.value || null)} className={`${inputCls} !w-auto`} dir="ltr" />
+        <DateInput time value={v.until ?? ""} onChange={(x) => set("until", x || null)} className={`${inputCls} !w-auto`} />
         {v.until && <button type="button" onClick={() => set("until", null)} className="text-xs text-muted hover:text-foreground">{t("a_noEnd")}</button>}
       </Row>
       <div className="py-4">

@@ -1,5 +1,6 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { listPeople, PEOPLE_PAGE, type PeopleFilter } from "@/lib/platform/people";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { btnCls, inputCls } from "@/components/ui-classes";
@@ -14,7 +15,7 @@ export default async function People({ searchParams }: { searchParams: Promise<S
   const me = await platformAdminOnly();
   const sp = await searchParams;
   const t = await getTranslations("platform.staff");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const companies = await companyChoices();
   const f: PeopleFilter = {
     q: typeof sp.q === "string" ? sp.q.slice(0, 100) : undefined,
@@ -78,7 +79,7 @@ export default async function People({ searchParams }: { searchParams: Promise<S
               </span>
               <span className="flex items-center gap-2 text-xs text-gray-600 md:justify-end">
                 <span className={`${pill} ${!p.has_login ? "bg-amber-100 text-amber-900" : p.active ? "bg-green-100 text-green-800" : "bg-gray-200 text-gray-700"}`}>{t(`status.${!p.has_login ? "invited" : p.active ? "active" : "inactive"}`)}</span>
-                {p.last_login && <span>{t("lastLogin", { at: fmt.dateTime(new Date(p.last_login), { dateStyle: "medium" }) })}</span>}
+                {p.last_login && <span>{t("lastLogin", { at: dt.day(p.last_login) })}</span>}
               </span>
             </Link>
           </li>

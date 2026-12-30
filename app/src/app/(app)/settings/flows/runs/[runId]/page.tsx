@@ -1,3 +1,4 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
@@ -21,9 +22,10 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
   const r = await getRun(actorOf(user), runId).catch(() => null);
   if (!r) notFound();
   const [t, fmt, locale] = [await getTranslations("flows"), await getFormatter(), await getLocale()];
+  const dt = await getDates();
   const en = locale === "en";
   const order = [...walkSteps(r.def.steps)].map((x) => x.id);
-  const at = (d: Date | string) => fmt.dateTime(new Date(d), { dateStyle: "medium", timeStyle: "short" });
+  const at = (d: Date | string) => dt.at(d);
   const why = (m: string) => (en ? m : (OWN.find(([re]) => re.test(m))?.[1] ?? finErr(m, "ar")));
   const going = r.run.status === "queued" || r.run.status === "waiting";
   return (

@@ -18,6 +18,17 @@ function headers(data: Buffer, mime: string | null | undefined, id: string, at: 
   return { "Content-Type": t.mime, "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${name}"`, "Cache-Control": cache, "X-Content-Type-Options": "nosniff" };
 }
 
+/** The file, or the part of it the player asked for: Safari plays sound and video only from a server that answers ranges. */
+function serve(req: Request, data: Buffer, h: Record<string, string>) {
+  const all = { ...h, "Accept-Ranges": "bytes" };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
+  if (!m || (!m[1] && !m[2])) return new Response(new Uint8Array(data), { headers: { ...all, "Content-Length": String(data.length) } });
+  const start = m[1] ? Number(m[1]) : Math.max(0, data.length - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), data.length - 1) : data.length - 1;
+  if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${data.length}` } });
+  return new Response(new Uint8Array(data.subarray(start, end + 1)), { status: 206, headers: { ...all, "Content-Range": `bytes ${start}-${end}/${data.length}`, "Content-Length": String(end - start + 1) } });
+}
+
 /** Serves message media only to users who can see the message (RLS). ?download=1 saves it. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
@@ -31,11 +42,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   try {
     if (m.path.startsWith("file:")) {
       const data = await loadFile(m.path.slice(5));
-      return new Response(new Uint8Array(data), { headers: headers(data, m.mime, id, m.at, download, "private, max-age=86400") });
+      return serve(req, data, headers(data, m.mime, id, m.at, download, "private, max-age=86400"));
     }
     if (m.path.startsWith("provider:")) {
       const { data, mime } = await messaging().fetchMedia(m.path.slice(9));
-      return new Response(new Uint8Array(data), { headers: headers(data, m.mime ?? mime, id, m.at, download, "private, max-age=3600") });
+      return serve(req, data, headers(data, m.mime ?? mime, id, m.at, download, "private, max-age=3600"));
     }
     if (m.path.startsWith("url:https://")) {
       // Imported history (GoHighLevel): the file still lives on their CDN.

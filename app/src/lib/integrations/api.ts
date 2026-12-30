@@ -1,3 +1,4 @@
+import { contactByPhone } from "@/lib/contacts/lookup";
 import { NextResponse } from "next/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { withSystem, type Tx } from "@/db/client";
@@ -108,7 +109,7 @@ export async function findContact(tx: Tx, b: Record<string, unknown>) {
   const phone = str(b.phone, 30);
   const digits = phone ? normalizePhone(phone)?.digits : undefined;
   if (!digits) throw new ApiError(422, "invalid", "give contact_id or a valid phone in international format");
-  const [c] = await tx.select().from(s.contact).where(eq(s.contact.phone, digits));
+  const c = (await contactByPhone(tx, digits))?.contact;
   if (!c) throw new ApiError(404, "not_found", "no customer with this phone");
   return c;
 }
@@ -118,8 +119,8 @@ export async function upsertContact(tx: Tx, b: Record<string, unknown>) {
   const digits = normalizePhone(str(b.phone, 30) ?? "")?.digits;
   if (!digits) throw new ApiError(422, "invalid", "phone is required, in international format (e.g. +971501234567)");
   const custom = b.custom && typeof b.custom === "object" && !Array.isArray(b.custom) ? (b.custom as Record<string, unknown>) : {};
-  const [found] = await tx.select().from(s.contact).where(eq(s.contact.phone, digits));
-  let c = found;
+  const found = (await contactByPhone(tx, digits))?.contact;
+  let c = found!;
   let created = false;
   if (found) {
     [c] = await tx

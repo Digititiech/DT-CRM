@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/components/date-input";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -214,17 +215,17 @@ export function DocEditor({ init, items, taxed, defaultRate, currency }: { init:
       <section className="grid gap-4 rounded-[14px] border border-line bg-surface p-4 md:grid-cols-3">
         <label className="flex flex-col gap-1.5 text-sm">
           {t("ed_issueDate")}
-          <input type="date" value={v.issueDate} onChange={(e) => setV({ ...v, issueDate: e.target.value })} className={field} />
+          <DateInput value={v.issueDate} onChange={(x) => setV({ ...v, issueDate: x })} className={field} />
         </label>
         {init.kind === "invoice" ? (
           <label className="flex flex-col gap-1.5 text-sm">
             {t("ed_dueDate")}
-            <input type="date" value={v.dueDate} onChange={(e) => setV({ ...v, dueDate: e.target.value })} className={field} />
+            <DateInput value={v.dueDate} onChange={(x) => setV({ ...v, dueDate: x })} className={field} />
           </label>
         ) : (
           <label className="flex flex-col gap-1.5 text-sm">
             {t("ed_validUntil")}
-            <input type="date" value={v.validUntil} onChange={(e) => setV({ ...v, validUntil: e.target.value })} className={field} />
+            <DateInput value={v.validUntil} onChange={(x) => setV({ ...v, validUntil: x })} className={field} />
           </label>
         )}
         <p className="self-end pb-2 text-xs text-subtle">{t("ed_dateHint")}</p>

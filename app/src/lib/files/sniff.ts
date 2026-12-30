@@ -44,6 +44,8 @@ const EXT: Record<string, string> = {
 export function resolveType(buf: Uint8Array, given: string | null | undefined): { mime: string; ext: string } {
   const g = given?.split(";")[0].trim().toLowerCase();
   const sniffed = sniffType(buf);
+  // The same container holds sound alone: a recording from the browser is audio, not an empty video.
+  if (sniffed && g?.startsWith("audio/") && /^video\/(webm|mp4)$/.test(sniffed.mime)) return { mime: given!, ext: sniffed.ext === "mp4" ? "m4a" : "webm" };
   if (sniffed) return g === sniffed.mime ? { mime: given!, ext: sniffed.ext } : sniffed;
   if (g && g !== "application/octet-stream") return { mime: given!, ext: EXT[g] ?? "bin" };
   return { mime: "application/octet-stream", ext: "bin" };

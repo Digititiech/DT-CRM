@@ -25,7 +25,7 @@ export const MESSAGES: Article[] = [
 - [[settings.types.promotion]]: مخصص للحملات، حتى لا تتأثر أرقام العمل اليومية.
 
 ## من يعمل على الرقم
-للرقم مسؤول واحد، ويمكن أن تضيف من [[settings.handlers]] موظفين آخرين. لا يرى الموظف محادثات رقم لا يعمل عليه.
+للرقم مسؤول واحد، ويمكن أن تضيف من [[settings.handlers]] موظفين آخرين. لا يرسل الموظف من رقم لا يعمل عليه.
 
 ## حذف رقم
 يُحذف الرقم نهائياً من الشركة، وتنتقل محادثاته إلى [[inbox.pastNumbers]]. إعادة ربط الرقم نفسه لاحقاً لا تعيدها إلى مكانها.
@@ -55,7 +55,7 @@ The code renews itself, so don't worry if it expires. Earlier chats are then rea
 - [[settings.types.promotion]]: kept for campaigns, so your daily numbers aren't affected.
 
 ## Who works on the number
-A number has one owner, and you can add other employees under [[settings.handlers]]. An employee doesn't see chats of a number they don't work on.
+A number has one owner, and you can add other employees under [[settings.handlers]]. An employee can't send from a number they don't work on.
 
 ## Deleting a number
 The number leaves the company for good and its chats move to [[inbox.pastNumbers]]. Linking the same number again later does not bring them back to it.
@@ -110,13 +110,29 @@ They are still on the phone. After linking, choose [[settings.historySync]] if t
   {
     slug: "inbox", category: "messages", features: ["inbox", "notes"], pages: ["/inbox"], related: ["files-and-scheduling", "share-and-transfer", "templates", "who-sees-what"],
     ar: {
-      title: "صفحة الرسائل والرد على العملاء", summary: "التبويبات، والرد، والملاحظات الداخلية، وعلامات القراءة.", keywords: "محادثات شات دردشة رد رسايل انبوكس صندوق الوارد غير مقروءة نجمة تمييز ملاحظة منشن",
+      title: "صفحة الرسائل والرد على العملاء", summary: "محادثة واحدة لكل عميل، والرد، ومن قرأ ومتى، والملاحظات الداخلية.", keywords: "محادثة واحدة عدد الرسائل غير المقروءة وقت القراءة وقت الارسال مين قرأ محادثات شات دردشة رد رسايل انبوكس صندوق الوارد غير مقروءة نجمة تمييز ملاحظة منشن",
       body: `
 الصفحة ثلاثة أجزاء: قائمة المحادثات، والمحادثة المفتوحة، وملف العميل. على الهاتف تظهر واحدة بعد الأخرى.
 
+## محادثة واحدة لكل عميل
+لكل عميل محادثة واحدة، مهما كان الرقم الذي كتب عليه أو الموظف الذي رد عليه. كل رسالة مكتوب تحتها الرقم الذي مرّت منه ومن أرسلها. وإذا تغيّر المسؤول، يجد المسؤول الجديد المحادثة كاملة ويرد من رقمه.
+
+إذا كان للعميل رقمان مسجلان كعميلين، [ادمجهما](help:merge-archive-delete) فتصير المحادثة واحدة.
+
+## غير المقروءة
+العدد هو رسائل العميل التي لم يقرأها المسؤول عنه. يختفي عند المدير والموظف معاً في هذه الحالات:
+- فتح المسؤول المحادثة في البرنامج.
+- قرأها من واتساب على هاتف رقمه.
+- رد أي شخص على العميل، أو ضغط [[inbox.markRead]].
+
+فتح المدير لمحادثة موظف لا يغيّر العدد، فيبقى المدير يعرف ما لم يُقرأ. وإذا كان العميل بلا مسؤول، فأول من يفتحها يُعد قارئها.
+
+## من أرسل، ومتى وصلت، ومتى قُرئت
+اضغط الوقت تحت أي رسالة. الصادرة تعرض وقت الإرسال والوصول وقراءة العميل. والواردة تعرض وقت الوصول ومن قرأها ومتى. الرسائل الأقدم من هذا التحديث قد لا يكون وقتها مسجلاً، والعميل الذي أوقف علامات القراءة في واتساب لا يظهر وقت قراءته.
+
 ## التبويبات
 - [[inbox.filters.mine]]: عملاء أنت مسؤول عنهم.
-- [[inbox.filters.unread]]: ما لم يُفتح بعد.
+- [[inbox.filters.unread]]: ما لم يقرأه المسؤول، ومعه عدد الرسائل.
 - [[inbox.filters.unassigned]]: عملاء بلا مسؤول.
 - [[inbox.filters.starred]]: رسائل ميّزتها بنجمة.
 - [[inbox.filters.groups]]: مجموعات واتساب.
@@ -124,7 +140,7 @@ They are still on the phone. After linking, choose [[settings.historySync]] if t
 ## الرد
 اكتب واضغط [[inbox.send]]. على كل رسالة خيارات: [[inbox.reply]] و[[inbox.forward]] و[[inbox.star]].
 
-إذا كان لك أكثر من رقم، فاختر من [[inbox.sendFrom]] قبل الإرسال. وتحت كل رسالة صادرة يظهر الرقم واسم من أرسلها.
+يُختار لك آخر رقم كتب عليه العميل إن كنت تعمل عليه، وإلا فرقمك الافتراضي. وإذا كان لك أكثر من رقم، فغيّره من [[inbox.sendFrom]] قبل الإرسال.
 
 إذا كان زميلك يكتب للعميل نفسه، يظهر لك تنبيه حتى لا تردّا معاً.
 
@@ -139,13 +155,29 @@ They are still on the phone. After linking, choose [[settings.historySync]] if t
 `,
     },
     en: {
-      title: "The messages page and replying to customers", summary: "Tabs, replying, internal notes and read marks.", keywords: "inbox chat conversation reply unread star note mention delete message",
+      title: "The messages page and replying to customers", summary: "One chat per customer, replying, who read what and when, and internal notes.", keywords: "one conversation read time sent time delivered who read unread count inbox chat conversation reply unread star note mention delete message",
       body: `
 The page has three parts: the list of chats, the open chat and the customer's file. On a phone they show one after another.
 
+## One chat per customer
+Each customer has one chat, whichever number they wrote to and whoever answered. Under every message you see the number it went through and who sent it. When the owner changes, the new one finds the whole chat and answers from their own number.
+
+If one person is saved as two customers with two phones, [merge them](help:merge-archive-delete) and the chat becomes one.
+
+## Unread
+The count is the customer's messages their owner has not read. It goes, for the manager and the employee together, when:
+- the owner opens the chat in the program;
+- the owner reads it in WhatsApp on their number's phone;
+- anyone answers the customer, or chooses [[inbox.markRead]].
+
+A manager opening an employee's chat doesn't change the count, so they still know what wasn't read. If a customer has no owner, the first person to open the chat counts as its reader.
+
+## Who sent it, when it arrived, when it was read
+Press the time under any message. Sent ones show when they were sent, delivered and read by the customer. Received ones show when they came, who read them and when. Messages older than this update may have no time, and a customer who switched off read receipts in WhatsApp shows no reading time.
+
 ## Tabs
 - [[inbox.filters.mine]]: customers you own.
-- [[inbox.filters.unread]]: not opened yet.
+- [[inbox.filters.unread]]: not read by the owner, with the number of messages.
 - [[inbox.filters.unassigned]]: customers without an owner.
 - [[inbox.filters.starred]]: messages you starred.
 - [[inbox.filters.groups]]: WhatsApp groups.
@@ -153,7 +185,7 @@ The page has three parts: the list of chats, the open chat and the customer's fi
 ## Replying
 Type and choose [[inbox.send]]. Every message has options: [[inbox.reply]], [[inbox.forward]] and [[inbox.star]].
 
-If you have more than one number, choose it under [[inbox.sendFrom]] before sending. Under each sent message you see the number and who sent it.
+The program picks the number the customer last wrote to if you work on it, otherwise your default one. If you have more than one, change it under [[inbox.sendFrom]] before sending.
 
 If a colleague is typing to the same customer, you see a warning so you don't both answer.
 
@@ -171,10 +203,18 @@ Search by name or number. If nothing shows, choose [[inbox.addCustomer]] and sta
   {
     slug: "files-and-scheduling", category: "messages", features: ["scheduled"], related: ["inbox", "message-not-sent", "company-settings"],
     ar: {
-      title: "إرسال الملفات وجدولة الرسائل", summary: "حتى 10 ملفات معاً، ورسائل تُرسل في وقت تحدده.", keywords: "صورة ملف مرفق فيديو pdf جدولة رسالة لاحقا وقت الغاء مجدولة حجم الملف كبير",
+      title: "الملفات والرسائل الصوتية والجدولة", summary: "حتى 10 ملفات معاً، وتسجيل صوتي، ورسائل تُرسل في وقت تحدده.", keywords: "تسجيل صوت رسالة صوتية فويس بصمة مايك ميكروفون صورة ملف مرفق فيديو pdf جدولة رسالة لاحقا وقت الغاء مجدولة حجم الملف كبير",
       body: `
 ## الملفات
 اضغط [[inbox.attach]] واختر حتى 10 ملفات. حد الملف الواحد 16 ميغابايت. يمكن إزالة أي ملف قبل الإرسال، ويصبح النص تعليقاً على الملف الأول.
+
+## رسالة صوتية
+1. اضغط الميكروفون بجانب خانة الكتابة، واسمح للمتصفح باستخدامه أول مرة.
+2. تكلم، وتظهر المدة أثناء التسجيل. للإلغاء اضغط سلة المهملات.
+3. اضغط زر الإيقاف، واستمع قبل الإرسال.
+4. اضغط الإرسال. تصل للعميل رسالة صوتية عادية في واتساب، من الرقم المختار في [[inbox.sendFrom]].
+
+أطول تسجيل 10 دقائق. لا تُرسل الرسائل الصوتية عبر البريد. ويحتاج الموظف صلاحية إرسال المرفقات.
 
 ## جدولة رسالة
 1. اكتب الرسالة.
@@ -191,10 +231,18 @@ Search by name or number. If nothing shows, choose [[inbox.addCustomer]] and sta
 `,
     },
     en: {
-      title: "Sending files and scheduling messages", summary: "Up to 10 files at once, and messages that go at a time you choose.", keywords: "attachment photo file video pdf schedule later time cancel scheduled file too large",
+      title: "Files, voice messages and scheduling", summary: "Up to 10 files at once, voice recordings, and messages that go at a time you choose.", keywords: "voice note record audio microphone attachment photo file video pdf schedule later time cancel scheduled file too large",
       body: `
 ## Files
 Choose [[inbox.attach]] and pick up to 10 files. Each may be up to 16 MB. You can remove any file before sending; your text becomes the caption of the first one.
+
+## Voice message
+1. Press the microphone next to the text box, and allow the browser to use it the first time.
+2. Speak; the length shows while recording. To cancel, press the bin.
+3. Press stop and listen before sending.
+4. Press send. The customer gets an ordinary WhatsApp voice message, from the number chosen under [[inbox.sendFrom]].
+
+A recording can be up to 10 minutes. Voice messages can't be sent by email. Employees need the permission to send attachments.
 
 ## Scheduling a message
 1. Write the message.

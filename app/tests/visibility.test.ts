@@ -109,8 +109,8 @@ describe("contact visibility", () => {
     await owner.db.insert(s.message).values({ conversationId: cv.id, direction: "in", body: "hello" });
     const seen = await withActor(ali, (tx) => tx.select().from(s.message), app.db);
     expect(seen).toHaveLength(0);
-    // Sara owns the customer but is not on number S: she does not see that number's chat.
-    expect(await withActor(sara, (tx) => tx.select().from(s.message), app.db)).toHaveLength(0);
+    // Sara owns the customer: she sees the whole thread, also on a number she is not on (owner, 2026-12-30).
+    expect(await withActor(sara, (tx) => tx.select().from(s.message), app.db)).toHaveLength(1);
     await owner.db.insert(s.numberHandler).values({ numberId: n.id, userId: sara.userId });
     expect(await withActor(sara, (tx) => tx.select().from(s.message), app.db)).toHaveLength(1);
     // A follower sees the customer, but chats only on their own numbers.

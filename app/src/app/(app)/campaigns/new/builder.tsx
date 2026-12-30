@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -600,13 +601,13 @@ export function CampaignBuilder({
               {mode !== "now" && (
                 <label className="grid gap-1 text-sm">
                   <span className="font-semibold">{mode === "scheduled" ? b("startAt") : b("startAtOptional")}</span>
-                  <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} className={input} />
+                  <DateInput time value={startAt} onChange={setStartAt} className={input} />
                   <span className="text-xs text-muted">{b("h_start")}</span>
                 </label>
               )}
               <label className="grid gap-1 text-sm">
                 <span className="font-semibold">{b("endAt")}</span>
-                <input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} className={input} />
+                <DateInput time value={endAt} onChange={setEndAt} className={input} />
                 <span className="text-xs text-muted">{b("endAtHelp")}</span>
               </label>
             </div>

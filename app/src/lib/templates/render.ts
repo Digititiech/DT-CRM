@@ -1,3 +1,4 @@
+import { writeDay, type DateFormat } from "@/lib/dates";
 import { VARIABLE_KEYS } from "./variables";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
@@ -11,6 +12,8 @@ export type RenderContext = {
   baseUrl?: string;
   /** More variables (flows): the text for a key, or undefined when it isn't one of them. */
   extra?: (key: string) => string | undefined;
+  /** For words a person reads: a variable that is a day is written this way. Left out, it stays yyyy-mm-dd for the program's own use. */
+  dateFormat?: DateFormat;
 };
 
 /** The variables offered in the template editor (and accepted by render). */
@@ -59,10 +62,11 @@ export function render(body: string, ctx: RenderContext) {
     "company.website": ctx.company?.website ?? "",
     "company.review_link": ctx.company?.reviewLink ?? "",
   };
+  const say = (v: string) => (ctx.dateFormat ? writeDay(v, ctx.dateFormat) || v : v);
   return body.replace(/\{\{\s*(field\.[\p{L}\p{N}_:\- ]+?|(?:steps|card\.field|contact\.field)\.[\p{L}\p{N}_:\-. ]+?|[a-z_.]+|form:[a-z0-9-]+)\s*\}\}/giu, (all, key: string) => {
     const more = ctx.extra?.(key);
-    if (more !== undefined) return more;
-    if (key.startsWith("field.")) return fieldValue(ctx, key.slice(6).trim());
+    if (more !== undefined) return say(more);
+    if (key.startsWith("field.")) return say(fieldValue(ctx, key.slice(6).trim()));
     if (key.startsWith("form:")) {
       if (!ctx.baseUrl || !ctx.company?.slug) return all;
       const slug = key.slice(5);

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { getSessionUser } from "@/lib/auth";
+import { requireSession } from "@/lib/guard";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { canPlatform } from "@/lib/platform/staff";
 import { getPlans } from "@/lib/platform/plans";
 
 /** Usage per company: who is active, how much they use, and who may leave. */
 export default async function PlatformReports({ searchParams }: { searchParams: Promise<{ sort?: string }> }) {
-  const u = (await getSessionUser())!;
+  const u = await requireSession();
   const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   if (!canPlatform(me, "reports")) redirect("/platform");
   const sp = await searchParams;

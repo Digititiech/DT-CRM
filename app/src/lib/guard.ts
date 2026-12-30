@@ -9,6 +9,11 @@ import { can, hasExtra, type Level } from "@/lib/permissions/features";
 
 export type CompanyUser = SessionUser & { companyId: string };
 
+/** Platform pages: whoever is signed in. The layout checks the role; this one only survives a session that has just ended. */
+export async function requireSession(): Promise<SessionUser> {
+  return (await getSessionUser()) ?? redirect("/login");
+}
+
 export async function requireFeature(feature: string, need: Exclude<Level, "hidden"> = "read"): Promise<CompanyUser> {
   const u = await requireUser();
   if (!can(u, u.companyFeatures, feature, need)) redirect("/?denied=" + encodeURIComponent(feature));

@@ -123,8 +123,12 @@ export function parseGowaWebhook(rawBody: string, signature: string | null, secr
   if (event === "message.ack") {
     const ids = Array.isArray(p.ids) ? (p.ids.filter((x) => typeof x === "string") as string[]) : [];
     const rt = str(p.receipt_type);
-    if (!ids.length || (rt !== "delivered" && rt !== "read")) return { type: "ignored", reason: "ack without ids" };
-    return { type: "ack", deviceId, devicePhone, externalIds: ids, status: rt };
+    // "read-self": read on the number's own phone. "played": a voice note was listened to, so it was read too.
+    const status = rt === "delivered" ? "delivered" : rt === "read" || rt === "read-self" || rt === "played" ? "read" : null;
+    if (!ids.length || !status) return { type: "ignored", reason: "ack without ids" };
+    const ts = str(env.timestamp) ?? str(p.timestamp);
+    const at = ts ? new Date(ts) : new Date();
+    return { type: "ack", deviceId, devicePhone, externalIds: ids, status, at: Number.isNaN(at.getTime()) ? new Date() : at };
   }
   if (event === "device.logged_out") {
     return { type: "logged_out", deviceId, devicePhone, reason: str(p.reason) ?? "logged out" };
@@ -347,12 +351,21 @@ export class GowaProvider implements MessagingProvider {
     return { externalId: str(((r.results ?? {}) as Json).message_id) };
   }
 
-  async sendMedia(deviceId: string, toPhone: string, media: OutgoingMedia) {
+  async sendMedia(deviceId: string, toPhone: string, media: OutgoingMedia, opts: SendOptions = {}) {
     const form = new FormData();
     form.set("phone", this.jid(toPhone));
     if (media.caption && media.kind !== "audio") form.set("caption", media.caption);
     const field = media.kind === "document" ? "file" : media.kind;
-    form.set(field, new Blob([new Uint8Array(media.data)], { type: media.mime }), media.filename);
+    if (opts.replyToExternalId) form.set("reply_message_id", opts.replyToExternalId);
+    let type = media.mime;
+    if (media.kind === "audio") {
+      // GOWA turns a voice note into the OGG/Opus WhatsApp wants, reading the real type from the file itself, but
+      // refuses a declared type that is not on its list: "audio/webm;codecs=opus", which Chrome records, is not.
+      if (media.voice) form.set("ptt", "true");
+      type = type.split(";")[0].trim().toLowerCase();
+      if (!/^audio\/(aac|amr|flac|m4a|mp3|mp4|mpeg|ogg|wav|x-wav)$/.test(type)) type = "audio/mp4";
+    }
+    form.set(field, new Blob([new Uint8Array(media.data)], { type }), media.filename);
     const path = media.kind === "document" ? "/send/file" : `/send/${media.kind}`;
     const r = await this.call(path, { method: "POST", deviceId, body: form });
     return { externalId: str(((r.results ?? {}) as Json).message_id) };

@@ -1,4 +1,6 @@
 "use client";
+import { DateInput } from "@/components/date-input";
+import { useDates } from "@/lib/use-dates";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -29,6 +31,7 @@ export type CardTask = {
 export function TaskCard({ task, canWrite }: { task: CardTask; canWrite: boolean }) {
   const t = useTranslations("tasks");
   const fmt = useFormatter();
+  const dt = useDates();
   const [pending, start] = useTransition();
   const [done, setDone] = useState(task.done);
   const toggle = () =>
@@ -73,7 +76,7 @@ export function TaskCard({ task, canWrite }: { task: CardTask; canWrite: boolean
           due && (
             <span className={`flex items-center gap-1 text-xs font-medium ${task.late ? "text-red-700" : "text-gray-600"}`}>
               <Icon name="clock" size={13} />
-              {task.late ? fmt.relativeTime(due) : fmt.dateTime(due, { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+              {task.late ? fmt.relativeTime(due) : `${dt.weekday(due)} ${dt.at(due)}`}
             </span>
           )
         )}
@@ -161,7 +164,7 @@ export function TaskPanel({
         </label>
         <label className="space-y-1.5 text-sm">
           <span className="font-semibold">{t("fields.due")}</span>
-          <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className={field} />
+          <DateInput time value={due} onChange={setDue} className={field} />
         </label>
         <label className="space-y-1.5 text-sm">
           <span className="font-semibold">{t("fields.remind")}</span>

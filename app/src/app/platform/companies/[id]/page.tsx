@@ -1,7 +1,9 @@
+import { DateInput } from "@/components/date-input";
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { getSessionUser } from "@/lib/auth";
+import { requireSession } from "@/lib/guard";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { extrasOf, getPlans, serviceNotice, subscriptionPrice, totalLimit, PLAN_KEYS } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
@@ -18,11 +20,12 @@ const dateInput = (d: Date | null) => (d ? new Date(d.getTime() + 4 * 3_600_000)
 /** One company: service state and dates, package, usage against limits, feature overrides, notes. */
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const u = (await getSessionUser())!;
+  const u = await requireSession();
   const t = await getTranslations("platform.company");
   const tc = await getTranslations("platform.companiesPage");
   const locale = await getLocale();
   const fmt = await getFormatter();
+  const dt = await getDates();
   const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   const [all, plans, cfg] = await Promise.all([companiesWithStats(me), getPlans(), getPlatformConfig()]);
   const c = all.find((x) => x.id === id);
@@ -49,7 +52,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         <div className="flex-1">
           <h1 className="text-[22px] font-bold">{c.name}</h1>
           <div className="text-sm text-muted">
-            <span dir="ltr">{c.slug}</span> · {tc(`statuses.${c.status}`)} · {plans[c.plan as "full"]?.nameAr ?? c.plan} · {t("since", { date: fmt.dateTime(c.createdAt, { dateStyle: "medium" }) })}
+            <span dir="ltr">{c.slug}</span> · {tc(`statuses.${c.status}`)} · {plans[c.plan as "full"]?.nameAr ?? c.plan} · {t("since", { date: dt.day(c.createdAt) })}
           </div>
         </div>
         {canPlatform(me, "companies.enter") && c.status !== "archived" && (
@@ -57,7 +60,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         )}
         {canPlatform(me, "import") && <Link href={`/platform/import/${c.id}`} className="flex h-10 items-center rounded-[10px] border border-line px-4 text-sm font-semibold">{t("import")}</Link>}
       </header>
-      {notice && <p className={`rounded-[10px] px-4 py-2.5 text-sm ${notice.kind === "grace" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>{t(`notice_${notice.kind}`, { n: notice.days, date: fmt.dateTime(notice.date, { dateStyle: "medium" }) })}</p>}
+      {notice && <p className={`rounded-[10px] px-4 py-2.5 text-sm ${notice.kind === "grace" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>{t(`notice_${notice.kind}`, { n: notice.days, date: dt.day(notice.date) })}</p>}
 
       <section className={card}>
         <h2 className="mb-3 font-bold">{t("usage")}</h2>
@@ -73,7 +76,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             <div>{t("openCards")}: <b className="tabular-nums">{fmt.number(st?.open_cards ?? 0)}</b></div>
             <div>{t("messages30")}: <b className="tabular-nums">{fmt.number(st?.messages_30d ?? 0)}</b></div>
             <div className={st?.numbers_down ? "text-danger" : ""}>{t("connected", { ok: st?.numbers_connected ?? 0, all: st?.numbers ?? 0 })}</div>
-            <div className="text-gray-600">{t("lastLogin")}: {st?.last_login ? fmt.dateTime(new Date(st.last_login), { dateStyle: "medium", timeStyle: "short" }) : "—"}</div>
+            <div className="text-gray-600">{t("lastLogin")}: {st?.last_login ? dt.at(st.last_login) : "—"}</div>
           </div>
         </div>
       </section>
@@ -111,8 +114,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
               )}
               {!isFree && (
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="grid gap-1 text-sm">{t("trialEnds")}<input type="date" name="trialEndsAt" defaultValue={dateInput(c.trialEndsAt)} className={inputCls} /></label>
-                  <label className="grid gap-1 text-sm">{t("paidUntil")}<input type="date" name="subscriptionEndsAt" defaultValue={dateInput(c.subscriptionEndsAt)} className={inputCls} /></label>
+                  <label className="grid gap-1 text-sm">{t("trialEnds")}<DateInput name="trialEndsAt" defaultValue={dateInput(c.trialEndsAt)} className={inputCls} /></label>
+                  <label className="grid gap-1 text-sm">{t("paidUntil")}<DateInput name="subscriptionEndsAt" defaultValue={dateInput(c.subscriptionEndsAt)} className={inputCls} /></label>
                 </div>
               )}
               <label className="grid gap-1 text-sm">{t("notes")}<textarea name="notes" rows={3} defaultValue={c.notes ?? ""} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" /></label>

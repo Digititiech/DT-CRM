@@ -7,6 +7,7 @@ import * as s from "../src/db/schema";
 import type { MessagingProvider } from "../src/lib/messaging/types";
 import { setMessagingForTests } from "../src/lib/messaging";
 import { getThread, listConversations, sendInConversation } from "../src/lib/inbox/service";
+import { openedThread } from "../src/lib/inbox/reads";
 import { getPool } from "../src/db/client";
 
 const app = appDb();
@@ -71,9 +72,11 @@ describe("inbox", () => {
     expect(list.map((c) => c.id)).toEqual([aliConv]);
   });
 
-  it("opening a thread clears unread", async () => {
+  it("loading a thread changes nothing; the responsible opening it clears unread", async () => {
     const t = await getThread(ali, aliConv);
     expect(t?.conv.contactName).toBe("أ");
+    expect((await listConversations(ali))[0].unread).toBe(3);
+    await openedThread(ali, aliConv);
     expect((await listConversations(ali))[0].unread).toBe(0);
   });
 

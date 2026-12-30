@@ -79,6 +79,14 @@ Save the campaign as a draft, then pick customers on [[nav.contacts]] and add th
 ## القواعد الأساسية
 في أعلى الصفحة قواعد جاهزة للتوزيع حسب الرقم، ويمكن إيقافها.
 
+## من أي رقم تُرسل؟
+في خطوة الرسالة اختر [[automation.editor.from]]:
+- [[automation.editor.fromChat]]: الرقم الذي بينك وبين العميل الآن.
+- [[automation.editor.fromOwner]]: رقم الموظف المسؤول وقت الإرسال، حتى لو تغيّر المسؤول. إذا لم يكن له رقم، تُرسل من آخر محادثة.
+- رقم محدد تختاره. إذا حُذف هذا الرقم لا تُرسل من غيره، ويظهر السبب في السجل.
+
+الاختيار نفسه موجود في الأتمتة المتقدمة.
+
 ## الرسائل والدوام
 الرسائل الآلية تلتزم بساعات الدوام إذا فعّلت ذلك من [[settings.menu.region]]. ولا تصل من فعّل عدم الإزعاج.
 
@@ -104,6 +112,14 @@ When: [[automation.triggers.contact_created]]. Do: [[automation.actions.send_tem
 
 ## Built-in rules
 At the top of the page are ready rules that hand out customers by number. They can be switched off.
+
+## Which number does it go from?
+In a message step choose [[automation.editor.from]]:
+- [[automation.editor.fromChat]]: the number between you and the customer now.
+- [[automation.editor.fromOwner]]: the owner's number at the time of sending, even if the owner has changed. If they have none, it goes from the latest chat.
+- A number you choose. If it is deleted, the message doesn't go from another one, and the log says why.
+
+Advanced automation has the same choice.
 
 ## Messages and hours
 Automatic messages keep to company hours if you turned that on in [[settings.menu.region]]. They never go to customers with do not disturb.

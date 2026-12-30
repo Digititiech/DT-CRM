@@ -182,6 +182,7 @@ export function StepInput({ def, value, onChange, data, vars }: { def: InputDef;
     case "minutes": return <input aria-label={label} inputMode="decimal" value={text} onChange={(e) => onChange(e.target.value)} className={inp} />;
     case "choice": return <Pick label={label} empty={null} value={text} onChange={onChange} options={(def.options ?? []).map((o) => ({ value: o.value, label: L(o) }))} />;
     case "template": return <Pick label={label} value={text} onChange={onChange} options={named(data.templates)} />;
+    case "sender": return <Pick label={label} empty={null} value={text || "chat"} onChange={onChange} options={[{ value: "chat", label: t("fromChat") }, { value: "owner", label: t("fromOwner") }, ...named(data.numbers)]} />;
     case "type": return <Pick label={label} value={text} onChange={onChange} options={data.types.map((x) => ({ value: x.key, label: x.name }))} />;
     case "stage":
       return (

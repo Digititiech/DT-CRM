@@ -1,3 +1,4 @@
+import { contactByPhone } from "@/lib/contacts/lookup";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, withSystem, type Db } from "@/db/client";
 import * as s from "@/db/schema";
@@ -5,7 +6,7 @@ import { emit } from "@/lib/automation/emit";
 import { toInternational } from "@/lib/forms/phone";
 import { alertNewCustomer } from "@/lib/settings/company";
 import { DEFAULT_ASSIGNEE_KEY } from "@/lib/settings/keys";
-import { applyTitleTemplate } from "@/lib/work/title";
+import { applyTitleTemplate } from "@/lib/work/title-apply";
 import { HOUSE_TAGS, houseId } from "./house";
 
 /** A subscription request from the sales page. It becomes a prospect in the platform's own CRM. */
@@ -36,7 +37,7 @@ export async function receiveLead(raw: LeadInput, db: Db = getDb()) {
     house,
     async (tx) => {
       const data = { lead_source: "website", ...(users ? { team_size: users } : {}), ...(numbers ? { numbers_needed: numbers } : {}), ...(plan ? { plan_interest: plan } : {}) };
-      let [c] = await tx.select().from(s.contact).where(eq(s.contact.phone, phone));
+      let c = (await contactByPhone(tx, phone))?.contact;
       if (!c) {
         const [def] = await tx.select({ v: s.setting.value }).from(s.setting).where(eq(s.setting.key, DEFAULT_ASSIGNEE_KEY));
         [c] = await tx

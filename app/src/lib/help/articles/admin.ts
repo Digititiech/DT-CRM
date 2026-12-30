@@ -21,7 +21,7 @@ export const ADMIN: Article[] = [
 يملك كل الصلاحيات، ويمكنك تقييده من الجدول نفسه: أي ميزة تجعلها مخفية تُمنع عنه.
 
 ## أرقامه
-يرى محادثات الأرقام المحددة له فقط ويرسل منها. حدد رقماً افتراضياً للإرسال.
+يرسل من الأرقام المحددة له فقط، ويرى محادثات عملائه كاملة. حدد رقماً افتراضياً للإرسال.
 
 ## عند المغادرة
 1. انقل عمله من [[settings.reassign.title]].
@@ -48,7 +48,7 @@ Start from a preset: [[settings.presets.sales]], [[settings.presets.customer_ser
 They have every permission, and you can limit them in the same table: a feature you hide is closed to them.
 
 ## Their numbers
-They see only chats on the numbers you choose, and send from those. Set a default sending number.
+They send only from the numbers you choose, and see their own customers' whole chats. Set a default sending number.
 
 ## When someone leaves
 1. Move their work with [[settings.reassign.title]].
@@ -61,7 +61,7 @@ An employee who still has customers, open cards or numbers can't be deleted. The
   {
     slug: "company-settings", category: "admin", pages: ["/settings"], related: ["first-day", "finance-setup", "employees"],
     ar: {
-      title: "بيانات الشركة والدوام والبريد", summary: "الشعار وساعات العمل والعملة والبريد الذي تخرج منه الدعوات.", keywords: "دوام ساعات العمل شعار عملة توقيت بريد smtp جيميل gmail ارشفة اجازة",
+      title: "بيانات الشركة والدوام والبريد", summary: "الشعار وساعات العمل والعملة والبريد الذي تخرج منه الدعوات.", keywords: "صيغة التاريخ تاريخ يوم شهر سنة دوام ساعات العمل شعار عملة توقيت بريد smtp جيميل gmail ارشفة اجازة",
       body: `
 من [[nav.settings]]. ابحث في أعلى الصفحة عن أي إعداد، أو اضغط / على لوحة المفاتيح.
 
@@ -70,6 +70,7 @@ An employee who still has customers, open cards or numbers can't be deleted. The
 
 ## المنطقة وساعات العمل
 - اختر التوقيت والعملة وأيام العمل وساعاتها.
+- [[settings.general.region_dateFormat]]: اليوم ثم الشهر ثم السنة ما لم تغيّرها. تُطبَّق على كل الصفحات والمستندات والرسائل.
 - [[settings.general.region_sendInHours]]: عند تفعيله تنتظر الرسائل الآلية بداية الدوام. إذا أردت إرسالها في أي وقت، فأوقفه.
 
 الرسائل التي يكتبها الموظف تُرسل فوراً في كل الأحوال.
@@ -86,7 +87,7 @@ An employee who still has customers, open cards or numbers can't be deleted. The
 `,
     },
     en: {
-      title: "Company details, hours and email", summary: "Logo, working hours, currency and the mailbox invitations are sent from.", keywords: "working hours logo currency time zone email smtp gmail archive",
+      title: "Company details, hours and email", summary: "Logo, working hours, currency and the mailbox invitations are sent from.", keywords: "date format day month year working hours logo currency time zone email smtp gmail archive",
       body: `
 In [[nav.settings]]. Search for any setting at the top of the page, or press / on the keyboard.
 
@@ -95,6 +96,7 @@ Legal name, licence, address and logo. They appear on invoices and forms.
 
 ## Region and hours
 - Choose the time zone, currency, working days and hours.
+- [[settings.general.region_dateFormat]]: day, month, year unless you change it. It applies to every page, document and message.
 - [[settings.general.region_sendInHours]]: when on, automatic messages wait for opening time. Turn it off to send at any time.
 
 Messages an employee writes always go at once.

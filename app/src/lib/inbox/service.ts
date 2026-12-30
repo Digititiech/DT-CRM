@@ -1,3 +1,5 @@
+import { legsOf, markLegsRead } from "./reads";
+import { sendLeg } from "./numbers";
 import { agentContactScope } from "@/lib/visibility";
 import { and, asc, desc, eq, exists, gt, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
@@ -6,12 +8,37 @@ import { messaging } from "@/lib/messaging";
 import type { MediaKind } from "@/lib/messaging/types";
 import { saveFile, loadFile } from "@/lib/files/store";
 
+export { setRead } from "./reads";
+
 export type InboxFilter = "all" | "mine" | "following" | "unassigned" | "unread" | "starred" | "groups";
 
 const uidOf = (actor: Actor) => (actor.kind === "user" ? actor.userId : "");
 
-/** Conversations the actor can see (RLS), newest first. */
-export async function listConversations(actor: Actor, filter: InboxFilter = "all", numberId?: string, limit = 200) {
+export type ThreadRow = {
+  /** The channel written on last; any channel's id opens the same thread. */
+  id: string;
+  legIds: string[];
+  lastMessageAt: Date | null;
+  unread: number;
+  contactId: string;
+  contactName: string | null;
+  contactPhone: string;
+  isGroup: boolean;
+  ownerUserId: string | null;
+  numberId: string;
+  numberLabel: string;
+  numberStatus: string;
+  numbers: { id: string; label: string; status: string; type: string }[];
+  starred: boolean;
+  lastBody: string | null;
+  lastKind: string | null;
+};
+
+/**
+ * The inbox: ONE row per customer (owner, 2026-12-30), whatever the number, mailbox or employee, newest first.
+ * Channels the actor may not see (RLS) are not in it.
+ */
+export async function listConversations(actor: Actor, filter: InboxFilter = "all", numberId?: string, limit = 200, offset = 0): Promise<ThreadRow[]> {
   return withActor(actor, async (tx) => {
     const uid = uidOf(actor);
     const conds = [];
@@ -30,7 +57,24 @@ export async function listConversations(actor: Actor, filter: InboxFilter = "all
     if (numberId) conds.push(eq(s.conversation.numberId, numberId));
     const scope = agentContactScope(actor, s.conversation.contactId);
     if (scope) conds.push(scope);
-    return tx
+    // The newest channels first; a customer appears once, at their newest. Read on until the page is full.
+    const order: string[] = [];
+    const want = offset + limit;
+    for (let from = 0, step = want + 100; order.length < want; from += step) {
+      const page = await tx
+        .select({ contactId: s.conversation.contactId })
+        .from(s.conversation)
+        .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
+        .where(conds.length ? and(...conds) : undefined)
+        .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`, s.conversation.id)
+        .limit(step)
+        .offset(from);
+      for (const r of page) if (!order.includes(r.contactId)) order.push(r.contactId);
+      if (page.length < step) break;
+    }
+    const ids = order.slice(offset, want);
+    if (!ids.length) return [];
+    const legs = await tx
       .select({
         id: s.conversation.id,
         lastMessageAt: s.conversation.lastMessageAt,
@@ -43,58 +87,85 @@ export async function listConversations(actor: Actor, filter: InboxFilter = "all
         numberId: s.whatsappNumber.id,
         numberLabel: s.whatsappNumber.label,
         numberStatus: s.whatsappNumber.status,
+        numberType: s.whatsappNumber.type,
         starred: sql<boolean>`exists (select 1 from conversation_star st where st.conversation_id = ${s.conversation.id} and st.user_id = ${uid})`,
-        lastBody: sql<string | null>`(select m.body from message m where m.conversation_id = ${s.conversation.id} and m.status <> 'scheduled' order by m.created_at desc limit 1)`,
-        lastKind: sql<string | null>`(select m.kind from message m where m.conversation_id = ${s.conversation.id} and m.status <> 'scheduled' order by m.created_at desc limit 1)`,
+        last: sql<{ body: string | null; kind: string; at: string } | null>`(select json_build_object('body', m.body, 'kind', m.kind, 'at', m.created_at) from message m where m.conversation_id = ${s.conversation.id} and m.status <> 'scheduled' order by m.created_at desc limit 1)`,
       })
       .from(s.conversation)
       .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
       .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
-      .where(conds.length ? and(...conds) : undefined)
-      .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`)
-      .limit(limit);
+      .where(inArray(s.conversation.contactId, ids))
+      .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`);
+    const by = new Map<string, typeof legs>();
+    for (const l of legs) by.set(l.contactId, [...(by.get(l.contactId) ?? []), l]);
+    return ids.flatMap((c) => {
+      const all = by.get(c);
+      if (!all) return [];
+      const top = (numberId && all.find((l) => l.numberId === numberId)) || all[0];
+      const last = all.map((l) => l.last).filter((x) => !!x).sort((a, b) => Date.parse(b!.at) - Date.parse(a!.at))[0];
+      const numbers = [...new Map(all.map((l) => [l.numberId, { id: l.numberId, label: l.numberLabel, status: l.numberStatus, type: l.numberType }])).values()];
+      return [{
+        id: top.id, legIds: all.map((l) => l.id), lastMessageAt: all[0].lastMessageAt, unread: all.reduce((n, l) => n + l.unread, 0),
+        contactId: c, contactName: top.contactName, contactPhone: top.contactPhone, isGroup: top.isGroup, ownerUserId: top.ownerUserId,
+        numberId: top.numberId, numberLabel: top.numberLabel, numberStatus: top.numberStatus, numbers,
+        starred: all.some((l) => l.starred), lastBody: last?.body ?? null, lastKind: last?.kind ?? null,
+      }];
+    });
   });
 }
 
+/**
+ * The customer's whole thread: every number, mailbox and employee in one timeline, each message with the
+ * channel it went through. Opened by the id of any of its channels. Reading it changes nothing
+ * (openedThread in ./reads.ts records the reading).
+ */
 export async function getThread(actor: Actor, conversationId: string, limit = 300) {
   return withActor(actor, async (tx) => {
-    const [conv] = await tx
-      .select({
-        id: s.conversation.id,
-        contactId: s.contact.id,
-        contactName: s.contact.name,
-        contactPhone: s.contact.phone,
-        isGroup: s.contact.isGroup,
-        ownerUserId: s.contact.ownerUserId,
-        numberId: s.whatsappNumber.id,
-        numberLabel: s.whatsappNumber.label,
-        numberStatus: s.whatsappNumber.status,
-        starred: sql<boolean>`exists (select 1 from conversation_star st where st.conversation_id = ${s.conversation.id} and st.user_id = ${uidOf(actor)})`,
-      })
+    const t = await legsOf(tx, conversationId);
+    if (!t) return null;
+    const channels = await tx
+      .select({ conversationId: s.conversation.id, numberId: s.whatsappNumber.id, label: s.whatsappNumber.label, type: s.whatsappNumber.type, status: s.whatsappNumber.status, peer: s.conversation.peerPhone, unread: s.conversation.unreadCount })
       .from(s.conversation)
-      .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
       .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
-      .where(eq(s.conversation.id, conversationId));
-    if (!conv) return null;
-    const messages = (await tx.select().from(s.message).where(eq(s.message.conversationId, conversationId)).orderBy(desc(s.message.createdAt)).limit(limit)).reverse();
-    await tx.update(s.conversation).set({ unreadCount: 0 }).where(eq(s.conversation.id, conversationId));
-    return { conv, messages };
+      .where(inArray(s.conversation.id, t.ids))
+      .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`);
+    const [contact] = await tx.select().from(s.contact).where(eq(s.contact.id, t.contactId));
+    if (!contact || !channels.length) return null;
+    const [star] = await tx.select({ c: s.conversationStar.conversationId }).from(s.conversationStar).where(and(inArray(s.conversationStar.conversationId, t.ids), eq(s.conversationStar.userId, uidOf(actor)))).limit(1);
+    const here = channels.find((c) => c.conversationId === conversationId) ?? channels[0];
+    const messages = (await tx.select().from(s.message).where(inArray(s.message.conversationId, t.ids)).orderBy(desc(s.message.createdAt)).limit(limit)).reverse();
+    const to = await sendLeg(tx, actor, t.contactId, null, false, undefined, false);
+    return {
+      conv: {
+        id: conversationId, contactId: contact.id, contactName: contact.name, contactPhone: contact.phone, isGroup: contact.isGroup, ownerUserId: contact.ownerUserId,
+        numberId: here.numberId, numberLabel: here.label, numberStatus: here.status, starred: !!star, unread: channels.reduce((n, c) => n + c.unread, 0),
+      },
+      channels,
+      /** The number a reply goes from unless another is picked; null when this person may send from none. */
+      sendFrom: to?.numberId ?? null,
+      messages,
+    };
   });
 }
 
 export type Outgoing =
   | { kind: "text"; text: string }
   | { kind: "note"; text: string }
-  | { kind: MediaKind; data: Buffer; filename: string; mime: string; caption?: string };
+  /** `voice`: recorded with the microphone, sent as a WhatsApp voice note of `seconds`. */
+  | { kind: MediaKind; data: Buffer; filename: string; mime: string; caption?: string; voice?: boolean; seconds?: number };
 
 export type SendOpts = {
-  /** Our message id being replied to (must be in the same conversation). */
+  /** Our number to send from. Left out: the one the customer last wrote to, if the sender may use it. */
+  fromNumberId?: string | null;
+  /** Our message id being replied to (must be in the same thread). */
   replyToId?: string | null;
   /** Send later. Must be in the future. */
   scheduleAt?: Date | null;
   /** User ids mentioned in a note; they get a notification. */
   mentions?: string[];
   forwarded?: boolean;
+  /** Our own code already chose the channel (a campaign test on its number): keep it. */
+  exactChannel?: boolean;
 };
 
 async function notifyChange(tx: Tx, conversationId: string, extra: Record<string, unknown> = {}) {
@@ -111,14 +182,14 @@ const quiet = (origin: string | null) => origin === "campaign" || origin === "au
 async function deliver(actor: Actor, messageId: string) {
   const row = await withActor(actor, async (tx) => {
     const [m] = await tx
-      .select({ m: s.message, phone: s.contact.phone, deviceId: s.whatsappNumber.deviceId, channel: s.whatsappNumber.type })
+      .select({ m: s.message, phone: sql<string>`coalesce(nullif(${s.conversation.peerPhone}, ''), ${s.contact.phone})`, deviceId: s.whatsappNumber.deviceId, channel: s.whatsappNumber.type })
       .from(s.message)
       .innerJoin(s.conversation, eq(s.conversation.id, s.message.conversationId))
       .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
       .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
       .where(eq(s.message.id, messageId));
     if (!m) return null;
-    const reply = m.m.replyToId ? (await tx.select({ x: s.message.externalId }).from(s.message).where(eq(s.message.id, m.m.replyToId)))[0]?.x : null;
+    const reply = m.m.replyToId ? (await tx.select({ x: s.message.externalId }).from(s.message).where(and(eq(s.message.id, m.m.replyToId), eq(s.message.conversationId, m.m.conversationId))))[0]?.x : null; // WhatsApp can quote only inside the same chat
     return { ...m, replyExternal: reply ?? null };
   });
   if (!row) throw new Error("message not found");
@@ -166,7 +237,8 @@ async function deliver(actor: Actor, messageId: string) {
         filename: path.split("/").pop() ?? "file",
         mime: m.mediaMime ?? "application/octet-stream",
         caption: m.body ?? undefined,
-      });
+        voice: m.voice,
+      }, { replyToExternalId: row.replyExternal });
     }
     await withActor(actor, async (tx) => {
       await tx.update(s.message).set({ status: "sent", externalId: r.externalId, createdAt: new Date() }).where(eq(s.message.id, messageId));
@@ -193,11 +265,18 @@ export async function sendInConversation(actor: Actor, conversationId: string, o
   if (opts.scheduleAt && out.kind === "note") throw new Error("notes cannot be scheduled");
   const isMedia = out.kind !== "text" && out.kind !== "note";
   const mediaPath = isMedia ? `file:${await saveFile(out.data, out.mime, out.filename)}` : null;
+  const voice = isMedia && out.kind === "audio" && !!out.voice;
   const msg = await withActor(actor, async (tx) => {
-    const [conv] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(eq(s.conversation.id, conversationId));
-    if (!conv) throw new Error("conversation not found");
+    const t = await legsOf(tx, conversationId);
+    if (!t) throw new Error("conversation not found");
+    if (out.kind !== "note" && !opts.exactChannel) {
+      // Reading a thread is wider than sending from it: an employee sends only from their own numbers.
+      const leg = await sendLeg(tx, actor, t.contactId, opts.fromNumberId ?? t.legs.find((l) => l.id === conversationId)?.numberId, !!opts.fromNumberId, conversationId);
+      if (!leg) throw new Error(opts.fromNumberId ? "you are not assigned to this number" : "no number to send from");
+      conversationId = leg.conversationId;
+    }
     if (opts.replyToId) {
-      const [q] = await tx.select({ id: s.message.id }).from(s.message).where(and(eq(s.message.id, opts.replyToId), eq(s.message.conversationId, conversationId)));
+      const [q] = await tx.select({ id: s.message.id }).from(s.message).where(and(eq(s.message.id, opts.replyToId), inArray(s.message.conversationId, [...t.ids, conversationId])));
       if (!q) throw new Error("reply target not found");
     }
     const mentions = out.kind === "note" && opts.mentions?.length
@@ -217,9 +296,13 @@ export async function sendInConversation(actor: Actor, conversationId: string, o
         replyToId: opts.replyToId ?? null,
         forwarded: !!opts.forwarded,
         mentions,
+        voice,
+        durationSec: voice ? Math.max(1, Math.min(3600, Math.round((out as { seconds?: number }).seconds ?? 1))) : null,
         sentByUserId: actor.userId,
       })
       .returning();
+    // Whoever answers has read what was written.
+    if (out.kind !== "note" && !opts.scheduleAt) await markLegsRead(tx, t.legs, { userId: actor.userId, via: "app" });
     const others = mentions.filter((m) => m !== actor.userId);
     if (others.length)
       await tx.insert(s.notification).values(
@@ -244,7 +327,7 @@ export async function forwardMessage(actor: Actor, messageId: string, targetConv
   return sendInConversation(
     actor,
     targetConversationId,
-    { kind: src.kind as MediaKind, data: await loadFile(path), filename: path.split("/").pop() ?? "file", mime: src.mediaMime ?? "application/octet-stream", caption: src.body ?? undefined },
+    { kind: src.kind as MediaKind, data: await loadFile(path), filename: path.split("/").pop() ?? "file", mime: src.mediaMime ?? "application/octet-stream", caption: src.body ?? undefined, voice: src.voice, seconds: src.durationSec ?? undefined },
     { forwarded: true },
   );
 }
@@ -257,7 +340,7 @@ export async function cancelScheduled(actor: Actor, messageId: string | { conver
   return withActor(actor, async (tx) => {
     const manager = actor.kind === "system" || actor.role !== "agent";
     const whose = manager ? sql`true` : or(eq(s.message.sentByUserId, uidOf(actor)), isNull(s.message.sentByUserId));
-    const which = typeof messageId === "string" ? eq(s.message.id, messageId) : eq(s.message.conversationId, messageId.conversationId);
+    const which = typeof messageId === "string" ? eq(s.message.id, messageId) : inArray(s.message.conversationId, (await legsOf(tx, messageId.conversationId))?.ids ?? [messageId.conversationId]);
     const res = await tx
       .delete(s.message)
       .where(and(which, eq(s.message.status, "scheduled"), whose))
@@ -266,19 +349,6 @@ export async function cancelScheduled(actor: Actor, messageId: string | { conver
     await tx.insert(s.auditLog).values({ actorUserId: uidOf(actor) || null, entity: "conversation", entityId: res[0].c, action: "scheduled.cancelled", data: { count: res.length } });
     await notifyChange(tx, res[0].c);
     return res.length;
-  });
-}
-
-/** Star / unstar a conversation for the actor only. */
-/** Marks chats read (unread count 0) or unread again (at least 1). Visible chats only (row security). */
-export async function setRead(actor: Actor, conversationIds: string[] | "all", read: boolean) {
-  return withActor(actor, async (tx) => {
-    if (read) {
-      const where = conversationIds === "all" ? sql`${s.conversation.unreadCount} > 0` : and(inArray(s.conversation.id, conversationIds), sql`${s.conversation.unreadCount} > 0`);
-      return (await tx.update(s.conversation).set({ unreadCount: 0 }).where(where).returning({ id: s.conversation.id })).length;
-    }
-    if (conversationIds === "all" || !conversationIds.length) return 0;
-    return (await tx.update(s.conversation).set({ unreadCount: sql`greatest(${s.conversation.unreadCount}, 1)` }).where(inArray(s.conversation.id, conversationIds)).returning({ id: s.conversation.id })).length;
   });
 }
 
@@ -299,18 +369,20 @@ export async function searchCustomers(actor: Actor, q: string, limit = 20) {
         chatId: sql<string | null>`(SELECT cv.id FROM conversation cv WHERE cv.contact_id = "contact"."id" ORDER BY cv.last_message_at DESC NULLS LAST LIMIT 1)`,
       })
       .from(s.contact)
-      .where(or(ilike(s.contact.name, `%${term}%`), digits.length >= 3 ? ilike(s.contact.phone, `%${digits}%`) : undefined))
+      .where(or(ilike(s.contact.name, `%${term}%`), ...(digits.length >= 3 ? [ilike(s.contact.phone, `%${digits}%`), sql`EXISTS (SELECT 1 FROM contact_phone cp WHERE cp.contact_id = "contact"."id" AND cp.phone LIKE ${`%${digits}%`})`] : [])))
       .orderBy(sql`${s.contact.lastActivityAt} DESC NULLS LAST`)
       .limit(limit),
   );
 }
 
+/** Star / unstar a thread, for this person only. */
 export async function toggleStar(actor: Actor, conversationId: string) {
   return withActor(actor, async (tx) => {
     const uid = uidOf(actor);
+    const ids = (await legsOf(tx, conversationId))?.ids ?? [conversationId];
     const del = await tx
       .delete(s.conversationStar)
-      .where(and(eq(s.conversationStar.userId, uid), eq(s.conversationStar.conversationId, conversationId)))
+      .where(and(eq(s.conversationStar.userId, uid), inArray(s.conversationStar.conversationId, ids)))
       .returning();
     if (del.length) return false;
     await tx.insert(s.conversationStar).values({ userId: uid, conversationId });
@@ -395,14 +467,15 @@ export async function deleteMessages(actor: Actor, conversationId: string, ids: 
   const pick = [...new Set(ids)].slice(0, 500);
   if (!pick.length) throw new Error("choose at least one message");
   const now = opts.now ?? new Date();
+  const threadIds = await withActor(actor, async (tx) => (await legsOf(tx, conversationId))?.ids ?? [conversationId]);
   const rows = await withActor(actor, (tx) =>
     tx
-      .select({ id: s.message.id, direction: s.message.direction, externalId: s.message.externalId, createdAt: s.message.createdAt, kind: s.message.kind, phone: s.contact.phone, deviceId: s.whatsappNumber.deviceId, status: s.whatsappNumber.status })
+      .select({ id: s.message.id, direction: s.message.direction, externalId: s.message.externalId, createdAt: s.message.createdAt, kind: s.message.kind, phone: sql<string>`coalesce(nullif(${s.conversation.peerPhone}, ''), ${s.contact.phone})`, deviceId: s.whatsappNumber.deviceId, status: s.whatsappNumber.status })
       .from(s.message)
       .innerJoin(s.conversation, eq(s.conversation.id, s.message.conversationId))
       .innerJoin(s.contact, eq(s.contact.id, s.conversation.contactId))
       .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
-      .where(and(eq(s.message.conversationId, conversationId), inArray(s.message.id, pick))),
+      .where(and(inArray(s.message.conversationId, threadIds), inArray(s.message.id, pick))),
   );
   if (!rows.length) throw new Error("messages not found");
   let revoked = 0;
@@ -425,7 +498,7 @@ export async function deleteMessages(actor: Actor, conversationId: string, ids: 
     }
   }
   await withActor(actor, async (tx) => {
-    await tx.delete(s.message).where(and(eq(s.message.conversationId, conversationId), inArray(s.message.id, rows.map((r) => r.id))));
+    await tx.delete(s.message).where(and(inArray(s.message.conversationId, threadIds), inArray(s.message.id, rows.map((r) => r.id))));
     await tx.insert(s.auditLog).values({ actorUserId: uidOf(actor) || null, entity: "conversation", entityId: conversationId, action: "messages.deleted", data: { count: rows.length, forEveryone: !!opts.forEveryone, revoked, notRevoked } });
     await notifyChange(tx, conversationId);
   });

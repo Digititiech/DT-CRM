@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/components/date-input";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -40,7 +41,7 @@ export function ExpenseForm({ categories, paidFrom, taxed, today, suppliers, inv
       </label>
       <label className="flex flex-col gap-1 text-sm">
         {t("pay_date")}
-        <input type="date" name="date" defaultValue={today} className={field} />
+        <DateInput name="date" defaultValue={today} className={field} />
       </label>
       <label className="flex flex-col gap-1 text-sm">
         {t("ex_category")}

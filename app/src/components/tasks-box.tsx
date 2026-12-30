@@ -1,5 +1,6 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import type { Actor } from "@/db/client";
 import { listTasks } from "@/lib/tasks/service";
 import { Icon } from "@/components/icons";
@@ -7,7 +8,7 @@ import { Icon } from "@/components/icons";
 /** Open tasks for one customer or request, with a link to add one there. */
 export async function TasksBox({ actor, contactId, workItemId, canWrite }: { actor: Actor; contactId?: string; workItemId?: string; canWrite: boolean }) {
   const t = await getTranslations("tasks");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const open = (await listTasks(actor, "team", "", { contactId, workItemId, limit: 20 })).filter((x) => x.status === "open");
   const qs = `${contactId ? `&contact=${contactId}` : ""}${workItemId ? `&workItem=${workItemId}` : ""}`;
   return (
@@ -26,7 +27,7 @@ export async function TasksBox({ actor, contactId, workItemId, canWrite }: { act
         {open.map((x) => (
           <li key={x.id} className="flex justify-between gap-2">
             <span>{x.title} <span className="text-subtle">· {x.assigneeName}</span></span>
-            {x.dueAt && <span className={x.dueAt < new Date() ? "text-red-700" : "text-subtle"}>{fmt.dateTime(x.dueAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>}
+            {x.dueAt && <span className={x.dueAt < new Date() ? "text-red-700" : "text-subtle"}>{dt.at(x.dueAt)}</span>}
           </li>
         ))}
       </ul>

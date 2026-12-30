@@ -1,4 +1,5 @@
 "use client";
+import { useDates } from "@/lib/use-dates";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
@@ -15,6 +16,7 @@ const RESULTS = ["connected", "refused", "expired", "permission", "failed", "cli
 export function DrivePanel({ drive, backup, redirectUri, result }: { drive: DriveStatus; backup: Backup; redirectUri: string; result?: string }) {
   const t = useTranslations("platform.drive");
   const fmt = useFormatter();
+  const dt = useDates();
   const router = useRouter();
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
@@ -101,7 +103,7 @@ export function DrivePanel({ drive, backup, redirectUri, result }: { drive: Driv
             {backup.on && backup.error && <p role="alert" className="rounded-[10px] bg-red-50 px-3 py-2 text-sm text-red-800">{t(["reconnect", "not_connected", "full", "late"].includes(code) ? (`e_${code}` as "e_google") : "e_google")}</p>}
             {backup.on && (
               <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
-                <div><dt className="text-xs text-muted">{t("b_last")}</dt><dd className="font-semibold">{backup.lastAt ? fmt.dateTime(new Date(backup.lastAt), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) : t("b_none")}</dd></div>
+                <div><dt className="text-xs text-muted">{t("b_last")}</dt><dd className="font-semibold">{backup.lastAt ? dt.at(backup.lastAt) : t("b_none")}</dd></div>
                 {backup.lastBytes !== null && <div><dt className="text-xs text-muted">{t("b_size")}</dt><dd className="font-semibold" dir="ltr">{fmt.number(backup.lastBytes / 1048576, { maximumFractionDigits: 1 })} MB</dd></div>}
                 {backup.lastAt && <div><dt className="text-xs text-muted">{t("b_sets")}</dt><dd className="font-semibold">{fmt.number(backup.sets)}</dd></div>}
               </dl>

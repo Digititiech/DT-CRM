@@ -8,11 +8,11 @@ import { getCompanySettings, nextOpenAt, type CompanySettings } from "@/lib/sett
 import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { withSystem, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
-import type { RuleAction, RuleCondition } from "@/db/schema";
+import type { SendFrom, RuleAction, RuleCondition } from "@/db/schema";
 import { render, type RenderContext } from "@/lib/templates/render";
 import { DEFAULT_ASSIGNEE_KEY } from "@/lib/inbox/ingest";
 import { emit, type Trigger } from "./emit";
-import { applyTitleTemplate } from "@/lib/work/title";
+import { applyTitleTemplate } from "@/lib/work/title-apply";
 import { contactFieldDefs } from "@/lib/contacts/fields-admin";
 import type { FieldDef } from "@/lib/work/defaults";
 
@@ -107,28 +107,64 @@ async function ensureTag(tx: Tx, name: string) {
   return t.id;
 }
 
-/** Picks the conversation to send on: the event's, the newest one, else one on the owner's (or a shared) number. */
-async function conversationFor(tx: Tx, ctx: Ctx) {
+const canSend = and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion"), ne(s.whatsappNumber.type, "email"));
+
+/** The customer's channel on one number, made when missing. */
+async function channelOn(tx: Tx, contactId: string, numberId: string) {
+  const [have] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(and(eq(s.conversation.contactId, contactId), eq(s.conversation.numberId, numberId))).orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`).limit(1);
+  if (have) return have.id;
+  const [made] = await tx.insert(s.conversation).values({ contactId, numberId }).onConflictDoNothing().returning({ id: s.conversation.id });
+  return made?.id ?? null;
+}
+
+/**
+ * The channel an automatic message goes out on.
+ *  chat   the one the event came from, else the newest, else the responsible's (or a shared) number
+ *  owner  a number of the customer's responsible employee (who is the card's too): the one the customer already
+ *         writes to, their default, the one they own, any they work on; connected ones first
+ *  <id>   exactly that number
+ * `note` says when the choice could not be kept, for the run log.
+ */
+async function conversationFor(tx: Tx, ctx: Ctx, from: SendFrom = "chat"): Promise<{ id: string; note?: string } | null> {
   const c = ctx.contact!;
-  if (ctx.payload.conversationId) return ctx.payload.conversationId;
+  let note: string | undefined;
+  if (from !== "chat" && from !== "owner") {
+    const [n] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(and(eq(s.whatsappNumber.id, from), ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email")));
+    const id = n && (await channelOn(tx, c.id, n.id));
+    return id ? { id } : null; // a number that was removed: say so, never send from another
+  }
+  if (from === "owner") {
+    const mine = c.ownerUserId
+      ? (await tx.execute<{ id: string }>(sql`
+          SELECT n.id FROM whatsapp_number n JOIN "user" u ON u.id = ${c.ownerUserId}
+          WHERE n.status <> 'archive' AND n.type NOT IN ('promotion', 'email')
+            AND (n.owner_user_id = u.id OR EXISTS (SELECT 1 FROM number_handler h WHERE h.number_id = n.id AND h.user_id = u.id))
+          ORDER BY (n.status = 'connected') DESC,
+            (SELECT max(cv.last_message_at) FROM conversation cv WHERE cv.contact_id = ${c.id} AND cv.number_id = n.id) DESC NULLS LAST,
+            (n.id = u.default_number_id) DESC NULLS LAST, (n.owner_user_id = u.id) DESC NULLS LAST, n.label
+          LIMIT 1`)).rows[0]
+      : undefined;
+    const id = mine && (await channelOn(tx, c.id, mine.id));
+    if (id) return { id };
+    note = "the responsible employee has no number: sent from the customer's chat";
+  }
+  if (ctx.payload.conversationId) {
+    // The number may have been removed since the event.
+    const [live] = await tx.select({ id: s.conversation.id }).from(s.conversation).innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId)).where(and(eq(s.conversation.id, ctx.payload.conversationId), ne(s.whatsappNumber.status, "archive")));
+    if (live) return { id: live.id, note };
+  }
   const [last] = await tx
     .select({ id: s.conversation.id })
     .from(s.conversation)
     .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
-    .where(and(eq(s.conversation.contactId, c.id), ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion")))
+    .where(and(eq(s.conversation.contactId, c.id), canSend))
     .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`)
     .limit(1);
-  if (last) return last.id;
-  const numbers = await tx
-    .select({ id: s.whatsappNumber.id, ownerUserId: s.whatsappNumber.ownerUserId, type: s.whatsappNumber.type })
-    .from(s.whatsappNumber)
-    .where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion"), ne(s.whatsappNumber.type, "email")));
+  if (last) return { id: last.id, note };
+  const numbers = await tx.select({ id: s.whatsappNumber.id, ownerUserId: s.whatsappNumber.ownerUserId, type: s.whatsappNumber.type }).from(s.whatsappNumber).where(canSend);
   const pick = numbers.find((n) => n.ownerUserId && n.ownerUserId === c.ownerUserId) ?? numbers.find((n) => n.type === "customer_service") ?? numbers[0];
-  if (!pick) return null;
-  const [conv] = await tx.insert(s.conversation).values({ contactId: c.id, numberId: pick.id }).onConflictDoNothing().returning({ id: s.conversation.id });
-  if (conv) return conv.id;
-  const [again] = await tx.select({ id: s.conversation.id }).from(s.conversation).where(and(eq(s.conversation.contactId, c.id), eq(s.conversation.numberId, pick.id)));
-  return again?.id ?? null;
+  const id = pick && (await channelOn(tx, c.id, pick.id));
+  return id ? { id, note } : null;
 }
 
 /** When the next automated message on this number may go: after the last queued one, plus 20–60 s. */
@@ -184,6 +220,7 @@ export function renderCtx(ctx: Ctx, baseUrl?: string): RenderContext {
     },
     baseUrl,
     extra: ctx.extra,
+    dateFormat: ctx.settings.region.dateFormat,
   };
 }
 
@@ -209,8 +246,10 @@ export async function runActions(tx: Tx, ctx: Ctx, actions: RuleAction[], step: 
         }
         const text = render(body, renderCtx(ctx, opts.baseUrl)).trim();
         if (!text && !attach) { log.push(`${a.type}: empty message`); break; }
-        const conv = await conversationFor(tx, ctx);
-        if (!conv) { log.push(`${a.type}: no WhatsApp number`); break; }
+        const to = await conversationFor(tx, ctx, a.from || "chat");
+        if (!to) { log.push(`${a.type}: no WhatsApp number`); break; }
+        if (to.note) log.push(`${a.type}: ${to.note}`);
+        const conv = to.id;
         const wh = ctx.settings.region;
         const at = inHours(wh, await nextSlot(tx, conv, opts.now(), opts.random));
         await tx.insert(s.message).values({
@@ -408,11 +447,11 @@ export async function processAutomations(companyId: string, db?: Db, options: Ru
 const inHours = (wh: { workingHours: Parameters<typeof nextOpenAt>[0]; timeZone: string; sendInHoursOnly?: boolean }, at: Date) =>
   wh.sendInHoursOnly === false ? at : nextOpenAt(wh.workingHours, wh.timeZone, at);
 
-export async function queueTextToContact(tx: Tx, companyId: string, contactId: string, text: string, now = new Date(), by: { origin?: string; userId?: string | null } = {}) {
+export async function queueTextToContact(tx: Tx, companyId: string, contactId: string, text: string, now = new Date(), by: { origin?: string; userId?: string | null; from?: SendFrom } = {}) {
   const ctx = await loadCtx(tx, companyId, { contactId } as Payload);
   if (!ctx.contact) throw new Error("customer not found");
   if (ctx.contact.dnd) throw new Error("the customer asked not to be contacted");
-  const conv = await conversationFor(tx, ctx);
+  const conv = (await conversationFor(tx, ctx, by.from || "chat"))?.id;
   if (!conv) throw new Error("no WhatsApp number to send from");
   const wh = ctx.settings.region;
   const at = inHours(wh, await nextSlot(tx, conv, now, Math.random));

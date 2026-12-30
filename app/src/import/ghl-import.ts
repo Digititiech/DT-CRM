@@ -405,7 +405,7 @@ export async function importMessages(db: Db, ghl: GhlClient, log: Log, opts: { s
         const [c] = await db
           .insert(s.conversation)
           .values({ contactId, numberId: archiveId })
-          .onConflictDoUpdate({ target: [s.conversation.contactId, s.conversation.numberId], set: { unreadCount: 0 } })
+          .onConflictDoUpdate({ target: [s.conversation.contactId, s.conversation.numberId, s.conversation.peerPhone], set: { unreadCount: 0 } })
           .returning({ id: s.conversation.id });
         conv = c.id;
         convByContact.set(contactId, conv);

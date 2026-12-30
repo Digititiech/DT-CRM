@@ -295,7 +295,7 @@ describe("outgoing events", () => {
     expect(await companyEvent("number.disconnected", CO, { number: { id: "n" } })).toBe(1);
     const got: { event: string; body: string; sig: string }[] = [];
     setWebhookFetchForTests((async (_u: string, i: RequestInit) => { const h = i.headers as Record<string, string>; got.push({ event: h["X-DTCRM-Event"], body: String(i.body), sig: h["X-DTCRM-Signature"] }); return new Response("ok"); }) as unknown as typeof fetch);
-    expect(await deliverPlatformWebhooks()).toBe(3);
+    expect(await deliverPlatformWebhooks(undefined, new Date(Date.now() + 5))).toBe(3); // the database clock is finer than ours
     expect(got.map((g) => g.event).sort()).toEqual(["company.plan_changed", "number.disconnected", "user.created"]);
     const plan = got.find((g) => g.event === "company.plan_changed")!;
     expect(JSON.parse(plan.body).data.company).toMatchObject({ id: CO, plan: "full" });

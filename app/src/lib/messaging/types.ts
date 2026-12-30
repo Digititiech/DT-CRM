@@ -18,6 +18,8 @@ export interface OutgoingMedia {
   filename: string;
   mime: string;
   caption?: string;
+  /** Audio only: a recorded voice note, not a sound file. */
+  voice?: boolean;
 }
 
 /** Reply to a WhatsApp message (its provider id) and/or mark as forwarded. */
@@ -31,7 +33,7 @@ export interface MessagingProvider {
   getStatus(deviceId: string): Promise<DeviceStatus>;
   logout(deviceId: string): Promise<void>;
   sendText(deviceId: string, toPhone: string, text: string, opts?: SendOptions): Promise<{ externalId: string | null }>;
-  sendMedia(deviceId: string, toPhone: string, media: OutgoingMedia): Promise<{ externalId: string | null }>;
+  sendMedia(deviceId: string, toPhone: string, media: OutgoingMedia, opts?: SendOptions): Promise<{ externalId: string | null }>;
   /** Linked devices and the phone each is signed in with (to map events that don't name the device). */
   listDevices(): Promise<{ deviceId: string; phone: string | null }[]>;
   /** Chats the provider has stored for this number (newest first), for history sync. */
@@ -76,7 +78,7 @@ export type InboundEvent =
       senderPhone?: string | null;
       senderName?: string | null;
     }
-  | { type: "ack"; deviceId: string | null; devicePhone: string | null; externalIds: string[]; status: "delivered" | "read" }
+  | { type: "ack"; deviceId: string | null; devicePhone: string | null; externalIds: string[]; status: "delivered" | "read"; at?: Date }
   | { type: "logged_out"; deviceId: string | null; devicePhone: string | null; reason: string }
   | { type: "ignored"; reason: string };
 

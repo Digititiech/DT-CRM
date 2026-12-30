@@ -1,5 +1,6 @@
 import { getRequestConfig } from "next-intl/server";
 import { cookies, headers } from "next/headers";
+import { companyDateFormat } from "@/lib/dates-server";
 import { LANG_HEADER } from "@/lib/seo-paths";
 
 export const locales = ["ar", "en"] as const;
@@ -19,6 +20,7 @@ export default getRequestConfig(async ({ locale: asked }) => {
     locale,
     timeZone: "Asia/Dubai",
     now: new Date(),
-    messages: (await import(`../../messages/${locale}.json`)).default,
+    // The company's date form travels with the texts, so every page and component writes dates the same way (lib/use-dates.ts).
+    messages: { ...(await import(`../../messages/${locale}.json`)).default, _dateFormat: await companyDateFormat() },
   };
 });

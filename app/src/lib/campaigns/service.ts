@@ -86,6 +86,7 @@ async function renderContext(tx: Tx, baseUrl?: string) {
     fields,
     company: { ...company, legalName: st.company.legalNameAr, phone: st.company.phone, email: st.company.email, website: st.company.website, reviewLink: st.rating.reviewLink },
     baseUrl: baseUrl ?? process.env.BETTER_AUTH_URL,
+    dateFormat: st.region.dateFormat,
   });
 }
 
@@ -211,6 +212,7 @@ export async function sendCampaignTest(
     actor,
     convId,
     v.file && kind ? { kind, data: v.file.data, filename: v.file.name, mime: v.file.mime, caption: text || undefined } : { kind: "text", text },
+    { exactChannel: true },
   );
   return { phone };
 }
@@ -336,7 +338,7 @@ async function conversationOn(tx: Tx, contactId: string, numberId: string, quiet
     .insert(s.conversation)
     // A chat opened by a campaign has no activity of its own until the customer answers.
     .values({ contactId, numberId, lastMessageAt: quiet ? null : new Date() })
-    .onConflictDoUpdate({ target: [s.conversation.contactId, s.conversation.numberId], set: { contactId } })
+    .onConflictDoUpdate({ target: [s.conversation.contactId, s.conversation.numberId, s.conversation.peerPhone], set: { contactId } })
     .returning({ id: s.conversation.id });
   return cv.id;
 }
@@ -450,6 +452,7 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             fields: fieldDefs,
             company: { ...company, legalName: st.company.legalNameAr, phone: st.company.phone, email: st.company.email, website: st.company.website, reviewLink: st.rating.reviewLink },
             baseUrl: opts.baseUrl ?? process.env.BETTER_AUTH_URL,
+            dateFormat: st.region.dateFormat,
           }).trim();
           if (!body && !tpl.attachmentPath) {
             await done({ status: "skipped", reason: "empty message" });

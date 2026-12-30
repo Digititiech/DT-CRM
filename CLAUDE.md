@@ -352,6 +352,18 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     not in it: use a company key with /api/v1. Outgoing platform events are read from the platform log (audit action platform.*) by the
     worker (app.platform_events + cursor platform_setting "platform_events"), plus company.purged and number.connected/disconnected.
     A new platform feature needs its endpoint in reference.ts and handlers.ts; a new platform.* log action its event in events.ts OF_ACTION.
+  - [x] (owner, 2026-12-30, migration 0063) **One conversation per customer.** A `conversation` row is one CHANNEL (customer × our number or
+    mailbox × the customer's address, peer_phone); the THREAD is all channels of the contact, and any channel's id opens it. Lists, thread, API,
+    profile and reports count threads, never channels; never create a "new conversation". This replaces the number half of 0040: the responsible
+    employee sees the whole thread on every number, and still SENDS only from their own (lib/inbox/numbers.ts sendLeg picks: chosen → where the
+    customer last wrote → default). "All chats" and groups stay limited to the numbers one works on. A merge keeps the other phone/email in
+    contact_phone; look customers up with contactByPhone (lib/contacts/lookup.ts), never by contact.phone alone.
+    Unread (lib/inbox/reads.ts) belongs to the responsible: cleared when they open the thread on a visible page, read on their number's phone, when
+    anyone answers, or by the button; a manager looking changes nothing. message.delivered_at/read_at/read_by_user_id/read_via.
+    Voice notes: recorder in inbox/[id]/voice.tsx, message.voice + duration_sec, GOWA `ptt=true`; GOWA refuses the declared type audio/webm, so the
+    adapter declares audio/mp4 and GOWA converts by the file itself. Message steps (rules, flows, API) have `from`: chat | owner | number id.
+  - [x] (owner, 2026-12-30) Dates are dd-mm-yyyy everywhere (setting region.dateFormat, two other forms). Show dates only through lib/dates.ts
+    (useDates / getDates), ask for them only with components/date-input.tsx; tests/dates.test.ts refuses native date boxes and toLocaleDateString.
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).

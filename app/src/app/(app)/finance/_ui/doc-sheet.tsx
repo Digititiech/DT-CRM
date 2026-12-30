@@ -1,4 +1,6 @@
-import { getFormatter, getTranslations } from "next-intl/server";
+import type { DateFormat } from "@/lib/dates";
+import { getDates } from "@/lib/dates-server";
+import { getTranslations } from "next-intl/server";
 import type * as s from "@/db/schema";
 import { formatMoney, toMinor } from "@/lib/finance/money";
 import type { Design } from "@/lib/finance/design";
@@ -11,12 +13,12 @@ type Line = typeof s.finDocLine.$inferSelect;
  * The document as the customer sees and prints it (staff page and public link).
  * A tax invoice shows the words «فاتورة ضريبية», both TRNs, VAT per line and in total.
  */
-export async function DocSheet({ doc, lines, locale, sourceNumber, design, assets }: { doc: Doc; lines: Line[]; locale: string; sourceNumber?: string | null; design: Design; assets: SheetAssets }) {
+export async function DocSheet({ doc, lines, locale, sourceNumber, design, assets, dateFormat }: { doc: Doc; lines: Line[]; locale: string; sourceNumber?: string | null; design: Design; assets: SheetAssets; dateFormat?: DateFormat }) {
   const t = await getTranslations("finance");
-  const fmt = await getFormatter();
+  const dt = await getDates(dateFormat);
   const cur = doc.currency;
   const m = (v: string | number) => formatMoney(typeof v === "number" ? v : toMinor(v, cur), cur, locale === "ar" ? "ar" : "en");
-  const date = (d: string | null) => (d ? fmt.dateTime(new Date(`${d}T12:00:00`), { dateStyle: "long" }) : "—");
+  const date = (d: string | null) => (d ? dt.day(d) : "—");
   const seller = doc.seller as Record<string, string>;
   const L = look(design);
   const isDelivery = doc.kind === "delivery";
@@ -26,7 +28,7 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
     doc.kind === "quote" ? "Quotation" : isDelivery ? "Delivery Note" : doc.kind === "credit_note" ? (doc.taxInvoice ? "Tax Credit Note" : "Credit Note") : doc.taxInvoice ? "Tax Invoice" : "Invoice";
   const acceptance =
     doc.acceptedAt && (doc.kind === "quote" || isDelivery)
-      ? { method: doc.acceptedMethod, name: doc.acceptedBy === "staff" ? null : doc.acceptedBy, at: fmt.dateTime(doc.acceptedAt, { dateStyle: "medium", timeStyle: "short" }), signature: doc.acceptedSignature }
+      ? { method: doc.acceptedMethod, name: doc.acceptedBy === "staff" ? null : doc.acceptedBy, at: dt.at(doc.acceptedAt), signature: doc.acceptedSignature }
       : null;
   const sigLabels = {
     company: t("sig_company"),

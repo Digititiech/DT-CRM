@@ -1,3 +1,4 @@
+import { getDates } from "@/lib/dates-server";
 import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { abilities } from "@/lib/guard";
@@ -95,7 +96,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           />
           {notice && (
             <p role="status" className={`px-4 py-2 text-center text-sm ${notice.kind === "grace" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
-              {ts(`notice_${notice.kind}`, { n: notice.days, date: notice.date.toLocaleDateString(locale === "en" ? "en-GB" : "ar-AE", { dateStyle: "medium", timeZone: "Asia/Dubai" }) })}
+              {ts(`notice_${notice.kind}`, { n: notice.days, date: (await getDates()).day(notice.date) })}
             </p>
           )}
           {user.companyIsDemo && (

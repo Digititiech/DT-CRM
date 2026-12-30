@@ -1,5 +1,6 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
-import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { abilities, type CompanyUser } from "@/lib/guard";
 import { listDocs, type DocKind } from "@/lib/finance/service";
@@ -17,7 +18,7 @@ const label = (kind: string, st: string) => (kind === "delivery" ? (st === "issu
 /** Quotes or invoices: status chips, search, table. */
 export async function DocList({ user, kind, sp }: { user: CompanyUser; kind: "quote" | "invoice" | "delivery"; sp: { status?: string; q?: string } }) {
   const t = await getTranslations("finance");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const locale = await getLocale();
   const status = sp.status && STATUSES[kind].includes(sp.status) ? sp.status : "all";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date());
@@ -26,7 +27,7 @@ export async function DocList({ user, kind, sp }: { user: CompanyUser; kind: "qu
   const credits = kind === "invoice" && (status === "all" || status === "void") && !sp.q ? await listDocs(actorOf(user), { kind: "credit_note" }) : [];
   const all = [...rows, ...credits].sort((a, b) => +b.createdAt - +a.createdAt);
   const canWrite = abilities(user).can("finance", "write");
-  const date = (d: string | null) => (d ? fmt.dateTime(new Date(`${d}T12:00:00`), { dateStyle: "medium" }) : "—");
+  const date = (d: string | null) => (d ? dt.day(d) : "—");
   const qs = (st: string) => `?${new URLSearchParams({ ...(st !== "all" ? { status: st } : {}), ...(sp.q ? { q: sp.q } : {}) })}`;
   return (
     <div className="flex flex-col gap-4">

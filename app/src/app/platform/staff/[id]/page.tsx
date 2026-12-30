@@ -1,6 +1,7 @@
+import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { getPerson, mayHoldPlatform } from "@/lib/platform/people";
 import { ActionForm } from "@/components/action-form";
 import { PhoneInput } from "@/components/phone-input";
@@ -18,7 +19,7 @@ export default async function Person({ params, searchParams }: { params: Promise
   if (!p) notFound();
   if (p.login.id !== id) redirect(`/platform/staff/${p.login.id}`);
   const t = await getTranslations("platform.staff");
-  const fmt = await getFormatter();
+  const dt = await getDates();
   const u = p.login;
   const self = u.id === me.id;
   const inIds = new Set(p.seats.map((x) => x.companyId));
@@ -95,7 +96,7 @@ export default async function Person({ params, searchParams }: { params: Promise
           {u.twoFactorEnabled && <ActionForm action={clearTwoFactorAction.bind(null, u.id)}><button className={btnGhost}>{t("clear2fa")}</button></ActionForm>}
         </div>
         <p className="text-xs text-muted">
-          {p.sessions[0] ? t("lastLogin", { at: fmt.dateTime(p.sessions[0].at, { dateStyle: "medium", timeStyle: "short" }) }) : t("noSession")} {t("passwordNote")}
+          {p.sessions[0] ? t("lastLogin", { at: dt.at(p.sessions[0].at) }) : t("noSession")} {t("passwordNote")}
         </p>
       </section>
 
