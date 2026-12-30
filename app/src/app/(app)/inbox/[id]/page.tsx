@@ -1,3 +1,4 @@
+import { channelOf as kindOf } from "@/lib/channels";
 import Link from "next/link";
 import { formatPhone } from "@/lib/ui/phone";
 import { notFound } from "next/navigation";
@@ -56,7 +57,7 @@ export async function ThreadView({ id, embed = false }: { id: string; embed?: bo
   // Only numbers that can reach this customer (a mailbox needs an address, a group its own numbers).
   const dialable = !conv.contactPhone.includes(":") && !conv.contactPhone.startsWith("tenant-");
   const sendFrom = mine.numbers
-    .filter((n) => channels.some((c) => c.numberId === n.id) || (!conv.isGroup && (n.type === "email" ? !!contact?.contact.email : dialable)))
+    .filter((n) => channels.some((c) => c.numberId === n.id) || (!conv.isGroup && (n.type === "email" ? !!contact?.contact.email : dialable && kindOf(n.type) === "whatsapp_qr")))
     .map((n) => ({ id: n.id, label: n.label, down: n.status !== "connected", email: n.type === "email" }));
   const tctx = {
     contact: { id: conv.contactId, name: conv.contactName, phone: conv.contactPhone, custom: (contact?.contact.custom ?? {}) as Record<string, unknown> },

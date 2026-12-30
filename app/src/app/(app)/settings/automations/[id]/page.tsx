@@ -1,6 +1,7 @@
+import { QR_TYPES } from "@/lib/channels";
 import { getDates } from "@/lib/dates-server";
 import { notFound, redirect } from "next/navigation";
-import { and, asc, desc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, or, inArray } from "drizzle-orm";
 import { getTranslations, getLocale } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature } from "@/lib/guard";
@@ -27,7 +28,7 @@ export default async function RulePage({ params }: { params: Promise<{ id: strin
       templates: await tx.select({ id: s.messageTemplate.id, name: s.messageTemplate.name }).from(s.messageTemplate).orderBy(asc(s.messageTemplate.name)),
       forms: await tx.select({ id: s.form.id, name: s.form.name, slug: s.form.slug, fields: s.form.fields }).from(s.form).orderBy(asc(s.form.name)),
       tags: await tx.select({ name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name)),
-      numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email"))).orderBy(asc(s.whatsappNumber.label)),
+      numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), inArray(s.whatsappNumber.type, [...QR_TYPES]))).orderBy(asc(s.whatsappNumber.label)),
     })),
   ]);
   const L = (ar: string, en: string) => (locale === "en" ? en : ar);

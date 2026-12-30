@@ -190,7 +190,7 @@ export const setting = pgTable(
 
 /* ---------- WhatsApp numbers ---------- */
 
-export const numberTypeEnum = pgEnum("number_type", ["sales", "customer_service", "promotion", "email"]);
+export const numberTypeEnum = pgEnum("number_type", ["sales", "customer_service", "promotion", "email", "instagram", "messenger", "whatsapp_meta"]);
 
 export const whatsappNumber = pgTable("whatsapp_number", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -231,6 +231,41 @@ export const emailAccount = pgTable("email_account", {
   lastCheckAt: timestamp("last_check_at", { withTimezone: true }),
   lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A company's official sign-in with Meta. Tokens are sealed (lib/meta) and wiped when the link is removed. */
+export const metaConnection = pgTable("meta_connection", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  companyId: companyId(),
+  metaUserId: text("meta_user_id").notNull(),
+  metaUserName: text("meta_user_name"),
+  tokenSealed: text("token_sealed"),
+  scopes: text("scopes").array().notNull().default([]),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  status: text("status").$type<"connected" | "broken" | "removed">().notNull().default("connected"),
+  lastError: text("last_error"),
+  connectedBy: text("connected_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A page, Instagram account or official WhatsApp number of a company. The database allows each in one company only. */
+export const metaAsset = pgTable("meta_asset", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  companyId: companyId(),
+  connectionId: uuid("connection_id").notNull().references(() => metaConnection.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<"page" | "instagram" | "whatsapp">().notNull(),
+  externalId: text("external_id").notNull(),
+  parentExternalId: text("parent_external_id"),
+  name: text("name").notNull(),
+  pictureUrl: text("picture_url"),
+  tokenSealed: text("token_sealed"),
+  numberId: uuid("number_id").references(() => whatsappNumber.id, { onDelete: "set null" }),
+  modules: jsonb("modules").$type<Record<string, boolean>>().notNull().default({}),
+  status: text("status").$type<"connected" | "broken" | "unlinked">().notNull().default("connected"),
+  lastError: text("last_error"),
+  lastEventAt: timestamp("last_event_at", { withTimezone: true }),
+  linkedAt: timestamp("linked_at", { withTimezone: true }).notNull().defaultNow(),
+  unlinkedAt: timestamp("unlinked_at", { withTimezone: true }),
 });
 
 /** WhatsApp private ids (…@lid) learned from events, so chats sent by LID reach the right customer. */

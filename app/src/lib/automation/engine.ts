@@ -4,6 +4,7 @@
  * one company. Messages are never sent directly: they become scheduled messages
  * with random spacing per number, delivered by the existing slow sender.
  */
+import { QR_TYPES } from "@/lib/channels";
 import { getCompanySettings, nextOpenAt, type CompanySettings } from "@/lib/settings/company";
 import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { withSystem, type Db, type Tx } from "@/db/client";
@@ -107,7 +108,7 @@ async function ensureTag(tx: Tx, name: string) {
   return t.id;
 }
 
-const canSend = and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion"), ne(s.whatsappNumber.type, "email"));
+const canSend = and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "promotion"), inArray(s.whatsappNumber.type, [...QR_TYPES]));
 
 /** The customer's channel on one number, made when missing. */
 async function channelOn(tx: Tx, contactId: string, numberId: string) {
@@ -129,7 +130,7 @@ async function conversationFor(tx: Tx, ctx: Ctx, from: SendFrom = "chat"): Promi
   const c = ctx.contact!;
   let note: string | undefined;
   if (from !== "chat" && from !== "owner") {
-    const [n] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(and(eq(s.whatsappNumber.id, from), ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email")));
+    const [n] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(and(eq(s.whatsappNumber.id, from), ne(s.whatsappNumber.status, "archive"), inArray(s.whatsappNumber.type, [...QR_TYPES])));
     const id = n && (await channelOn(tx, c.id, n.id));
     return id ? { id } : null; // a number that was removed: say so, never send from another
   }
@@ -137,7 +138,7 @@ async function conversationFor(tx: Tx, ctx: Ctx, from: SendFrom = "chat"): Promi
     const mine = c.ownerUserId
       ? (await tx.execute<{ id: string }>(sql`
           SELECT n.id FROM whatsapp_number n JOIN "user" u ON u.id = ${c.ownerUserId}
-          WHERE n.status <> 'archive' AND n.type NOT IN ('promotion', 'email')
+          WHERE n.status <> 'archive' AND n.type IN ('sales', 'customer_service')
             AND (n.owner_user_id = u.id OR EXISTS (SELECT 1 FROM number_handler h WHERE h.number_id = n.id AND h.user_id = u.id))
           ORDER BY (n.status = 'connected') DESC,
             (SELECT max(cv.last_message_at) FROM conversation cv WHERE cv.contact_id = ${c.id} AND cv.number_id = n.id) DESC NULLS LAST,

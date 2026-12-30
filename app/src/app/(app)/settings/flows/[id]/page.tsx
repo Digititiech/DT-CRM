@@ -1,7 +1,8 @@
+import { QR_TYPES } from "@/lib/channels";
 import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, ne } from "drizzle-orm";
+import { and, asc, ne, inArray } from "drizzle-orm";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { withActor } from "@/db/client";
@@ -48,7 +49,7 @@ export default async function FlowPage({ params, searchParams }: { params: Promi
         templates: await tx.select({ id: s.messageTemplate.id, name: s.messageTemplate.name }).from(s.messageTemplate).orderBy(asc(s.messageTemplate.name)),
         forms: await tx.select({ id: s.form.id, name: s.form.name }).from(s.form).orderBy(asc(s.form.name)),
         tags: (await tx.select({ name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name))).map((x) => x.name),
-        numbers: await tx.select({ id: s.whatsappNumber.id, name: s.whatsappNumber.label }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email"))).orderBy(asc(s.whatsappNumber.label)),
+        numbers: await tx.select({ id: s.whatsappNumber.id, name: s.whatsappNumber.label }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), inArray(s.whatsappNumber.type, [...QR_TYPES]))).orderBy(asc(s.whatsappNumber.label)),
         fields: await contactFieldDefs(tx),
       })),
     ]);

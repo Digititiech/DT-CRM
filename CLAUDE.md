@@ -382,8 +382,10 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     Ask the owner before building: (1) the spec keeps agents out of the public API unless he approves, while the definition of done
     says every feature is in the API; (2) appointments are "not now", so the bookings agent has nothing to book in;
     (3) the five reference documents it names are not in this repository. Share one model-provider layer with the automation assistant.
-  - [ ] Meta integration (Instagram, Messenger, official WhatsApp), phase 1 order received 2026-12-30. NOT started: its governing spec
-    `meta-integration-builder-spec.md` has not reached us; read it in full before any code. Built on branch feat/meta, never straight on main.
+  - [ ] Meta integration (Instagram, Messenger, official WhatsApp), phase 1 in progress on branch feat/meta, never straight on main. Governing spec
+    `docs/meta-integration-builder-spec.md`, order `docs/meta-phase1-order.md`, steps and progress `docs/meta-phase1-plan.md`. A channel is still a
+    whatsapp_number row (types instagram, messenger, whatsapp_meta; lib/channels.ts): filter QR numbers with QR_TYPES, never with "not email".
+    Every send on a Meta channel must pass maySend (lib/meta/window.ts) first. First trial only on «تجريبي 1» or Digiti Tech.
     Decision (owner, 2026-12-30): no billing of Meta's message fees through us and no service margin on them; do not add it, nor a place for it.
     Each customer pays Meta directly (Tech Provider model).
     More decisions (owner, 2026-12-30): (1) Instagram/Messenger automatic replies only within 24 h, also when the customer came from an ad; an employee

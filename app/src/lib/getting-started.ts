@@ -23,7 +23,7 @@ export async function setupProgress(actor: Actor): Promise<Record<SetupKey, bool
         hidden: sql<boolean>`EXISTS (SELECT 1 FROM setting WHERE key = ${HIDDEN_KEY})`,
         company: sql<boolean>`EXISTS (SELECT 1 FROM setting WHERE key = 'settings.company' AND coalesce(value ->> 'legalNameAr', '') || coalesce(value ->> 'legalNameEn', '') <> '')`,
         hours: sql<boolean>`EXISTS (SELECT 1 FROM setting WHERE key = 'settings.region')`,
-        number: sql<boolean>`EXISTS (SELECT 1 FROM whatsapp_number WHERE status = 'connected' AND type <> 'email')`,
+        number: sql<boolean>`EXISTS (SELECT 1 FROM whatsapp_number WHERE status = 'connected' AND type IN ('sales', 'customer_service', 'promotion'))`,
         team: sql<boolean>`(SELECT count(*) FROM "user" WHERE active AND company_id = app.cid()) > 1`,
         contacts: sql<boolean>`EXISTS (SELECT 1 FROM contact WHERE NOT is_group)`,
         template: sql<boolean>`EXISTS (SELECT 1 FROM message_template)`,

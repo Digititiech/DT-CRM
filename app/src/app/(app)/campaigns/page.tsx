@@ -1,7 +1,8 @@
+import { QR_TYPES } from "@/lib/channels";
 import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne, inArray } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { requireFeature, abilities } from "@/lib/guard";
@@ -25,7 +26,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
     user.role === "agent" ? [] : listCampaigns(a),
     withActor(a, async (tx) => ({
       templates: await tx.select({ id: s.messageTemplate.id, name: s.messageTemplate.name }).from(s.messageTemplate).orderBy(asc(s.messageTemplate.name)),
-      numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email"))),
+      numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), inArray(s.whatsappNumber.type, [...QR_TYPES]))),
       tags: (await tx.select({ name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name))).map((x) => x.name),
       people: await tx.select({ id: s.user.id, name: s.user.name }).from(s.user).where(eq(s.user.active, true)).orderBy(asc(s.user.name)),
       limits: (await getCompanySettings(tx)).campaigns,

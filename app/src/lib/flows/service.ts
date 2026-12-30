@@ -1,4 +1,5 @@
 /** Managing flows: drafts, publishing versions, switching on and off, the run log. Used by the screens and the public API. */
+import { QR_TYPES } from "@/lib/channels";
 import { and, count, desc, eq, inArray, max, ne, sql } from "drizzle-orm";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
@@ -59,7 +60,7 @@ async function check(tx: Tx, companyId: string, def: FlowDef): Promise<FlowIssue
     list: async () => (await tx.select({ id: s.contactList.id }).from(s.contactList)).map((x) => x.id),
     type: async () => (await tx.select({ id: s.workItemType.key }).from(s.workItemType)).map((x) => x.id),
     template: async () => (await tx.select({ id: s.messageTemplate.id }).from(s.messageTemplate)).map((x) => x.id),
-    number: async () => (await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email")))).map((x) => x.id),
+    number: async () => (await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(and(ne(s.whatsappNumber.status, "archive"), inArray(s.whatsappNumber.type, [...QR_TYPES])))).map((x) => x.id),
     account: async () => (await tx.select({ id: s.finAccount.id }).from(s.finAccount)).map((x) => x.id),
     item: async () => (await tx.select({ id: s.finItem.id }).from(s.finItem)).map((x) => x.id),
     user: async () => (await tx.select({ id: s.user.id }).from(s.user).where(eq(s.user.active, true))).map((x) => x.id),

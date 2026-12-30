@@ -1,4 +1,5 @@
-import { and, count, eq, ne, sql } from "drizzle-orm";
+import { QR_TYPES } from "@/lib/channels";
+import { and, count, eq, ne, sql, inArray } from "drizzle-orm";
 import { getDb, withSystem, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { FEATURE_KEYS } from "@/lib/permissions/features";
@@ -247,7 +248,7 @@ export async function assertWithinLimit(tx: Tx, companyId: string, what: "users"
   const [{ n }] =
     what === "users"
       ? await tx.select({ n: count() }).from(s.user).where(and(eq(s.user.companyId, companyId), eq(s.user.active, true)))
-      : await tx.select({ n: count() }).from(s.whatsappNumber).where(and(eq(s.whatsappNumber.companyId, companyId), ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email")));
+      : await tx.select({ n: count() }).from(s.whatsappNumber).where(and(eq(s.whatsappNumber.companyId, companyId), ne(s.whatsappNumber.status, "archive"), inArray(s.whatsappNumber.type, [...QR_TYPES])));
   if (n >= max) throw new Error(`limit reached: ${what} ${max}`);
 }
 

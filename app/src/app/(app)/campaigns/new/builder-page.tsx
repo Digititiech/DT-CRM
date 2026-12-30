@@ -1,6 +1,7 @@
+import { QR_TYPES } from "@/lib/channels";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql, inArray } from "drizzle-orm";
 import { getLocale, getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { abilities, requireFeature } from "@/lib/guard";
@@ -47,7 +48,7 @@ export async function BuilderPage({ preset, draftId }: { preset: { contactIds?: 
     numbers: await tx
       .select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status, type: s.whatsappNumber.type })
       .from(s.whatsappNumber)
-      .where(and(ne(s.whatsappNumber.status, "archive"), ne(s.whatsappNumber.type, "email")))
+      .where(and(ne(s.whatsappNumber.status, "archive"), inArray(s.whatsappNumber.type, [...QR_TYPES])))
       .orderBy(sql`${s.whatsappNumber.type} <> 'promotion'`, asc(s.whatsappNumber.label)),
     hours: (await getCompanySettings(tx)).region.workingHours,
     tags: (await tx.select({ name: s.tag.name }).from(s.tag).orderBy(asc(s.tag.name))).map((x) => x.name),

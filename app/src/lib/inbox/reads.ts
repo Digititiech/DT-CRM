@@ -32,7 +32,7 @@ export async function markLegsRead(tx: Tx, legs: { id: string; unreadCount: numb
       await tx.execute(sql`
         UPDATE message SET receipt_at = now()
         WHERE external_id IS NOT NULL AND id IN (SELECT id FROM message WHERE conversation_id = ${l.id} AND direction = 'in' ORDER BY created_at DESC LIMIT ${l.unreadCount})
-          AND EXISTS (SELECT 1 FROM conversation cv JOIN whatsapp_number n ON n.id = cv.number_id WHERE cv.id = ${l.id} AND n.device_id IS NOT NULL AND n.type <> 'email' AND n.status <> 'archive')`);
+          AND EXISTS (SELECT 1 FROM conversation cv JOIN whatsapp_number n ON n.id = cv.number_id WHERE cv.id = ${l.id} AND n.device_id IS NOT NULL AND n.type IN ('sales', 'customer_service', 'promotion') AND n.status <> 'archive')`);
     await tx.update(s.conversation).set({ unreadCount: 0 }).where(eq(s.conversation.id, l.id));
   }
   if (open.length) await tx.execute(sql`select pg_notify('inbox', ${JSON.stringify({ conversationId: open[0].id })})`);
