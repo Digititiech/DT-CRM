@@ -1,12 +1,13 @@
 "use client";
 import { DateInput } from "@/components/date-input";
 import { useDates } from "@/lib/use-dates";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { cancelScheduledAction, deleteMessagesAction, forwardAction, openedAction, sendAction, typingAction } from "../actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { MediaViewer, type ViewerItem } from "@/components/media-viewer";
 import { VoicePlayer, VoiceRecorder } from "./voice";
 
 export type Msg = {
@@ -71,7 +72,8 @@ function Ticks({ status }: { status: string }) {
   );
 }
 
-function Media({ m, label, dl }: { m: Msg; label: string; dl: string }) {
+/** onOpen: shows a photo or video on the whole screen; missing while messages are being picked for deletion. */
+function Media({ m, label, dl, openLabel, onOpen }: { m: Msg; label: string; dl: string; openLabel: string; onOpen?: () => void }) {
   if (!m.hasMedia) return null;
   const src = `/api/media/${m.id}`;
   const save = (
@@ -82,8 +84,10 @@ function Media({ m, label, dl }: { m: Msg; label: string; dl: string }) {
   if (m.kind === "image")
     return (
       <span className="mb-1 flex flex-col items-start gap-0.5">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={label} className="max-h-72 rounded-lg" />
+        <button type="button" disabled={!onOpen} onClick={onOpen} aria-label={`${openLabel}: ${label}`} className="block cursor-zoom-in rounded-lg disabled:pointer-events-none">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={label} className="max-h-72 rounded-lg" />
+        </button>
         {save}
       </span>
     );
@@ -98,7 +102,13 @@ function Media({ m, label, dl }: { m: Msg; label: string; dl: string }) {
   if (m.kind === "video")
     return (
       <span className="mb-1 flex flex-col items-start gap-0.5">
-        <video controls preload="metadata" src={src} className="max-h-72 rounded-lg" />
+        <button type="button" disabled={!onOpen} onClick={onOpen} aria-label={`${openLabel}: ${label}`} className="relative block min-h-24 min-w-32 overflow-hidden rounded-lg bg-black/80 disabled:pointer-events-none">
+          {/* A moment into the film, or phones show an empty box. */}
+          <video muted playsInline preload="metadata" src={`${src}#t=0.1`} className="pointer-events-none max-h-72" />
+          <span className="absolute inset-0 m-auto flex h-14 w-14 items-center justify-center rounded-full bg-black/60 text-white">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+          </span>
+        </button>
         {save}
       </span>
     );
@@ -182,6 +192,8 @@ export function Thread({
   });
   const [forwarding, setForwarding] = useState<Msg | null>(null);
   const [typing, setTyping] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
   const [info, setInfo] = useState<string | null>(null);
   const [picks, setPicks] = useState<string | null>(null);
   // The picked number while it is still offered; otherwise the one the server suggests now.
@@ -197,6 +209,16 @@ export function Thread({
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const shown = messages.filter((m) => m.status !== "scheduled");
   const scheduled = messages.filter((m) => m.status === "scheduled");
+  const gallery: ViewerItem[] = viewing
+    ? shown.filter((m) => m.hasMedia && (m.kind === "image" || m.kind === "video")).map((m) => ({
+        id: m.id,
+        kind: m.kind as "image",
+        src: `/api/media/${m.id}`,
+        title: m.direction === "in" ? (m.author ?? contactName) : (m.senderName ?? m.number.label),
+        at: dt.at(m.at),
+        caption: m.body,
+      }))
+    : [];
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -230,6 +252,7 @@ export function Thread({
   const dayOf = (iso: string) => new Date(iso).toDateString();
   return (
     <>
+      {viewing && <MediaViewer items={gallery} openId={viewing} onChange={setViewing} onClose={closeViewer} />}
       {/* relative: hidden screen-reader text inside must count toward this box, not the page (it made the page scroll on and on). */}
       <ol className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7">
         {shown.map((m, i) => {
@@ -274,7 +297,7 @@ export function Thread({
                       <div className="line-clamp-2 text-muted">{quoted.body ?? t(`media.${quoted.kind}` as "media.image")}</div>
                     </div>
                   )}
-                  <Media m={m} label={m.body ?? t(`media.${m.kind}` as "media.image")} dl={t("download")} />
+                  <Media m={m} label={m.body ?? t(`media.${m.kind}` as "media.image")} dl={t("download")} openLabel={t("viewer.open")} onOpen={picked ? undefined : () => setViewing(m.id)} />
                   {m.body && (
                     <p className="whitespace-pre-wrap break-words leading-relaxed">
                       <Wa text={m.body} />

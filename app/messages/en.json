@@ -273,7 +273,20 @@
     "pickChats": "Select",
     "pickAll": "Select all ({n})",
     "pickedChats": "{n} selected",
-    "markFailed": "Nothing changed. Try again."
+    "markFailed": "Nothing changed. Try again.",
+    "viewer": {
+      "open": "Open full screen",
+      "prev": "Previous",
+      "next": "Next",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit to screen",
+      "download": "Download",
+      "close": "Close",
+      "count": "{n} of {total}",
+      "loading": "Loading…",
+      "failed": "This file could not be opened. It may no longer be on WhatsApp."
+    }
   },
   "settings": {
     "title": "Settings",

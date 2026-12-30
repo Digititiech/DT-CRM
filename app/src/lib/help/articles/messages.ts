@@ -219,10 +219,17 @@ Search by name or number. If nothing shows, choose [[inbox.addCustomer]] and sta
   {
     slug: "files-and-scheduling", category: "messages", features: ["scheduled"], related: ["inbox", "message-not-sent", "company-settings"],
     ar: {
-      title: "الملفات والرسائل الصوتية والجدولة", summary: "حتى 10 ملفات معاً، وتسجيل صوتي، ورسائل تُرسل في وقت تحدده.", keywords: "تسجيل صوت رسالة صوتية فويس بصمة مايك ميكروفون صورة ملف مرفق فيديو pdf جدولة رسالة لاحقا وقت الغاء مجدولة حجم الملف كبير",
+      title: "الملفات والرسائل الصوتية والجدولة", summary: "حتى 10 ملفات معاً، وتسجيل صوتي، ورسائل تُرسل في وقت تحدده.", keywords: "صورة فيديو تكبير زوم ملء الشاشة تنزيل تسجيل صوت رسالة صوتية فويس بصمة مايك ميكروفون صورة ملف مرفق فيديو pdf جدولة رسالة لاحقا وقت الغاء مجدولة حجم الملف كبير",
       body: `
 ## الملفات
 اضغط [[inbox.attach]] واختر حتى 10 ملفات. حد الملف الواحد 16 ميغابايت. يمكن إزالة أي ملف قبل الإرسال، ويصبح النص تعليقاً على الملف الأول.
+
+## الصور والفيديو بملء الشاشة
+اضغط أي صورة أو فيديو في المحادثة. بعدها:
+- للتكبير: زرّا [[inbox.viewer.zoomIn]] و[[inbox.viewer.zoomOut]]، أو عجلة الفأرة، أو إصبعان على الهاتف، أو ضغطتان على الصورة. اسحب الصورة المكبّرة لترى بقيتها.
+- للتنقل بين صور المحادثة وفيديوهاتها: السهمان على الشاشة أو لوحة المفاتيح، أو السحب بالإصبع.
+- للحفظ على جهازك: [[inbox.viewer.download]].
+- للخروج: [[inbox.viewer.close]] أو زر Esc، أو اضغط خارج الصورة.
 
 ## رسالة صوتية
 1. اضغط الميكروفون بجانب خانة الكتابة، واسمح للمتصفح باستخدامه أول مرة.
@@ -247,10 +254,17 @@ Search by name or number. If nothing shows, choose [[inbox.addCustomer]] and sta
 `,
     },
     en: {
-      title: "Files, voice messages and scheduling", summary: "Up to 10 files at once, voice recordings, and messages that go at a time you choose.", keywords: "voice note record audio microphone attachment photo file video pdf schedule later time cancel scheduled file too large",
+      title: "Files, voice messages and scheduling", summary: "Up to 10 files at once, voice recordings, and messages that go at a time you choose.", keywords: "photo video zoom enlarge full screen download voice note record audio microphone attachment photo file video pdf schedule later time cancel scheduled file too large",
       body: `
 ## Files
 Choose [[inbox.attach]] and pick up to 10 files. Each may be up to 16 MB. You can remove any file before sending; your text becomes the caption of the first one.
+
+## Photos and videos on the full screen
+Press any photo or video in a chat. Then:
+- To zoom: [[inbox.viewer.zoomIn]] and [[inbox.viewer.zoomOut]], the mouse wheel, two fingers on a phone, or two quick presses on the photo. Drag an enlarged photo to see the rest of it.
+- To move between the chat's photos and videos: the arrows on the screen or keyboard, or swipe.
+- To save to your device: [[inbox.viewer.download]].
+- To leave: [[inbox.viewer.close]], the Esc key, or press beside the photo.
 
 ## Voice message
 1. Press the microphone next to the text box, and allow the browser to use it the first time.

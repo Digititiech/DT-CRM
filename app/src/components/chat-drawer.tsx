@@ -59,7 +59,7 @@ export function ChatDrawerButton({ contactId, title, className, children, ariaLa
                   <Icon name="close" size={16} />
                 </button>
               </div>
-              <iframe title={title} src={`/inbox/start/${contactId}?embed=1`} className="min-h-0 w-full flex-1 border-0" />
+              <iframe title={title} src={`/inbox/start/${contactId}?embed=1`} allow="fullscreen" className="min-h-0 w-full flex-1 border-0" />
             </aside>
           </div>,
           document.body,

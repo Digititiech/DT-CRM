@@ -367,6 +367,9 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     adapter declares audio/mp4 and GOWA converts by the file itself. Message steps (rules, flows, API) have `from`: chat | owner | number id.
   - [x] (owner, 2026-12-30) Dates are dd-mm-yyyy everywhere (setting region.dateFormat, two other forms). Show dates only through lib/dates.ts
     (useDates / getDates), ask for them only with components/date-input.tsx; tests/dates.test.ts refuses native date boxes and toLocaleDateString.
+  - [x] (owner, 2026-12-30) Photos and videos of a chat open on the whole screen (components/media-viewer.tsx, lib/zoom.ts): zoom (buttons, wheel, pinch,
+    double press), move between the chat's media, download, close. In the side drawer it asks the browser for the real full screen. The message box
+    starts at 3 lines (2 on phones) and grows. A scroll box holding sr-only text must be `relative`, or the page itself grows.
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).
