@@ -402,5 +402,5 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     may answer up to 7 days. (2) Extra packs: a "request a pack" button the platform admin activates by hand until a payment gateway exists.
     (3) Meta automation is built on the existing flows (lib/flows), no drag-and-drop canvas. (4) Instagram and Messenger are channels inside the
     customer's ONE thread, each with its own badge and reply-window countdown.
-  - [ ] Auto-reply menu tree (owner: not now); WhatsApp alerts to employees; push for each new customer message
+  - [ ] Auto-reply menu tree (owner: not now); WhatsApp alerts to employees; push for each new customer message and slow-reply alerts (owner, 2026-12-31: not needed for now)
 - [ ] v1 features
