@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Pool } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { sql } from "drizzle-orm";
+import { DrizzleQueryError, sql } from "drizzle-orm";
 import * as schema from "./schema";
 
 export type Db = NodePgDatabase<typeof schema>;
@@ -41,6 +41,19 @@ export const insideStep = <T>(tx: Tx, companyId: string, depth: number, fn: () =
 /** How many flows led to the current change (0 outside flows), so flows can't start each other forever. */
 export const stepDepth = () => step.getStore()?.depth ?? 0;
 
+/** What people read when the database refuses something. The query and its values never leave the server. */
+export const DB_ERROR = "تعذّر الحفظ بسبب خطأ في النظام. أعد المحاولة، وإن تكرر فأبلغ الدعم. (System error, please try again)";
+
+/** The query goes to the log without its values (they are customers' data); the reason stays in `cause`. */
+function plainError(e: unknown): unknown {
+  if (e instanceof DrizzleQueryError && e.message !== DB_ERROR) {
+    const c = e.cause as { code?: string; message?: string } | undefined;
+    console.error(`database error ${c?.code ?? ""}: ${c?.message ?? ""} | ${e.query.slice(0, 300)}`);
+    e.message = DB_ERROR;
+  }
+  return e;
+}
+
 /**
  * Every data access runs inside this: it sets the actor for the transaction so
  * Postgres RLS policies decide what the actor can see and change.
@@ -49,7 +62,7 @@ export async function withActor<T>(actor: Actor, fn: (tx: Tx) => Promise<T>, dat
   if (!actor.companyId) throw new Error("actor has no company");
   const j = step.getStore();
   if (j && actor.kind === "system" && actor.companyId === j.companyId) return j.tx.transaction((tx) => fn(tx));
-  return (database ?? getDb()).transaction(async (tx) => {
+  const done = (database ?? getDb()).transaction(async (tx) => {
     const role = actor.kind === "system" ? "system" : actor.role;
     const uid = actor.kind === "system" ? "" : actor.userId;
     const seeAll = actor.kind === "user" && actor.seeAll ? "1" : "";
@@ -61,6 +74,9 @@ export async function withActor<T>(actor: Actor, fn: (tx: Tx) => Promise<T>, dat
                  set_config('app.all_chats', ${allChats}, true)`,
     );
     return fn(tx);
+  });
+  return done.catch((e) => {
+    throw plainError(e);
   });
 }
 

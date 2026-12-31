@@ -992,6 +992,7 @@
       "skipped": "{n} rows not imported (invalid phone, or the number is already with another employee)",
       "row": "Row {row}"
     },
+    "exists": "This number already belongs to a customer. If search does not find them, they are with another employee: ask a manager to transfer them to you.",
     "importLink": "Import",
     "lists": {
       "save": "Save this filter as a list",

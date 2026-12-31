@@ -1,6 +1,6 @@
 import { contactByPhone } from "@/lib/contacts/lookup";
 import { NextResponse } from "next/server";
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { DrizzleQueryError, and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { withSystem, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { emit } from "@/lib/automation/emit";
@@ -59,7 +59,7 @@ export function api(scope: ApiScope | null, fn: (c: ApiCtx, req: Request, params
       if (e instanceof ApiError) return NextResponse.json({ error: { code: e.code, message: e.message } }, { status: e.status });
       const m = e instanceof Error ? e.message : "error";
       // A database error carries the query and its values: for our log, not for the caller.
-      if (e instanceof Error && (m.startsWith("Failed query") || "severity" in e)) {
+      if (e instanceof Error && (e instanceof DrizzleQueryError || m.startsWith("Failed query") || "severity" in e)) {
         console.error("api call failed", req.method, new URL(req.url).pathname, e);
         return NextResponse.json({ error: { code: "server_error", message: "something went wrong on our side; try again" } }, { status: 500 });
       }

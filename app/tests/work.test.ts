@@ -48,6 +48,15 @@ afterAll(async () => {
   await owner.pool.end();
 });
 
+describe("database errors", () => {
+  it("never show the query or its values; the reason stays for the code", async () => {
+    const { withActor, DB_ERROR } = await import("../src/db/client");
+    const e = await withActor(ali, (tx) => tx.insert(s.contact).values({ phone: "971509990123", name: "سر" }).returning()).catch((x) => x);
+    expect(e.message).toBe(DB_ERROR);
+    expect((e.cause as { code: string }).code).toBe("42501");
+  });
+});
+
 describe("contacts", () => {
   it("an employee adds a customer by hand and becomes the responsible one", async () => {
     const c = await createContact(ali, { phone: "+971 50 999 0009", name: " جديد ", ownerUserId: "sara" });

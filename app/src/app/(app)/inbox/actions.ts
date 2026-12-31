@@ -5,6 +5,7 @@ import * as s from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
+import { addCustomerError } from "@/lib/work/add-customer-error";
 import { assertFeature } from "@/lib/guard";
 import { cancelScheduled, claimConversation, forwardMessage, notifyTyping, resendMessage, searchCustomers, sendInConversation, setRead, toggleStar, transferConversation } from "@/lib/inbox/service";
 import { createContact } from "@/lib/work/service";
@@ -98,7 +99,7 @@ export async function addCustomerAction(f: FormData): Promise<Result> {
     const u = await assertFeature("contacts", "write");
     id = (await createContact(actorOf(u), { phone: String(f.get("phone") ?? ""), name: String(f.get("name") ?? "") })).id;
   } catch (e) {
-    return fail(e);
+    return addCustomerError(e);
   }
   redirect(`/inbox/start/${id}`);
 }

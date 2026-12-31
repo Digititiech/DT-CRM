@@ -370,18 +370,25 @@ export async function userNames(actor: Actor, ids?: string[]) {
   });
 }
 
+/** The number is a customer's already: possibly one this employee may not see. */
+export class CustomerExistsError extends RuleError {
+  constructor() {
+    super("a customer with this number already exists");
+  }
+}
+
 export async function createContact(actor: Actor, v: { phone: string; name?: string; ownerUserId?: string | null }) {
   const phone = v.phone.replace(/\D/g, "").replace(/^00/, "");
   if (phone.length < 8 || phone.length > 15) throw new RuleError("invalid phone");
   return withActor(actor, async (tx) => {
     const owner = privileged(actor) ? (v.ownerUserId ?? null) : actorId(actor);
-    if (await contactByPhone(tx, phone)) throw new RuleError("a customer with this number already exists");
+    if (await contactByPhone(tx, phone)) throw new CustomerExistsError();
     // Read back in a second step: an employee may see the row only once it exists, so an insert that
     // returns it is refused by the visibility rule (contact_select looks the customer up).
     const id = randomUUID();
     await tx.insert(s.contact).values({ id, phone, name: v.name?.trim() || null, ownerUserId: owner, source: "manual" }).onConflictDoNothing();
     const [c] = await tx.select().from(s.contact).where(eq(s.contact.id, id));
-    if (!c) throw new RuleError("a customer with this number already exists");
+    if (!c) throw new CustomerExistsError();
     await audit(tx, actor, "contact", c.id, "created", { owner });
     return c;
   });

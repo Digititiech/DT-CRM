@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { actorOf } from "@/lib/auth";
+import { addCustomerError } from "@/lib/work/add-customer-error";
 import { assertFeature } from "@/lib/guard";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
@@ -22,7 +23,7 @@ export async function createContactAction(f: FormData): Promise<Result> {
     const c = await createContact(await actor(), { phone: String(f.get("phone")), name: String(f.get("name") ?? "") });
     id = c.id;
   } catch (e) {
-    return fail(e);
+    return addCustomerError(e);
   }
   redirect(`/contacts/${id}`);
 }
