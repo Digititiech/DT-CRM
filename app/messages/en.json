@@ -502,6 +502,7 @@
     "password": "Password (10+ characters)",
     "active": "Active",
     "addUser": "Add team member",
+    "userEmail": "Email",
     "userPhone": "Their WhatsApp (for alerts)",
     "resetPassword": "New password",
     "roles": {

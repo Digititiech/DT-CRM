@@ -41,7 +41,7 @@ export default async function Users() {
           <div className="absolute end-0 z-20 mt-2 w-80 rounded-xl border border-line bg-surface p-4 shadow-lg">
             <ActionForm action={createUserAction} resetOnSuccess className="grid gap-2">
               <input name="name" required placeholder={t("name")} className={inputCls} />
-              <input name="email" type="email" required dir="ltr" placeholder={t("email")} className={inputCls} />
+              <input name="email" type="email" required dir="ltr" placeholder={t("userEmail")} className={inputCls} />
               <PhoneInput name="phone" label={t("userPhone")} />
               <select name="role" defaultValue="agent" className={inputCls} aria-label={tt("cols.role")}>
                 {roles.map((r) => (
