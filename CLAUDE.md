@@ -390,6 +390,8 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     Daily check on real data (lib/privacy/check.ts, worker, 3 min after start), mail on any difference; Platform → Privacy. Viewing log: audit_log entity
     "chat", Settings → Privacy. Finance (0068): an employee sees documents of customers they see or made themselves; all = finance reports extra or see_all
     (Actor.fin). **Publishing: push the approved commit to the branch `publish`, never to main; CI tests it and moves main, which the server follows.**
+  - Decision confirmed (owner, 2026-12-31): the responsible employee reads the customer's WHOLE thread, on every number and with every colleague. Followers
+    read the customer's file and cards, never the chats (even what the customer wrote to the follower's own number).
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).
