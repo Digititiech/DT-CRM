@@ -10,6 +10,7 @@ import {
   assignOwner,
   assignmentQueue,
   board,
+  createContact,
   createWorkItem,
   getContact,
   listContacts,
@@ -48,6 +49,21 @@ afterAll(async () => {
 });
 
 describe("contacts", () => {
+  it("an employee adds a customer by hand and becomes the responsible one", async () => {
+    const c = await createContact(ali, { phone: "+971 50 999 0009", name: " جديد ", ownerUserId: "sara" });
+    expect(c).toMatchObject({ phone: "971509990009", name: "جديد", ownerUserId: "ali", source: "manual" });
+    expect((await getContact(ali, c.id))?.contact.id).toBe(c.id);
+    expect(await listContacts(sara, "9990009")).toHaveLength(0);
+    // "Add customer" in the inbox opens their chat straight away.
+    const [n] = await owner.db.insert(s.whatsappNumber).values({ label: "ali", phone: "971500000001", type: "sales", ownerUserId: "ali", status: "connected", deviceId: "d-ali" }).returning();
+    const { chatForContact } = await import("../src/lib/inbox/start");
+    const chat = await chatForContact(ali, c.id);
+    expect((await owner.db.select().from(s.conversation).where(eq(s.conversation.id, chat!)))[0]).toMatchObject({ contactId: c.id, numberId: n.id });
+    // A number held by someone else's customer is refused in plain words, not with a database error.
+    await expect(createContact(sara, { phone: "971509990009" })).rejects.toThrow("already exists");
+    expect((await createContact(mgr, { phone: "971509990010" })).ownerUserId).toBeNull();
+  });
+
   it("search respects visibility", async () => {
     expect((await listContacts(ali, "خالد")).map((c) => c.id)).toEqual([aliCustomer]);
     expect(await listContacts(sara, "خالد")).toHaveLength(0);

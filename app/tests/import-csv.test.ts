@@ -35,6 +35,13 @@ describe("CSV import", () => {
     ]);
     expect((await owner.pool.query(`SELECT count(*)::int n FROM contact_tag`)).rows[0].n).toBe(3);
   });
+  it("an employee's file: new customers are theirs, another's customer is skipped, not a failed file", async () => {
+    const agent = { kind: "user", userId: "sara", role: "agent", companyId: CO } as const;
+    const r = await importContactsCsv(agent, ["الاسم,رقم الهاتف,الوسوم,بريد المسؤول", "خالد,0502223333,vip,boss@x.test", "قديم,0501110001,,", "هدى,0502224444,,"].join("\n"));
+    expect(r).toEqual({ created: 2, updated: 0, skipped: [{ row: 3, reason: "already exists" }] });
+    const rows = (await owner.pool.query(`SELECT phone, owner_user_id o FROM contact ORDER BY phone`)).rows;
+    expect(rows).toEqual([{ phone: "971501110001", o: null }, { phone: "971502223333", o: "sara" }, { phone: "971502224444", o: "sara" }]);
+  });
   it("refuses a file without a phone column", async () => {
     await expect(importContactsCsv(admin, "name\nx")).rejects.toThrow(/phone column/);
   });

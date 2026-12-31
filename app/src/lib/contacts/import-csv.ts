@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { contactByPhone } from "@/lib/contacts/lookup";
 import { eq, inArray } from "drizzle-orm";
 import { withActor, type Actor } from "@/db/client";
@@ -62,6 +63,7 @@ export async function importContactsCsv(actor: Actor, text: string): Promise<Imp
     if (!col.includes("phone")) throw new Error("the file needs a phone column");
     const emails = [...new Set(rows.slice(1).map((r) => r[col.indexOf("owner")]?.trim().toLowerCase()).filter(Boolean))] as string[];
     const owners = emails.length ? await tx.select({ id: s.user.id, email: s.user.email }).from(s.user).where(inArray(s.user.email, emails)) : [];
+    const own = actor.kind === "user" && actor.role === "agent" ? actor.userId : null;
     const res: ImportResult = { created: 0, updated: 0, skipped: [] };
     for (const [i, r] of rows.slice(1).entries()) {
       const get = (k: string) => r[col.indexOf(k)]?.trim() ?? "";
@@ -79,7 +81,8 @@ export async function importContactsCsv(actor: Actor, text: string): Promise<Imp
         else if (f.type === "number" || f.type === "money") custom[f.key] = Number(v.replace(/[^\d.-]/g, "")) || null;
         else custom[f.key] = v;
       });
-      const owner = owners.find((o) => o.email === get("owner").toLowerCase())?.id ?? null;
+      // An employee's own file: they are the responsible one, as when adding a customer by hand (only managers assign others).
+      const owner = own ?? owners.find((o) => o.email === get("owner").toLowerCase())?.id ?? null;
       const cur = (await contactByPhone(tx, phone))?.contact;
       let id: string;
       if (cur) {
@@ -89,8 +92,15 @@ export async function importContactsCsv(actor: Actor, text: string): Promise<Imp
         id = cur.id;
         res.updated++;
       } else {
-        const [c] = await tx.insert(s.contact).values({ phone, name: get("name") || null, email: get("email") || null, custom, ownerUserId: owner, source: "import" }).returning({ id: s.contact.id });
-        id = c.id;
+        // Read back in a second step, as in createContact: an insert that returns the row is refused for an employee.
+        id = randomUUID();
+        await tx.insert(s.contact).values({ id, phone, name: get("name") || null, email: get("email") || null, custom, ownerUserId: owner, source: "import" }).onConflictDoNothing();
+        const [made] = await tx.select({ id: s.contact.id }).from(s.contact).where(eq(s.contact.id, id));
+        if (!made) {
+          // Someone else's customer already has this number.
+          res.skipped.push({ row: i + 2, reason: "already exists" });
+          continue;
+        }
         res.created++;
       }
       for (const tag of get("tags").split(/[|،,]/).map((x) => x.trim()).filter(Boolean)) {

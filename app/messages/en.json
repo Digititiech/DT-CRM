@@ -989,7 +989,7 @@
       "import": "Import",
       "importing": "Importing…",
       "done": "Done: {created} new customers, {updated} existing customers updated.",
-      "skipped": "{n} rows not imported (invalid phone)",
+      "skipped": "{n} rows not imported (invalid phone, or the number is already with another employee)",
       "row": "Row {row}"
     },
     "importLink": "Import",

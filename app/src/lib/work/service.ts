@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { contactByPhone } from "@/lib/contacts/lookup";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { withActor, type Actor, type Tx } from "@/db/client";
@@ -375,7 +376,11 @@ export async function createContact(actor: Actor, v: { phone: string; name?: str
   return withActor(actor, async (tx) => {
     const owner = privileged(actor) ? (v.ownerUserId ?? null) : actorId(actor);
     if (await contactByPhone(tx, phone)) throw new RuleError("a customer with this number already exists");
-    const [c] = await tx.insert(s.contact).values({ phone, name: v.name?.trim() || null, ownerUserId: owner, source: "manual" }).onConflictDoNothing().returning();
+    // Read back in a second step: an employee may see the row only once it exists, so an insert that
+    // returns it is refused by the visibility rule (contact_select looks the customer up).
+    const id = randomUUID();
+    await tx.insert(s.contact).values({ id, phone, name: v.name?.trim() || null, ownerUserId: owner, source: "manual" }).onConflictDoNothing();
+    const [c] = await tx.select().from(s.contact).where(eq(s.contact.id, id));
     if (!c) throw new RuleError("a customer with this number already exists");
     await audit(tx, actor, "contact", c.id, "created", { owner });
     return c;
