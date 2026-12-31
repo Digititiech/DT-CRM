@@ -15,6 +15,7 @@ import { btnCls, inputCls } from "@/components/ui-classes";
 import { testSmtpAction } from "../actions";
 import { PlatformMailForm } from "./mail-form";
 import { DrivePanel } from "./drive-panel";
+import { tabBar, tabItem } from "@/lib/ui/tab-bar";
 import { MetaPanel } from "./meta-panel";
 import { AnnouncementForm, BillingForm, GeneralForm, LegalForm, LogoForm, NewCompanyForm, OperatorForm, SeoForm } from "./config-forms";
 import { siteUrl, siteWords } from "@/lib/seo";
@@ -46,23 +47,21 @@ export default async function PlatformSettings({ searchParams }: { searchParams:
         {cfg.updatedAt && <span className="text-xs text-subtle">{t("lastSaved", { when: fmt.relativeTime(cfg.updatedAt) })}</span>}
       </div>
 
-      <div className="grid gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
-        <nav aria-label={t("title")} className="flex gap-1 overflow-x-auto md:flex-col">
+      <div className="flex flex-col gap-4">
+        <nav aria-label={t("title")} className={tabBar}>
           {TABS.map((k) => (
             <Link
               key={k}
               href={`/platform/settings?tab=${k}`}
               aria-current={tab === k ? "page" : undefined}
-              className={`flex shrink-0 items-start gap-3 rounded-[12px] px-3 py-2.5 text-sm ${tab === k ? "bg-surface font-semibold shadow-[0_0_0_1px_var(--line)]" : "text-muted hover:bg-surface/60 hover:text-foreground"}`}
+              title={t(`tab_${k}_sub`)}
+              className={tabItem(tab === k)}
             >
-              <Icon name={ICONS[k] as "settings"} size={18} />
-              <span className="flex flex-col">
-                <span>{t(`tab_${k}`)}</span>
-                <span className="hidden text-xs font-normal text-subtle md:block">{t(`tab_${k}_sub`)}</span>
-              </span>
-              {k === "announcement" && cfg.announcement.active && <span className="ms-auto mt-1 h-2 w-2 rounded-full bg-ok" aria-label={t("a_on")} />}
-              {k === "legal" && !cfg.legal.privacyAr && !cfg.legal.termsAr && <span className="ms-auto mt-1 h-2 w-2 rounded-full bg-warn" aria-label={t("lg_empty")} />}
-              {k === "mail" && !smtp && <span className="ms-auto mt-1 h-2 w-2 rounded-full bg-danger" aria-label={t("m_missing")} />}
+              <Icon name={ICONS[k] as "settings"} size={17} />
+              {t(`tab_${k}`)}
+              {k === "announcement" && cfg.announcement.active && <span className="h-2 w-2 shrink-0 rounded-full bg-ok" aria-label={t("a_on")} />}
+              {k === "legal" && !cfg.legal.privacyAr && !cfg.legal.termsAr && <span className="h-2 w-2 shrink-0 rounded-full bg-warn" aria-label={t("lg_empty")} />}
+              {k === "mail" && !smtp && <span className="h-2 w-2 shrink-0 rounded-full bg-danger" aria-label={t("m_missing")} />}
             </Link>
           ))}
         </nav>

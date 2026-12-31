@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Icon, type IconName } from "@/components/icons";
+import { tabBar, tabItem } from "@/lib/ui/tab-bar";
 
 export type SettingsTab = { id: string; title: string; sub: string; icon: IconName; dot?: "ok" | "warn" | "danger" };
 
 /**
- * Settings sections as tabs, in the platform settings' style: a list of tabs (icon, title, one
- * line) beside one panel at a time. All panels stay mounted (hidden ones keep their inputs, so a
+ * A settings page's sections as one bar on top of it (owner, 2026-12-31: never a second list beside
+ * the settings menu), one panel at a time. All panels stay mounted (hidden ones keep their inputs, so a
  * form spanning tabs still sends everything). The open tab is kept in the address (?tab=), and
  * an old #section link opens its tab.
  */
@@ -28,10 +29,15 @@ export function SettingsTabs({ tabs, label, children }: { tabs: SettingsTab[]; l
     u.hash = "";
     window.history.replaceState(null, "", u);
   }
+  // On a phone the open tab may be further along the bar.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    bar.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab]);
   const cur = tabs.find((x) => x.id === tab) ?? tabs[0];
   return (
-    <div className="grid gap-5 md:grid-cols-[230px_minmax(0,1fr)]">
-      <nav aria-label={label} role="tablist" aria-orientation="vertical" className="flex gap-1 overflow-x-auto md:flex-col">
+    <div className="flex flex-col gap-4">
+      <div ref={bar} aria-label={label} role="tablist" className={tabBar}>
         {tabs.map((k) => (
           <button
             key={k.id}
@@ -40,18 +46,16 @@ export function SettingsTabs({ tabs, label, children }: { tabs: SettingsTab[]; l
             id={`tab-${k.id}`}
             aria-selected={tab === k.id}
             aria-controls={`panel-${k.id}`}
+            title={k.sub}
             onClick={() => open(k.id)}
-            className={`flex shrink-0 items-start gap-3 rounded-[12px] px-3 py-2.5 text-start text-sm ${tab === k.id ? "bg-surface font-semibold shadow-[0_0_0_1px_var(--line)]" : "text-muted hover:bg-surface/60 hover:text-foreground"}`}
+            className={tabItem(tab === k.id)}
           >
-            <Icon name={k.icon} size={18} className="mt-0.5 shrink-0" />
-            <span className="flex flex-col">
-              <span>{k.title}</span>
-              <span className="hidden text-xs font-normal text-subtle md:block">{k.sub}</span>
-            </span>
-            {k.dot && <span className={`ms-auto mt-1.5 h-2 w-2 shrink-0 rounded-full ${k.dot === "ok" ? "bg-ok" : k.dot === "warn" ? "bg-warn" : "bg-danger"}`} />}
+            <Icon name={k.icon} size={17} className="shrink-0" />
+            {k.title}
+            {k.dot && <span className={`h-2 w-2 shrink-0 rounded-full ${k.dot === "ok" ? "bg-ok" : k.dot === "warn" ? "bg-warn" : "bg-danger"}`} />}
           </button>
         ))}
-      </nav>
+      </div>
       <div className="min-w-0">
         {tabs.map((k) => (
           <div key={k.id} id={`panel-${k.id}`} role="tabpanel" aria-labelledby={`tab-${k.id}`} hidden={k.id !== cur?.id}>
