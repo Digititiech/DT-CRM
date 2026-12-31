@@ -381,6 +381,9 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
   - (2026-12-31) An employee's insert into contact must NOT use `.returning()`: the visibility rule looks the row up and refuses it. Make the id first,
     insert, then select (createContact, importContactsCsv). Test new writes as an employee, not only as a manager.
     withActor (db/client.ts plainError) replaces a database error's text with DB_ERROR, so queries and values never reach a screen; read `cause` for the reason.
+  - [x] (2026-12-31, migration 0067, after a privacy complaint) app.agent_uses_number counts LIVE numbers only. Before, the history record counted as
+    everyone's: "all chats" staff could open every customer's old chats by search, and any employee the groups of a deleted number. Old chats: the
+    responsible and managers; "all chats" staff only through a customer on their live number. The employees page says whose chats each one reads.
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).

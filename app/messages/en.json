@@ -562,6 +562,10 @@
         "actions": ""
       },
       "seesAll": "All customers",
+      "chatsAll": "Reads all the company's chats",
+      "chatsNumbers": "Reads every chat on their numbers",
+      "chatsOwn": "Reads their own customers' chats only",
+      "chatsNone": "Does not read chats",
       "seesOwn": "Own and followed customers",
       "statusActive": "Active",
       "edit": "Edit",

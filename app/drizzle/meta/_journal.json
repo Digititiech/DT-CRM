@@ -470,6 +470,13 @@
       "when": 1799600000000,
       "tag": "0066_meta_links",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1799700000000,
+      "tag": "0067_old_chats_private",
+      "breakpoints": true
     }
   ]
 }

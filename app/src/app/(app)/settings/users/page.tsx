@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { getDb, withActor } from "@/db/client";
 import * as s from "@/db/schema";
-import { hasExtra, type Permissions } from "@/lib/permissions/features";
+import { can, hasExtra, type Permissions } from "@/lib/permissions/features";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
@@ -68,6 +68,8 @@ export default async function Users() {
             {users.map((x) => {
               const seesAll = x.role !== "agent" || hasExtra({ role: x.role, platformRole: null, permissions: (x.permissions ?? {}) as Permissions }, me.companyFeatures, "contacts", "see_all");
               const nums = numbersOf(x.id);
+              const who = { role: x.role, platformRole: null, permissions: (x.permissions ?? {}) as Permissions };
+              const chats = !can(who, me.companyFeatures, "inbox") ? "chatsNone" : x.role !== "agent" ? "chatsAll" : hasExtra(who, me.companyFeatures, "inbox", "all_chats") ? "chatsNumbers" : "chatsOwn";
               return (
                 <tr key={x.id} className="border-t border-line-soft">
                   <td className="px-3 py-3 ps-4">
@@ -80,7 +82,7 @@ export default async function Users() {
                     </div>
                   </td>
                   <td className="px-3 py-3"><span className={`rounded-md px-2 py-0.5 text-xs ${roleStyle[x.role]}`}>{t(`roles.${x.role}`)}</span></td>
-                  <td className="px-3 py-3 text-gray-700">{seesAll ? tt("seesAll") : tt("seesOwn")}</td>
+                  <td className="px-3 py-3 text-gray-700">{seesAll ? tt("seesAll") : tt("seesOwn")}<span className={`block text-xs ${chats === "chatsAll" ? "font-semibold text-amber-800" : "text-subtle"}`}>{tt(chats)}</span></td>
                   <td className="px-3 py-3 text-gray-700">{nums.length ? nums.join("، ") : tt("none")}</td>
                   <td className="px-3 py-3">
                     {!withLogin.has(x.loginUserId ?? x.id) ? (

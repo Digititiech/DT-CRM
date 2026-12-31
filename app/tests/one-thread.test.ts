@@ -9,7 +9,7 @@ import * as s from "../src/db/schema";
 import { mergeContacts } from "../src/lib/contacts/merge";
 import { ingestEvent } from "../src/lib/inbox/ingest";
 import { openedThread, sendReceipts, setRead, unreadTotals } from "../src/lib/inbox/reads";
-import { getThread, listConversations, sendInConversation } from "../src/lib/inbox/service";
+import { getThread, listConversations, searchCustomers, sendInConversation } from "../src/lib/inbox/service";
 import { chatForContact } from "../src/lib/inbox/start";
 import { GowaProvider } from "../src/lib/messaging/gowa";
 import { setMessagingForTests } from "../src/lib/messaging";
@@ -203,6 +203,23 @@ describe("customer service with all chats", () => {
   it("old history alone opens nothing", async () => {
     await owner.pool.query(`UPDATE whatsapp_number SET status = 'archive' WHERE id = $1`, [nAli]);
     expect((await listConversations(cs)).map((r) => r.contactId)).toEqual([]);
+    // Not by search, by address, by the messages themselves, nor with "sees all customers" on top.
+    const id = (await listConversations(boss))[0].id;
+    for (const who of [cs, { ...cs, seeAll: true }, sara, { ...sara, seeAll: true }]) {
+      expect(await listConversations(who)).toEqual([]);
+      expect(await getThread(who, id)).toBeNull();
+      expect(await withActor(who, (tx) => tx.select().from(s.message), app.db)).toEqual([]);
+    }
+    expect(await searchCustomers(cs, "مريم")).toEqual([]);
+    expect((await getThread(ali, id))!.messages).toHaveLength(1); // the responsible keeps it
+  });
+  it("the groups of a deleted number stay with managers", async () => {
+    const [g] = await owner.db.insert(s.contact).values({ phone: "120363@g.us", name: "مجموعة", isGroup: true }).returning();
+    await owner.db.insert(s.conversation).values({ contactId: g.id, numberId: nCs });
+    const sees = async (a: Parameters<typeof withActor>[0]) => (await withActor(a, (tx) => tx.select().from(s.conversation).where(eq(s.conversation.contactId, g.id)), app.db)).length;
+    expect([await sees(cs), await sees(sara), await sees(boss)]).toEqual([1, 0, 1]);
+    await owner.pool.query(`UPDATE whatsapp_number SET status = 'archive' WHERE id = $1`, [nCs]);
+    expect([await sees(cs), await sees(sara), await sees({ ...sara, seeAll: true }), await sees(boss)]).toEqual([0, 0, 0, 1]);
   });
 });
 
