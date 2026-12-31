@@ -191,7 +191,7 @@ Each device is turned on separately. Do it on your phone and your computer if yo
 
 المتابع يرى ملف العميل، ولا يرى محادثاته. وخدمة العملاء يمكن أن تُعطى صلاحية كل محادثات أرقامها والرد عليها. إذا كتب عميل على رقم تعمل عليه، ترى محادثته كاملة حتى لو كان مسؤوله موظفاً آخر.
 
-المحادثات القديمة المستوردة ومحادثات الأرقام المحذوفة يقرؤها مسؤول العميل والمدراء فقط. ولمراجعة من يقرأ ماذا في شركتك، انظر عمود «[[settings.team.cols.sees]]» في صفحة الموظفين.
+المحادثات القديمة المستوردة ومحادثات الأرقام المحذوفة يقرؤها مسؤول العميل والمدراء فقط. ولمراجعة من يقرأ ماذا في شركتك، افتح [[nav.settings]] › [[settings.menu.privacy]].
 
 ## المسؤول والبطاقات يتحركان معاً
 إسناد بطاقة إلى موظف يجعله مسؤول العميل. وتغيير مسؤول العميل ينقل بطاقاته المفتوحة.
@@ -217,7 +217,7 @@ The customer's owner sees the whole chat, on every number and with everyone who 
 
 A follower sees the customer's file, not the chats. Customer service can be given all chats on their numbers, and reply. When a customer writes to a number they work on, they see the whole chat, even if another employee owns the customer.
 
-Old imported chats, and chats of deleted numbers, are read only by the customer's owner and the admins. To check who reads what in your company, see the "[[settings.team.cols.sees]]" column on the employees page.
+Old imported chats, and chats of deleted numbers, are read only by the customer's owner and the admins. To check who reads what in your company, open [[nav.settings]] › [[settings.menu.privacy]].
 
 ## Owner and cards move together
 Assigning a card to an employee makes them the customer's owner. Changing a customer's owner moves their open cards.

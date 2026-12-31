@@ -158,6 +158,7 @@ export const PLATFORM_ENDPOINTS: PEndpointGroup[] = [
     key: "system", ar: "النظام", en: "System",
     endpoints: [
       { method: "GET", path: "/system", scope: "system:read", ar: "حالة قاعدة البيانات والبريد والنسخ الاحتياطي والأرقام المنفصلة", en: "Database, mail, backups and disconnected numbers" },
+      { method: "GET", path: "/privacy", scope: "system:read", ar: "نتيجة آخر فحص خصوصية، ومن يقرأ محادثات غيره في كل شركة", en: "The last privacy check, and who reads other people's chats in each company" },
       { method: "POST", path: "/system/backup", scope: "system:write", ar: "طلب نسخة احتياطية الآن", en: "Request a backup now" },
       { method: "GET", path: "/demo", scope: "system:read", ar: "الحساب التجريبي ورابط الزائر", en: "The demo account and visitor link" },
       { method: "PATCH", path: "/demo", scope: "system:write", ar: "تشغيل رابط الزائر أو إيقافه أو تجديده", en: "Switch the visitor link on or off, or renew it", body: [{ name: "link_on", type: "boolean", required: true, ar: "الرابط يعمل", en: "Link is on" }, { name: "renew", type: "boolean", ar: "رابط جديد وإبطال السابق", en: "A new link; the old one stops" }] },

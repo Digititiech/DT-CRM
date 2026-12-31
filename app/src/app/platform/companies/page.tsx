@@ -1,7 +1,7 @@
 import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { requireSession } from "@/lib/guard";
+import { requirePlatform } from "@/lib/guard";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { getPlans, PLAN_KEYS, totalLimit } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
@@ -15,7 +15,7 @@ const STATUS: Record<string, string> = { active: "bg-green-100 text-green-800", 
 
 /** All companies with their package, state and usage against limits. */
 export default async function Companies({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; plan?: string; new?: string }> }) {
-  const u = await requireSession();
+  const u = await requirePlatform("companies.view");
   const sp = await searchParams;
   const t = await getTranslations("platform.companiesPage");
   const fmt = await getFormatter();

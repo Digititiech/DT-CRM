@@ -171,7 +171,7 @@ export const ENDPOINTS: EndpointGroup[] = [
   {
     key: "company", ar: "الشركة", en: "Company",
     endpoints: [
-      { method: "GET", path: "/users", scope: "users:read", ar: "الموظفون وأدوارهم", en: "Employees and their roles" },
+      { method: "GET", path: "/users", scope: "users:read", ar: "الموظفون وأدوارهم، وأي محادثات يقرأ كل منهم (reads_chats: all أو numbers أو own أو none)", en: "Employees, their roles, and whose chats each one reads (reads_chats: all, numbers, own or none)" },
       { method: "GET", path: "/reports/overview", scope: "reports:read", ar: "أرقام الفترة: العملاء الجدد، البطاقات، الرسائل، زمن أول رد", en: "Period figures: new customers, cards, messages, first-reply time", query: [{ name: "range", type: "today | yesterday | 7d | 30d | 90d | month | lastmonth | year", ar: "فترة جاهزة (الافتراضي 30d)", en: "A ready period (default 30d)" }, { name: "from", type: "YYYY-MM-DD", ar: "من", en: "From" }, { name: "to", type: "YYYY-MM-DD", ar: "إلى", en: "To" }] },
     ],
   },

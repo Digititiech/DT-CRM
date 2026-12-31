@@ -21,7 +21,7 @@ const cell = (v: unknown) => {
 export async function GET(req: Request) {
   const u = await getSessionUser();
   if (!u?.companyId) return new Response("unauthorized", { status: 401 });
-  if (u.role !== "admin" && !hasExtra(u, u.companyFeatures, "work", "export")) return new Response("forbidden", { status: 403 });
+  if (!hasExtra(u, u.companyFeatures, "work", "export")) return new Response("forbidden", { status: 403 });
   const p = new URL(req.url).searchParams;
   const typeKey = p.get("type") ?? "";
   const ids = p.get("ids") ? p.get("ids")!.split(",").filter((x) => /^[0-9a-f-]{36}$/.test(x)) : null;

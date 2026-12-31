@@ -562,10 +562,6 @@
         "actions": ""
       },
       "seesAll": "All customers",
-      "chatsAll": "Reads all the company's chats",
-      "chatsNumbers": "Reads every chat on their numbers",
-      "chatsOwn": "Reads their own customers' chats only",
-      "chatsNone": "Does not read chats",
       "seesOwn": "Own and followed customers",
       "statusActive": "Active",
       "edit": "Edit",
@@ -579,7 +575,11 @@
         "enable": "Can use the platform console",
         "note": "They see a Platform console link in their menu, and every visit to a subscriber company is logged. Permissions inside the platform CRM itself are set in the table below."
       },
-      "sharedAccount": "The platform manages this employee's email and password. You manage their role and permissions in your company here."
+      "sharedAccount": "The platform manages this employee's email and password. You manage their role and permissions in your company here.",
+      "chats_all": "Reads all the company's chats",
+      "chats_numbers": "Reads every chat on their numbers",
+      "chats_own": "Reads their own customers' chats only",
+      "chats_none": "Does not read chats"
     },
     "navTemplates": "Message templates",
     "navForms": "Forms",
@@ -753,7 +753,8 @@
         "whatsapp_number": "WhatsApp number",
         "message_template": "Template",
         "form": "Form",
-        "contact_list": "Customer list"
+        "contact_list": "Customer list",
+        "chat": "Chat opened"
       }
     },
     "navAudit": "Audit log",
@@ -848,9 +849,30 @@
       "flows_k": "flow workflow schedule subscription invoice reminder wait automatic",
       "meta": "Instagram and Messenger",
       "meta_d": "Link a Facebook page and Instagram account",
-      "meta_k": "meta instagram insta facebook messenger page link"
+      "meta_k": "meta instagram insta facebook messenger page link",
+      "privacy": "Privacy",
+      "privacy_d": "Who reads chats, and who opened them",
+      "privacy_k": "privacy who read chats opened spying confidential خصوصية محادثات"
     },
-    "adminLimits": "A company admin has everything except what you limit here: any feature set to hidden or read, or an extra unticked, is really taken away in the app and settings. Staff & permissions always stays, so the company can never be locked out."
+    "adminLimits": "A company admin has everything except what you limit here: any feature set to hidden or read, or an extra unticked, is really taken away in the app and settings. Staff & permissions always stays, so the company can never be locked out.",
+    "privacy": {
+      "title": "Privacy",
+      "help": "Who can read chats in your company, and who opened a chat that is not their customer's.",
+      "who": "Who reads what",
+      "whoHelp": "To change what someone reads, press their name and edit their role or permissions.",
+      "isAdmin": "Company admin",
+      "views": "Who opened other people's chats",
+      "viewsHelp": "Everyone who opens the chat of a customer owned by someone else is recorded, once a day per customer. Nobody can delete the record.",
+      "person": "Person",
+      "everyone": "Everyone",
+      "show": "Show",
+      "noViews": "Nobody has opened a chat outside their own customers since recording began.",
+      "line": "<b>{who}</b> opened the chat of <b>{customer}</b>, owned by {owner}",
+      "platformTeam": "Platform team",
+      "deletedCustomer": "a deleted customer",
+      "formerOwner": "a former employee",
+      "older": "Older"
+    }
   },
   "contacts": {
     "title": "Customers",
@@ -1442,7 +1464,8 @@
       "house": "Platform CRM",
       "security": "Security",
       "securityNotice": "Your account reaches every company with only a password. Turn on two-step sign-in.",
-      "api": "API"
+      "api": "API",
+      "privacy": "Privacy"
     },
     "home": {
       "title": "Overview",
@@ -2119,6 +2142,31 @@
       "x_graphVersion": "Write the version like this: v27.0",
       "x_configs": "A configuration number is digits only.",
       "x_other": "Not saved. Try again."
+    },
+    "privacy": {
+      "title": "Privacy",
+      "help": "A daily check that every employee reads only what is theirs, in every company.",
+      "never": "The check has not run yet",
+      "good": "Every employee reads only what is theirs",
+      "bad": "The check found {n} things that need you",
+      "when": "Last check {at}: {people} users in {companies} companies.",
+      "run": "Check now",
+      "leak": "{company}: {person} can read {n} {what} they are not entitled to.",
+      "what": {
+        "chats": "chats",
+        "customers": "customers",
+        "cards": "cards",
+        "finance": "finance documents",
+        "other_company": "of another company's records"
+      },
+      "failed": "{company}: the check did not finish.",
+      "access": "Who reads other people's chats in each company",
+      "accessHelp": "The company gave its staff these permissions. Review them with its admin when you get a complaint.",
+      "all": "Read all the company's chats",
+      "numbers": "Read every chat on their numbers",
+      "customers": "See all customers, not their chats",
+      "own": "Read their own customers' chats only",
+      "nobody": "Nobody"
     }
   },
   "tasks": {

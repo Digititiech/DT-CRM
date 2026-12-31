@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { requireSession } from "@/lib/guard";
+import { requirePlatform } from "@/lib/guard";
 import { getPlans, PLAN_CURRENCIES, PLAN_KEYS } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
 import { canPlatform } from "@/lib/platform/staff";
@@ -11,7 +11,7 @@ import { savePlansAction } from "../actions";
 
 /** The package matrix: every feature × basic / pro / full, plus limits. */
 export default async function Plans() {
-  const u = await requireSession();
+  const u = await requirePlatform("plans");
   const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   if (!canPlatform(me, "plans")) redirect("/platform");
   const t = await getTranslations("platform.plans");

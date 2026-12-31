@@ -1,6 +1,7 @@
 import { legsOf, markLegsRead } from "./reads";
 import { sendLeg } from "./numbers";
 import { agentContactScope } from "@/lib/visibility";
+import { noteChatViewed } from "@/lib/privacy/log";
 import { and, asc, desc, eq, exists, gt, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { withActor, withSystem, type Actor, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
@@ -131,6 +132,7 @@ export async function getThread(actor: Actor, conversationId: string, limit = 30
       .orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`);
     const [contact] = await tx.select().from(s.contact).where(eq(s.contact.id, t.contactId));
     if (!contact || !channels.length) return null;
+    await noteChatViewed(tx, actor, contact);
     const [star] = await tx.select({ c: s.conversationStar.conversationId }).from(s.conversationStar).where(and(inArray(s.conversationStar.conversationId, t.ids), eq(s.conversationStar.userId, uidOf(actor)))).limit(1);
     const here = channels.find((c) => c.conversationId === conversationId) ?? channels[0];
     const messages = (await tx.select().from(s.message).where(inArray(s.message.conversationId, t.ids)).orderBy(desc(s.message.createdAt)).limit(limit)).reverse();

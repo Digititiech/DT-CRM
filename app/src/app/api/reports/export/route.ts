@@ -11,7 +11,7 @@ import * as s from "@/db/schema";
 export async function GET(req: Request) {
   const u = await getSessionUser();
   if (!u?.companyId) return new Response("unauthorized", { status: 401 });
-  if (u.role !== "admin" && !hasExtra(u, u.companyFeatures, "reports", "export")) return new Response("forbidden", { status: 403 });
+  if (!hasExtra(u, u.companyFeatures, "reports", "export")) return new Response("forbidden", { status: 403 });
   const p = new URL(req.url).searchParams;
   const d = Number(p.get("days"));
   const days = ([7, 30, 90, 365].includes(d) ? d : 30) as Period;

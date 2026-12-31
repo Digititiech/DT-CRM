@@ -197,7 +197,7 @@ Whoever opens it is signed in for 8 hours without a password. To cancel a link y
     },
   },
   {
-    slug: "platform-team", category: "platform", platform: true, pages: ["/platform/staff", "/platform/security", "/platform/audit", "/platform/reports"], related: ["platform-house", "platform-backups"],
+    slug: "platform-team", category: "platform", platform: true, pages: ["/platform/staff", "/platform/security", "/platform/audit", "/platform/reports", "/platform/privacy"], related: ["platform-house", "platform-backups"],
     ar: {
       title: "المستخدمون وفريق المنصة والأمان", summary: "أدر كل المستخدمين، وأضف موظفاً إلى أكثر من شركة، وفعّل التحقق بخطوتين.", keywords: "كل المستخدمين موظف في شركتين اكثر من شركة كلمة مرور تحقق بخطوتين 2fa authenticator رمز طوارئ موظف المنصة صلاحيات سجل المنصة",
       body: `
@@ -226,6 +226,9 @@ Whoever opens it is signed in for 8 hours without a password. To cancel a link y
 
 ## الرمز مرفوض
 تأكد أن وقت الهاتف مضبوط تلقائياً.
+
+## الخصوصية
+[[platform.nav.privacy]] يعرض نتيجة الفحص اليومي على بيانات كل الشركات، ومن يقرأ محادثات غيره في كل شركة. إذا وجد الفحص خلافاً يصلك بريد فوراً.
 
 ## السجل
 [[platform.nav.audit]] يعرض كل ما فعله الفريق، ومنه كل دخول إلى شركة.
@@ -259,6 +262,9 @@ To take them out of a company, open it from their page, hand their work to a col
 
 ## The code is refused
 Check that the phone's clock is set automatically.
+
+## Privacy
+[[platform.nav.privacy]] shows the result of the daily check over every company's data, and who reads other people's chats in each company. If the check finds a difference you get an email at once.
 
 ## The log
 [[platform.nav.audit]] shows everything the team did, including each time a company was entered.

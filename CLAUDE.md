@@ -384,6 +384,12 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
   - [x] (2026-12-31, migration 0067, after a privacy complaint) app.agent_uses_number counts LIVE numbers only. Before, the history record counted as
     everyone's: "all chats" staff could open every customer's old chats by search, and any employee the groups of a deleted number. Old chats: the
     responsible and managers; "all chats" staff only through a customer on their live number. The employees page says whose chats each one reads.
+  - [x] **Privacy governance (owner, 2026-12-31: gaps are never acceptable), `docs/privacy-governance.md`: read it before touching access.** Every table has
+    a class in lib/privacy/registry.ts, every SECURITY DEFINER function and public address is listed there with a reason; tests/privacy.test.ts fails otherwise
+    and must never be loosened. Every page, route and action guards itself (a layout is not a guard; platform pages: requirePlatform(perm)).
+    Daily check on real data (lib/privacy/check.ts, worker, 3 min after start), mail on any difference; Platform → Privacy. Viewing log: audit_log entity
+    "chat", Settings → Privacy. Finance (0068): an employee sees documents of customers they see or made themselves; all = finance reports extra or see_all
+    (Actor.fin). **Publishing: push the approved commit to the branch `publish`, never to main; CI tests it and moves main, which the server follows.**
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
     when Thawani is connected; an AI-agents article when they exist. The avoid-ban title must not say «حظر»; its frank text stays.
     Its section «واتساب المعتمد: قريباً» (owner's choice) changes when the official Cloud API is really built (catalog key whatsapp_cloud).

@@ -477,6 +477,13 @@
       "when": 1799700000000,
       "tag": "0067_old_chats_private",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1799800000000,
+      "tag": "0068_finance_private",
+      "breakpoints": true
     }
   ]
 }

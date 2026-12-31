@@ -3,7 +3,7 @@ import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { requireSession } from "@/lib/guard";
+import { requirePlatform } from "@/lib/guard";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { extrasOf, getPlans, serviceNotice, subscriptionPrice, totalLimit, PLAN_KEYS } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
@@ -20,7 +20,7 @@ const dateInput = (d: Date | null) => (d ? new Date(d.getTime() + 4 * 3_600_000)
 /** One company: service state and dates, package, usage against limits, feature overrides, notes. */
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const u = await requireSession();
+  const u = await requirePlatform("companies.view");
   const t = await getTranslations("platform.company");
   const tc = await getTranslations("platform.companiesPage");
   const locale = await getLocale();

@@ -1,14 +1,14 @@
 import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { requireSession } from "@/lib/guard";
+import { requirePlatform } from "@/lib/guard";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { getPlans, serviceNotice, PLAN_KEYS } from "@/lib/platform/plans";
 import { getPlatformConfig } from "@/lib/platform/config";
 
 /** What needs the platform team today: companies by state, numbers down, renewals due. */
 export default async function PlatformHome() {
-  const u = await requireSession();
+  const u = await requirePlatform("companies.view");
   const t = await getTranslations("platform.home");
   const tc = await getTranslations("platform.companiesPage");
   const fmt = await getFormatter();

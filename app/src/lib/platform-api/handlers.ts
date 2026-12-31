@@ -6,6 +6,7 @@
  * keys, platform-team accounts and their access, the mail server, Google Drive and the recovery key, and the
  * keeping period of deleted companies.
  */
+import { accessByCompany, lastPrivacyCheck } from "@/lib/privacy/check";
 import { eq, ne, sql } from "drizzle-orm";
 import { getDb, withSystem } from "@/db/client";
 import * as s from "@/db/schema";
@@ -424,6 +425,13 @@ export const HANDLERS: Record<string, Handler> = {
     const [mail, b, all] = await Promise.all([mailReady(), backupStatus(), companiesWithStats(by(c))]);
     await getDb().execute(sql`select 1`);
     return { database: true, mail_ready: mail, backup: { on: b.on, last_at: b.lastAt, sets: b.sets, running: b.running, error: b.error }, numbers_disconnected: all.filter((x) => x.stats?.numbers_down).map((x) => ({ company_id: x.id, company: x.name, count: x.stats!.numbers_down })) };
+  },
+  "GET /privacy": async () => {
+    const [last, companies] = await Promise.all([lastPrivacyCheck(), accessByCompany()]);
+    return {
+      last_check: last && { at: last.at, companies: last.companies, people: last.people, differences: last.leaks.map((l) => ({ company_id: l.companyId, company: l.company, person: l.person, what: l.what, count: l.n })), failed: last.failed },
+      companies: companies.map((c) => ({ company_id: c.id, company: c.name, people: c.people.map((p) => ({ id: p.id, name: p.name, role: p.role === "agent" ? "employee" : "manager", reads_chats: p.chats, sees_all_customers: p.allCustomers })) })),
+    };
   },
   "POST /system/backup": async () => {
     await requestBackup().catch(() => {

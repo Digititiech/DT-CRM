@@ -23,3 +23,16 @@ jobs:
       - run: npx vitest run
       - run: npm run build
         env: { DATABASE_URL: postgresql://x@localhost/x, BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef }
+  # The production server follows main. Main is moved here, and only here: push an approved release to the
+  # branch "publish"; when every test above has passed, main moves to it. Nothing untested reaches customers.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/publish'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    concurrency: { group: publish, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Move main to this commit (forward only)
+        run: git push origin "$GITHUB_SHA:refs/heads/main"

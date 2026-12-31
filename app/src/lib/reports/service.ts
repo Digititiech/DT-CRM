@@ -52,7 +52,7 @@ export async function reportData(actor: Actor, days: Period) {
   });
 }
 
-/** Audit log page: newest first, optional filters, paged by id. */
+/** Audit log page (chat views have their own page, Settings → Privacy, and show here only when asked for): newest first, optional filters, paged by id. */
 export async function auditEntries(actor: Actor, opts: { entity?: string | null; userId?: string | null; before?: number | null; limit?: number } = {}) {
   if (!manager(actor)) throw new Error("not allowed");
   const limit = Math.min(opts.limit ?? 100, 200);
@@ -62,7 +62,7 @@ export async function auditEntries(actor: Actor, opts: { entity?: string | null;
       await tx.execute<{ id: number; at: Date; actor: string | null; entity: string; entity_id: string; action: string; data: Record<string, unknown> }>(sql`
         SELECT a.id, a.at, u.name AS actor, a.entity, a.entity_id, a.action, a.data
         FROM audit_log a LEFT JOIN "user" u ON u.id = a.actor_user_id
-        WHERE (${entity}::text IS NULL OR a.entity = ${entity}::text)
+        WHERE (a.entity = ${entity}::text OR (${entity}::text IS NULL AND a.entity <> 'chat'))
           AND (${userId}::text IS NULL OR a.actor_user_id = ${userId}::text)
           AND (${before}::bigint IS NULL OR a.id < ${before}::bigint)
         ORDER BY a.id DESC LIMIT ${limit}`)

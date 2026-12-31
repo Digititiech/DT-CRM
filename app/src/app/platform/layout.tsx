@@ -26,6 +26,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     { href: "/platform/plans", label: t("plans"), perm: "plans" },
     { href: "/platform/staff", label: t("staff"), perm: "staff" },
     { href: "/platform/reports", label: t("reports"), perm: "reports" },
+    { href: "/platform/privacy", label: t("privacy"), perm: "staff" },
     { href: "/platform/audit", label: t("audit"), perm: "audit" },
     { href: "/platform/bin", label: t("bin"), perm: "companies.edit" },
     { href: "/platform/settings", label: t("mail"), perm: "mail" },

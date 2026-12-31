@@ -1,3 +1,5 @@
+import { chatAccess, seesAllCustomers } from "@/lib/privacy/access";
+import type { CompanyFeatures } from "@/lib/permissions/features";
 import { getCompanySettings } from "@/lib/settings/company";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
@@ -281,9 +283,9 @@ export async function listCampaignsApi(tx: Tx) {
 
 /* ---------------------------------------------------------------- company */
 
-export async function listUsersApi(tx: Tx) {
-  const rows = await tx.select({ id: s.user.id, name: s.user.name, email: s.user.email, role: s.user.role, active: s.user.active }).from(s.user).where(isNull(s.user.platformRole)).orderBy(asc(s.user.name));
-  return { items: rows.map((u) => ({ ...u, role: u.role === "agent" ? "employee" : "manager" })) };
+export async function listUsersApi(tx: Tx, features: CompanyFeatures) {
+  const rows = await tx.select({ id: s.user.id, name: s.user.name, email: s.user.email, role: s.user.role, active: s.user.active, permissions: s.user.permissions }).from(s.user).where(isNull(s.user.platformRole)).orderBy(asc(s.user.name));
+  return { items: rows.map(({ permissions, ...u }) => ({ ...u, role: u.role === "agent" ? "employee" : "manager", reads_chats: chatAccess({ role: u.role, permissions }, features), sees_all_customers: seesAllCustomers({ role: u.role, permissions }, features) })) };
 }
 
 export async function reportOverview(companyId: string, u: URL) {

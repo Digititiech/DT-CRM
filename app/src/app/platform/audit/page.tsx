@@ -2,7 +2,7 @@ import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { requireSession } from "@/lib/guard";
+import { requirePlatform } from "@/lib/guard";
 import { getDb } from "@/db/client";
 import * as s from "@/db/schema";
 import { platformAudit } from "@/lib/platform/stats";
@@ -10,7 +10,7 @@ import { canPlatform } from "@/lib/platform/staff";
 
 /** Everything the platform team did, entering companies included. */
 export default async function PlatformAudit({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
-  const u = await requireSession();
+  const u = await requirePlatform("audit");
   const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
   if (!canPlatform(me, "audit")) redirect("/platform");
   const t = await getTranslations("platform.audit");

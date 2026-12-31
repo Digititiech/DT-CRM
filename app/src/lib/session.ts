@@ -141,6 +141,7 @@ export function actorOf(u: SessionUser): Actor {
     seeAll: hasExtra(u, u.companyFeatures, "contacts", "see_all"),
     teamTasks: hasExtra(u, u.companyFeatures, "tasks", "team"),
     allChats: hasExtra(u, u.companyFeatures, "inbox", "all_chats"),
+    fin: hasExtra(u, u.companyFeatures, "finance", "reports") ? "all" : hasExtra(u, u.companyFeatures, "finance", "expenses") ? "expenses" : undefined,
   };
 }
 

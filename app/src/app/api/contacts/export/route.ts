@@ -10,7 +10,7 @@ import * as s from "@/db/schema";
 export async function GET(req: Request) {
   const u = await getSessionUser();
   if (!u?.companyId) return new Response("unauthorized", { status: 401 });
-  if (u.role !== "admin" && !hasExtra(u, u.companyFeatures, "contacts", "export")) return new Response("forbidden", { status: 403 });
+  if (!hasExtra(u, u.companyFeatures, "contacts", "export")) return new Response("forbidden", { status: 403 });
   const p = new URL(req.url).searchParams;
   const actor = actorOf(u);
   const people = new Map((await userNames(actor)).map((x) => [x.id, x.name]));

@@ -1,14 +1,14 @@
 import { getDates } from "@/lib/dates-server";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getPlatformConfig } from "@/lib/platform/config";
-import { requireSession } from "@/lib/guard";
+import { requirePlatform } from "@/lib/guard";
 import { archivedCompanies } from "@/lib/delete/service";
 import { ActionForm } from "@/components/action-form";
 import { restoreCompanyAction } from "../actions";
 
 /** Archived companies, waiting 48 hours before they are deleted for good. */
 export default async function Bin() {
-  const u = await requireSession();
+  const u = await requirePlatform("companies.edit");
   const t = await getTranslations("platform.bin");
   const fmt = await getFormatter();
   const dt = await getDates();

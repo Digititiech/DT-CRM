@@ -163,6 +163,55 @@ Card fields are set in [workflows](help:set-up-workflows).
     },
   },
   {
+    slug: "privacy", category: "admin", features: [], pages: ["/settings/privacy"], related: ["who-sees-what", "employees", "audit-log"],
+    ar: {
+      title: "الخصوصية: من يقرأ المحادثات؟", summary: "راجع من يستطيع قراءة المحادثات في شركتك، ومن فتح محادثة ليست لعميله.", keywords: "خصوصية من شاف المحادثة موظف يقرأ محادثات غيره شكوى واتساب الجميع يشوف سرية اطلاع",
+      body: `
+من [[nav.settings]] › [[settings.menu.privacy]]، لمدير الشركة.
+
+## من يقرأ ماذا
+بجانب كل اسم ترى واحدة من هذه:
+- **[[settings.team.chats_all]]:** مدير الشركة.
+- **[[settings.team.chats_numbers]]:** موظف لديه صلاحية خدمة العملاء. يقرأ محادثة كل عميل كتب على رقم يعمل عليه.
+- **[[settings.team.chats_own]]:** الموظف العادي.
+
+لتقليل ما يقرؤه شخص، اضغط اسمه وغيّر دوره إلى موظف، أو ألغِ صلاحية كل محادثات أرقامه.
+
+## من فتح محادثات غيره
+يُسجَّل كل من يفتح محادثة عميل مسؤوله شخص آخر، ومنهم المدراء وفريق المنصة. يظهر الاسم والعميل والوقت، مرة كل يوم لكل عميل.
+
+## المالية
+الموظف يرى فواتير ومدفوعات العملاء الذين يراهم فقط. أرقام الشركة كلها لمن لديه صلاحية التقارير المالية أو يرى كل العملاء.
+
+## الفحص اليومي
+يتأكد النظام كل يوم أن كل موظف يقرأ ما يخصه فقط، ويُنبَّه فريق المنصة فوراً إذا وُجد خلاف.
+`,
+    },
+    en: {
+      title: "Privacy: who reads the chats?", summary: "Review who can read chats in your company, and who opened a chat that is not their customer's.", keywords: "privacy who saw the chat employee reads other chats complaint everyone can see confidential",
+      body: `
+In [[nav.settings]] › [[settings.menu.privacy]], for company admins.
+
+## Who reads what
+Next to each name you see one of these:
+- **[[settings.team.chats_all]]:** a company admin.
+- **[[settings.team.chats_numbers]]:** an employee with the customer service permission. They read the chat of every customer who wrote to a number they work on.
+- **[[settings.team.chats_own]]:** an ordinary employee.
+
+To reduce what someone reads, press their name and change their role to employee, or take away all chats on their numbers.
+
+## Who opened other people's chats
+Everyone who opens the chat of a customer owned by someone else is recorded, admins and the platform's team included. You see the name, the customer and the time, once a day per customer.
+
+## Finance
+An employee sees the invoices and payments of the customers they can see. The whole company's figures are for whoever has the finance reports permission or sees all customers.
+
+## The daily check
+Every day the program checks that each employee reads only what is theirs, and alerts the platform's team at once if something differs.
+`,
+    },
+  },
+  {
     slug: "audit-log", category: "admin", features: ["audit"], pages: ["/settings/audit"], related: ["employees", "merge-archive-delete"],
     ar: {
       title: "سجل التدقيق", summary: "من فعل ماذا ومتى.", keywords: "من حذف من غير سجل العمليات تتبع مراقبة الموظفين audit log",

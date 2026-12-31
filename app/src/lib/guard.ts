@@ -6,12 +6,20 @@
 import { redirect } from "next/navigation";
 import { requireUser, getSessionUser, type SessionUser } from "@/lib/auth";
 import { can, hasExtra, type Level } from "@/lib/permissions/features";
+import { canPlatform, type PlatformPerm } from "@/lib/platform/staff";
 
 export type CompanyUser = SessionUser & { companyId: string };
 
-/** Platform pages: whoever is signed in. The layout checks the role; this one only survives a session that has just ended. */
-export async function requireSession(): Promise<SessionUser> {
-  return (await getSessionUser()) ?? redirect("/login");
+/**
+ * Every platform page guards itself: a layout is not a guard, since the browser can ask for the page alone.
+ * Without the permission: back to the platform's first page, or out of the platform altogether.
+ */
+export async function requirePlatform(perm?: PlatformPerm): Promise<SessionUser> {
+  const u = (await getSessionUser()) ?? redirect("/login");
+  if (!u.platformRole) redirect("/");
+  const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
+  if (perm && !canPlatform(me, perm)) redirect(perm === "companies.view" ? "/" : "/platform");
+  return u;
 }
 
 export async function requireFeature(feature: string, need: Exclude<Level, "hidden"> = "read"): Promise<CompanyUser> {

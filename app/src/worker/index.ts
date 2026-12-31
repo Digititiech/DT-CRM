@@ -222,6 +222,20 @@ void (async () => {
 })();
 void pushLoop();
 void nightly();
+// The privacy check on the real data: a few minutes after every release, then daily.
+void (async () => {
+  await new Promise((r) => setTimeout(r, 180_000));
+  for (;;) {
+    try {
+      const { runPrivacyCheck } = await import("@/lib/privacy/check");
+      const r = await runPrivacyCheck();
+      if (r) console.log(`privacy check: ${r.people} people in ${r.companies} companies, ${r.leaks.length} differences, ${r.failed.length} failed (${Math.round(r.ms / 1000)} s)`);
+    } catch (e) {
+      console.error("privacy check did not run", e instanceof Error ? e.message : e);
+    }
+    await new Promise((r) => setTimeout(r, 24 * 3600_000));
+  }
+})();
 setInterval(nightly, 24 * 60 * 60 * 1000);
 void tick();
 setInterval(tick, EVERY_MS);

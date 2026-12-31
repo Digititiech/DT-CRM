@@ -9,6 +9,8 @@ import { toMinor } from "./money";
  * Amounts are returned in minor units of the company's currency.
  */
 export async function financeReport(actor: Actor, p: { from: string; to: string }) {
+  // The journal holds the whole company's figures, so the permission is checked here too, not only on the page.
+  if (actor.kind === "user" && actor.role === "agent" && actor.fin !== "all") throw new Error("forbidden");
   return withActor(actor, async (tx) => {
     const cs = await getCompanySettings(tx);
     const cur = cs.region.currency;
