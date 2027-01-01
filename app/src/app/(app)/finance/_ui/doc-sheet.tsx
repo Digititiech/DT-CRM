@@ -163,7 +163,7 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
           )}
           {docOff > 0 && (
             <>
-              <dt className="text-gray-500">{t(lineOff ? "dc_doc" : "discount")}{doc.discountKind === "pct" ? <bdi dir="ltr"> {Number(doc.discountValue)}%</bdi> : null}</dt>
+              <dt className="text-gray-500">{t(lineOff ? "dc_doc" : "discount")}{doc.discountKind === "pct" ? <> <bdi dir="ltr">{Number(doc.discountValue)}%</bdi></> : null}</dt>
               <dd dir="ltr" className="text-end tabular-nums">-{m(docOff)}</dd>
             </>
           )}
