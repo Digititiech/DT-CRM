@@ -1,3 +1,4 @@
+import { NavSelect } from "@/components/nav-select";
 import { getCurrency, getDates } from "@/lib/dates-server";
 import { currencySign } from "@/lib/finance/money";
 import { DateInput } from "@/components/date-input";
@@ -109,7 +110,15 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
             </Link>
           )}
         </div>
-        <nav aria-label={t("title")} className="flex gap-1 overflow-x-auto">
+        {types.length > 3 && (
+          <NavSelect
+            label={t("title")}
+            className="mb-3 md:hidden"
+            value={params({ type: typeKey, q: null })}
+            options={types.map((ty) => ({ href: params({ type: ty.key, q: null }), label: `${label(ty.nameAr, ty.nameEn)} (${fmt.number(counts.get(ty.id) ?? 0)})${(fresh.byTypeId.get(ty.id) ?? 0) > 0 ? ` · ${t("newToday", { n: fresh.byTypeId.get(ty.id)! })}` : ""}` }))}
+          />
+        )}
+        <nav aria-label={t("title")} className={`flex-wrap gap-x-1 ${types.length > 3 ? "hidden md:flex" : "flex"}`}>
           {types.map((ty) => {
             const on = ty.key === typeKey;
             return (
@@ -196,10 +205,10 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       ) : (
         <div className="px-4 pb-6 md:px-7">
           <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
-            <table className="w-full min-w-[860px] text-[13px]">
-              <thead>
+            <table className="stack w-full text-[13px] md:min-w-[860px]">
+              <thead className={ab.can("work", "write") ? "stack-pickall" : undefined}>
                 <tr className="bg-[#F9FAFB] text-xs text-gray-600">
-                  {ab.can("work", "write") && <th scope="col" className="w-9 ps-3"><PickAllCards label={t("pickAll")} /></th>}
+                  {ab.can("work", "write") && <th scope="col" data-label={t("pickAll")} className="w-9 ps-3"><PickAllCards label={t("pickAll")} /></th>}
                   {(["ref", "customer", "stage", "assignee", ...(money ? ["amount"] : []), "status", "last"] as const).map((c) => (
                     <th key={c} scope="col" className="px-3 py-3 text-start font-semibold">{t(`cols.${c}` as "cols.ref")}</th>
                   ))}
@@ -211,14 +220,14 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
                 )}
                 {cards.map((c, i) => (
                   <ClickRow key={c.id} href={cardHref(c.id)} className={`border-t ${c.status === "lost" ? "border-red-100 bg-red-50 text-red-900 hover:bg-red-100" : "border-line-soft hover:bg-background"}`}>
-                    {ab.can("work", "write") && <td className="ps-3"><PickCard id={c.id} label={t("pickCard", { ref: c.ref })} /></td>}
-                    <td className="px-3 py-2.5" dir="ltr"><Link href={cardHref(c.id)} scroll={false}>#{c.ref}</Link></td>
+                    {ab.can("work", "write") && <td className="stack-pick ps-3"><PickCard id={c.id} label={t("pickCard", { ref: c.ref })} /></td>}
+                    <td className="stack-main px-3 py-2.5" dir="ltr"><Link href={cardHref(c.id)} scroll={false}>#{c.ref}</Link></td>
                     <td className="px-3 py-2.5 font-medium"><Link href={cardHref(c.id)} scroll={false} className="text-foreground">{c.title}</Link></td>
-                    <td className="px-3 py-2.5">{columns.find((x) => x.key === c.stage)?.name ?? c.stage}</td>
-                    <td className="px-3 py-2.5">{c.assignee || <span className="text-orange-700">{t("nobody")}</span>}</td>
-                    {money && <td className="px-3 py-2.5">{c.amount ?? "—"}</td>}
-                    <td className="px-3 py-2.5">{c.status === "lost" ? <span className="rounded-md bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">{tw("statuses.lost")}</span> : tw(`statuses.${items[i].status}`)}</td>
-                    <td className={`px-3 py-2.5 ${c.lateDays >= 3 ? "text-amber-700" : "text-gray-600"}`}>{c.lateDays >= 3 ? t("late", { n: c.lateDays }) : c.ago}</td>
+                    <td data-label={t("cols.stage")} className="px-3 py-2.5">{columns.find((x) => x.key === c.stage)?.name ?? c.stage}</td>
+                    <td data-label={t("cols.assignee")} className="px-3 py-2.5">{c.assignee || <span className="text-orange-700">{t("nobody")}</span>}</td>
+                    {money && <td data-label={t("cols.amount")} className="px-3 py-2.5">{c.amount ?? "—"}</td>}
+                    <td data-label={t("cols.status")} className="px-3 py-2.5">{c.status === "lost" ? <span className="rounded-md bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">{tw("statuses.lost")}</span> : tw(`statuses.${items[i].status}`)}</td>
+                    <td data-label={t("cols.last")} className={`px-3 py-2.5 ${c.lateDays >= 3 ? "text-amber-700" : "text-gray-600"}`}>{c.lateDays >= 3 ? t("late", { n: c.lateDays }) : c.ago}</td>
                   </ClickRow>
                 ))}
               </tbody>

@@ -23,7 +23,7 @@ export function StatusBadge({ status, label }: { status: string; label: string }
 export function Money({ v, cur, locale, className }: { v: string | number; cur: string; locale: string; className?: string }) {
   const minor = typeof v === "number" ? v : toMinor(v, cur);
   return (
-    <span dir="ltr" className={`tabular-nums ${className ?? ""}`}>
+    <span dir="ltr" className={`whitespace-nowrap tabular-nums ${className ?? ""}`}>
       {formatMoney(minor, cur, locale === "ar" ? "ar" : "en")}
     </span>
   );

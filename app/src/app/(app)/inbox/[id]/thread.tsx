@@ -699,7 +699,7 @@ function Composer({
               {t("templates")}
             </button>
             {picking && (
-              <div className="absolute bottom-full start-0 z-30 mb-2 flex max-h-80 w-80 flex-col rounded-xl border border-line bg-surface p-2 shadow-xl">
+              <div className="absolute bottom-full start-0 z-30 mb-2 flex max-h-80 w-80 flex-col max-sm:fixed max-sm:inset-x-3 max-sm:bottom-32 max-sm:z-40 max-sm:w-auto rounded-xl border border-line bg-surface p-2 shadow-xl">
                 <input autoFocus value={tq} onChange={(e) => setTq(e.target.value)} placeholder={t("search")} className="mb-1 h-9 rounded-lg border border-line px-2 text-sm outline-none" />
                 <ul className="overflow-y-auto">
                   {templates.filter((x) => (x.name + x.text).toLowerCase().includes(tq.toLowerCase())).map((x) => (

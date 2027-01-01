@@ -70,6 +70,22 @@ body {
   }
 }
 
+/* A long choice in a list never makes its box, and the page around it, wider than the screen. */
+@layer base {
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+  }
+}
+@layer components {
+  @media (max-width: 767px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
@@ -109,3 +125,27 @@ body {
   box-shadow: inset 3px 0 0 #dc2626;
 }
 [dir="rtl"] .lost-card { box-shadow: inset -3px 0 0 #dc2626; }
+
+/*
+ * Tables on phones: no sideways scrolling. Each row becomes a small card and each cell a line with
+ * its column name (data-label). Cells without a label (the row's main one, buttons) take the whole line.
+ */
+@media screen and (max-width: 767px) {
+  table.stack { display: block; min-width: 0; white-space: normal; }
+  table.stack thead { display: none; }
+  table.stack thead.stack-pickall { display: block; }
+  table.stack thead.stack-pickall th { display: none; }
+  table.stack thead.stack-pickall th:first-child { display: flex; align-items: center; gap: 10px; width: auto; padding: 0; }
+  table.stack thead.stack-pickall th:first-child::after { content: attr(data-label); font-weight: 400; }
+  table.stack tbody, table.stack tfoot { display: block; }
+  table.stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 12px 14px; }
+  table.stack td { display: block; flex: 1 1 100%; max-width: 100%; width: auto; padding: 0; text-align: start; overflow-wrap: anywhere; }
+  table.stack td.stack-pick { flex: 0 0 auto; }
+  table.stack td.stack-main { flex: 1 1 0; min-width: 60%; }
+  table.stack td[data-label] { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+  table.stack td[data-label]::before { content: attr(data-label); flex: none; max-width: 50%; color: var(--subtle); font-size: 12px; font-weight: 400; direction: rtl; }
+  :lang(en) table.stack td[data-label]::before { direction: ltr; }
+  table.stack td[data-label][dir="ltr"] { flex-direction: row-reverse; }
+  :lang(en) table.stack td[data-label][dir="ltr"] { flex-direction: row; }
+  table.stack td:empty { display: none; }
+}

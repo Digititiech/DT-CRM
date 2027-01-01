@@ -27,7 +27,7 @@ export function DeliveryForm({ invoiceId, today, address, lines }: { invoiceId: 
     });
   return (
     <div className="flex flex-col gap-4 rounded-[14px] border border-line bg-surface p-4">
-      <table className="w-full text-sm">
+      <table className="stack w-full text-sm">
         <thead className="text-xs text-muted">
           <tr>
             <th className="py-2 text-start font-medium">{t("ed_desc")}</th>
@@ -42,9 +42,9 @@ export function DeliveryForm({ invoiceId, today, address, lines }: { invoiceId: 
             return (
               <tr key={l.lineId} className="border-t border-line-soft">
                 <td className="py-2 pe-2">{l.description}</td>
-                <td dir="ltr" className="py-2 text-end tabular-nums">{l.ordered}</td>
-                <td dir="ltr" className="py-2 text-end tabular-nums text-gray-500">{l.delivered}</td>
-                <td className="py-2 ps-2">
+                <td data-label={t("dn_ordered")} dir="ltr" className="py-2 text-end tabular-nums">{l.ordered}</td>
+                <td data-label={t("dn_before")} dir="ltr" className="py-2 text-end tabular-nums text-gray-500">{l.delivered}</td>
+                <td data-label={t("dn_now")} className="py-2 ps-2">
                   <input
                     aria-label={`${t("dn_now")}: ${l.description}`}
                     inputMode="decimal"

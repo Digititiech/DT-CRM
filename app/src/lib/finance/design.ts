@@ -32,8 +32,8 @@ export const designSchema = z.object({
   showSignatures: z.boolean().default(true),
   showLineNumbers: z.boolean().default(true),
   showBank: z.boolean().default(true),
-  /** English titles under the Arabic ones (فاتورة / Invoice). */
-  bilingual: z.boolean().default(true),
+  /** An English title under the Arabic one (فاتورة / Invoice): off until the company asks for it. Older saves held it as "bilingual", on by itself; that is no longer read. */
+  englishTitle: z.boolean().default(false),
   footer: z.string().max(400).default(""),
   /** Company stamp or signature image (files store path). */
   stamp: z.string().max(300).default(""),
@@ -68,7 +68,7 @@ export function designFromQuery(base: Design, q: Record<string, string | undefin
     showSignatures: bool("showSignatures"),
     showLineNumbers: bool("showLineNumbers"),
     showBank: bool("showBank"),
-    bilingual: bool("bilingual"),
+    englishTitle: bool("englishTitle"),
     footer: q.footer ?? base.footer,
   });
   return p.success ? p.data : base;

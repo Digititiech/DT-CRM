@@ -17,7 +17,7 @@ export function NewContact() {
         {t("new")}
       </button>
       {open && (
-        <div className="absolute end-0 top-12 z-20 w-72 rounded-xl border border-line bg-surface p-4 shadow-lg">
+        <div className="absolute end-0 top-12 z-20 w-72 rounded-xl max-sm:fixed max-sm:inset-x-3 max-sm:top-32 max-sm:z-40 max-sm:w-auto border border-line bg-surface p-4 shadow-lg">
           <ActionForm action={createContactAction} className="grid gap-2">
             <label className="grid gap-1 text-sm">
               <span>{t("phone")}</span>

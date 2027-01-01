@@ -146,7 +146,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         </div>
       </header>
 
-      <nav aria-label={t("title")} className="flex gap-1 overflow-x-auto border-b border-line">
+      <nav aria-label={t("title")} className="flex flex-wrap gap-x-1 border-b border-line">
         {TABS.map((k) => (
           <Link key={k} href={keep({ tab: k === "overview" ? null : k })} aria-current={tab === k ? "page" : undefined} className={`whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm ${tab === k ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600 hover:text-foreground"}`}>
             {t(`tab_${k}`)}

@@ -266,13 +266,13 @@ function RegionCard({ initial }: { initial: CompanySettings["region"] }) {
             <span className="text-xs text-muted">{s.value.sendInHoursOnly !== false ? t("region_sendInHoursOn") : t("region_sendInHoursOff")}</span>
           </span>
         </label>
-        <div className="overflow-x-auto">
-          <table className="text-sm">
+        <div>
+          <table className="stack text-sm">
             <tbody>
               {DAY_KEYS.map((d) => (
                 <tr key={d} className="border-b border-line-soft last:border-0">
-                  <td className="w-28 py-1.5 pe-3 font-medium">{t(`day_${d}`)}</td>
-                  <td className="py-1.5 pe-3">
+                  <td className="stack-main w-28 py-1.5 pe-3 font-medium">{t(`day_${d}`)}</td>
+                  <td className="stack-pick py-1.5 pe-3">
                     <label className="flex items-center gap-1.5">
                       <input type="checkbox" checked={wh[d].open} onChange={(e) => setDay(d, { open: e.target.checked })} />
                       {wh[d].open ? t("open") : t("closed")}

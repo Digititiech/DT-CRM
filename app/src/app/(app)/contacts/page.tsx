@@ -107,7 +107,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
           )}
           {a.can("contacts", "write") && <NewContact />}
         </div>
-        <nav aria-label={t("title")} className="flex flex-wrap items-center gap-1 overflow-x-auto">
+        <nav aria-label={t("title")} className="flex flex-wrap items-center gap-1">
           {VIEWS.map((v) => (
             <Link
               key={v}
@@ -215,10 +215,10 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         </div>
 
         <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
-          <table className="w-full min-w-[980px] border-collapse text-[13px]">
-            <thead>
+          <table className="stack w-full border-collapse text-[13px] md:min-w-[980px]">
+            <thead className={canPick ? "stack-pickall" : undefined}>
               <tr className="bg-[#F9FAFB] text-xs text-gray-600">
-                {canPick && <th scope="col" className="w-10 ps-4"><PickAll label={t("pick.all")} /></th>}
+                {canPick && <th scope="col" data-label={t("pick.all")} className="w-10 ps-4"><PickAll label={t("pick.all")} /></th>}
                 {(["customer", "phone", "owner", "line", "tags", "added", "last"] as const).map((c, i) => (
                   <th key={c} scope="col" className={`px-2 py-3 text-start font-semibold ${i === 0 && !canPick ? "ps-4" : ""} ${c === "last" ? "pe-4" : ""}`}>{t(`cols.${c}`)}</th>
                 ))}
@@ -234,16 +234,16 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
               )}
               {list.rows.map((r) => (
                 <ClickRow key={r.id} href={`/contacts/${r.id}`} className="border-t border-line-soft hover:bg-background">
-                  {canPick && <td className="ps-4"><PickRow id={r.id} label={t("pick.one", { name: r.name ?? formatPhone(r.phone) })} /></td>}
-                  <td className={`px-2 py-2.5 ${canPick ? "" : "ps-4"}`}>
+                  {canPick && <td className="stack-pick ps-4"><PickRow id={r.id} label={t("pick.one", { name: r.name ?? formatPhone(r.phone) })} /></td>}
+                  <td className={`stack-main px-2 py-2.5 ${canPick ? "" : "ps-4"}`}>
                     <Link href={`/contacts/${r.id}`} className="flex items-center gap-2.5 text-foreground">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold" style={avatarColors(r.phone)}>{initialOf(r.name)}</span>
                       <span className="font-medium">{r.name ?? t("noName")}</span>
                       {r.dnd && <span className="rounded bg-gray-100 px-1.5 text-[11px] text-gray-600">{t("dnd")}</span>}
                     </Link>
                   </td>
-                  <td className="px-2 py-2.5 text-gray-700" dir="ltr">{formatPhone(r.phone)}</td>
-                  <td className="px-2 py-2.5">
+                  <td data-label={t("cols.phone")} className="px-2 py-2.5 text-gray-700" dir="ltr">{formatPhone(r.phone)}</td>
+                  <td data-label={t("cols.owner")} className="px-2 py-2.5">
                     {!r.ownerUserId && canAssign ? (
                       <QuickAssign id={r.id} people={activePeople} label={t("assignTo")} />
                     ) : (
@@ -252,17 +252,17 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                       </span>
                     )}
                   </td>
-                  <td className="px-2 py-2.5 text-gray-600">{r.line ?? "—"}</td>
-                  <td className="px-2 py-2.5">
-                    <span className="flex flex-wrap gap-1">
+                  <td data-label={t("cols.line")} className="px-2 py-2.5 text-gray-600">{r.line ?? "—"}</td>
+                  <td data-label={t("cols.tags")} className="px-2 py-2.5">
+                    {r.tags.length > 0 && <span className="flex flex-wrap gap-1">
                       {r.tags.slice(0, 2).map((tg) => (
                         <span key={tg} className="rounded-md px-2 py-0.5 text-xs" style={tagColors(tg)}>{tg}</span>
                       ))}
                       {r.tags.length > 2 && <span className="text-xs text-subtle">+{r.tags.length - 2}</span>}
-                    </span>
+                    </span>}
                   </td>
-                  <td className="px-2 py-2.5 text-gray-600">{dt.day(r.createdAt)}</td>
-                  <td className="px-2 py-2.5 pe-4 text-gray-600">
+                  <td data-label={t("cols.added")} className="px-2 py-2.5 text-gray-600">{dt.day(r.createdAt)}</td>
+                  <td data-label={t("cols.last")} className="px-2 py-2.5 pe-4 text-gray-600">
                     {r.lastActivityAt && (
                       <span className="inline-flex items-center gap-1.5">
                         <Icon name="chat" size={14} />

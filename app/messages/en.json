@@ -3541,7 +3541,6 @@
     "ds_showSignatures": "Signature boxes",
     "ds_showLineNumbers": "Line numbers",
     "ds_showBank": "Bank details",
-    "ds_bilingual": "English title too",
     "ds_noLogo": "No company logo yet. Upload it in General settings → Company.",
     "ds_stamp": "Stamp or signature",
     "ds_stampHelp": "A PNG with a clear background looks best. Printed in «Company signature & stamp».",
@@ -3622,7 +3621,9 @@
     "src_payment_void": "Payment voided",
     "src_expense": "Expense",
     "src_expense_void": "Expense voided",
-    "src_other": "Entry"
+    "src_other": "Entry",
+    "voidMark": "CANCELLED",
+    "ds_englishTitle": "English title too"
   },
   "developers": {
     "title": "API reference",
@@ -3914,7 +3915,14 @@
   },
   "dateInput": {
     "calendar": "Pick from the calendar",
-    "time": "Time"
+    "time": "Time",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "today": "Today",
+    "clear": "Clear",
+    "ph_dash": "dd-mm-yyyy",
+    "ph_slash": "dd/mm/yyyy",
+    "ph_iso": "yyyy-mm-dd"
   },
   "meta": {
     "back": "Settings",

@@ -29,7 +29,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
         <p className="rounded-[14px] border border-dashed border-line p-8 text-center text-sm text-muted">{t("pay_none")}</p>
       ) : (
         <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
-          <table className="w-full text-sm">
+          <table className="stack w-full text-sm">
             <thead className="bg-background text-xs text-muted">
               <tr>
                 <th className="px-3 py-2.5 text-start font-medium">{t("receipt")}</th>
@@ -44,13 +44,13 @@ export default async function Payments({ searchParams }: { searchParams: Promise
             <tbody>
               {rows.map(({ p, number, buyer, account, accountEn }) => (
                 <tr key={p.id} className={`relative border-t border-line-soft hover:bg-background ${p.voidedAt ? "opacity-50" : ""}`}>
-                  <td className="px-3 py-2.5"><Link href={`/finance/payments/${p.id}`} dir="ltr" className="font-medium after:absolute after:inset-0">{p.number ?? "—"}</Link></td>
-                  <td className="px-3 py-2.5">{dt.day(p.date)}</td>
-                  <td className="px-3 py-2.5"><Link href={`/finance/docs/${p.docId}`} dir="ltr" className="relative z-10 text-brand underline">{number}</Link></td>
-                  <td className="px-3 py-2.5">{buyer.name}</td>
-                  <td className="px-3 py-2.5">{t(`m_${p.method}`)}{p.reference ? <span className="text-subtle"> · {p.reference}</span> : null}</td>
-                  <td className="px-3 py-2.5 text-gray-600">{locale === "ar" ? account : accountEn}</td>
-                  <td className="px-3 py-2.5 text-end"><Money v={p.amount} cur={cur} locale={locale} className={p.voidedAt ? "line-through" : "font-semibold"} /></td>
+                  <td className="stack-main px-3 py-2.5"><Link href={`/finance/payments/${p.id}`} dir="ltr" className="font-medium after:absolute after:inset-0">{p.number ?? "—"}</Link></td>
+                  <td data-label={t("pay_date")} className="px-3 py-2.5">{dt.day(p.date)}</td>
+                  <td data-label={t("pay_invoice")} className="px-3 py-2.5"><Link href={`/finance/docs/${p.docId}`} dir="ltr" className="relative z-10 text-brand underline">{number}</Link></td>
+                  <td data-label={t("col_customer")} className="px-3 py-2.5">{buyer.name}</td>
+                  <td data-label={t("pay_method")} className="px-3 py-2.5">{t(`m_${p.method}`)}{p.reference ? <span className="text-subtle"> · {p.reference}</span> : null}</td>
+                  <td data-label={t("pay_account")} className="px-3 py-2.5 text-gray-600">{locale === "ar" ? account : accountEn}</td>
+                  <td data-label={t("pay_amount")} className="px-3 py-2.5 text-end"><Money v={p.amount} cur={cur} locale={locale} className={p.voidedAt ? "line-through" : "font-semibold"} /></td>
                 </tr>
               ))}
             </tbody>

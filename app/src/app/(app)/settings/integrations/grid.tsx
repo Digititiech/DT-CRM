@@ -28,7 +28,7 @@ export function IntegrationsGrid(p: { lang: "ar" | "en"; categories: { key: Inte
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-10 w-64 rounded-[10px] border border-line bg-surface px-3 text-sm" />
-        <div className="flex gap-1.5 overflow-x-auto">
+        <div className="flex flex-wrap gap-1.5">
           <button type="button" onClick={() => setCat("all")} className={pill(cat === "all")}>{t("all")}</button>
           {p.categories.map((c) => (
             <button key={c.key} type="button" onClick={() => setCat(c.key)} className={pill(cat === c.key)}>{p.lang === "en" ? c.en : c.ar}</button>

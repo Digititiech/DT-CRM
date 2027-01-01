@@ -26,15 +26,15 @@ export function TableCard({ title, help, head, rows, empty, csvName, csvLabel, n
       {rows.length === 0 ? (
         <p className="px-4 py-6 text-sm text-muted">{empty}</p>
       ) : (
-        <div className="max-h-[480px] overflow-auto">
-          <table className="w-full text-sm">
+        <div className="max-h-[480px] overflow-y-auto">
+          <table className="stack w-full text-sm">
             <thead className="sticky top-0 bg-[#F9FAFB] text-xs text-gray-600">
               <tr>{head.map((h, i) => <th key={h} scope="col" className={`px-4 py-2 font-semibold ${numeric.includes(i) ? "text-end" : "text-start"}`}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i} className="border-t border-line-soft hover:bg-background">
-                  {r.map((c, j) => <td key={j} className={`px-4 py-2 ${numeric.includes(j) ? "text-end tabular-nums" : ""}`}>{c ?? "—"}</td>)}
+                  {r.map((c, j) => <td key={j} data-label={j ? head[j] : undefined} className={`px-4 py-2 ${numeric.includes(j) ? "text-end tabular-nums" : ""}`}>{c ?? "—"}</td>)}
                 </tr>
               ))}
             </tbody>

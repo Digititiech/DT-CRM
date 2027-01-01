@@ -44,7 +44,7 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
   const paid = toMinor(doc.paidTotal, cur);
   const total = toMinor(doc.total, cur);
   return (
-    <Paper design={design} void={doc.status === "void"}>
+    <Paper design={design} void={doc.status === "void"} voidMark={t("voidMark")}>
       <SheetHeader design={design} seller={seller} assets={assets} title={title} titleEn={titleEn} number={doc.number ?? t("draftNo")} trnLabel={t("dv_trn")} />
 
       <section className="grid gap-6 py-5 sm:grid-cols-2">
@@ -81,7 +81,7 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
       </section>
 
       {isDelivery ? (
-        <table className="w-full border-collapse">
+        <table className="stack w-full border-collapse">
           <thead>
             <tr style={L.theadStyle} className={L.thead}>
               {num && <th className="w-8 px-2 py-2 text-start font-medium">#</th>}
@@ -92,15 +92,15 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
           <tbody>
             {lines.map((l, i) => (
               <tr key={l.id} className={`border-b align-top ${L.rule}`}>
-                {num && <td className="px-2 py-2.5 text-gray-500">{i + 1}</td>}
-                <td className="whitespace-pre-wrap px-2 py-2.5">{l.description}</td>
-                <td dir="ltr" className="px-2 py-2.5 text-end font-medium tabular-nums">{Number(l.qty)}</td>
+                {num && <td className="stack-pick px-2 py-2.5 text-gray-500">{i + 1}</td>}
+                <td className="stack-main whitespace-pre-wrap px-2 py-2.5 max-md:font-semibold">{l.description}</td>
+                <td dir="ltr" data-label={t("dn_qty")} className="px-2 py-2.5 text-end font-medium tabular-nums">{Number(l.qty)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : (
-      <table className="w-full border-collapse">
+      <table className="stack w-full border-collapse">
           <thead>
             <tr style={L.theadStyle} className={L.thead}>
               {num && <th className="w-8 px-2 py-2 text-start font-medium">#</th>}
@@ -116,14 +116,14 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
           <tbody>
             {lines.map((l, i) => (
               <tr key={l.id} className={`border-b align-top ${L.rule}`}>
-                {num && <td className="px-2 py-2.5 text-gray-500">{i + 1}</td>}
-                <td className="whitespace-pre-wrap px-2 py-2.5">{l.description}</td>
-                <td dir="ltr" className="px-2 py-2.5 text-end tabular-nums">{Number(l.qty)}</td>
-                <td dir="ltr" className="px-2 py-2.5 text-end tabular-nums">{m(l.unitPrice)}</td>
-                {lines.some((x) => Number(x.discountPct) > 0) && <td dir="ltr" className="px-2 py-2.5 text-end tabular-nums">{Number(l.discountPct) ? `${Number(l.discountPct)}%` : "—"}</td>}
-                {showTax && <td dir="ltr" className="px-2 py-2.5 text-end tabular-nums">{Number(l.taxRate)}%</td>}
-                {showTax && <td dir="ltr" className="px-2 py-2.5 text-end tabular-nums">{m(l.tax)}</td>}
-                <td dir="ltr" className="px-2 py-2.5 text-end font-medium tabular-nums">{m(toMinor(l.net, cur) + (showTax ? toMinor(l.tax, cur) : 0))}</td>
+                {num && <td className="stack-pick px-2 py-2.5 text-gray-500">{i + 1}</td>}
+                <td className="stack-main whitespace-pre-wrap px-2 py-2.5 max-md:font-semibold">{l.description}</td>
+                <td dir="ltr" data-label={t("ed_qty")} className="px-2 py-2.5 text-end tabular-nums">{Number(l.qty)}</td>
+                <td dir="ltr" data-label={t("ed_price")} className="px-2 py-2.5 text-end tabular-nums">{m(l.unitPrice)}</td>
+                {lines.some((x) => Number(x.discountPct) > 0) && <td dir="ltr" data-label={t("ed_disc")} className="px-2 py-2.5 text-end tabular-nums">{Number(l.discountPct) ? `${Number(l.discountPct)}%` : "—"}</td>}
+                {showTax && <td dir="ltr" data-label={t("ed_tax")} className="px-2 py-2.5 text-end tabular-nums">{Number(l.taxRate)}%</td>}
+                {showTax && <td dir="ltr" data-label={t("vat")} className="px-2 py-2.5 text-end tabular-nums">{m(l.tax)}</td>}
+                <td dir="ltr" data-label={t(showTax ? "ed_lineTotalVat" : "ed_lineTotal")} className="px-2 py-2.5 text-end font-medium tabular-nums">{m(toMinor(l.net, cur) + (showTax ? toMinor(l.tax, cur) : 0))}</td>
               </tr>
             ))}
           </tbody>
@@ -147,7 +147,7 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
           )}
           {doc.voidReason && <p className="text-red-700">{t("dv_reason")}: {doc.voidReason}</p>}
         </div>
-        {!isDelivery && <dl className="ms-auto grid min-w-64 grid-cols-2 gap-x-6 gap-y-1.5">
+        {!isDelivery && <dl className="ms-auto grid w-full grid-cols-2 gap-x-6 sm:w-auto sm:min-w-64 gap-y-1.5">
           <dt className="text-gray-500">{t("subtotal")}</dt>
           <dd dir="ltr" className="text-end tabular-nums">{m(doc.subtotal)}</dd>
           {toMinor(doc.discountTotal, cur) > 0 && (

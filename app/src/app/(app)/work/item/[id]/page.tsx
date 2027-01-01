@@ -206,7 +206,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
         </section>
 
         <section className={`${card} flex min-w-0 flex-[3_1_460px] flex-col`}>
-          <div role="tablist" className="flex border-b border-line px-2">
+          <div role="tablist" className="flex flex-wrap border-b border-line px-2">
             {(["activity", "tasks", "chat", ...(ab.can("finance") ? (["money"] as const) : [])] as const).map((x) => (
               <Link key={x} role="tab" aria-selected={tab === x} href={tabHref(x)} className={`border-b-2 px-4 py-3 text-sm ${tab === x ? "border-brand font-semibold text-brand" : "border-transparent text-gray-600"}`}>
                 {x === "money" ? tf("tab_money") : t(x === "activity" ? "activity" : x === "tasks" ? "tasks" : "conversation")}

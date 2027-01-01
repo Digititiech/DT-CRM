@@ -25,7 +25,7 @@ export async function ReceiptSheet({ payment, doc, receivedBy, note, locale, des
     </div>
   );
   return (
-    <Paper design={design} void={!!payment.voidedAt}>
+    <Paper design={design} void={!!payment.voidedAt} voidMark={t("voidMark")}>
       <SheetHeader design={design} seller={seller} assets={assets} title={t("receiptTitle")} titleEn="Payment Receipt" number={payment.number ?? "—"} trnLabel={t("dv_trn")} />
       <section className="flex flex-col gap-6 py-6">
         <div style={L.totalStyle} className={`flex flex-wrap items-center justify-between gap-4 text-lg font-bold ${L.totalRow}`}>

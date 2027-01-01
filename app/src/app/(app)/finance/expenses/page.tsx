@@ -47,7 +47,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
         <p className="rounded-[14px] border border-dashed border-line p-8 text-center text-sm text-muted">{t("ex_none")}</p>
       ) : (
         <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
-          <table className="w-full text-sm">
+          <table className="stack w-full text-sm">
             <thead className="bg-background text-xs text-muted">
               <tr>
                 <th className="px-3 py-2.5 text-start font-medium">{t("pay_date")}</th>
@@ -63,13 +63,13 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
             <tbody>
               {rows.map(({ e, account, accountEn, invoice }) => (
                 <tr key={e.id} className={`border-t border-line-soft ${e.voidedAt ? "opacity-50" : ""}`}>
-                  <td className="px-3 py-2.5">{dt.day(e.date)}</td>
-                  <td className="px-3 py-2.5">{locale === "ar" ? account : accountEn}{e.note ? <span className="block text-xs text-subtle">{e.note}</span> : null}</td>
-                  <td className="px-3 py-2.5">{e.supplierName ?? "—"}{e.reference ? <span className="block text-xs text-subtle">{e.reference}</span> : null}</td>
-                  <td className="px-3 py-2.5">{e.docId ? <Link href={`/finance/docs/${e.docId}`} dir="ltr" className="text-brand underline">{invoice}</Link> : "—"}</td>
-                  <td className="px-3 py-2.5">{e.attachmentPath ? <a href={`/api/finance/expense/${e.id}/file`} target="_blank" rel="noreferrer" className="text-brand underline">{t("ex_attachment")}</a> : "—"}</td>
-                  <td className="px-3 py-2.5 text-end"><Money v={e.tax} cur={cur} locale={locale} /></td>
-                  <td className="px-3 py-2.5 text-end"><Money v={e.total} cur={cur} locale={locale} className={e.voidedAt ? "line-through" : "font-semibold"} /></td>
+                  <td data-label={t("pay_date")} className="px-3 py-2.5">{dt.day(e.date)}</td>
+                  <td data-label={t("ex_category")} className="px-3 py-2.5">{locale === "ar" ? account : accountEn}{e.note ? <span className="block text-xs text-subtle">{e.note}</span> : null}</td>
+                  <td data-label={t("ex_supplier")} className="px-3 py-2.5">{e.supplierName ?? "—"}{e.reference ? <span className="block text-xs text-subtle">{e.reference}</span> : null}</td>
+                  <td data-label={t("ex_jobCol")} className="px-3 py-2.5">{e.docId ? <Link href={`/finance/docs/${e.docId}`} dir="ltr" className="text-brand underline">{invoice}</Link> : "—"}</td>
+                  <td data-label={t("ex_attachment")} className="px-3 py-2.5">{e.attachmentPath ? <a href={`/api/finance/expense/${e.id}/file`} target="_blank" rel="noreferrer" className="text-brand underline">{t("ex_attachment")}</a> : "—"}</td>
+                  <td data-label={t("vat")} className="px-3 py-2.5 text-end"><Money v={e.tax} cur={cur} locale={locale} /></td>
+                  <td data-label={t("total")} className="px-3 py-2.5 text-end"><Money v={e.total} cur={cur} locale={locale} className={e.voidedAt ? "line-through" : "font-semibold"} /></td>
                   <td className="px-3 py-2.5 text-end">{e.voidedAt ? <span className="text-xs text-red-700">{t("voided", { reason: e.voidReason ?? "" })}</span> : ab.extra("finance", "void") && <VoidExpense id={e.id} />}</td>
                 </tr>
               ))}

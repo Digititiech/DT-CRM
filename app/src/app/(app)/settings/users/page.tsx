@@ -38,7 +38,7 @@ export default async function Users() {
         <h2 className="flex-1 text-[22px] font-bold">{tt("title")}</h2>
         <details className="relative">
           <summary className="flex h-10 cursor-pointer list-none items-center rounded-[10px] bg-brand px-4 font-semibold text-brand-ink">+ {tt("add")}</summary>
-          <div className="absolute end-0 z-20 mt-2 w-80 rounded-xl border border-line bg-surface p-4 shadow-lg">
+          <div className="absolute end-0 z-20 mt-2 w-80 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:z-40 max-sm:max-h-[80vh] max-sm:w-auto max-sm:overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-lg">
             <ActionForm action={createUserAction} resetOnSuccess className="grid gap-2">
               <input name="name" required placeholder={t("name")} className={inputCls} />
               <input name="email" type="email" required dir="ltr" placeholder={t("userEmail")} className={inputCls} />
@@ -56,7 +56,7 @@ export default async function Users() {
         </details>
       </div>
       <section className="overflow-x-auto rounded-[14px] border border-line bg-surface">
-        <table className="w-full min-w-[820px] text-[13px]">
+        <table className="stack w-full text-[13px] md:min-w-[820px]">
           <thead>
             <tr className="bg-[#F9FAFB] text-xs text-gray-600">
               {(["employee", "role", "sees", "numbers", "status", "actions"] as const).map((c) => (
@@ -80,10 +80,10 @@ export default async function Users() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-3"><span className={`rounded-md px-2 py-0.5 text-xs ${roleStyle[x.role]}`}>{t(`roles.${x.role}`)}</span></td>
-                  <td className="px-3 py-3 text-gray-700">{seesAll ? tt("seesAll") : tt("seesOwn")}<span className={`block text-xs ${chats === "all" ? "font-semibold text-amber-800" : "text-subtle"}`}>{tt(`chats_${chats}`)}</span></td>
-                  <td className="px-3 py-3 text-gray-700">{nums.length ? nums.join("، ") : tt("none")}</td>
-                  <td className="px-3 py-3">
+                  <td data-label={tt("cols.role")} className="px-3 py-3"><span className={`rounded-md px-2 py-0.5 text-xs ${roleStyle[x.role]}`}>{t(`roles.${x.role}`)}</span></td>
+                  <td data-label={tt("cols.sees")} className="px-3 py-3 text-gray-700">{seesAll ? tt("seesAll") : tt("seesOwn")}<span className={`block text-xs ${chats === "all" ? "font-semibold text-amber-800" : "text-subtle"}`}>{tt(`chats_${chats}`)}</span></td>
+                  <td data-label={tt("cols.numbers")} className="px-3 py-3 text-gray-700">{nums.length ? nums.join("، ") : tt("none")}</td>
+                  <td data-label={tt("cols.status")} className="px-3 py-3">
                     {!withLogin.has(x.loginUserId ?? x.id) ? (
                       <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{t("noLogin")}</span>
                     ) : x.active ? (

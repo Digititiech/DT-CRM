@@ -31,7 +31,7 @@ export function ApiKeysManager({ scopes, keys, demo }: { scopes: string[]; keys:
         </div>
       )}
       <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table className="stack w-full text-sm">
           <thead className="bg-background text-xs text-muted">
             <tr><th className="px-3 py-2 text-start font-normal">{t("api_name")}</th><th className="text-start font-normal">{t("api_key")}</th><th className="text-start font-normal">{t("api_scopes")}</th><th className="text-start font-normal">{t("api_used")}</th><th /></tr>
           </thead>
@@ -40,9 +40,9 @@ export function ApiKeysManager({ scopes, keys, demo }: { scopes: string[]; keys:
             {keys.map((k) => (
               <tr key={k.id} className={`border-t border-line-soft ${k.revokedAt ? "opacity-50" : ""}`}>
                 <td className="px-3 py-2 font-semibold">{k.name}</td>
-                <td dir="ltr" className="pe-4 text-start font-mono text-xs">{k.prefix}…</td>
-                <td className="max-w-80 text-xs">{k.scopes.length >= scopes.length ? t("api_allScopes") : k.scopes.map((x) => scopeLabel(x, locale)).join("، ")}</td>
-                <td className="text-xs text-muted">{k.revokedAt ? t("api_revoked") : d(k.lastUsedAt)}</td>
+                <td data-label={t("api_key")} dir="ltr" className="pe-4 text-start font-mono text-xs">{k.prefix}…</td>
+                <td data-label={t("api_scopes")} className="max-w-80 text-xs">{k.scopes.length >= scopes.length ? t("api_allScopes") : k.scopes.map((x) => scopeLabel(x, locale)).join("، ")}</td>
+                <td data-label={t("api_used")} className="text-xs text-muted">{k.revokedAt ? t("api_revoked") : d(k.lastUsedAt)}</td>
                 <td className="px-3 text-end">
                   {!k.revokedAt && (
                     <button disabled={pending} onClick={() => confirm(t("api_revokeConfirm")) && start(async () => { const r = await revokeApiKeyAction(k.id); if (r.ok) router.refresh(); else setErr(r.error); })} className="text-xs font-semibold text-danger">

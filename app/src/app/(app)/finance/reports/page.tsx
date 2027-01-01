@@ -133,7 +133,7 @@ export default async function FinanceReports({ searchParams }: { searchParams: P
           <p className="text-sm text-muted">{t("jp_none")}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-sm">
+            <table className="stack w-full text-sm md:whitespace-nowrap">
               <thead className="text-xs text-muted">
                 <tr>
                   <th className="py-2 text-start font-medium">{t("col_number")}</th>
@@ -147,22 +147,22 @@ export default async function FinanceReports({ searchParams }: { searchParams: P
               <tbody>
                 {jobs.map((j) => (
                   <tr key={j.id} className="border-t border-line-soft">
-                    <td className="py-2"><Link href={`/finance/docs/${j.id}`} dir="ltr" className="text-brand underline">{j.number}</Link></td>
-                    <td className="py-2">{j.customer}</td>
-                    <td className="py-2 ps-3 text-end">{m(j.revenue)}</td>
-                    <td className="py-2 ps-3 text-end">{j.expenses ? m(j.costs) : <span className="text-subtle">—</span>}</td>
-                    <td className={`py-2 ps-3 text-end ${j.profit < 0 ? "text-red-700" : ""}`}>{m(j.profit, true)}</td>
-                    <td dir="ltr" className="py-2 pe-3 text-end tabular-nums">{j.margin === null ? "—" : `${j.margin}%`}</td>
+                    <td className="stack-main py-2"><Link href={`/finance/docs/${j.id}`} dir="ltr" className="text-brand underline">{j.number}</Link></td>
+                    <td data-label={t("col_customer")} className="py-2">{j.customer}</td>
+                    <td data-label={t("jp_revenue")} className="py-2 ps-3 text-end">{m(j.revenue)}</td>
+                    <td data-label={t("jp_costs")} className="py-2 ps-3 text-end">{j.expenses ? m(j.costs) : <span className="text-subtle">—</span>}</td>
+                    <td data-label={t("jp_profit")} className={`py-2 ps-3 text-end ${j.profit < 0 ? "text-red-700" : ""}`}>{m(j.profit, true)}</td>
+                    <td data-label={t("jp_margin")} dir="ltr" className="py-2 pe-3 text-end tabular-nums">{j.margin === null ? "—" : `${j.margin}%`}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-line font-semibold">
                   <td className="py-2" colSpan={2}>{t("total")}</td>
-                  <td className="py-2 ps-3 text-end">{m(jt.revenue)}</td>
-                  <td className="py-2 ps-3 text-end">{m(jt.costs)}</td>
-                  <td className="py-2 ps-3 text-end">{m(jt.revenue - jt.costs, true)}</td>
-                  <td dir="ltr" className="py-2 pe-3 text-end tabular-nums">{jt.revenue > 0 ? `${Math.round(((jt.revenue - jt.costs) / jt.revenue) * 1000) / 10}%` : "—"}</td>
+                  <td data-label={t("jp_revenue")} className="py-2 ps-3 text-end">{m(jt.revenue)}</td>
+                  <td data-label={t("jp_costs")} className="py-2 ps-3 text-end">{m(jt.costs)}</td>
+                  <td data-label={t("jp_profit")} className="py-2 ps-3 text-end">{m(jt.revenue - jt.costs, true)}</td>
+                  <td data-label={t("jp_margin")} dir="ltr" className="py-2 pe-3 text-end tabular-nums">{jt.revenue > 0 ? `${Math.round(((jt.revenue - jt.costs) / jt.revenue) * 1000) / 10}%` : "—"}</td>
                 </tr>
               </tfoot>
             </table>

@@ -138,7 +138,7 @@ export async function PermissionForm({ user: u, sources, features, house, action
         {groups.map((g) => (
           <fieldset key={g} className="rounded-lg border border-line bg-surface">
             <legend className="px-3 text-sm font-semibold text-brand">{t(`groups.${g}`)}</legend>
-            <table className="w-full text-sm">
+            <table className="stack w-full text-sm">
               <tbody>
                 {EMPLOYEE_FEATURES.filter((f) => f.group === g).map((f) => {
                   // Staff & permissions always stays with a company admin (no lock-out).

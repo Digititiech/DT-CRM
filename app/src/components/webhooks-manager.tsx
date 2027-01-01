@@ -71,7 +71,7 @@ export function WebhooksManager({ events, hooks, demo, actions, defaults }: { ev
             <button disabled={pending} onClick={() => { const w = prompt(t("wh_deleteConfirm")); if (w) run(() => actions.remove(h.id, w)); }} className="h-8 rounded-[8px] px-3 text-danger">{t("delete")}</button>
           </div>
           {h.deliveries.length > 0 && (
-            <table className="mt-3 w-full text-xs">
+            <table className="stack mt-3 w-full text-xs">
               <thead className="text-muted"><tr><th className="py-1 text-start font-normal">{t("wh_event")}</th><th className="text-start font-normal">{t("wh_result")}</th><th className="text-start font-normal">{t("wh_when")}</th></tr></thead>
               <tbody>
                 {h.deliveries.map((d) => (

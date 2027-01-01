@@ -84,7 +84,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             </Link>
           )}
         </div>
-        <nav aria-label={t("title")} className="mb-5 flex gap-1 overflow-x-auto border-b border-line">
+        <nav aria-label={t("title")} className="mb-5 flex flex-wrap gap-x-1 border-b border-line">
           {views.map((v) => (
             <Link
               key={v}

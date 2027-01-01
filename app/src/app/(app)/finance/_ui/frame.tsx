@@ -76,15 +76,15 @@ export function look(d: Design) {
   }
 }
 
-/** The printable page: paper, font and the faint VOID mark. */
-export function Paper({ design, void: voided, children }: { design: Design; void?: boolean; children: ReactNode }) {
+/** The printable page: paper, font and the faint cancelled mark. */
+export function Paper({ design, void: voided, voidMark, children }: { design: Design; void?: boolean; voidMark?: string; children: ReactNode }) {
   const L = look(design);
   return (
     <article
       style={{ fontFamily: FONT_STACK[design.font], ...(design.layout === "formal" ? { borderColor: design.accent } : {}) }}
-      className={`relative mx-auto w-full max-w-[820px] bg-white p-6 text-[13px] text-ink shadow-sm sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none ${L.frame}`}
+      className={`relative mx-auto w-full max-w-[820px] bg-white p-4 text-[13px] text-ink shadow-sm sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none ${L.frame}`}
     >
-      {voided && <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-[96px] font-black text-red-600/10 -rotate-12">VOID</div>}
+      {voided && <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-[96px] font-black text-red-600/10 -rotate-12">{voidMark}</div>}
       {children}
     </article>
   );
@@ -97,7 +97,7 @@ export function SheetHeader({ design, seller, assets, title, titleEn, number, tr
   const L = look(design);
   const logo = design.showLogo && seller.logo && assets.logo;
   const company = (
-    <div className={`flex items-start gap-3 ${L.center ? "flex-col items-center text-center" : "max-w-[60%]"}`}>
+    <div className={`flex items-start gap-3 ${L.center ? "flex-col items-center text-center" : "min-w-0 sm:max-w-[60%]"}`}>
       {logo && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={logo} alt="" className={`${L.center ? "h-16 w-16" : "h-14 w-14"} rounded-lg bg-white object-contain`} />
@@ -114,7 +114,7 @@ export function SheetHeader({ design, seller, assets, title, titleEn, number, tr
   const heading = (
     <div className={`flex flex-col gap-1 ${L.center ? "items-center text-center" : "items-end text-end"}`}>
       <span className="text-2xl font-black tracking-tight" style={L.titleStyle}>{title}</span>
-      {design.bilingual && titleEn && <span dir="ltr" className={`text-xs ${L.headerMuted}`}>{titleEn}</span>}
+      {design.englishTitle && titleEn && titleEn !== title && <span dir="ltr" className={`text-xs ${L.headerMuted}`}>{titleEn}</span>}
       <span dir="ltr" className="text-base font-semibold">{number}</span>
     </div>
   );

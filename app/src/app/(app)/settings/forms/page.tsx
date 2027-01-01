@@ -33,7 +33,7 @@ export default async function Forms() {
         {forms.map((f) => {
           const url = `${base}/f/${co?.slug}/${f.slug}`;
           return (
-            <div key={f.id} className="flex flex-col gap-2 rounded-[14px] border border-line bg-surface p-4">
+            <div key={f.id} className="flex min-w-0 flex-col gap-2 rounded-[14px] border border-line bg-surface p-4">
               <div className="flex items-center gap-2">
                 <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-700"><Icon name="forms" size={18} /></span>
                 <Link href={`/settings/forms/${f.id}`} className="flex-1 font-semibold text-foreground hover:text-brand">{f.name}</Link>
@@ -43,8 +43,8 @@ export default async function Forms() {
                 {t("submissions", { n: fmt.number(f.submissions) })}
                 {f.lastSubmission && ` · ${t("last", { when: fmt.relativeTime(new Date(f.lastSubmission)) })}`}
               </div>
-              <div className="flex items-center gap-2">
-                <code dir="ltr" className="flex-1 truncate rounded-lg bg-line-soft px-2 py-1 text-xs">{url}</code>
+              <div className="flex flex-wrap items-center gap-2">
+                <code dir="ltr" className="min-w-0 flex-1 basis-40 truncate rounded-lg bg-line-soft px-2 py-1 text-xs">{url}</code>
                 <a href={`${url}?${INSIDE}`} target="_blank" rel="noreferrer" className="text-xs">{t("open")}</a>
                 <Link href={`/settings/forms/${f.id}`} className="text-xs">{t("edit")}</Link>
                 <ConfirmDelete variant="icon" action={deleteFormConfirmed.bind(null, f.id)} title={t("deleteTitle", { name: f.name })} body={t("deleteBody")} />

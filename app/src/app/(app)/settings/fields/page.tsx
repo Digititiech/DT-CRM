@@ -54,14 +54,14 @@ export default async function Fields() {
         <h2 className="text-lg font-semibold">{t("tags")}</h2>
         <p className="mb-3 text-sm text-muted">{t("tagsHelp")}</p>
         <form action={createTagAction} className="mb-4 flex gap-2">
-          <input name="name" required aria-label={t("newTag")} placeholder={t("newTag")} className="h-10 w-64 rounded-[10px] border border-line px-3 text-sm outline-none focus:border-brand" />
+          <input name="name" required aria-label={t("newTag")} placeholder={t("newTag")} className="h-10 w-full min-w-0 sm:w-64 rounded-[10px] border border-line px-3 text-sm outline-none focus:border-brand" />
           <button className="h-10 rounded-[10px] border border-line px-4 text-sm font-semibold">+ {t("add")}</button>
         </form>
         {tags.length === 0 && <p className="text-sm text-subtle">{t("noTags")}</p>}
         <ul className="divide-y divide-line-soft">
           {tags.map((tag) => (
             <li key={tag.id} className="flex flex-wrap items-center gap-2 py-2">
-              <form action={renameTagAction.bind(null, tag.id)} className="flex flex-1 items-center gap-2">
+              <form action={renameTagAction.bind(null, tag.id)} className="flex min-w-0 flex-1 items-center gap-2">
                 <input name="name" defaultValue={tag.name} aria-label={t("rename", { name: tag.name })} className="h-9 min-w-0 flex-1 rounded-lg border border-transparent px-2 text-sm hover:border-line focus:border-brand focus:outline-none" />
                 <span className="shrink-0 text-xs text-subtle">{t("used", { n: tag.n })}</span>
                 <button className="shrink-0 text-xs text-brand">{t("saveName")}</button>

@@ -212,7 +212,7 @@ function CampaignMenu({ drafts, pending, onNew, onAdd }: { drafts: { id: string;
         <Icon name="chevron" size={13} />
       </button>
       {open && (
-        <div role="menu" className="absolute start-0 top-11 z-40 w-72 rounded-xl border border-line bg-surface p-1.5 text-sm shadow-xl">
+        <div role="menu" className="absolute start-0 top-11 z-40 w-72 max-sm:fixed max-sm:inset-x-3 max-sm:bottom-20 max-sm:top-auto max-sm:max-h-[70vh] max-sm:w-auto max-sm:overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-sm shadow-xl">
           <button type="button" role="menuitem" onClick={() => { setOpen(false); onNew(); }} className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-start hover:bg-background">
             <span className="font-semibold">{t("campaignNew")}</span>
             <span className="text-xs text-muted">{t("campaignNewHelp")}</span>

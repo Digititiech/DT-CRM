@@ -60,7 +60,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
         <button className="h-9 rounded-[10px] bg-brand px-4 font-semibold text-brand-ink">{t("apply")}</button>
       </form>
       <div className="overflow-x-auto rounded-[14px] border border-line bg-white">
-        <table className="w-full text-sm">
+        <table className="stack w-full text-sm">
           <thead className="bg-line-soft text-muted">
             <tr>
               <th className="px-3 py-2 text-start font-semibold">{t("when")}</th>
@@ -73,9 +73,9 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
             {rows.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-muted">{t("empty")}</td></tr>}
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-line-soft align-top">
-                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{dt.at(r.at)}</td>
-                <td className="px-3 py-2">{r.actor ?? t("system")}</td>
-                <td className="px-3 py-2"><span className="font-semibold">{ent(r.entity)}</span> · <span dir="ltr">{r.action.replace(/[._]/g, " ")}</span></td>
+                <td data-label={t("when")} className="whitespace-nowrap px-3 py-2 tabular-nums">{dt.at(r.at)}</td>
+                <td data-label={t("user")} className="px-3 py-2">{r.actor ?? t("system")}</td>
+                <td data-label={t("what")} className="px-3 py-2"><span className="font-semibold">{ent(r.entity)}</span> · <span dir="ltr">{r.action.replace(/[._]/g, " ")}</span></td>
                 <td className="max-w-[380px] break-words px-3 py-2 text-xs text-muted" dir="auto">{summary(r.data ?? {})}</td>
               </tr>
             ))}

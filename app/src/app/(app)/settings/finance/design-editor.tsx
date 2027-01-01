@@ -10,7 +10,7 @@ const FONTS = ["plex", "cairo", "tajawal", "naskh"] as const;
 const SWATCHES = ["#0f766e", "#1d4ed8", "#111827", "#7c2d12", "#9d174d", "#b45309", "#166534", "#6d28d9"];
 const KINDS = ["invoice", "quote", "delivery", "receipt"] as const;
 const PAGE = 880;
-const TOGGLES = ["showLogo", "showStamp", "showSignatures", "showLineNumbers", "showBank", "bilingual"] as const;
+const TOGGLES = ["showLogo", "showStamp", "showSignatures", "showLineNumbers", "showBank", "englishTitle"] as const;
 
 /** A small drawing of each layout, so the choice is made by eye. */
 function Thumb({ layout, accent }: { layout: (typeof LAYOUTS)[number]; accent: string }) {
