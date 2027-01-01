@@ -441,3 +441,17 @@ export async function createFinanceItem(companyId: string, b: Record<string, unk
 }
 
 
+
+/** One search over everything the key may read; groups it has no scope for are left out. */
+export async function searchApi(tx: Tx, companyId: string, scopes: readonly string[], u: URL) {
+  const { GROUP_FEATURE, SEARCH_GROUPS, searchAll } = await import("@/lib/search");
+  const { featuresOf } = await import("@/lib/platform/rollout");
+  const { companyHas } = await import("@/lib/permissions/features");
+  const q = (u.searchParams.get("q") ?? "").trim();
+  if (q.length < 2) throw new ApiError(422, "invalid", "q needs at least 2 characters");
+  const need = { contacts: "contacts:read", chats: "conversations:read", cards: "cards:read", tasks: "tasks:read", quotes: "finance:read", invoices: "finance:read" } as const;
+  const has = await featuresOf(tx, companyId);
+  const groups = SEARCH_GROUPS.filter((g) => scopes.includes(need[g]) && companyHas(has, GROUP_FEATURE[g]));
+  const r = await searchAll(sys(companyId), q, groups);
+  return Object.fromEntries(groups.map((g) => [g, r[g].map((x) => ({ id: x.id, title: x.title, detail: x.sub, phone: x.phone, status: x.status, amount: x.amount, currency: x.currency, at: x.at }))]));
+}

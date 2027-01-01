@@ -12,6 +12,7 @@ import { OutboxHost } from "@/components/outbox-host";
 import { VisibleHeight } from "@/components/visible-height";
 import { CompanySwitcher, CompanyWatch } from "@/components/shell/company-switcher";
 import { TopBar } from "@/components/shell/top-bar";
+import { SearchDialog } from "@/components/shell/search-box";
 import { SyncBanner } from "@/components/shell/sync-banner";
 import { numbersInTrouble } from "@/lib/inbox/number-summary";
 import { activeAnnouncement, getPlatformConfig } from "@/lib/platform/config";
@@ -71,7 +72,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           items={items}
           settings={settings}
           user={{ name: user.name, company: user.companyName, platform: !!user.platformRole }}
-          labels={{ signOut: t("signOut"), language: t("language"), platform: tp("title"), account: t("account"), more: t("more"), help: t("help") }}
+          labels={{ signOut: t("signOut"), language: t("language"), platform: tp("title"), account: t("account"), more: t("more"), help: t("help"), search: t("search") }}
           localeToggle={
             <form action={setLocale}>
               <input type="hidden" name="locale" value={locale === "en" ? "ar" : "en"} />
@@ -82,6 +83,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className={`min-w-0 flex-1 pb-16 md:pb-0 ${companies.list.length ? "max-md:[--strip:3rem]" : ""}`}>
           <VisibleHeight />
           <OutboxHost />
+          <SearchDialog />
           <CompanyWatch companyId={user.companyId} loginId={user.loginId} />
           {companies.list.length > 0 && (
             <div className="flex h-12 items-center border-b border-line bg-surface px-3 md:hidden">
@@ -92,7 +94,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             companies={companies}
             user={{ name: user.name, company: user.companyName, platform: !!user.platformRole }}
             unread={unread}
-            labels={{ notifications: t("notifications"), help: t("help"), signOut: t("signOut"), platform: tp("title"), account: t("account") }}
+            labels={{ search: t("search"), notifications: t("notifications"), help: t("help"), signOut: t("signOut"), platform: tp("title"), account: t("account") }}
             localeToggle={
               <form action={setLocale}>
                 <input type="hidden" name="locale" value={locale === "en" ? "ar" : "en"} />

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/icons";
 import { HelpLink } from "@/components/help/help-link";
+import { SearchButton } from "./search-box";
 import { SignOutButton } from "@/components/sign-out-button";
 
 export type RailItem = { href: string; label: string; icon: IconName; badge?: number; active?: boolean };
@@ -19,7 +20,7 @@ export function Rail({
   items: RailItem[];
   settings?: RailItem;
   user: { name: string; company: string | null; platform: boolean };
-  labels: { signOut: string; language: string; platform: string; account: string; more: string; help: string };
+  labels: { signOut: string; language: string; platform: string; account: string; more: string; help: string; search: string };
   localeToggle: React.ReactNode;
 }) {
   const path = usePathname();
@@ -64,7 +65,7 @@ export function Rail({
  * Phone bottom bar: the first four items, then "More" with everything else —
  * settings, notifications, automations, language, platform and sign-out.
  */
-function PhoneBar({ items, settings, user, labels, localeToggle, path }: { items: RailItem[]; settings?: RailItem; user: { name: string; company: string | null; platform: boolean }; labels: { signOut: string; platform: string; more: string; help: string }; localeToggle: React.ReactNode; path: string }) {
+function PhoneBar({ items, settings, user, labels, localeToggle, path }: { items: RailItem[]; settings?: RailItem; user: { name: string; company: string | null; platform: boolean }; labels: { signOut: string; platform: string; more: string; help: string; search: string }; localeToggle: React.ReactNode; path: string }) {
   // Remember the page the panel was opened on: moving to another page closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === path;
@@ -91,6 +92,9 @@ function PhoneBar({ items, settings, user, labels, localeToggle, path }: { items
                 <div className="truncate font-semibold">{user.name}</div>
                 {user.company && <div className="truncate text-sm text-subtle">{user.company}</div>}
               </div>
+            </div>
+            <div onClick={() => setOpen(false)} className="pt-3">
+              <SearchButton label={labels.search} className="flex h-11 w-full items-center gap-2 rounded-xl border border-line bg-background px-3 text-sm text-subtle">{labels.search}</SearchButton>
             </div>
             <ul className="grid grid-cols-3 gap-1 py-3">
               {rest.map((i) => (

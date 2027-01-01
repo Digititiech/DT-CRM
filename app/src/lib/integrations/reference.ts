@@ -104,7 +104,7 @@ const pg: Param[] = [
 export const ENDPOINTS: EndpointGroup[] = [
   {
     key: "account", ar: "المفتاح والشركة", en: "Key and company",
-    endpoints: [{ method: "GET", path: "/me", scope: null, ar: "الشركة التي يتبع لها المفتاح وصلاحياته وسير العمل", en: "The key's company, its permissions and the workflows" }],
+    endpoints: [{ method: "GET", path: "/me", scope: null, ar: "الشركة التي يتبع لها المفتاح وصلاحياته وسير العمل", en: "The key's company, its permissions and the workflows" }, { method: "GET", path: "/search", scope: null, ar: "بحث واحد بالاسم أو الرقم في العملاء والمحادثات والبطاقات والمهام وعروض الأسعار والفواتير. يظهر ما تسمح به صلاحيات المفتاح فقط", en: "One search by name or number over customers, chats, cards, tasks, quotes and invoices. Only what the key's permissions allow is returned", query: [{ name: "q", type: "string", required: true, ar: "اسم أو رقم هاتف أو رقم بطاقة أو مستند", en: "A name, phone, card or document number" }] }],
   },
   {
     key: "contacts", ar: "العملاء", en: "Customers",

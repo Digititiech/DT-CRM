@@ -13,6 +13,7 @@ import { nowMs } from "@/lib/ui/time";
 import { Icon } from "@/components/icons";
 import { redirect } from "next/navigation";
 import { guideNeeded, setupProgress } from "@/lib/getting-started";
+import { SearchButton } from "@/components/shell/search-box";
 import { SetupCard } from "./setup-card";
 import { freshHref, newTodayByType } from "@/lib/work/fresh";
 
@@ -59,6 +60,8 @@ export default async function Home() {
           </Link>
         )}
       </div>
+
+      <SearchButton label={t("search")} className="flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm text-subtle md:hidden">{t("search")}</SearchButton>
 
       {setup && <SetupCard done={setup.done} region={setup.region} open={(f) => ab.can(f, "write")} />}
 

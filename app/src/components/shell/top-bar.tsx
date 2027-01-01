@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { HelpLink } from "@/components/help/help-link";
 import type { MyCompany } from "@/lib/session";
 import { CompanySwitcher } from "./company-switcher";
+import { SearchButton } from "./search-box";
 import { SignOutButton } from "@/components/sign-out-button";
 
 /**
@@ -22,7 +23,7 @@ export function TopBar({
   /** The person's companies, when they work in more than one. */
   companies: { list: MyCompany[]; current: string | null; label: string };
   unread: number;
-  labels: { notifications: string; help: string; signOut: string; platform: string; account: string };
+  labels: { search: string; notifications: string; help: string; signOut: string; platform: string; account: string };
   localeToggle: React.ReactNode;
 }) {
   const path = usePathname();
@@ -31,6 +32,9 @@ export function TopBar({
     <header className="sticky top-0 z-30 hidden h-14 items-center gap-2 border-b border-line bg-surface/95 px-5 backdrop-blur md:flex">
       {companies.list.length ? <CompanySwitcher {...companies} name={user.company} /> : user.company && <span className="truncate text-sm font-semibold text-gray-700">{user.company}</span>}
       <span className="flex-1" />
+      <SearchButton label={labels.search} hint="Ctrl+K" className="flex h-10 w-64 items-center gap-2 rounded-[10px] border border-line bg-background px-3 text-sm text-subtle hover:border-brand/40">
+        <span className="truncate">{labels.search}</span>
+      </SearchButton>
       <HelpLink label={labels.help} className="flex h-10 w-10 items-center justify-center rounded-full text-gray-600 hover:bg-background" />
       <Link
         href="/notifications"
