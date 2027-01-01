@@ -17,6 +17,8 @@ Branch `feat/meta`. Nothing goes to main without his go-ahead. Every step ends w
       product's subscription read from Meta, Messenger registered from our page (Meta allows that for pages only), what to choose per login configuration.
       `docs/meta-review-pack.md` is the review draft. Our address answered correctly before this too: why Meta refused is still unknown until the log shows it.
       To confirm on a real account: Instagram's per-account subscription (`/<ig id>/subscribed_apps` in links.ts) may have to go through the linked Page.
+      Live 2027-01-02 (d76e220): self test passes, app id and secret accepted by Meta, none of the three products subscribed, no attempt logged yet.
+      **Owner, 2027-01-02: item 3 (steps 4, 5, 7) does not start before Verify and save succeeds for all three channels.**
 - [ ] 4. Instagram and Messenger in the inbox: receive, send, media, buttons, reactions, receipts, window countdown, human-agent tag; customer identity
       without a phone (`ig:` / `fb:` address in contact_phone), profile, link and merge.
 - [ ] 5. Official WhatsApp: Embedded Signup, sending, templates (create, submit, status, send), fee shown before sending, QR ⇄ official move with comparison.
