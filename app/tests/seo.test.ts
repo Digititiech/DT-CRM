@@ -6,19 +6,22 @@ import { getPool } from "@/db/client";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { READ_NEXT, SITE } from "@/app/site/content";
+import { PAGES } from "@/app/site/pages";
 import { articleBy, visible } from "@/lib/help";
 import { announceChanges } from "@/lib/indexnow";
 import { llmsText } from "@/lib/llms";
 import { indexNowKey, publicPages } from "@/lib/seo-urls";
 import { CONFIG_SCHEMA, DEFAULT_CONFIG, savePlatformSection } from "@/lib/platform/config";
 import { brandIcon, shareImage } from "@/lib/brand/images";
-import { indexable } from "@/lib/seo";
-import { inLang, isPublicPath, LANG_HEADER } from "@/lib/seo-paths";
+import { indexable, publicMeta } from "@/lib/seo";
+import { inLang, isPublicPath, LANG_HEADER, SITE_PAGES, sitePath } from "@/lib/seo-paths";
 import { proxy } from "@/proxy";
 import { appUrl } from "./urls";
 
 let host = "crm.test";
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host }) }));
+let locale = "ar";
+vi.mock("next-intl/server", () => ({ getLocale: async () => locale, getTranslations: async () => (k: string) => k }));
 process.env.DATABASE_URL = appUrl;
 const admin = { platformRole: "admin" };
 beforeEach(async () => {
@@ -64,13 +67,42 @@ describe("search engines see the public pages only", () => {
     process.env.SITE_URL = "https://site.test";
     try {
       const cfg = structuredClone(DEFAULT_CONFIG);
-      expect(publicPages(cfg, "site")).toEqual([{ ar: "https://site.test/", en: "https://site.test/en" }]);
+      expect(publicPages(cfg, "site")).toEqual([{ ar: "https://site.test/", en: "https://site.test/en" }, ...SITE_PAGES.map((x) => ({ ar: `https://site.test/ar${x}`, en: `https://site.test/en${x}` }))]);
       host = "site.test";
-      expect((await sitemap()).map((x) => x.url)).toEqual(["https://site.test/", "https://site.test/en"]);
+      expect((await sitemap()).map((x) => x.url)).toEqual(["/", "/en", "/ar/pricing", "/en/pricing", "/ar/features", "/en/features", "/ar/integrations", "/en/integrations"].map((x) => `https://site.test${x}`));
       expect((await robots()).sitemap).toBe("https://site.test/sitemap.xml");
       expect(publicPages(cfg, "app").every((p) => p.ar.startsWith("https://crm.test/"))).toBe(true);
     } finally { delete process.env.SITE_URL; host = "crm.test"; }
     expect(publicPages(DEFAULT_CONFIG, "site")).toEqual([]);
+  });
+  it("the sales site's pages open at their own addresses in both languages, and Caddy lets each one through", () => {
+    const go = (p: string) => proxy(new NextRequest(`https://site.test${p}`));
+    const caddy = readFileSync("../deploy/Caddyfile", "utf8").split("\n").filter((l) => /^\s*path /.test(l)).join(" ").split(/\s+/);
+    for (const p of SITE_PAGES) for (const l of ["ar", "en"]) {
+      const r = go(sitePath(p, l));
+      expect(r.headers.get("x-middleware-rewrite"), p).toBe(`https://site.test/site${p}`);
+      expect(r.headers.get(`x-middleware-request-${LANG_HEADER}`)).toBe(l);
+      expect(existsSync(`src/app/site${p}/page.tsx`)).toBe(true);
+      expect(caddy.includes(sitePath(p, l)) || (l === "ar" && caddy.includes("/ar/*")), sitePath(p, l)).toBe(true);
+    }
+    expect(go("/ar").headers.get("x-middleware-rewrite")).toBe("https://site.test/site");
+    expect(go("/ar/contacts").headers.get("x-middleware-next")).toBe("1"); // no such page: 404 here, no trip to the program
+  });
+  it("each page of the sales site names its own address, and no two share a title or description", async () => {
+    process.env.SITE_URL = "https://site.test";
+    try {
+      const seen: string[] = [];
+      for (const l of ["ar", "en"] as const) for (const p of SITE_PAGES) {
+        locale = l;
+        const m = await publicMeta(p, { ...PAGES[l][p].meta, site: true });
+        expect(m.alternates).toMatchObject({ canonical: `https://site.test/${l}${p}`, languages: { ar: `https://site.test/ar${p}`, en: `https://site.test/en${p}` } });
+        seen.push(PAGES[l][p].meta.title, PAGES[l][p].meta.description);
+      }
+      locale = "ar";
+      expect((await publicMeta("/", { site: true })).alternates?.canonical).toBe("https://site.test/"); // also what /ar answers
+      for (const l of ["ar", "en"] as const) seen.push(SITE[l].meta.title, SITE[l].meta.description);
+      expect(new Set(seen).size).toBe(seen.length);
+    } finally { delete process.env.SITE_URL; locale = "ar"; }
   });
   it("the assistants' crawlers are let in by name, and not into private addresses", async () => {
     const r = (await robots()).rules as { userAgent: string[]; disallow: string[] };
@@ -112,6 +144,13 @@ describe("the sales page's words", () => {
     expect(flat(SITE.en).filter((t) => t !== SITE.en.nav.lang).join(" ")).not.toMatch(/[\u0600-\u06ff]/);
     expect(flat(SITE).join(" ")).not.toMatch(/your own server|خادمك|سيرفرك/);
     for (const l of ["ar", "en"] as const) for (const x of SITE[l].story) if ("shot" in x && x.shot) for (const f of [`${x.shot.name}-${l}`, `${x.shot.name}-m-${l}`]) expect(existsSync(`public/site/${f}.webp`), f).toBe(true);
+    expect(shape(PAGES.en)).toEqual(shape(PAGES.ar));
+    expect(flat(PAGES.en).join(" ")).not.toMatch(/[\u0600-\u06ff]/);
+    expect(flat(PAGES).join(" ")).not.toMatch(/your own server|خادمك|سيرفرك/);
+    for (const l of ["ar", "en"] as const) for (const p of SITE_PAGES) for (const x of PAGES[l][p].sections) {
+      if (x.shot) for (const f of [`${x.shot.name}-${l}`, `${x.shot.name}-m-${l}`]) expect(existsSync(`public/site/${f}.webp`), f).toBe(true);
+      if (x.link?.href.startsWith("/help/")) expect(articleBy(x.link.href.slice(6), false), x.link.href).toBeTruthy();
+    }
     for (const slug of READ_NEXT) expect(articleBy(slug, false), slug).toBeTruthy();
   });
 });

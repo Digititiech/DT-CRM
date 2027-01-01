@@ -1,15 +1,17 @@
 import { SITE } from "@/app/site/content";
+import { PAGES } from "@/app/site/pages";
 import { fillBody, visible } from "@/lib/help";
 import { CATEGORIES } from "@/lib/help/types";
 import { getPlatformConfig } from "@/lib/platform/config";
 import { getPlans, offerRunning } from "@/lib/platform/plans";
-import { indexable, marketingUrl, siteUrl } from "@/lib/seo-urls";
+import { SITE_PAGES } from "@/lib/seo-paths";
+import { indexable, siteAddress, siteUrl } from "@/lib/seo-urls";
 
 /** The site in plain Markdown, for assistants that ask for /llms.txt. Same words as the pages; nothing said only here. */
 export async function llmsText(full: boolean) {
   const cfg = await getPlatformConfig();
   if (!indexable(cfg)) return null;
-  const app = siteUrl(), home = marketingUrl() || `${app}/site`;
+  const app = siteUrl();
   const plans = await getPlans();
   const e = SITE.en, a = SITE.ar;
   const steps = e.story.flatMap((x) => ("h" in x ? [`- **${x.h}.** ${x.p}`] : []));
@@ -24,7 +26,7 @@ export async function llmsText(full: boolean) {
     ...(by ? [`Made by ${by}.`] : []), ...(contact ? [`Contact: ${contact}.`] : []), `Subscriptions are by request on the website; there is no online payment.`, ``,
     `## What it does`, ``, ...steps, ``, `## Packages`, ``, ...packages, ``,
     `## Questions`, ``, ...e.faq.items.flatMap((x) => [`### ${x.q}`, ``, x.a, ``]),
-    `## Pages`, ``, `- [Website, Arabic](${home}${home.endsWith("/site") ? "" : "/"})`, `- [Website, English](${marketingUrl() ? `${home}/en` : `${app}/en/site`})`, `- [API reference](${app}/en/developers)`, ``,
+    `## Pages`, ``, `- [Website, Arabic](${siteAddress("/", "ar")})`, `- [Website, English](${siteAddress("/", "en")})`, ...SITE_PAGES.flatMap((p) => [`- [${PAGES.en[p].h1}](${siteAddress(p, "en")}): ${PAGES.en[p].meta.description}`, `- [${PAGES.ar[p].h1}](${siteAddress(p, "ar")})`]), `- [API reference](${app}/en/developers)`, ``,
   ];
   const list = visible(false);
   if (!full)

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { SITE } from "@/app/site/content";
+import { PAGES } from "@/app/site/pages";
 import { getDb, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import { visible } from "@/lib/help";
@@ -15,7 +16,7 @@ export async function announceChanges(db: Db = getDb(), send: typeof fetch = fet
   const cfg = await getPlatformConfig(db);
   const hosts = (["site", "app"] as const).map((h) => publicPages(cfg, h).flatMap((p) => [p.ar, p.en])).filter((u) => u.length);
   if (!hosts.length) return 0;
-  const hash = createHash("sha256").update(JSON.stringify([hosts, SITE, visible(false).map((a) => [a.ar, a.en]), cfg.seo, cfg.legal, await getPlans(db)])).digest("hex");
+  const hash = createHash("sha256").update(JSON.stringify([hosts, SITE, PAGES, visible(false).map((a) => [a.ar, a.en]), cfg.seo, cfg.legal, await getPlans(db)])).digest("hex");
   const [cur] = await db.select().from(s.platformSetting).where(eq(s.platformSetting.key, KEY));
   if ((cur?.value as { hash?: string } | undefined)?.hash === hash) return 0;
   const key = indexNowKey();

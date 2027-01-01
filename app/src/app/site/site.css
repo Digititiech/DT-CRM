@@ -24,8 +24,10 @@
 
 @media (max-width: 40rem) {
   .st .st-top nav { gap: 0 1.1rem; font-size: .98rem; }
-  .st-top nav a:nth-child(2), .st-top nav a:nth-child(3) { display: none; }
+  .st .st-top nav a.wide { display: none; }
 }
+
+.st .st-top nav a[aria-current] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; }
 
 /* ---- bubbles ---- */
 .st-msg { position: relative; width: fit-content; max-width: min(38rem, 88%); margin: 0; padding: .8rem 1.3rem .65rem; border-radius: 1.3rem; }
@@ -161,3 +163,25 @@
 .st-foot ul { list-style: none; margin: .5rem 0 0; padding: 0; }
 .st .st-foot a { display: inline-block; padding: .3rem 0; text-decoration: none; }
 .st .st-foot a:hover { text-decoration: underline; }
+
+/* ---- the other pages: features, connections, packages ---- */
+.st-open { max-width: 70rem; margin: 0 auto; padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1.25rem, 5vw, 4rem) clamp(2.5rem, 6vw, 4.5rem); }
+.st-open h1 { max-width: 22ch; margin: 0 0 .4em; font-size: clamp(2.1rem, 1.3rem + 3vw, 3.9rem); font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.st-open p { max-width: 42rem; font-size: clamp(1.15rem, 1rem + .5vw, 1.4rem); }
+.st-open .st-btn { margin-top: 1.3rem; }
+.st-more { padding-block: 1.4rem 0; font-weight: 700; }
+.st-list { background: var(--paper); padding-block: clamp(1rem, 3vw, 2.5rem) clamp(3rem, 6vw, 5rem); }
+.st-list > section { max-width: 70rem; margin: 0 auto; padding: clamp(2rem, 4.5vw, 3.5rem) clamp(1.25rem, 5vw, 4rem) 0; display: grid; gap: 1rem clamp(1.5rem, 5vw, 4rem); scroll-margin-top: 1rem; }
+.st-list ul { margin: .9rem 0; padding-inline-start: 1.2rem; list-style: disc; }
+.st-list li { padding-block: .2rem; }
+.st-list li::marker { color: var(--blue); }
+.st-list img { width: 100%; height: auto; border: 1px solid #d7e3ec; border-radius: .6rem; }
+@media (min-width: 56rem) {
+  .st-list > section.pic { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  .st-list > section:not(.pic) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+}
+.st-same { max-width: 70rem; margin: 0 auto; padding: clamp(3rem, 7vw, 5rem) clamp(1.25rem, 5vw, 4rem); }
+.st-same ul { margin: 1rem 0 0; padding-inline-start: 1.2rem; list-style: disc; max-width: 46rem; }
+.st-same li { padding-block: .3rem; }
+.st-plans.first > .st-scroll { padding-top: clamp(1.5rem, 4vw, 3rem); }
+.st-plans.first { padding-bottom: clamp(2.5rem, 6vw, 4rem); }

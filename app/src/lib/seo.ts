@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getPlatformConfig, type PlatformConfig } from "@/lib/platform/config";
 import { inLang, LANG_HEADER } from "@/lib/seo-paths";
-import { indexable, marketingUrl, siteUrl } from "@/lib/seo-urls";
+import { indexable, marketingUrl, siteAddress, siteUrl } from "@/lib/seo-urls";
 
 export { indexable, siteUrl };
 
@@ -30,7 +30,7 @@ export async function publicMeta(path: string, page: { title?: string; descripti
   const lang = (await getLocale()) === "en" ? "en" : "ar";
   const words = await siteWords(lang, cfg);
   // The sales page lives on its own address; everything else on the program's.
-  const at = (p: string, l: string) => (page.site ? `${marketingUrl() || `${siteUrl()}/site`}${p === "/" && l !== "en" ? "/" : inLang(p, l)}` : inLang(p, l));
+  const at = (p: string, l: string) => (page.site ? siteAddress(p, l) : inLang(p, l));
   const title = page.title ? `${page.title} | ${cfg.general.name}` : words.title;
   const description = page.description ?? words.description;
   const on = indexable(cfg);
@@ -88,6 +88,19 @@ export function salesGraph(cfg: PlatformConfig, lang: "ar" | "en", v: { title: s
         ...(offers.length ? { offers: offers.map((o) => ({ "@type": "Offer", name: o.name, price: o.monthly, priceCurrency: o.currency, priceSpecification: { "@type": "UnitPriceSpecification", price: o.monthly, priceCurrency: o.currency, unitCode: "MON", valueAddedTaxIncluded: false } })) } : {}),
       },
       { "@type": "FAQPage", "@id": `${home}${lang === "en" ? "/en" : "/"}#questions`, inLanguage: lang, mainEntity: v.faq.map((x) => ({ "@type": "Question", name: x.q, acceptedAnswer: { "@type": "Answer", text: x.a } })) },
+    ],
+  };
+}
+/** A page of the sales site beside its home: what it is, where it sits, and its own questions when it has them. */
+export function sitePageGraph(cfg: PlatformConfig, lang: "ar" | "en", v: { path: string; title: string; description: string; name: string; faq?: { q: string; a: string }[] }) {
+  const url = siteAddress(v.path, lang), home = siteAddress("/", lang);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      organization(cfg),
+      { "@type": "WebPage", "@id": `${url}#page`, url, name: v.title, description: v.description, inLanguage: lang, isPartOf: { "@id": `${marketingUrl() || siteUrl()}/#website` }, publisher: { "@id": abs("/#organization") } },
+      { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: cfg.general.name, item: home }, { "@type": "ListItem", position: 2, name: v.name, item: url }] },
+      ...(v.faq ? [{ "@type": "FAQPage", "@id": `${url}#questions`, inLanguage: lang, mainEntity: v.faq.map((x) => ({ "@type": "Question", name: x.q, acceptedAnswer: { "@type": "Answer", text: x.a } })) }] : []),
     ],
   };
 }

@@ -338,6 +338,9 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     Two addresses, one app: SITE_URL (docker-compose) and deploy/Caddyfile; raise CADDYFILE in docker-compose.yml whenever the Caddyfile changes.
     robots.txt names the AI crawlers, /llms.txt and /llms-full.txt are written from the page, packages and help; the worker tells IndexNow
     (lib/indexnow.ts) when public words change. Lists of public pages live in lib/seo-urls.ts.
+  - [x] (2027-01-01) Sales site pages: /ar|en/pricing, /features, /integrations on dtcrm.cloud (words in site/pages.ts, shared frame in site/shell.tsx).
+    A new page: SITE_PAGES in lib/seo-paths.ts, a folder in src/app/site, its path in deploy/Caddyfile (+ CADDYFILE). The Arabic home stays "/";
+    /ar shows it with "/" as canonical. The same addresses on app.dtcrm.cloud move permanently to dtcrm.cloud.
   - [x] (owner, 2026-12-28) Demo account: names of the company, manager and three employees, and "reset every day" on/off, are set on its card
     (customizeDemo; kept in platform_setting "demo", so resets keep them). Share button for the visitor link.
   - [x] (owner, 2026-12-28, migration 0062) Platform API (/api/platform/v1, lib/platform-api/): manages the platform from other programs.

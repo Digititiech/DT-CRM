@@ -18,7 +18,7 @@ type Words = {
   faq: { h: string; items: { q: string; a: string; link?: { href: string; text: string } }[] };
   plans: { h: string; p: string; price: string; month: string; year: string; onAsk: string; noPrice: string; users: string; numbers: string; more: string; extra: string; noLimit: string; until: string; yes: string; no: string; vat: string; choose: string; all: string; rows: { key: string; label: string }[] };
   form: { h: string; p: string; company: string; name: string; phone: string; users: string; numbers: string; plan: string; unsure: string; note: string; notePh: string; send: string; sending: string; done: string; doneP: string; phoneBad: string; failed: string; many: string; direct: string; privacy: string; privacyLink: string };
-  foot: { help: string; rights: string };
+  foot: { help: string; rights: string; site: string; home: string };
 };
 
 const shot = (name: string, w: number, h: number, m: [number, number], alt: string, tall?: boolean): Shot => ({ name, w, h, m, alt, tall });
@@ -90,7 +90,7 @@ export const SITE: Record<"ar" | "en", Words> = {
       company: "اسم الشركة", name: "اسمك", phone: "رقم واتساب", users: "عدد الموظفين", numbers: "عدد أرقام واتساب", plan: "الباقة", unsure: "لم أقرر بعد", note: "ماذا تريد أن يحل البرنامج؟", notePh: "مثال: عندنا ثلاثة أرقام، وتضيع علينا الطلبات بينها",
       send: "أرسل الطلب", sending: "جارٍ الإرسال…", done: "وصلنا طلبك يا {name}", doneP: "سنراسلك على واتساب على الرقم الذي كتبته.", phoneBad: "الرقم غير صحيح. اكتبه مع مفتاح الدولة، مثل ‎+971 50 123 4567", failed: "لم يصل الطلب. حاول مرة أخرى، أو راسلنا على واتساب.", many: "وصلتنا عدة طلبات من جهازك. راسلنا على واتساب لنكمل معك.", direct: "أو راسلنا الآن على واتساب", privacy: "نستخدم بياناتك للرد على طلبك فقط.", privacyLink: "سياسة الخصوصية",
     },
-    foot: { help: "اقرأ أيضاً", rights: "" },
+    foot: { help: "اقرأ أيضاً", rights: "", site: "الموقع", home: "الرئيسية" },
   },
   en: {
     meta: { title: "WhatsApp CRM for companies: every message has an owner", description: "Bring your company's WhatsApp numbers into one inbox, turn each request into a card with an owner and a stage, then a quote and an invoice. Arabic and English, for the UAE, Oman and the Gulf." },
@@ -158,7 +158,7 @@ export const SITE: Record<"ar" | "en", Words> = {
       company: "Company name", name: "Your name", phone: "WhatsApp number", users: "Employees", numbers: "WhatsApp numbers", plan: "Package", unsure: "Not decided yet", note: "What should the program fix for you?", notePh: "Example: we have three numbers and requests get lost between them",
       send: "Send request", sending: "Sending…", done: "We have your request, {name}", doneP: "We'll message you on WhatsApp at the number you wrote.", phoneBad: "That number isn't right. Include the country code, like +971 50 123 4567", failed: "The request didn't arrive. Try again, or message us on WhatsApp.", many: "We already have several requests from your device. Message us on WhatsApp and we'll continue there.", direct: "Or message us on WhatsApp now", privacy: "We use your details only to answer your request.", privacyLink: "Privacy policy",
     },
-    foot: { help: "Read next", rights: "" },
+    foot: { help: "Read next", rights: "", site: "This site", home: "Home" },
   },
 };
 /** Help articles worth reading before buying; they also lead search engines into the help center. */

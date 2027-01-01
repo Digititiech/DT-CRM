@@ -21,6 +21,7 @@ dtcrm.cloud {
 		@en path /en /en/
 		rewrite @en /en/site
 		@page {
+			path /ar /ar/* /en/pricing /en/pricing/ /en/features /en/features/ /en/integrations /en/integrations/
 			path /site /en/site /_next/* /brand/* /brand-icon/* /og/* /site/* /favicon.ico /api/platform/logo /api/site/request /robots.txt /sitemap.xml /llms.txt /llms-full.txt
 		}
 		reverse_proxy @page app:3000
