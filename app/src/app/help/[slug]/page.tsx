@@ -8,6 +8,7 @@ import { articleGraph, langPrefix, publicMeta } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { articleBy, fillBody, headingsOf, isLang, visible } from "@/lib/help";
 import { CATEGORIES } from "@/lib/help/types";
+import { mayOpen } from "@/lib/help/may-open";
 import { ArticleBody } from "@/components/help/article-body";
 import { HelpContact, HelpFrame } from "@/components/help/help-frame";
 
@@ -63,7 +64,8 @@ export default async function HelpArticle({ params }: Props) {
           </nav>
           <h1 className="mt-3 text-[1.75rem] font-bold leading-snug md:text-[2rem]">{a.title}</h1>
           <p className="mt-2 text-lg leading-8 text-gray-600">{a.summary}</p>
-          {user && page && (
+          {user && page && !mayOpen(user, page) && <p className="mt-4 text-sm text-gray-600">{t("notYours")}</p>}
+          {user && page && mayOpen(user, page) && (
             <Link href={page} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-ink hover:bg-brand-dark">{t("openPage")}</Link>
           )}
           {heads.length > 3 && (
@@ -74,7 +76,7 @@ export default async function HelpArticle({ params }: Props) {
               </ul>
             </details>
           )}
-          <div className="mt-6"><ArticleBody text={body} pre={pre} /></div>
+          <div className="mt-6"><ArticleBody text={body} pre={pre} lang={lang} /></div>
           {related.length > 0 && (
             <section className="mt-12">
               <h2 className="font-semibold">{t("related")}</h2>

@@ -1,6 +1,6 @@
 import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { actorOf, requireUser } from "@/lib/auth";
 import { abilities } from "@/lib/guard";
 import { homeData } from "@/lib/home";
@@ -25,6 +25,7 @@ export default async function Home() {
   if (user.role === "admin" && !user.companyIsDemo && !user.actingAsPlatform && !user.companyIsOperator && (await guideNeeded(actor))) redirect("/start");
   const t = await getTranslations("home");
   const fmt = await getFormatter();
+  const en = (await getLocale()) === "en";
   const dt = await getDates();
   const now = new Date(nowMs());
   const [d, people, fresh, setup] = await Promise.all([homeData(actor, now), userNames(actor), newTodayByType(actor, now), user.role === "admin" && !user.companyIsDemo ? setupProgress(actor) : null]);
@@ -37,7 +38,7 @@ export default async function Home() {
   const waitFor = (at: Date | null) => {
     if (!at) return "";
     const m = Math.max(1, Math.round((now.getTime() - at.getTime()) / 60e3));
-    return m < 60 ? fmt.number(m) + (user.locale === "en" ? " min" : " د") : m < 1440 ? fmt.number(Math.round(m / 60)) + (user.locale === "en" ? " h" : " س") : fmt.number(Math.round(m / 1440)) + (user.locale === "en" ? " d" : " يوم");
+    return m < 60 ? fmt.number(m) + (en ? " min" : " د") : m < 1440 ? fmt.number(Math.round(m / 60)) + (en ? " h" : " س") : fmt.number(Math.round(m / 1440)) + (en ? " d" : " يوم");
   };
   const stats = [
     { label: t("stats.unread"), value: d.stats.unread, note: t("stats.unreadNote", { n: d.stats.unreadOld }), warn: d.stats.unreadOld > 0, href: "/inbox", show: ab.can("inbox") },
@@ -79,7 +80,7 @@ export default async function Home() {
         <div key={n.id} role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
           <span className="flex-1">
-            <b>{t("late", { label: n.label, since: n.lastSyncAt ? waitFor(n.lastSyncAt) : waitFor(n.lastStatusAt) })}</b> {t("lateHelp")}
+            <b>{n.lastSyncAt ?? n.lastStatusAt ? t("late", { label: n.label, since: waitFor(n.lastSyncAt ?? n.lastStatusAt) }) : t("lateNever", { label: n.label })}</b> {t("lateHelp")}
           </span>
           {ab.can("numbers", "write") && <Link href="/settings/numbers" className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white">{t("checkNumber")}</Link>}
         </div>

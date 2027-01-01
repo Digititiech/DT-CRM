@@ -6,6 +6,8 @@ export const ADMIN: Article[] = [
     ar: {
       title: "الموظفون والصلاحيات", summary: "أضف موظفاً، وحدد ما يراه وما يفعله، وأوقفه عند المغادرة.", keywords: "موظف جديد اضافة مستخدم صلاحيات مدير حذف موظف ايقاف كلمة مرور دور يوزر",
       body: `
+![صفحة الموظفين](team)
+
 ## إضافة موظف
 1. من [[nav.settings]] › [[settings.menu.users]] اضغط [[settings.addUser]].
 2. اكتب الاسم والبريد. اترك كلمة المرور فارغة لتصله دعوة بالبريد.
@@ -33,6 +35,8 @@ export const ADMIN: Article[] = [
     en: {
       title: "Employees and permissions", summary: "Add someone, decide what they see and do, and switch them off when they leave.", keywords: "add user employee permissions admin role delete deactivate password staff",
       body: `
+![The employees page](team)
+
 ## Adding an employee
 1. In [[nav.settings]] › [[settings.menu.users]] choose [[settings.addUser]].
 2. Enter the name and email. Leave the password empty to send an invitation.
@@ -245,7 +249,7 @@ The log is read-only and nobody can change it in the program. If the platform's 
   {
     slug: "integrations", category: "connect", features: ["api"], pages: ["/settings/integrations"], related: ["webhooks", "api", "forms"],
     ar: {
-      title: "الربط مع برامج أخرى", summary: "ما المتاح الآن، وكيف تطلب ربطاً غير موجود.", keywords: "ربط تكامل زابير zapier اودو odoo google جوجل محاسبة برنامج اخر موقع",
+      title: "الربط مع برامج أخرى", summary: "ما المتاح الآن، وكيف تطلب ربطاً غير موجود.", keywords: "mcp خادم mcp كلود claude chatgpt ذكاء اصطناعي وكيل ربط تكامل زابير zapier اودو odoo google جوجل محاسبة برنامج اخر موقع",
       body: `
 من [[nav.settings]] › [[settings.menu.integrations]] ترى كل برنامج وحالته: مربوط، أو غير مربوط بعد، أو جزء من النظام. وما تحت [[integrations.laterTitle]] لا يعمل الآن.
 
@@ -254,12 +258,14 @@ The log is read-only and nobody can change it in the program. If the platform's 
 - **تريد إبلاغ برنامج آخر بما يحدث:** استخدم [Webhooks](help:webhooks).
 - **تريد أن يضيف برنامجك العملاء أو يقرأ البيانات:** استخدم [الـAPI](help:api).
 
+- **تريد أن يعمل Claude أو ChatGPT أو وكيل ذكي على بياناتك:** استخدم [الـAPI](help:api). لا يوجد خادم MCP جاهز حالياً.
+
 ## ربط غير موجود
 اضغط [[integrations.ask]] واكتب ما تحتاجه. نرتب الأولويات حسب الطلبات.
 `,
     },
     en: {
-      title: "Connecting other programs", summary: "What is available now, and how to ask for one that isn't.", keywords: "integration connect zapier odoo google accounting website other software",
+      title: "Connecting other programs", summary: "What is available now, and how to ask for one that isn't.", keywords: "mcp mcp server claude chatgpt ai agent integration connect zapier odoo google accounting website other software",
       body: `
 In [[nav.settings]] › [[settings.menu.integrations]] you see each program and its state: linked, not linked yet, or part of the program. What is under [[integrations.laterTitle]] does not work now.
 
@@ -267,6 +273,8 @@ In [[nav.settings]] › [[settings.menu.integrations]] you see each program and 
 - **A form on your website:** use the [embed code](help:forms). No developer needed.
 - **Telling another program what happens here:** use [webhooks](help:webhooks).
 - **Your program adds customers or reads data:** use the [API](help:api).
+
+- **Claude, ChatGPT or another AI agent working on your data:** use the [API](help:api). There is no ready MCP server at present.
 
 ## A connection that isn't there
 Choose [[integrations.ask]] and write what you need. We set priorities by what companies ask for.
@@ -364,7 +372,7 @@ The program tries 6 times with growing gaps. After 50 failures in a row the addr
   {
     slug: "api", category: "connect", pages: ["/settings/integrations/api"], related: ["webhooks", "integrations"],
     ar: {
-      title: "الـAPI للمبرمجين", summary: "أنشئ مفتاحاً بصلاحيات محددة، وأرسل المرجع إلى مبرمجك.", keywords: "api مفتاح مبرمج مطور ربط برمجي token rest",
+      title: "الـAPI للمبرمجين", summary: "أنشئ مفتاحاً بصلاحيات محددة، وأرسل المرجع إلى مبرمجك.", keywords: "mcp خادم mcp وكيل ذكي كلود claude chatgpt ذكاء اصطناعي api مفتاح مبرمج مطور ربط برمجي token rest",
       body: `
 ## إنشاء مفتاح
 1. من [[integrations.api_title]] اضغط [[integrations.api_new]].
@@ -379,10 +387,15 @@ The program tries 6 times with growing gaps. After 50 failures in a row the addr
 - الرسائل تدخل قائمة الإرسال ولا تخرج فوراً، ولا تصل من فعّل عدم الإزعاج.
 - يستطيع إنشاء الحقول والنماذج وقراءة إرسالياتها، لكل منها صلاحية منفصلة: \`fields:write\` و\`forms:write\` و\`submissions:read\`.
 - الرد \`403 not_in_plan\` يعني أن الميزة ليست في باقة الشركة.
+
+## MCP والوكلاء الأذكياء
+لا يوجد خادم MCP جاهز لـ DT-CRM حالياً. يستطيع مبرمجك أن يبني واحداً فوق الـAPI، أو يعطي الوكيل مفتاحاً يستخدم به الطلبات مباشرة.
+
+! أعطِ الوكيل مفتاحاً خاصاً به بأقل صلاحيات، وابدأ بالقراءة فقط. ما يكتبه يشغّل الأتمتة عندك كأي تعديل آخر. ألغِ المفتاح عندما ينتهي العمل.
 `,
     },
     en: {
-      title: "The API, for developers", summary: "Create a key with limited permissions and send your developer the reference.", keywords: "api key developer token rest programming",
+      title: "The API, for developers", summary: "Create a key with limited permissions and send your developer the reference.", keywords: "mcp mcp server ai agent claude chatgpt api key developer token rest programming",
       body: `
 ## Creating a key
 1. Under [[integrations.api_title]] choose [[integrations.api_new]].
@@ -397,6 +410,11 @@ The full reference with every request and examples is on the [developers page](/
 - Messages join the sending queue rather than leaving at once, and never go to customers with do not disturb.
 - They can create fields and forms and read submissions, each with its own permission: \`fields:write\`, \`forms:write\` and \`submissions:read\`.
 - The answer \`403 not_in_plan\` means the company's package doesn't include the feature.
+
+## MCP and AI agents
+DT-CRM has no ready MCP server at present. Your developer can build one on top of the API, or give the agent a key to make the requests itself.
+
+! Give the agent a key of its own with the fewest permissions, and start with reading only. What it writes starts your automation like any other change. Revoke the key when the work is done.
 `,
     },
   },

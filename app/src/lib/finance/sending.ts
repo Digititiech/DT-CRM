@@ -23,10 +23,11 @@ async function fill(tx: Tx, text: string, d: Doc) {
   const cur = d.currency;
   const v: Record<string, string> = {
     "contact.name": d.buyer.name ?? "",
-    "document.number": d.number ?? "",
+    // A left-to-right mark keeps INV-2027-0001 and dates in order inside an Arabic sentence.
+    "document.number": d.number ? `\u200e${d.number}\u200e` : "",
     "document.total": formatMoney(toMinor(d.total, cur), cur),
     "document.balance": formatMoney(toMinor(d.total, cur) - toMinor(d.paidTotal, cur), cur),
-    "document.due_date": d.dueDate ? writeDay(d.dueDate, cs.region.dateFormat) : "",
+    "document.due_date": d.dueDate ? `\u200e${writeDay(d.dueDate, cs.region.dateFormat)}\u200e` : "",
     "company.name": cs.company.legalNameAr || cs.company.legalNameEn,
   };
   return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (all, k: string) => v[k] ?? all).trim();

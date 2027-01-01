@@ -2,18 +2,22 @@ import type { Article } from "../types";
 
 export const START: Article[] = [
   {
-    slug: "first-day", category: "start", features: ["company"], pages: ["/"], related: ["link-number", "employees", "import-customers", "who-sees-what"],
+    slug: "first-day", category: "start", features: ["company"], pages: ["/start"], related: ["dashboard", "link-number", "employees", "import-customers", "who-sees-what"],
     ar: {
       title: "ابدأ مع DT-CRM: أول يوم", summary: "ست خطوات تجهّز حساب شركتك من الصفر.", keywords: "بداية تجهيز اعداد حساب جديد اول مرة خطوات ابدا شرح البرنامج تهيئة",
       body: `
-هذه الخطوات لمدير الشركة. تظهر أيضاً في [[nav.home]] ضمن «جهّز حساب شركتك»، وتختفي الخطوة عندما تكتمل.
+هذه الخطوات لمدير الشركة. أول دخول يفتح إعداداً موجهاً: الشركة والضريبة والترقيم، ثم ساعات العمل، ثم رقم واتساب، ثم قالب الترحيب. كل خطوة تُحفظ وحدها، وتستطيع تأجيلها.
+
+![الإعداد الموجه عند أول دخول](start)
+
+ما يبقى يظهر في [[nav.home]] ضمن «جهّز حساب شركتك».
 
 ## الخطوات
 1. **أكمل بيانات الشركة:** من [[nav.settings]] › [[settings.menu.general]]. تظهر على الفواتير والنماذج والقوالب.
 2. **حدّد الدوام والعملة:** من [[settings.menu.region]]. الرسائل التلقائية تلتزم بهذه الساعات.
 3. **اربط رقم واتساب:** من [[settings.menu.numbers]]. الشرح في [ربط رقم واتساب](help:link-number).
 4. **أضف الموظفين:** من [[settings.menu.users]]. لكل موظف حسابه وصلاحياته وأرقامه.
-5. **استورد العملاء:** من ملف CSV بالقالب الجاهز. الشرح في [استيراد العملاء](help:import-customers).
+5. **استورد العملاء:** من ملف Excel أو CSV. الشرح في [استيراد العملاء](help:import-customers).
 6. **اكتب أول قالب رسالة:** رد جاهز يوفر وقت الفريق.
 
 ## الصفحات الرئيسية
@@ -30,14 +34,18 @@ export const START: Article[] = [
     en: {
       title: "Start with DT-CRM: your first day", summary: "Six steps that set up your company's account from zero.", keywords: "begin setup new account first time steps onboarding guide overview",
       body: `
-These steps are for the company admin. They also appear on [[nav.home]], and each one goes away once it is done.
+These steps are for the company admin. The first sign-in opens a guided setup: company, tax and numbering, then working hours, a WhatsApp number, and a welcome template. Each step saves on its own and can wait.
+
+![The guided setup at the first sign-in](start)
+
+What is left shows on [[nav.home]].
 
 ## The steps
 1. **Complete the company details:** in [[nav.settings]] › [[settings.menu.general]]. They appear on invoices, forms and templates.
 2. **Set hours and currency:** in [[settings.menu.region]]. Automatic messages keep to these hours.
 3. **Link a WhatsApp number:** in [[settings.menu.numbers]]. See [Link a WhatsApp number](help:link-number).
 4. **Add your employees:** in [[settings.menu.users]]. Each has their own account, permissions and numbers.
-5. **Import your customers:** from a CSV file made with the template. See [Import customers](help:import-customers).
+5. **Import your customers:** from an Excel or CSV file. See [Import customers](help:import-customers).
 6. **Write your first message template:** a ready reply that saves the team time.
 
 ## The main pages
@@ -49,6 +57,136 @@ These steps are for the company admin. They also appear on [[nav.home]], and eac
 - [[nav.campaigns]] and [[nav.reports]]: for the company admin.
 
 > Some pages may not show for you, because your permissions or the company's package don't include them.
+`,
+    },
+  },
+  {
+    slug: "dashboard", category: "start", pages: ["/"], related: ["notifications", "inbox", "cards", "first-day"],
+    ar: {
+      title: "الصفحة الرئيسية: ما يحتاج انتباهك اليوم", summary: "معنى كل رقم وبطاقة في الصفحة الرئيسية، وكيف تصل لأي شيء بالبحث.", keywords: "لوحة رئيسية رئيسة داشبورد dashboard لوحة التحكم الصفحة الاولى ارقام اليوم احصائيات بحث شامل ابحث ctrl k",
+      body: `
+كل رقم هنا رابط يفتح ما وراءه. وترى ما يخصك: الموظف يرى أرقام عملائه، والمدير أرقام الشركة.
+
+![الصفحة الرئيسية](home)
+
+## الأرقام الأربعة
+- **[[home.stats.unread]]:** وتحتها ما مضى عليه أكثر من ساعة.
+- **[[home.stats.mine]]:** البطاقات التي أنت مسؤول عنها، وتحتها ما لم يتحرك منذ 3 أيام.
+- **[[home.stats.today]]:** مع عدد أمس للمقارنة.
+- **[[home.stats.complaints]]**
+
+## تحتاج ردّك الآن
+العملاء الذين كتبوا ولم يُقرأ كلامهم، مع مدة انتظار كل واحد. اضغط الاسم لتفتح المحادثة.
+
+## أرقام واتساب
+- **[[home.connected]]:** الرسائل تصل.
+- **[[home.lateShort]]:** الرقم مربوط، لكن آخر مزامنة قديمة وقد لا تصل رسائله. افتح واتساب على هاتف الرقم وتأكد من الإنترنت.
+- **[[home.disconnected]]:** أعد الربط. الشرح في [الرقم انقطع](help:number-disconnected).
+
+## عملاء بلا مسؤول
+يظهر هذا العدد لمن يوزّع العملاء. اضغط [[home.assignNow]].
+
+## البحث الشامل
+اكتب اسماً أو هاتفاً أو رقم فاتورة في خانة البحث أعلى الصفحة، أو اضغط Ctrl+K. على الهاتف تجدها في الصفحة الرئيسية وفي [[nav.more]]. تظهر النتائج مجمّعة: العملاء والمحادثات والبطاقات والمهام وعروض الأسعار والفواتير، وفي حدود صلاحياتك فقط.
+
+![نتائج البحث الشامل](search)
+`,
+    },
+    en: {
+      title: "The home page: what needs you today", summary: "What each number and box on the home page means, and how to reach anything by searching.", keywords: "dashboard home page overview today's numbers statistics global search find ctrl k",
+      body: `
+Every number here is a link to what is behind it. You see what is yours: an employee sees their own customers' numbers, an admin the company's.
+
+![The home page](home)
+
+## The four numbers
+- **[[home.stats.unread]]:** with how many have waited more than an hour.
+- **[[home.stats.mine]]:** cards you are responsible for, with those that haven't moved for 3 days.
+- **[[home.stats.today]]:** with yesterday's count to compare.
+- **[[home.stats.complaints]]**
+
+## Needs your reply now
+Customers who wrote and haven't been read, with how long each has waited. Press a name to open the chat.
+
+## WhatsApp numbers
+- **[[home.connected]]:** messages arrive.
+- **[[home.lateShort]]:** the number is linked, but its last sync is old and messages may not be arriving. Open WhatsApp on that phone and check its internet.
+- **[[home.disconnected]]:** link it again. See [The number is disconnected](help:number-disconnected).
+
+## Customers with no owner
+Shown to whoever hands out customers. Choose [[home.assignNow]].
+
+## Searching everything
+Type a name, phone or invoice number in the search box at the top, or press Ctrl+K. On a phone it is on the home page and under [[nav.more]]. Results are grouped: customers, chats, cards, tasks, quotes and invoices, and only what your permissions allow.
+
+![Results of searching everything](search)
+`,
+    },
+  },
+  {
+    slug: "notifications", category: "start", pages: ["/notifications"], related: ["install-app", "dashboard", "tasks", "message-not-sent"],
+    ar: {
+      title: "التنبيهات: ما يصلك ولماذا", summary: "ما يظهر في صفحة التنبيهات وما يصل هاتفك، ولماذا قد تكون الصفحة فارغة.", keywords: "تنبيه اشعار اشعارات جرس الجرس notification ما يجيني تنبيه صفحة التنبيهات فارغة منشن اشارة اسناد",
+      body: `
+افتحها من الجرس أعلى الصفحة. على الهاتف من [[nav.more]].
+
+![صفحة التنبيهات](notifications)
+
+## أعلى الصفحة
+- **[[notifications.unread]]** و**[[notifications.late]]**
+- **[[notifications.lateTasks]]:** مهامك التي فات موعدها.
+- **[[notifications.waiting]]:** آخر من كتب ولم يُرد عليه.
+
+الرسالة الجديدة من عميل تظهر هنا وفي [[nav.inbox]]، ولا تصل إشعاراً على الهاتف.
+
+## تنبيهاتي
+يصلك تنبيه عندما:
+- يُسند إليك عميل أو بطاقة أو مهمة، أو يحين وقت تذكير مهمة.
+- يشير إليك زميل بعلامة @ في ملاحظة.
+- ينقطع رقم واتساب أو يرجع، إذا كنت مدير الشركة.
+- يصل عميل جديد، إذا اختارك المدير لذلك في الإعدادات.
+- تنبّهك قاعدة أتمتة كتبتها شركتك.
+- يطلب موظف موافقتك على خصم، أو يُقرَّر طلبك.
+
+اضغط التنبيه لتفتح ما يخصه.
+
+## الصفحة فارغة؟
+تكتب الصفحة السبب: لا أحد ينتظر، أو لا رقم مربوط، أو الأرقام منقطعة أو مزامنتها متأخرة. الموظف يرى عملاءه فقط. راجع [من يرى ماذا](help:who-sees-what).
+
+## على هاتفك
+فعّلها لكل جهاز من [[notifications.push.title]] في الصفحة نفسها، واختر كل الإشعارات أو المهمة فقط. الخطوات في [التطبيق على الهاتف](help:install-app).
+`,
+    },
+    en: {
+      title: "Alerts: what reaches you and why", summary: "What the alerts page shows, what reaches your phone, and why the page may be empty.", keywords: "alert notification bell not getting alerts empty page mention assigned",
+      body: `
+Open it from the bell at the top. On a phone it is under [[nav.more]].
+
+![The alerts page](notifications)
+
+## At the top
+- **[[notifications.unread]]** and **[[notifications.late]]**
+- **[[notifications.lateTasks]]:** your tasks past their date.
+- **[[notifications.waiting]]:** who wrote last and has no answer yet.
+
+A customer's new message shows here and in [[nav.inbox]]. It is not pushed to your phone.
+
+## My alerts
+You get an alert when:
+- a customer, card or task is given to you, or a task's reminder is due;
+- a colleague mentions you with @ in a note;
+- a WhatsApp number disconnects or comes back, if you are a company admin;
+- a new customer arrives, if an admin chose you for that in settings;
+- an automation rule your company wrote alerts you;
+- an employee asks you to approve a discount, or your own request is decided.
+
+Press an alert to open what it is about.
+
+## Is the page empty?
+It says why: nobody is waiting, no number is linked, or the numbers are disconnected or late syncing. An employee sees only their own customers. See [Who sees what](help:who-sees-what).
+
+## On your phone
+Turn it on for each device under [[notifications.push.title]] on the same page, and choose everything or important only. The steps are in [The phone app](help:install-app).
 `,
     },
   },
@@ -114,7 +252,7 @@ This means the company's account is stopped, not yours. See [Subscription status
     },
   },
   {
-    slug: "install-app", category: "start", pages: ["/notifications"], related: ["sign-in", "inbox"],
+    slug: "install-app", category: "start", related: ["notifications", "sign-in", "inbox"],
     ar: {
       title: "التطبيق على الهاتف والإشعارات", summary: "أضف البرنامج إلى شاشة هاتفك، وفعّل التنبيهات.", keywords: "تطبيق جوال موبايل ايفون اندرويد تنزيل تحميل اشعارات تنبيهات ما توصلني الاشعارات شاشة رئيسية app",
       body: `

@@ -102,7 +102,8 @@
     "lateShort": "Late",
     "lastSync": "Last synced {t} ago",
     "numbersWorking": "{n} of {all} working",
-    "search": "Search by name or number"
+    "search": "Search by name or number",
+    "lateNever": "{label}: this number's chats have not been read yet."
   },
   "inbox": {
     "title": "Messages",
@@ -1044,7 +1045,7 @@
       "file": "Excel (xlsx) or CSV file, up to 20,000 customers",
       "read": "Read the file",
       "reading": "Reading…",
-      "found": "“{file}” has {n} rows.",
+      "found": "⁨{file}⁩ has {n, plural, one {# row} other {# rows}}.",
       "mapHelp": "Check what each column is. Columns left without a choice are not imported.",
       "noHead": "Column {n}, no heading",
       "emptyCol": "Empty",
@@ -1063,7 +1064,7 @@
       "n_fresh": "new",
       "n_existing": "already there",
       "n_left": "left out",
-      "decide": "{n} customers are already there. What should happen to them?",
+      "decide": "Customers already there: {n}. What should happen to them?",
       "example": "Row {row}: {name}",
       "d_skip": "Leave them",
       "d_skipHelp": "Only new customers are added; the others do not change.",
@@ -1077,7 +1078,7 @@
       "import": "Import {n}",
       "importing": "Importing…",
       "backMap": "Back to columns",
-      "done": "{created} added, {updated} updated.",
+      "done": "Added: {created}. Updated: {updated}.",
       "open": "Open customers",
       "another": "Import another file",
       "row": "Row {row}",
@@ -4055,7 +4056,8 @@
     "contactTitle": "Didn't find the answer?",
     "contactBody": "Write to support with your company name and the page where the problem happened.",
     "contactWhatsapp": "Support on WhatsApp",
-    "contactEmail": "Support by email"
+    "contactEmail": "Support by email",
+    "notYours": "The page this article explains doesn't show for you, because your permissions or your company's package don't include it. Ask your company admin."
   },
   "seo": {
     "title": "{name}: WhatsApp CRM for business teams",
@@ -4192,5 +4194,14 @@
     "g_tasks": "Tasks",
     "g_quotes": "Quotes",
     "g_invoices": "Invoices"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The link may be old or incomplete, or what it opens was deleted or isn't visible to you.",
+    "home": "Go to the home page",
+    "help": "Help center",
+    "article": "There is no article at this address",
+    "articleBody": "Search for what you need, or pick it from the index.",
+    "index": "All articles"
   }
 }

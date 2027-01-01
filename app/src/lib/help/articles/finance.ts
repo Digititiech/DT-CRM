@@ -4,7 +4,7 @@ export const FINANCE: Article[] = [
   {
     slug: "quotes", category: "finance", pages: ["/finance/quotes"], related: ["invoices", "finance-setup", "document-design"],
     ar: {
-      title: "عروض الأسعار", summary: "أنشئ عرضاً، وأرسله، ودع العميل يقبله من هاتفه، ثم حوّله إلى فاتورة.", keywords: "عرض سعر تسعيرة كوتيشن quotation quote قبول توقيع رابط",
+      title: "عروض الأسعار", summary: "أنشئ عرضاً، وأرسله، ودع العميل يقبله من هاتفه، ثم حوّله إلى فاتورة.", keywords: "عرض سعر خصم تخفيض موافقة المدير على الخصم ارسال بريد تسعيرة كوتيشن quotation quote قبول توقيع رابط",
       body: `
 ## إنشاء عرض
 1. من [[nav.finance]] اضغط [[finance.newQuote]]. أو من ملف العميل أو البطاقة ليُربط بهما.
@@ -14,8 +14,19 @@ export const FINANCE: Article[] = [
 
 يأخذ العرض رقمه عند الإصدار، ولا يتغير محتواه بعد ذلك.
 
+![عرض سعر في صفحته](quote)
+
+## الخصم
+اكتب خصماً لكل بند، أو خصماً على الإجمالي من خانة [[finance.dc_doc]]. اختر نسبة أو مبلغاً ثابتاً. يُطرح خصم البنود أولاً، ثم خصم الإجمالي، وتُحسب الضريبة على الصافي.
+
+إذا زاد مجموع الخصم على سقفك، فاكتب السبب واضغط [[finance.dc_saveAsk]]. لا يصدر العرض قبل موافقة المدير. السقف يحدده المدير، وشرحه في [إعداد المالية](help:finance-setup).
+
 ## إرساله
-من صفحة العرض اضغط [[finance.act_whatsapp]]. يصل العميل رابط يفتح العرض دون تسجيل دخول. أو استخدم [[finance.act_copy]] لترسله بنفسك.
+1. من صفحة العرض اضغط [[finance.sp_send]].
+2. اختر واتساب أو البريد، وراجع النص الذي يسبق الرابط.
+3. اضغط [[finance.sp_review]] ثم [[finance.sp_agree]].
+
+يصل العميل رابط يفتح العرض دون تسجيل دخول. وكل إرسال يُسجَّل في [[finance.sp_log]] باسم من أرسل ووقته. أو استخدم [[finance.act_copy]] لترسل الرابط بنفسك.
 
 عندما يفتحه العميل تظهر لك علامة بالوقت.
 
@@ -29,7 +40,7 @@ export const FINANCE: Article[] = [
 `,
     },
     en: {
-      title: "Quotes", summary: "Create a quote, send it, let the customer accept on their phone, then turn it into an invoice.", keywords: "quotation quote price offer accept sign link estimate",
+      title: "Quotes", summary: "Create a quote, send it, let the customer accept on their phone, then turn it into an invoice.", keywords: "discount approval quotation quote price offer accept sign link estimate",
       body: `
 ## Creating a quote
 1. In [[nav.finance]] choose [[finance.newQuote]]. Or start from a customer or card to link it.
@@ -39,8 +50,19 @@ export const FINANCE: Article[] = [
 
 A quote gets its number when issued, and its content doesn't change after that.
 
+![A quote on its page](quote)
+
+## Discounts
+Give a discount on a line, or on the whole total under [[finance.dc_doc]]. Choose a percentage or a fixed amount. Line discounts come off first, then the one on the total, and VAT is worked out on what is left.
+
+If the discounts together pass your limit, write the reason and choose [[finance.dc_saveAsk]]. The quote can't be issued before an admin agrees. Admins set the limit; see [Setting up finance](help:finance-setup).
+
 ## Sending it
-On the quote's page choose [[finance.act_whatsapp]]. The customer gets a link that opens the quote without signing in. Or use [[finance.act_copy]] to send it yourself.
+1. On the quote's page choose [[finance.sp_send]].
+2. Choose WhatsApp or email, and check the text before the link.
+3. Choose [[finance.sp_review]], then [[finance.sp_agree]].
+
+The customer gets a link that opens the quote without signing in. Every send is kept in [[finance.sp_log]] with who sent it and when. Or use [[finance.act_copy]] to send the link yourself.
 
 When the customer opens it, you see the time.
 
@@ -55,9 +77,9 @@ Choose [[finance.act_toInvoice]]. A draft invoice opens with the same lines; che
     },
   },
   {
-    slug: "invoices", category: "finance", features: ["finance"], pages: ["/finance", "/finance/invoices", "/finance/new", "/finance/docs"], related: ["payments", "deliveries", "quotes", "finance-setup"],
+    slug: "invoices", category: "finance", features: ["finance"], pages: ["/finance", "/finance/invoices", "/finance/new", "/finance/docs", "/finance/statement"], related: ["payments", "deliveries", "quotes", "finance-setup"],
     ar: {
-      title: "الفواتير وإلغاؤها", summary: "من المسودة إلى الإصدار والإرسال، وكيف تصحح فاتورة خاطئة.", keywords: "فاتورة ضريبية اصدار تعديل فاتورة الغاء حذف اشعار دائن خطأ في الفاتورة مرتجع invoice",
+      title: "الفواتير وإلغاؤها", summary: "من المسودة إلى الإصدار والإرسال، وكيف تصحح فاتورة خاطئة.", keywords: "كشف حساب العميل تذكير بالسداد تحصيل متاخرات ارسال الفاتورة بالبريد فاتورة ضريبية اصدار تعديل فاتورة الغاء حذف اشعار دائن خطأ في الفاتورة مرتجع invoice",
       body: `
 ## إنشاء فاتورة
 1. من [[nav.finance]] اضغط [[finance.newInvoice]]، أو حوّل عرض سعر مقبولاً.
@@ -67,7 +89,13 @@ Choose [[finance.act_toInvoice]]. A draft invoice opens with the same lines; che
 المسودة تُعدَّل وتُحذف بحرية. بعد الإصدار تأخذ رقماً متسلسلاً وتدخل الحسابات.
 
 ## إرسالها
-اضغط [[finance.act_whatsapp]] أو [[finance.act_print]].
+اضغط [[finance.sp_send]]، واختر واتساب أو البريد، وراجع الرسالة ثم وافق على إرسالها. وللطباعة أو PDF اضغط [[finance.act_print]].
+
+## التذكير بالسداد
+في الفاتورة التي بقي منها مبلغ يظهر [[finance.sp_remind]]. يبدأ بالنص الذي كتبته شركتك، ويراجعه الموظف ولا يخرج قبل ضغط [[finance.sp_agreeRemind]]. ترى متى أُرسل آخر تذكير، ولا يُرسل شيء لمن طلب عدم التواصل.
+
+## كشف حساب العميل
+من ملف العميل، تبويب المالية، افتح كشف الحساب: كل فاتورة ودفعة وإشعار دائن بالترتيب والرصيد بعد كل حركة، لأي فترة. يُطبع أو يُنزَّل.
 
 ## حالات الفاتورة
 - [[finance.st_issued]]: صدرت ولم يُدفع منها شيء.
@@ -87,7 +115,7 @@ Choose [[finance.act_toInvoice]]. A draft invoice opens with the same lines; che
 `,
     },
     en: {
-      title: "Invoices and cancelling them", summary: "From draft to issue and sending, and how to correct a wrong invoice.", keywords: "invoice tax invoice issue edit cancel delete credit note mistake wrong refund",
+      title: "Invoices and cancelling them", summary: "From draft to issue and sending, and how to correct a wrong invoice.", keywords: "customer statement payment reminder collection email invoice tax invoice issue edit cancel delete credit note mistake wrong refund",
       body: `
 ## Creating an invoice
 1. In [[nav.finance]] choose [[finance.newInvoice]], or turn an accepted quote into one.
@@ -97,7 +125,13 @@ Choose [[finance.act_toInvoice]]. A draft invoice opens with the same lines; che
 A draft can be edited and deleted freely. Once issued it gets a number in sequence and enters the books.
 
 ## Sending it
-Choose [[finance.act_whatsapp]] or [[finance.act_print]].
+Choose [[finance.sp_send]], pick WhatsApp or email, check the message and agree to send it. To print or save a PDF choose [[finance.act_print]].
+
+## Payment reminders
+An invoice with something left to pay shows [[finance.sp_remind]]. It starts with your company's own text; the employee checks it, and nothing leaves before [[finance.sp_agreeRemind]] is pressed. You see when the last reminder went, and nothing is sent to customers who asked not to be contacted.
+
+## The customer's statement
+In the customer's file, on the finance tab, open the statement: every invoice, payment and credit note in order with the balance after each, for any period. Print it or download it.
 
 ## Invoice statuses
 - [[finance.st_issued]]: issued, nothing paid yet.
@@ -278,7 +312,7 @@ Choose [[finance.r_export]] to send them to your accountant.
   {
     slug: "finance-setup", category: "finance", pages: ["/settings/finance", "/finance/items"], related: ["document-design", "invoices", "company-settings"],
     ar: {
-      title: "إعداد المالية والضريبة والأسعار", summary: "اضبطها مرة قبل أول فاتورة: الضريبة والترقيم والبنك وقائمة خدماتك.", keywords: "ضريبة رقم ضريبي trn ترقيم الفواتير iban بنك خدمات منتجات اسعار كتالوج شروط",
+      title: "إعداد المالية والضريبة والأسعار", summary: "اضبطها مرة قبل أول فاتورة: الضريبة والترقيم والبنك وقائمة خدماتك.", keywords: "سقف الخصم صلاحية الخصم عملة غير مسجل في الضريبة ضريبة رقم ضريبي trn ترقيم الفواتير iban بنك خدمات منتجات اسعار كتالوج شروط",
       body: `
 من [[nav.settings]] › [[settings.menu.finance]]. كل قسم يُحفظ وحده.
 
@@ -292,6 +326,9 @@ Choose [[finance.r_export]] to send them to your accountant.
 لا يصدر أي عرض أو فاتورة قبل إكمالها. تستطيع حفظ المسودات، ويظهر فيها ما ينقص.
 
 بعدها أضف بيانات التحويل البنكي والشروط من [[finance.set_texts]].
+
+## سقف الخصم
+في [[finance.dc_capTitle]] حدد أعلى خصم يصدره الموظف دون موافقة. ولموظف بعينه ضع سقفاً خاصاً في صفحته من [[settings.menu.users]]. ما زاد يصلك طلباً بالسبب في صفحة المستند، فتوافق أو ترفض، ويبقى القرار مسجلاً. المدراء بلا سقف.
 
 ## تغيير العملة
 غيّر الدولة من [[settings.general.region_title]]. المستندات الصادرة تبقى بعملتها، وتُسدَّد بها، وتظهر كل عملة وحدها في التقارير. المسودات تحتاج فتحاً وحفظاً من جديد، وأسعار قائمة الخدمات لا تُحوَّل: راجعها.
@@ -307,7 +344,7 @@ Choose [[finance.r_export]] to send them to your accountant.
 `,
     },
     en: {
-      title: "Setting up finance, tax and prices", summary: "Do this once before the first invoice: tax, numbering, bank and your services.", keywords: "vat tax number trn invoice numbering iban bank services products prices catalogue terms",
+      title: "Setting up finance, tax and prices", summary: "Do this once before the first invoice: tax, numbering, bank and your services.", keywords: "discount limit cap currency not registered vat tax number trn invoice numbering iban bank services products prices catalogue terms",
       body: `
 In [[nav.settings]] › [[settings.menu.finance]]. Each section saves on its own.
 
@@ -321,6 +358,9 @@ In [[nav.finance]] choose [[finance.setup.open]] and fill in one page:
 No quote or invoice is issued before this is complete. You can save drafts, and they show what is missing.
 
 Then add bank details and terms under [[finance.set_texts]].
+
+## The discount limit
+Under [[finance.dc_capTitle]] set the highest discount an employee can issue alone. For one employee, set their own limit on their page in [[settings.menu.users]]. Anything above it reaches you as a request with its reason on the document's page; you agree or refuse, and the decision stays on record. Admins have no limit.
 
 ## Changing the currency
 Change the country under [[settings.general.region_title]]. Issued documents keep their currency and are paid in it, and reports show each currency on its own. Drafts need opening and saving again, and prices in your list of services are not converted: check them.

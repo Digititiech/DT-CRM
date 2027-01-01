@@ -6,6 +6,8 @@ export const MESSAGES: Article[] = [
     ar: {
       title: "ربط رقم واتساب", summary: "أضف رقماً وامسح رمز QR من هاتفه، وحدد من يعمل عليه.", keywords: "ربط واتس واتساب باركود qr رمز كيو ار مسح رقم جديد اضافة رقم توصيل الجهاز المرتبط",
       body: `
+![صفحة الأرقام](numbers)
+
 ## قبل أن تبدأ
 - الهاتف الذي عليه الرقم بيدك، وعليه إنترنت.
 - إذا كان الرقم مربوطاً ببرنامج آخر، فافصله منه أولاً.
@@ -36,6 +38,8 @@ export const MESSAGES: Article[] = [
     en: {
       title: "Link a WhatsApp number", summary: "Add a number, scan its QR code from the phone, and choose who works on it.", keywords: "connect whatsapp qr code scan barcode add number linked device pair",
       body: `
+![The numbers page](numbers)
+
 ## Before you start
 - Have the phone with that number in hand, connected to the internet.
 - If the number is linked to another program, unlink it there first.
@@ -120,6 +124,8 @@ They are still on the phone. After linking, choose [[settings.historySync]] if t
       body: `
 الصفحة ثلاثة أجزاء: قائمة المحادثات، والمحادثة المفتوحة، وملف العميل. على الهاتف تظهر واحدة بعد الأخرى.
 
+![صفحة الرسائل](inbox)
+
 ## محادثة واحدة لكل عميل
 لكل عميل محادثة واحدة، مهما كان الرقم الذي كتب عليه أو الموظف الذي رد عليه. كل رسالة مكتوب تحتها الرقم الذي مرّت منه ومن أرسلها. وإذا تغيّر المسؤول، يجد المسؤول الجديد المحادثة كاملة ويرد من رقمه.
 
@@ -172,6 +178,8 @@ They are still on the phone. After linking, choose [[settings.historySync]] if t
       title: "The messages page and replying to customers", summary: "One chat per customer, replying, who read what and when, and internal notes.", keywords: "one conversation read time sent time delivered who read unread count inbox chat conversation reply unread star note mention delete message",
       body: `
 The page has three parts: the list of chats, the open chat and the customer's file. On a phone they show one after another.
+
+![The messages page](inbox)
 
 ## One chat per customer
 Each customer has one chat, whichever number they wrote to and whoever answered. Under every message you see the number it went through and who sent it. When the owner changes, the new one finds the whole chat and answers from their own number.
@@ -392,6 +400,8 @@ A group is not a customer. It isn't on the customers page or in reports, and cam
     ar: {
       title: "قوالب الرسائل", summary: "رسائل جاهزة بمتغيرات تُملأ تلقائياً باسم العميل وبياناته.", keywords: "قالب رد جاهز ردود سريعة متغيرات اسم العميل تلقائي نص جاهز تمبلت",
       body: `
+![قوالب الرسائل](templates)
+
 ## إنشاء قالب
 1. افتح [[nav.settings]] › [[settings.menu.templates]] ثم [[templates.new]].
 2. اكتب اسماً وتصنيفاً، ثم النص بالعربية. النص الإنجليزي اختياري.
@@ -413,6 +423,8 @@ A group is not a customer. It isn't on the customers page or in reports, and cam
     en: {
       title: "Message templates", summary: "Ready messages with variables that fill in the customer's name and data.", keywords: "template quick reply canned response variables customer name saved text",
       body: `
+![Message templates](templates)
+
 ## Creating a template
 1. Open [[nav.settings]] › [[settings.menu.templates]], then [[templates.new]].
 2. Give it a name and a category, then write the Arabic text. English is optional.

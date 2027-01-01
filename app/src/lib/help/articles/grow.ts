@@ -4,7 +4,7 @@ export const GROW: Article[] = [
   {
     slug: "campaigns", category: "grow", features: ["campaigns"], pages: ["/campaigns"], related: ["avoid-ban", "lists-and-filters", "campaign-stopped"],
     ar: {
-      title: "الحملات: رسالة لعدد من العملاء", summary: "اكتب الرسالة، واختر المستلمين، وجرّبها، ثم أطلقها على مهل.", keywords: "حملة ارسال جماعي برودكاست عرض تسويق رسالة للكل broadcast bulk دفعات",
+      title: "الحملات: رسالة لعدد من العملاء", summary: "اكتب الرسالة، واختر المستلمين، وجرّبها، ثم أطلقها على مهل.", keywords: "الغاء الاشتراك ايقاف الرسائل سطر الايقاف حملة ارسال جماعي برودكاست عرض تسويق رسالة للكل broadcast bulk دفعات",
       body: `
 ! الإرسال الجماعي قد يعرّض الرقم للحظر. اقرأ [حماية الرقم](help:avoid-ban) قبل أول حملة.
 
@@ -17,6 +17,11 @@ export const GROW: Article[] = [
 6. اضغط [[campaigns.builder.launchPlain]]، وراجع العدد والرقم والساعات، ثم أكّد.
 
 الحملة الجديدة تبدأ بلا مستلمين دائماً. ولا يعمل زر الإطلاق قبل اختيار العملاء والرقم وكتابة الرسالة. من أوقف الرسائل لا تصله أبداً.
+
+![كتابة الحملة ومعاينتها](campaign)
+
+## سطر إيقاف الرسائل
+يُضاف أسفل كل رسالة حملة سطر يخبر العميل كيف يوقفها، وتراه في المعاينة. غيّر صيغته من [[nav.settings]] › [[settings.menu.campaigns]].
 
 ## طرق الإرسال
 - [[campaigns.builder.mode_now]]
@@ -34,7 +39,7 @@ export const GROW: Article[] = [
 `,
     },
     en: {
-      title: "Campaigns: one message to many customers", summary: "Write the message, choose who gets it, test it, then launch it gently.", keywords: "campaign broadcast bulk message marketing offer drip batches",
+      title: "Campaigns: one message to many customers", summary: "Write the message, choose who gets it, test it, then launch it gently.", keywords: "unsubscribe opt out line campaign broadcast bulk message marketing offer drip batches",
       body: `
 ! Bulk sending can get a number banned. Read [Protect your number](help:avoid-ban) before your first campaign.
 
@@ -47,6 +52,11 @@ export const GROW: Article[] = [
 6. Choose [[campaigns.builder.launchPlain]], check the count, number and hours, then confirm.
 
 A new campaign always starts with nobody in it, and the launch button works only once customers, a number and a message are chosen. Customers who opted out never get it.
+
+![Writing a campaign with its preview](campaign)
+
+## The opt-out line
+A line telling customers how to stop these messages is added under every campaign message, and the preview shows it. Change its wording in [[nav.settings]] › [[settings.menu.campaigns]].
 
 ## Ways to send
 - [[campaigns.builder.mode_now]]
@@ -258,6 +268,8 @@ Copy the variable with its brackets, or insert it from the list under a text box
       body: `
 في [[nav.reports]] حدد الفترة أولاً، ثم صفِّ حسب الموظف أو سير العمل أو الرقم. السهم بجانب كل رقم يقارنه بالفترة السابقة.
 
+![التقارير](reports)
+
 ## الأقسام
 - [[reports.tab_overview]]: أهم الأرقام وحركتها.
 - [[reports.tab_work]]: البطاقات الناجحة والخاسرة وأسبابها.
@@ -275,6 +287,8 @@ Copy the variable with its brackets, or insert it from the list under a text box
       title: "Reports", summary: "Reply speed, team performance, cards and customers over any period.", keywords: "report statistics team performance reply time numbers sales",
       body: `
 On [[nav.reports]] choose the period first, then filter by employee, workflow or number. The arrow beside each figure compares it with the period before.
+
+![Reports](reports)
 
 ## Sections
 - [[reports.tab_overview]]: the main figures and their trend.

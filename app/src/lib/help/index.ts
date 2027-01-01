@@ -32,11 +32,15 @@ function generated(name: string, lang: Lang): string {
   throw new Error(`unknown generated block ${name}`);
 }
 
+const LABEL = /\[\[([^\]]+)\]\]/g;
+const said = (k: string, lang: Lang) => (label(k, lang) ?? k).replace(/^[+\s]+/, "");
 export const fillBody = (body: string, lang: Lang) =>
   body
     .trim()
     .replace(/^@([a-z-]+)$/gm, (_, n: string) => generated(n, lang))
-    .replace(/\[\[([^\]]+)\]\]/g, (_, k: string) => `**${(label(k, lang) ?? k).replace(/^[+\s]+/, "")}**`);
+    // A label inside bold text or a heading stays plain: bold inside bold would leave ** on the page.
+    .replace(/^#{2,3} .*$|\*\*[^*\n]*\[\[[^*\n]*\*\*/gm, (part) => part.replace(LABEL, (_, k: string) => said(k, lang)))
+    .replace(LABEL, (_, k: string) => `**${said(k, lang)}**`);
 
 export const isLang = (v: unknown): v is Lang => v === "ar" || v === "en";
 export const visible = (platform: boolean) => ARTICLES.filter((a) => platform || !a.platform);
@@ -46,7 +50,7 @@ export const anchorOf = (n: number) => `s${n}`;
 export type Heading = { id: string; text: string };
 export const headingsOf = (body: string): Heading[] => [...body.matchAll(/^## (.+)$/gm)].map((m, i) => ({ id: anchorOf(i + 1), text: m[1] }));
 
-const plain = (s: string) => s.replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/^(?:#{2,3} |- |\d+\. |> |! )/gm, "").replace(/\s+/g, " ").trim();
+const plain = (s: string) => s.replace(/^!\[[^\]]*\]\([^)]*\)$/gm, "").replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/^(?:#{2,3} |- |\d+\. |> |! )/gm, "").replace(/\s+/g, " ").trim();
 
 /** One entry per article with its sections: what the search box looks through. */
 export function searchDocs(lang: Lang, platform: boolean): SearchDoc[] {

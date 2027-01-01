@@ -8,6 +8,8 @@ export const CUSTOMERS: Article[] = [
       body: `
 العميل يُضاف وحده عندما يكتب على واتساب أو يرسل نموذجاً. ولإضافته يدوياً: [[nav.contacts]] › [[contacts.new]].
 
+![ملف العميل](customer)
+
 ## ما في الملف
 - [[contacts.profile.fields]]: الحقول التي تحددها شركتك.
 - [[contacts.profile.requests]]: بطاقاته المفتوحة والمغلقة.
@@ -32,6 +34,8 @@ export const CUSTOMERS: Article[] = [
       body: `
 A customer is added by itself when they write on WhatsApp or submit a form. To add one by hand: [[nav.contacts]] › [[contacts.new]].
 
+![A customer's file](customer)
+
 ## What the file holds
 - [[contacts.profile.fields]]: the fields your company chose.
 - [[contacts.profile.requests]]: open and closed cards.
@@ -55,51 +59,69 @@ With [[contacts.dnd]] on, the customer gets no campaigns and no automatic messag
   {
     slug: "import-customers", category: "customers", pages: ["/contacts/import"], related: ["customers", "fields-and-tags"],
     ar: {
-      title: "استيراد العملاء من Excel أو CSV", summary: "نزّل القالب واملأه وارفعه. الموجود لا يتكرر.", keywords: "استيراد اكسل excel csv رفع ملف قائمة عملاء نقل بيانات الاسماء تطلع رموز غريبة",
+      title: "استيراد العملاء من Excel أو CSV", summary: "ارفع ملفك، وراجع الأعمدة والنتيجة، ثم قرّر قبل أن يُحفظ شيء.", keywords: "استيراد اكسل xlsx قالب مكرر تكرار تقرير الاخطاء اعمدة excel csv رفع ملف قائمة عملاء نقل بيانات الاسماء تطلع رموز غريبة",
       body: `
 ## الخطوات
 1. من [[nav.contacts]] اضغط [[contacts.importLink]].
-2. اضغط [[contacts.import.download]]. فيه أعمدة شركتك جاهزة.
-3. املأ الملف في Excel، واحفظه بصيغة CSV UTF-8.
-4. ارفعه واضغط [[contacts.import.import]].
+2. اختر ملف Excel بصيغة xlsx أو ملف CSV، ثم [[contacts.import.read]]. القالب الجاهز اختياري: [[contacts.import.download]].
+3. راجع ما يقابل كل عمود. عمود الهاتف إلزامي، وما لا تختار له بياناً لا يُستورد.
+4. اضغط [[contacts.import.check]]. ترى عدد الجدد، والموجودين عندك، وما لن يُستورد وسببه.
+5. قرّر ما يحدث للموجودين، ثم استورد.
 
-## قواعد الملف
-- عمود الهاتف إلزامي. للأرقام خارج الإمارات اكتب رمز الدولة.
-- افصل بين الوسوم بعلامة |.
-- في عمود المسؤول اكتب بريد الموظف كما هو في حسابه، أو اتركه فارغاً.
-- الحد 20,000 عميل في الملف الواحد.
+![مراجعة الملف قبل الاستيراد](import)
 
 ## العميل الموجود
-إذا كان الرقم مسجلاً، فلا يتكرر العميل ولا تُستبدل بياناته. تُملأ الخانات الفارغة فقط وتُضاف الوسوم.
+يُعرف بالهاتف، وبالبريد أيضاً إذا كانت قاعدة التكرار في شركتك تشمله. لا يُضاف مرتين أبداً، وأنت تختار:
+- [[contacts.import.d_skip]]: لا يتغير فيه شيء.
+- [[contacts.import.d_fill]]: تُملأ الخانات الفارغة وتُضاف الوسوم.
+- [[contacts.import.d_overwrite]]: ما في الملف يحل محل المسجَّل. الخانة الفارغة لا تمسح شيئاً، والمسؤول لا يتغير.
+
+## قواعد الملف
+- تُقرأ الورقة الأولى، وأول صف فيها هو العناوين.
+- الأرقام المحلية تأخذ رمز دولة شركتك. لأرقام الدول الأخرى اكتب الرمز.
+- افصل بين الوسوم بفاصلة أو بعلامة |.
+- في عمود المسؤول اكتب اسم الموظف أو بريده كما في حسابه.
+- الحد 20,000 عميل و10 ميغابايت في الملف الواحد.
+
+## تقرير الأخطاء
+بعد الاستيراد اضغط [[contacts.import.report]]. فيه رقم كل صف كما يظهر في Excel والسبب: هاتف ناقص أو خاطئ، أو مكرر في الملف، أو قيمة ليست من خيارات الحقل. صحّح الصفوف وارفعها وحدها.
 
 ## مشاكل شائعة
-- **الأسماء العربية تظهر رموزاً:** لم يُحفظ الملف بترميز UTF-8. في Excel اختر «حفظ باسم» ثم CSV UTF-8.
-- **صفوف لم تُستورد:** أرقامها غير صحيحة. تظهر أرقام الصفوف بعد الاستيراد، فصححها وارفع الملف مرة أخرى.
-- **الرقم ظهر بصيغة مثل 9.71E+11:** اجعل العمود «نصاً» في Excel قبل اللصق.
+- **الملف بصيغة xls القديمة:** افتحه في Excel واحفظه بصيغة xlsx.
+- **الأسماء العربية تظهر رموزاً:** ارفع ملف xlsx نفسه بدل CSV.
 `,
     },
     en: {
-      title: "Import customers from Excel or CSV", summary: "Download the template, fill it and upload it. Existing customers aren't repeated.", keywords: "import excel csv upload file list customers move data strange characters",
+      title: "Import customers from Excel or CSV", summary: "Upload your file, check the columns and the outcome, then decide before anything is saved.", keywords: "import excel xlsx template duplicates error report columns mapping csv upload file list customers move data strange characters",
       body: `
 ## Steps
 1. On [[nav.contacts]] choose [[contacts.importLink]].
-2. Choose [[contacts.import.download]]. It already has your company's columns.
-3. Fill it in Excel and save it as CSV UTF-8.
-4. Upload it and choose [[contacts.import.import]].
+2. Pick an Excel file (xlsx) or a CSV file, then [[contacts.import.read]]. The ready template is optional: [[contacts.import.download]].
+3. Check what each column is. The phone column is required, and columns left without a choice are not imported.
+4. Choose [[contacts.import.check]]. You see how many are new, how many you already have, and what is left out and why.
+5. Decide what happens to those already there, then import.
 
-## Rules for the file
-- The phone column is required. For numbers outside the UAE include the country code.
-- Separate tags with |.
-- In the owner column write the employee's account email, or leave it empty.
-- Up to 20,000 customers per file.
+![Checking the file before importing](import)
 
 ## Customers who already exist
-If the number is known, the customer isn't repeated and nothing is overwritten. Only empty values are filled, and tags are added.
+They are known by phone, and by email too if your company's duplicate rule includes it. Nobody is ever added twice, and you choose:
+- [[contacts.import.d_skip]]: nothing about them changes.
+- [[contacts.import.d_fill]]: empty fields are filled and tags added.
+- [[contacts.import.d_overwrite]]: what is in the file replaces what is recorded. An empty cell erases nothing, and the owner does not change.
+
+## Rules for the file
+- The first sheet is read, and its first row holds the headings.
+- Local numbers get your company's country code. For other countries include the code.
+- Separate tags with a comma or |.
+- In the owner column write the employee's name or email as in their account.
+- Up to 20,000 customers and 10 MB per file.
+
+## The error report
+After importing choose [[contacts.import.report]]. It lists each row by its number in Excel and the reason: a missing or wrong phone, a repeat in the file, or a value that isn't one of the field's choices. Correct those rows and upload them on their own.
 
 ## Common problems
-- **Arabic names show as strange characters:** the file wasn't saved as UTF-8. In Excel choose Save As, then CSV UTF-8.
-- **Rows not imported:** their numbers aren't valid. The row numbers are listed afterwards; fix them and upload again.
-- **A number shows like 9.71E+11:** make the column Text in Excel before pasting.
+- **The file is in the old xls format:** open it in Excel and save it as xlsx.
+- **Arabic names show as strange characters:** upload the xlsx file itself instead of a CSV.
 `,
     },
   },

@@ -7,6 +7,7 @@ import { customerStatement, sendDoc, sendDraft, sentLog } from "../src/lib/finan
 import { setUserPermissions } from "../src/lib/platform/companies";
 import { setTestTransport } from "../src/lib/mail/mailer";
 import { withActor } from "../src/db/client";
+import { SEARCH_GROUPS, searchAll } from "../src/lib/search";
 
 /** Order of 2027-01-02: discounts and approval, sending on purpose, customer statement. */
 const app = appDb();
@@ -133,7 +134,7 @@ describe("sending a document on purpose", () => {
     const id = await invoice();
     const d = await sendDraft(emp, id);
     expect(d).toMatchObject({ canRemind: true, email: "c@example.test" });
-    expect(d.reminder).toMatch(/^عميل تجريبي: INV-\d{4}-0001 1,000\.00/);
+    expect(d.reminder).toMatch(/^عميل تجريبي: \u200eINV-\d{4}-0001\u200e 1,000\.00/);
     await expect(sendDoc(emp, id, { kind: "reminder", channel: "whatsapp", text: d.reminder, approved: false }, "https://x.test")).rejects.toThrow(/confirm/);
     await expect(sendDoc(emp, id, { kind: "reminder", channel: "whatsapp", text: " ", approved: true }, "https://x.test")).rejects.toThrow(/write the reminder/);
     expect(await q(`SELECT 1 FROM message`)).toHaveLength(0);
@@ -197,5 +198,42 @@ describe("finance search by name", () => {
     expect(await listDocs(adm, { kind: "invoice", q: "غير موجود" })).toHaveLength(0);
     expect(await listDocs(adm, { kind: "invoice", q: "عميل" })).toHaveLength(1);
     await withActor(adm, async () => undefined);
+  });
+});
+
+describe("one search for everything (item 8)", () => {
+  const ALL = SEARCH_GROUPS;
+  const setup = async () => {
+    await q(`INSERT INTO work_item_type (id, company_id, key, name_ar, name_en, stages, fields) VALUES ('11111111-1111-4111-8111-111111111111',$1,'sales','طلبات','Sales','[{"key":"new","labelAr":"جديد","labelEn":"New"}]','[]')`, [CO]);
+    const [{ id: other }] = await q(`INSERT INTO contact (company_id, phone, name, owner_user_id) VALUES ($1,'971500000002','أحمد الهاشمي','emp2') RETURNING id`, [CO]);
+    await q(`UPDATE contact SET name = 'احمد العامري' WHERE id = $1`, [contactId]);
+    for (const c of [contactId, other]) await q(`INSERT INTO work_item (company_id, type_id, contact_id, stage, title) VALUES ($1,'11111111-1111-4111-8111-111111111111',$2,'new','طلب مكتب')`, [CO, c]);
+    const [{ id: n }] = await q(`SELECT id FROM whatsapp_number LIMIT 1`);
+    for (const c of [contactId, other]) await q(`INSERT INTO conversation (company_id, number_id, contact_id, last_message_at) VALUES ($1,$2,$3,now())`, [CO, n, c]);
+    await issueDoc(adm, await saveDraft(adm, { kind: "invoice", contactId, lines: [line()] }));
+    await issueDoc(adm, await saveDraft(adm, { kind: "quote", contactId: other, lines: [line()] }));
+    return other;
+  };
+  const counts = (r: Awaited<ReturnType<typeof searchAll>>) => Object.fromEntries(ALL.map((g) => [g, r[g].length]));
+
+  it("finds a person by name however it is spelled, or by any writing of the number, grouped", async () => {
+    await setup();
+    expect(counts(await searchAll(adm, "أحمد", ALL))).toEqual({ contacts: 2, chats: 2, cards: 2, tasks: 0, quotes: 1, invoices: 1 });
+    for (const n of ["+971 50 000 0001", "0500000001".slice(1), "٥٠٠٠٠٠٠٠١"]) expect((await searchAll(adm, n, ALL)).contacts.map((c) => c.id), n).toEqual([contactId]);
+    const [{ number }] = await q(`SELECT number FROM fin_doc WHERE kind='invoice'`);
+    expect((await searchAll(adm, number, ALL)).invoices.map((i) => i.title)).toEqual([number]);
+    expect(counts(await searchAll(adm, "العامري احمد", ALL)).contacts).toBe(1);
+  });
+  it("an employee finds only what they could open; a closed feature gives nothing; odd input is harmless", async () => {
+    const other = await setup();
+    const r = await searchAll(emp, "احمد", ALL);
+    expect(r.contacts.map((c) => c.id)).toEqual([contactId]);
+    expect(JSON.stringify(r)).not.toContain(other);
+    expect(JSON.stringify(r)).not.toContain("الهاشمي");
+    expect(counts(r)).toMatchObject({ chats: 1, cards: 1, quotes: 0 });
+    expect(counts(await searchAll(emp, "971500000002", ALL))).toEqual({ contacts: 0, chats: 0, cards: 0, tasks: 0, quotes: 0, invoices: 0 });
+    expect(counts(await searchAll(adm, "احمد", ["contacts"]))).toEqual({ contacts: 2, chats: 0, cards: 0, tasks: 0, quotes: 0, invoices: 0 });
+    expect(counts(await searchAll({ ...adm, companyId: OTHER_CO }, "احمد", ALL)).contacts).toBe(0);
+    for (const odd of ["%", "a", "(((", "\\\\", "'; drop table contact; --", "[أ", "99999999999999999999"]) expect(counts(await searchAll(adm, odd, ALL)).contacts, odd).toBe(0);
   });
 });

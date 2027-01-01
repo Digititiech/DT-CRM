@@ -8,6 +8,8 @@ export const WORK: Article[] = [
       body: `
 البطاقة طلب أو شكوى أو صفقة لعميل. ولكل نوع عمل لوحة بمراحله، والبطاقة تتحرك فيها حتى تُغلق.
 
+![لوحة سير العمل](board)
+
 ## بطاقة جديدة
 من ملف العميل اضغط [[contacts.newTicket]]. وقد تُفتح وحدها من نموذج أو أتمتة.
 
@@ -38,6 +40,8 @@ export const WORK: Article[] = [
       title: "Cards and the workflow board", summary: "Open a card, move it through stages and close it with a reason.", keywords: "ticket request deal opportunity kanban board pipeline stage drag close won lost",
       body: `
 A card is a customer's request, complaint or deal. Each kind of work has a board with its own stages, and a card moves along until it is closed.
+
+![The workflow board](board)
 
 ## A new card
 In the customer's file choose [[contacts.newTicket]]. Forms and automation can also open cards.
@@ -122,6 +126,8 @@ Use [[settings.workTypes.hide]]: it goes away and its cards stay. Deleting is on
     ar: {
       title: "المهام والتذكير", summary: "لا تنسَ متابعة: مهمة بموعد وتذكير، لك أو لزميلك.", keywords: "مهمة تذكير موعد متابعة متأخرة ريمايندر تاسك",
       body: `
+![صفحة المهام](tasks)
+
 ## مهمة جديدة
 1. من [[nav.tasks]] اضغط [[tasks.new]]. أو من ملف العميل أو البطاقة لتُربط به.
 2. اكتب العنوان، وحدد [[tasks.fields.due]] و[[tasks.fields.assignee]].
@@ -141,6 +147,8 @@ Use [[settings.workTypes.hide]]: it goes away and its cards stay. Deleting is on
     en: {
       title: "Tasks and reminders", summary: "Never miss a follow-up: a task with a due time and a reminder, for you or a colleague.", keywords: "task reminder due follow up late to do",
       body: `
+![The tasks page](tasks)
+
 ## A new task
 1. On [[nav.tasks]] choose [[tasks.new]]. Or start from a customer or card to link it.
 2. Write the title, and set [[tasks.fields.due]] and [[tasks.fields.assignee]].

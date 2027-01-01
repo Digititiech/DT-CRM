@@ -8,7 +8,7 @@ export type ArticleText = {
   /** What people type when they look for this: other names, dialect, common mistakes. */
   keywords: string;
   /**
-   * Plain text: "## heading", "- item", "1. step", "> note", "! warning", [text](help:slug) or [text](/page).
+   * Plain text: "## heading", "- item", "1. step", "> note", "! warning", "![caption](picture)" from lib/help/pictures.ts, [text](help:slug) or [text](/page).
    * [[messages.key]] is a button or page name read from the program's own wording, so help always
    * says what the screen says; also [[action:key]], [[event:key]] and [[feature:key]].
    */

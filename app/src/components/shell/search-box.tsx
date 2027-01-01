@@ -101,7 +101,7 @@ export function SearchDialog() {
               else if (e.key === "ArrowUp") (e.preventDefault(), setAt((n) => Math.max(n - 1, 0)));
               else if (e.key === "Enter" && flat[at]) (router.push(flat[at].href), close());
             }}
-            className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="h-14 min-w-0 flex-1 bg-transparent text-base !outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           <button type="button" onClick={close} className="h-10 shrink-0 rounded-lg px-3 text-sm text-muted hover:bg-background">{t("close")}</button>
         </div>
@@ -127,7 +127,7 @@ export function SearchDialog() {
                     <li key={r.id}>
                       <Link href={r.href} onClick={close} className={`flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 text-sm text-foreground hover:bg-background ${flat[at] === r ? "bg-brand-soft" : ""}`}>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium" dir={g === "quotes" || g === "invoices" ? "ltr" : "auto"} style={{ textAlign: "start" }}>{r.title || t("draft")}</span>
+                          <span className="block truncate font-medium" ><bdi>{r.title || t("draft")}</bdi></span>
                           <span className="block truncate text-xs text-subtle">{r.phone ? <bdi dir="ltr">{formatPhone(r.phone)}</bdi> : r.sub}</span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-subtle">

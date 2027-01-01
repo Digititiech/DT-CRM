@@ -152,7 +152,11 @@ async function catchUp() {
       const { isDemoCompany } = await import("@/lib/platform/demo");
       const s = await import("@/db/schema");
       for (const companyId of await activeCompanyIds()) {
-        if (await isDemoCompany(companyId)) continue;
+        if (await isDemoCompany(companyId)) {
+          // Sample numbers have no phone behind them: nothing to read, and nothing to warn a visitor about.
+          await withSystem(companyId, (tx) => tx.update(s.whatsappNumber).set({ lastSyncAt: new Date() }));
+          continue;
+        }
         const nums = await withSystem(companyId, (tx) => tx.select({ id: s.whatsappNumber.id, at: s.whatsappNumber.lastSyncAt }).from(s.whatsappNumber));
         for (const n of nums) {
           try {

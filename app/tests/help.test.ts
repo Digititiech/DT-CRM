@@ -1,8 +1,9 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { articleBy, articleFor, fillBody, headingsOf, label, searchDocs, visible } from "@/lib/help";
 import { ARTICLES } from "@/lib/help/articles";
+import { PICTURES } from "@/lib/help/pictures";
 import { buildIndex, search } from "@/lib/help/search";
 import { FEATURES } from "@/lib/permissions/features";
 import { near, norm, stem } from "@/lib/text-search";
@@ -47,7 +48,7 @@ describe("the help center covers the program (owner's rule: no feature without i
           expect(l, `${a.slug}.${lang}: [[${key}]]`).toBeTruthy();
           expect(l, `${a.slug}.${lang}: [[${key}]] has a placeholder`).not.toMatch(/\{\w+[,}]/);
         }
-        for (const [, to] of t.body.matchAll(/\]\(([^)]+)\)/g)) {
+        for (const [, to] of t.body.matchAll(/(?<!!\[[^\]]*)\]\(([^)]+)\)/g)) {
           if (to.startsWith("help:")) {
             expect(slugs.has(to.slice(5)), `${a.slug}.${lang} → ${to}`).toBe(true);
             // A public article must not send people to one they cannot open.
@@ -58,6 +59,22 @@ describe("the help center covers the program (owner's rule: no feature without i
         if (lang === "en") expect(t.title + t.summary + t.body, a.slug).not.toMatch(LTR_ONLY);
       }
     }
+  });
+
+  it("no markup is left showing: bold in bold, bold in a heading, an unknown picture", () => {
+    for (const a of ARTICLES)
+      for (const lang of LANGS)
+        for (const line of fillBody(a[lang].body, lang).split("\n")) {
+          const pic = /^!\[[^\]]+\]\(([a-z-]+)\)$/.exec(line);
+          if (pic) {
+            expect(PICTURES[pic[1]], `${a.slug}: ${pic[1]}`).toBeTruthy();
+            for (const f of [pic[1], `${pic[1]}-m`]) expect(existsSync(`public/help-img/${f}-${lang}.webp`), f).toBe(true);
+            continue;
+          }
+          const rest = line.replace(/\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)/g, "");
+          expect(rest, `${a.slug}.${lang}: ${line}`).not.toMatch(/\*\*|`|\]\(/);
+          if (/^#{2,3} /.test(line)) expect(line, a.slug).not.toContain("**");
+        }
   });
 
   it("never claims the program runs on the customer's own server", () => {
@@ -74,7 +91,9 @@ describe("who sees what", () => {
     expect(articleFor("/platform/plans", true)).toBe("platform-plans");
   });
   it("a page opens its nearest article", () => {
-    expect(articleFor("/", false)).toBe("first-day");
+    expect(articleFor("/", false)).toBe("dashboard");
+    expect(articleFor("/start", false)).toBe("first-day");
+    expect(articleFor("/notifications", false)).toBe("notifications");
     expect(articleFor("/finance/invoices", false)).toBe("invoices");
     expect(articleFor("/inbox/123", false)).toBe("inbox");
     expect(articleFor("/settings/flows/abc", false)).toBe("flows");
@@ -92,6 +111,7 @@ describe("search", () => {
       ["الغاء فاتورة", "invoices"], ["فاتوره", "invoices"], ["عرض سعر", "quotes"], ["ايصال", "payments"], ["موظف جديد", "employees"], ["صلاحيات", "employees"],
       ["استيراد اكسل", "import-customers"], ["دمج عميل مكرر", "merge-archive-delete"], ["جروبات", "groups"], ["حظر", "avoid-ban"], ["الرسالة لم ترسل", "message-not-sent"],
       ["ختم", "document-design"], ["الدوام", "company-settings"], ["حملة", "campaigns"], ["فاتورة شهرية تلقائية", "flows"], ["اشعارات الايفون", "install-app"],
+      ["mcp", "api"], ["خادم MCP", "integrations"], ["كلود", "api"], ["لوحة التحكم", "dashboard"], ["تخفيض", "quotes"], ["كشف حساب", "invoices"], ["الغاء الاشتراك من الحملات", "campaigns"], ["اكسل", "import-customers"],
       ["من غير الصلاحيات سجل", "audit-log"], ["api", "api"], ["جدولة رسالة", "files-and-scheduling"], ["تقييم جوجل", "complaints-and-ratings"], ["نقل عملاء موظف", "share-and-transfer"],
     ] as const) expect(top(q), q).toContain(slug);
   });
@@ -100,7 +120,15 @@ describe("search", () => {
     expect(top("حظر", 1)).toEqual(["avoid-ban"]);
   });
   it("finds what people type in English", () => {
-    for (const [q, slug] of [["link whatsapp number", "link-number"], ["cancel invoice", "invoices"], ["forgot password", "sign-in"], ["import excel", "import-customers"], ["add employee", "employees"], ["stamp", "document-design"], ["webhooks", "webhooks"]] as const) expect(top(q, 3, en), q).toContain(slug);
+    for (const [q, slug] of [["link whatsapp number", "link-number"], ["cancel invoice", "invoices"], ["forgot password", "sign-in"], ["import excel", "import-customers"], ["add employee", "employees"], ["stamp", "document-design"], ["webhooks", "webhooks"], ["MCP server", "api"], ["dashboard", "dashboard"], ["unsubscribe", "campaigns"]] as const) expect(top(q, 3, en), q).toContain(slug);
+  });
+  it("an article's name typed as it is written is the first answer, in both languages", () => {
+    for (const a of visible(false)) {
+      expect(top(a.ar.title, 1), a.ar.title).toEqual([a.slug]);
+      expect(top(a.en.title, 1, en), a.en.title).toEqual([a.slug]);
+    }
+    const hit = search(ar, "من فتح محادثات غيره")[0];
+    expect([hit.slug, hit.heading]).toEqual(["privacy", "من فتح محادثات غيره"]);
   });
   it("forgives a wrong letter, spelling variants and an unfinished word", () => {
     expect(top("فاتوزة")).toContain("invoices");

@@ -177,9 +177,9 @@ async function seedDemo(tx: Tx, companyId: string, now: Date, names: DemoNames) 
   const numbers = await tx
     .insert(s.whatsappNumber)
     .values([
-      { label: NUMBER_LABELS(names)[0], type: "sales", ownerUserId: sales1.id, status: "connected" },
-      { label: NUMBER_LABELS(names)[1], type: "sales", ownerUserId: sales2.id, status: "connected" },
-      { label: "خدمة العملاء", type: "customer_service", ownerUserId: cs.id, status: "connected" },
+      { label: NUMBER_LABELS(names)[0], type: "sales", ownerUserId: sales1.id, status: "connected", lastSyncAt: new Date() },
+      { label: NUMBER_LABELS(names)[1], type: "sales", ownerUserId: sales2.id, status: "connected", lastSyncAt: new Date() },
+      { label: "خدمة العملاء", type: "customer_service", ownerUserId: cs.id, status: "connected", lastSyncAt: new Date() },
     ])
     .returning({ id: s.whatsappNumber.id });
 
