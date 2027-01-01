@@ -14,7 +14,7 @@ export function PublicForm({ company, form, lang, opened, dial, token, fields, t
   return (
     <form action={action} className="mt-5 flex flex-col gap-4" encType="multipart/form-data">
       {token && <input type="hidden" name="c" value={token} />}
-      <div aria-hidden className="absolute -start-[9999px]">
+      <div aria-hidden className="sr-only">
         <label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
       </div>
       {state && !state.ok && !state.field && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{errorText(state.error)}</p>}

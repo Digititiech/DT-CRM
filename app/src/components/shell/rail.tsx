@@ -75,7 +75,7 @@ function PhoneBar({ items, settings, user, labels, localeToggle, path }: { items
   const restBadge = rest.reduce((n, i) => n + (i.badge ?? 0), 0);
   const restActive = rest.some((i) => i.active);
   const cell = (active: boolean | undefined) => `flex flex-col items-center gap-0.5 py-2 text-[11px] ${active ? "text-brand" : "text-subtle"}`;
-  const badge = (n?: number) => (n ? <span className="absolute -top-1 -end-2 h-4 min-w-4 rounded-full bg-orange-700 px-1 text-[10px] font-bold leading-4 text-white">{n > 99 ? "99+" : n}</span> : null);
+  const badge = (n?: number) => (n ? <span className="absolute -top-1.5 -end-3.5 h-4 min-w-4 rounded-full bg-orange-700 px-1 text-[10px] font-bold leading-4 text-white">{n > 99 ? "99+" : n}</span> : null);
   return (
     <>
       {open && (

@@ -35,10 +35,11 @@ export default async function Home() {
   const down = d.numbers.filter((n) => n.status !== "connected" && n.status !== "archive");
   const isQr = (n: { type: string }) => (QR_TYPES as readonly string[]).includes(n.type);
   const late = d.numbers.filter((n) => isQr(n) && syncState(n, now) === "late");
+  const days = (n: number) => (en ? `${fmt.number(n)} d` : n === 1 ? "يوم" : n === 2 ? "يومين" : `${fmt.number(n)} ${n <= 10 ? "أيام" : "يوماً"}`);
   const waitFor = (at: Date | null) => {
     if (!at) return "";
     const m = Math.max(1, Math.round((now.getTime() - at.getTime()) / 60e3));
-    return m < 60 ? fmt.number(m) + (en ? " min" : " د") : m < 1440 ? fmt.number(Math.round(m / 60)) + (en ? " h" : " س") : fmt.number(Math.round(m / 1440)) + (en ? " d" : " يوم");
+    return m < 60 ? fmt.number(m) + (en ? " min" : " د") : m < 1440 ? fmt.number(Math.round(m / 60)) + (en ? " h" : " س") : days(Math.round(m / 1440));
   };
   const stats = [
     { label: t("stats.unread"), value: d.stats.unread, note: t("stats.unreadNote", { n: d.stats.unreadOld }), warn: d.stats.unreadOld > 0, href: "/inbox", show: ab.can("inbox") },

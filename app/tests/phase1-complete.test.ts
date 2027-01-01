@@ -237,3 +237,11 @@ describe("one search for everything (item 8)", () => {
     for (const odd of ["%", "a", "(((", "\\\\", "'; drop table contact; --", "[أ", "99999999999999999999"]) expect(counts(await searchAll(adm, odd, ALL)).contacts, odd).toBe(0);
   });
 });
+
+it("every webhook event has its name in both languages (two new ones showed as raw keys)", async () => {
+  const { WEBHOOK_EVENTS } = await import("../src/lib/integrations/catalog");
+  for (const l of ["ar", "en"]) {
+    const m = (await import(`../messages/${l}.json`)).default.integrations as Record<string, string>;
+    expect(WEBHOOK_EVENTS.filter((e) => !m[`ev_${e.replace(".", "_")}`]), l).toEqual([]);
+  }
+});

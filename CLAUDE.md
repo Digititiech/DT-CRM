@@ -397,6 +397,16 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     fin_journal.currency keeps the books apart, reports show one currency at a time. Campaigns (owner): the audience always starts EMPTY, customers are picked
     on the customers page; no number preselected; the launch confirmation's count is checked on the server (`expected`). Number state is syncState()
     (lib/inbox/sync.ts: ok / late after 15 min / down), from whatsapp_number.last_sync_at; never show a bare "connected". Money that may be negated: `0 - x`, not `-x`.
+  - [x] (2027-01-02, migration 0070, branch fix/phase1-complete) Order `docs/review-order-2027-01-02.md`, the rest of phase 1, items 1-10. Phones: a wide table is
+    `table.stack` (each cell has data-label), pop-ups are `max-sm:fixed`, nothing scrolls sideways but the board and code samples; dates use our own calendar.
+    Opt-out line (settings optOutLineAr/En) is added under each campaign message and frozen at creation. Counting numbers: lib/inbox/number-summary.ts only.
+    First sign-in of an untouched company opens /start. Discounts (lib/finance/discount.ts): line, then total, then VAT on the net; employee cap
+    (finance discountCap, user.max_discount_pct), above it a reason and an admin's approval, logged; events discount.requested/decided. Documents and payment
+    reminders leave only through the send panel (lib/finance/sending.ts, table fin_sent): written, reviewed, agreed. Customer statement /finance/statement/<contact>.
+    Global search lib/search.ts (Ctrl+K, GET /api/v1/search): each group needs its feature, rows come through RLS. Customer import reads xlsx and CSV
+    (lib/contacts/sheet.ts): columns, a trial run, a REQUIRED decision about existing customers (skip/fill/overwrite), an error report.
+    Help: pictures `![caption](name)` from lib/help/pictures.ts + public/help-img (sample account only); synonyms in lib/help/search.ts; "open this page" shows only to
+    those who can open it (lib/help/may-open.ts must follow a new page's guard); not-found pages in components/not-found.tsx. There is no MCP server; help says so.
   - Decision confirmed (owner, 2026-12-31): the responsible employee reads the customer's WHOLE thread, on every number and with every colleague. Followers
     read the customer's file and cards, never the chats (even what the customer wrote to the follower's own number).
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"

@@ -3273,7 +3273,9 @@
     "nNumbers": "{n} of {all} working",
     "laterTitle": "Not available yet",
     "laterHelp": "These integrations do not work yet. Ask for what you need; the most requested are built first.",
-    "seeStatus": "See status"
+    "seeStatus": "See status",
+    "ev_discount_requested": "Discount approval asked",
+    "ev_discount_decided": "Discount request answered"
   },
   "finance": {
     "title": "Finance",

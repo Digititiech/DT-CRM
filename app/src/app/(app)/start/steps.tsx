@@ -92,8 +92,8 @@ export function TemplateStep({ next, saved }: { next: string; saved: string[] })
       </div>
       {saved.length > 0 && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{t("templateSaved", { names: saved.join("، ") })}</p>}
       <label className="flex max-w-md flex-col gap-1.5 text-sm">{t("templateTitle")}<input required value={v.name} maxLength={120} onChange={(e) => setV({ ...v, name: e.target.value })} className={inputCls} /></label>
-      <VariableText label={t("templateAr")} rows={4} value={v.bodyAr} onChange={(bodyAr) => setV({ ...v, bodyAr })} />
-      <VariableText label={t("templateEn")} rows={3} dir="ltr" value={v.bodyEn} onChange={(bodyEn) => setV({ ...v, bodyEn })} />
+      <div className="grid gap-1 text-sm"><span>{t("templateAr")}</span><VariableText label={t("templateAr")} rows={4} value={v.bodyAr} onChange={(bodyAr) => setV({ ...v, bodyAr })} /></div>
+      <div className="grid gap-1 text-sm"><span>{t("templateEn")}</span><VariableText label={t("templateEn")} rows={3} dir="ltr" value={v.bodyEn} onChange={(bodyEn) => setV({ ...v, bodyEn })} /></div>
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <button disabled={pending || !v.name.trim() || (!v.bodyAr.trim() && !v.bodyEn.trim())} className={btnCls}>{t("saveNext")}</button>

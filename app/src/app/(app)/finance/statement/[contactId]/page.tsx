@@ -36,7 +36,7 @@ export default async function Statement({ params, searchParams }: { params: Prom
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <Link href={`/contacts/${contactId}`} className="text-sm text-brand underline">{st.contact.name || formatPhone(st.contact.phone)}</Link>
         <span className="text-subtle">/</span>
-        <span className="flex-1 font-semibold">{t("stm_title")}</span>
+        <span className="flex-1 whitespace-nowrap font-semibold">{t("stm_title")}</span>
         <PrintButton label={t("act_print")} />
         <a href={`/api/finance/statement/${contactId}?${qs}`} className="flex h-9 items-center rounded-[10px] border border-line bg-surface px-3 text-sm hover:bg-background">{t("stm_csv")}</a>
       </div>
