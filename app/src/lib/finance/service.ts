@@ -7,6 +7,7 @@ import { getCompanySettings } from "@/lib/settings/company";
 import { calcTotals, fromMinor, toMinor, type LineIn } from "./money";
 import { getFinanceSettings } from "./settings";
 import { getDesign, saveDesign } from "./design";
+import { financeGaps } from "./readiness";
 
 /** The company's document design (staff pages and preview). */
 export async function designFor(actor: Actor) {
@@ -110,17 +111,19 @@ async function post(tx: Tx, cur: string, v: { date: string; source: string; sour
   const cr = lines.reduce((a, l) => a + (l.credit ?? 0), 0);
   if (dr !== cr) throw new FinanceError(`unbalanced entry (${dr} ≠ ${cr})`);
   if (!lines.length) return;
-  const [j] = await tx.insert(s.finJournal).values({ date: v.date, source: v.source, sourceId: v.sourceId, memo: v.memo }).returning({ id: s.finJournal.id });
+  const [j] = await tx.insert(s.finJournal).values({ currency: cur, date: v.date, source: v.source, sourceId: v.sourceId, memo: v.memo }).returning({ id: s.finJournal.id });
   await tx.insert(s.finJournalLine).values(lines.map((l) => ({ journalId: j.id, accountId: l.accountId, debit: fromMinor(l.debit ?? 0, cur), credit: fromMinor(l.credit ?? 0, cur) })));
 }
 
 /** Posts the exact opposite of every entry a source made (for voids and credit notes). */
-async function reverse(tx: Tx, cur: string, source: string, sourceId: string, date: string, memo: string, newSource = `${source}.void`) {
+async function reverse(tx: Tx, cur: string, source: string, sourceId: string, on: string, memo: string, newSource = `${source}.void`) {
   const old = await tx
-    .select({ accountId: s.finJournalLine.accountId, debit: s.finJournalLine.debit, credit: s.finJournalLine.credit })
+    .select({ date: s.finJournal.date, accountId: s.finJournalLine.accountId, debit: s.finJournalLine.debit, credit: s.finJournalLine.credit })
     .from(s.finJournalLine)
     .innerJoin(s.finJournal, eq(s.finJournal.id, s.finJournalLine.journalId))
     .where(and(eq(s.finJournal.source, source), eq(s.finJournal.sourceId, sourceId)));
+  // Never before the entry it undoes: an entry dated ahead and undone today would leave a balance that never existed.
+  const date = old.reduce((d, l) => (l.date > d ? l.date : d), on);
   await post(tx, cur, { date, source: newSource, sourceId, memo, lines: old.map((l) => ({ accountId: l.accountId, debit: toMinor(l.credit, cur), credit: toMinor(l.debit, cur) })) });
 }
 
@@ -240,6 +243,10 @@ export async function issueDoc(actor: Actor, id: string) {
     if (!d) throw new FinanceError("not found");
     if (d.status !== "draft") throw new FinanceError("already issued");
     const { cur, tz, fin, company } = await ctxOf(tx);
+    const gaps = await financeGaps(tx);
+    if (gaps.length) throw new FinanceError(`complete the invoicing setup first: ${gaps.join(", ")}`);
+    if (d.currency !== cur) throw new FinanceError("the company's currency changed since this draft; open it, check the prices and save it again");
+    if (d.taxInvoice !== fin.vatRegistered) throw new FinanceError("the tax setting changed since this draft; open it, check the tax and save it again");
     const date = d.issueDate ?? today(tz);
     const number = await nextNumber(tx, d.kind as DocKind, d.kind === "quote" ? fin.quotePrefix : fin.invoicePrefix, date);
     const [co] = await tx.select({ name: s.company.name }).from(s.company).where(eq(s.company.id, sql`app.cid()`));
@@ -336,9 +343,10 @@ async function refreshPaid(tx: Tx, docId: string, cur: string, paymentId?: strin
 export async function addPayment(actor: Actor, v: { docId: string; amount: string; date?: string; method: string; reference?: string; accountId?: string; note?: string }) {
   if (!(METHODS as readonly string[]).includes(v.method)) throw new FinanceError("unknown payment method");
   return withActor(actor, async (tx) => {
-    const { cur, tz, fin } = await ctxOf(tx);
+    const { tz, fin } = await ctxOf(tx);
     const [d] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, v.docId)).for("update");
     if (!d || d.kind !== "invoice") throw new FinanceError("payments are recorded on invoices");
+    const cur = d.currency; // an older invoice keeps its own currency
     if (d.status === "draft") throw new FinanceError("issue the invoice first");
     if (d.status === "void") throw new FinanceError("this invoice was cancelled");
     const amount = toMinor(v.amount, cur);
@@ -377,9 +385,10 @@ export async function addPayment(actor: Actor, v: { docId: string; amount: strin
 export async function voidPayment(actor: Actor, paymentId: string, reason: string) {
   if (!reason?.trim()) throw new FinanceError("give a reason");
   return withActor(actor, async (tx) => {
-    const { cur, tz } = await ctxOf(tx);
+    const { tz } = await ctxOf(tx);
     const [p] = await tx.select().from(s.finPayment).where(eq(s.finPayment.id, paymentId)).for("update");
     if (!p) throw new FinanceError("not found");
+    const [{ cur }] = await tx.select({ cur: s.finDoc.currency }).from(s.finDoc).where(eq(s.finDoc.id, p.docId));
     if (p.voidedAt) throw new FinanceError("already voided");
     await tx.update(s.finPayment).set({ voidedAt: new Date(), voidReason: reason.trim() }).where(eq(s.finPayment.id, paymentId));
     await reverse(tx, cur, "payment", paymentId, today(tz), `void: ${reason.trim()}`);
@@ -395,9 +404,10 @@ export async function voidPayment(actor: Actor, paymentId: string, reason: strin
 export async function creditNote(actor: Actor, invoiceId: string, reason: string) {
   if (!reason?.trim()) throw new FinanceError("give a reason");
   return withActor(actor, async (tx) => {
-    const { cur, tz, fin } = await ctxOf(tx);
+    const { tz, fin } = await ctxOf(tx);
     const [d] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, invoiceId)).for("update");
     if (!d || d.kind !== "invoice") throw new FinanceError("not an invoice");
+    const cur = d.currency;
     if (d.status === "draft") throw new FinanceError("a draft is deleted, not credited");
     if (d.status === "void") throw new FinanceError("already cancelled");
     if (toMinor(d.paidTotal, cur) > 0) throw new FinanceError("void the payments on this invoice first");
@@ -431,7 +441,7 @@ export async function addExpense(actor: Actor, v: { docId?: string | null; date?
     if (net <= 0) throw new FinanceError("the amount must be more than zero");
     if (tax < 0) throw new FinanceError("VAT cannot be negative");
     const date = v.date || today(tz);
-    const docId = v.docId ? await jobInvoice(tx, v.docId) : null;
+    const docId = v.docId ? await jobInvoice(tx, v.docId, cur) : null;
     let supplierId: string | null = null;
     const name = v.supplierName?.trim();
     if (name) {
@@ -450,18 +460,19 @@ export async function addExpense(actor: Actor, v: { docId?: string | null; date?
 }
 
 /** Checks that an expense can be tied to this document: an issued or draft invoice of the company. */
-async function jobInvoice(tx: Tx, docId: string) {
-  const [d] = await tx.select({ id: s.finDoc.id, kind: s.finDoc.kind }).from(s.finDoc).where(eq(s.finDoc.id, docId));
+async function jobInvoice(tx: Tx, docId: string, cur: string) {
+  const [d] = await tx.select({ id: s.finDoc.id, kind: s.finDoc.kind, currency: s.finDoc.currency }).from(s.finDoc).where(eq(s.finDoc.id, docId));
   if (!d || d.kind !== "invoice") throw new FinanceError("an expense is tied to an invoice");
+  if (d.currency !== cur) throw new FinanceError("the invoice and the expense are in different currencies");
   return d.id;
 }
 
 /** Ties an existing expense to an invoice, or unties it (null). The books do not change. */
 export async function linkExpense(actor: Actor, expenseId: string, docId: string | null) {
   await withActor(actor, async (tx) => {
-    const [e] = await tx.select({ id: s.finExpense.id, docId: s.finExpense.docId }).from(s.finExpense).where(eq(s.finExpense.id, expenseId));
+    const [e] = await tx.select({ id: s.finExpense.id, docId: s.finExpense.docId, currency: s.finExpense.currency }).from(s.finExpense).where(eq(s.finExpense.id, expenseId));
     if (!e) throw new FinanceError("not found");
-    const to = docId ? await jobInvoice(tx, docId) : null;
+    const to = docId ? await jobInvoice(tx, docId, e.currency) : null;
     await tx.update(s.finExpense).set({ docId: to }).where(eq(s.finExpense.id, expenseId));
     await log(tx, actor, expenseId, "expense.linked", { from: e.docId, to });
   });
@@ -472,9 +483,10 @@ export async function linkExpense(actor: Actor, expenseId: string, docId: string
  * net of the expenses tied to it (voided ones left out). One invoice, or the invoices issued
  * in the period.
  */
-export async function jobProfit(actor: Actor, f: { docId?: string; from?: string; to?: string } = {}) {
+export async function jobProfit(actor: Actor, f: { docId?: string; from?: string; to?: string; currency?: string } = {}) {
   return withActor(actor, async (tx) => {
-    const { cur } = await ctxOf(tx);
+    const own = f.docId ? (await tx.select({ c: s.finDoc.currency }).from(s.finDoc).where(eq(s.finDoc.id, f.docId)))[0]?.c : undefined;
+    const cur = own ?? f.currency ?? (await ctxOf(tx)).cur;
     const rows = (
       await tx.execute<{ id: string; number: string | null; status: string; buyer: { name?: string }; issue_date: string | null; work_item_id: string | null; revenue: string; costs: string; n: number }>(sql`
         select d.id, d.number, d.status, d.buyer, d.issue_date, d.work_item_id,
@@ -482,7 +494,7 @@ export async function jobProfit(actor: Actor, f: { docId?: string; from?: string
           coalesce((select sum(e.net) from fin_expense e where e.doc_id = d.id and e.voided_at is null), 0)::text as costs,
           (select count(*)::int from fin_expense e where e.doc_id = d.id and e.voided_at is null) as n
         from fin_doc d
-        where d.kind = 'invoice' and d.status <> 'draft'
+        where d.kind = 'invoice' and d.status <> 'draft' and d.currency = ${cur}
           ${f.docId ? sql`and d.id = ${f.docId}` : sql``}
           ${f.from && !f.docId ? sql`and coalesce(d.issue_date, d.created_at::date) >= ${f.from}` : sql``}
           ${f.to && !f.docId ? sql`and coalesce(d.issue_date, d.created_at::date) <= ${f.to}` : sql``}
@@ -507,11 +519,12 @@ export async function jobExpenses(actor: Actor, docId: string) {
       .innerJoin(s.finAccount, eq(s.finAccount.id, s.finExpense.accountId))
       .where(eq(s.finExpense.docId, docId))
       .orderBy(desc(s.finExpense.date));
+    const [doc] = await tx.select({ cur: s.finDoc.currency }).from(s.finDoc).where(eq(s.finDoc.id, docId));
     const free = await tx
       .select({ id: s.finExpense.id, date: s.finExpense.date, net: s.finExpense.net, supplierName: s.finExpense.supplierName, note: s.finExpense.note, account: s.finAccount.nameAr })
       .from(s.finExpense)
       .innerJoin(s.finAccount, eq(s.finAccount.id, s.finExpense.accountId))
-      .where(sql`${s.finExpense.docId} is null and ${s.finExpense.voidedAt} is null`)
+      .where(sql`${s.finExpense.docId} is null and ${s.finExpense.voidedAt} is null and ${s.finExpense.currency} = ${doc?.cur ?? ""}`)
       .orderBy(desc(s.finExpense.date))
       .limit(100);
     return { tied, free };
@@ -520,25 +533,26 @@ export async function jobExpenses(actor: Actor, docId: string) {
 
 /** Invoices an expense can be tied to (newest first), for the expense form. */
 export async function invoiceChoices(actor: Actor) {
-  return withActor(actor, (tx) =>
-    tx
+  return withActor(actor, async (tx) => {
+    const { cur } = await ctxOf(tx);
+    return tx
       .select({ id: s.finDoc.id, number: s.finDoc.number, buyer: s.finDoc.buyer })
       .from(s.finDoc)
-      .where(sql`${s.finDoc.kind} = 'invoice' and ${s.finDoc.status} not in ('draft', 'void')`)
+      .where(sql`${s.finDoc.kind} = 'invoice' and ${s.finDoc.status} not in ('draft', 'void') and ${s.finDoc.currency} = ${cur}`)
       .orderBy(desc(s.finDoc.createdAt))
-      .limit(300),
-  );
+      .limit(300);
+  });
 }
 
 export async function voidExpense(actor: Actor, id: string, reason: string) {
   if (!reason?.trim()) throw new FinanceError("give a reason");
   await withActor(actor, async (tx) => {
-    const { cur, tz } = await ctxOf(tx);
+    const { tz } = await ctxOf(tx);
     const [e] = await tx.select().from(s.finExpense).where(eq(s.finExpense.id, id)).for("update");
     if (!e) throw new FinanceError("not found");
     if (e.voidedAt) throw new FinanceError("already voided");
     await tx.update(s.finExpense).set({ voidedAt: new Date(), voidReason: reason.trim() }).where(eq(s.finExpense.id, id));
-    await reverse(tx, cur, "expense", id, today(tz), `void: ${reason.trim()}`);
+    await reverse(tx, e.currency, "expense", id, today(tz), `void: ${reason.trim()}`);
     await log(tx, actor, id, "expense.voided", { total: e.total, reason: reason.trim() });
   });
 }
@@ -880,14 +894,14 @@ export async function financeOverview(actor: Actor) {
     const [r] = (
       await tx.execute<{ invoiced: string; received: string; spent: string; open: string; overdue: string; overdue_n: number; quotes_open: number; quotes_value: string }>(sql`
         select
-          (select coalesce(sum(total),0) from fin_doc where kind='invoice' and status not in ('draft','void') and issue_date >= ${month})::text as invoiced,
-          (select coalesce(sum(amount),0) from fin_payment where voided_at is null and date >= ${month})::text as received,
-          (select coalesce(sum(total),0) from fin_expense where voided_at is null and date >= ${month})::text as spent,
-          (select coalesce(sum(total - paid_total),0) from fin_doc where kind='invoice' and status in ('issued','partially_paid'))::text as open,
-          (select coalesce(sum(total - paid_total),0) from fin_doc where kind='invoice' and status in ('issued','partially_paid') and due_date < ${t})::text as overdue,
-          (select count(*)::int from fin_doc where kind='invoice' and status in ('issued','partially_paid') and due_date < ${t}) as overdue_n,
-          (select count(*)::int from fin_doc where kind='quote' and status='sent') as quotes_open,
-          (select coalesce(sum(total),0) from fin_doc where kind='quote' and status='sent')::text as quotes_value`)
+          (select coalesce(sum(total),0) from fin_doc where currency = ${cur} and kind='invoice' and status not in ('draft','void') and issue_date >= ${month})::text as invoiced,
+          (select coalesce(sum(amount),0) from fin_payment where (select d.currency from fin_doc d where d.id = doc_id) = ${cur} and voided_at is null and date >= ${month})::text as received,
+          (select coalesce(sum(total),0) from fin_expense where currency = ${cur} and voided_at is null and date >= ${month})::text as spent,
+          (select coalesce(sum(total - paid_total),0) from fin_doc where currency = ${cur} and kind='invoice' and status in ('issued','partially_paid'))::text as open,
+          (select coalesce(sum(total - paid_total),0) from fin_doc where currency = ${cur} and kind='invoice' and status in ('issued','partially_paid') and due_date < ${t})::text as overdue,
+          (select count(*)::int from fin_doc where currency = ${cur} and kind='invoice' and status in ('issued','partially_paid') and due_date < ${t}) as overdue_n,
+          (select count(*)::int from fin_doc where currency = ${cur} and kind='quote' and status='sent') as quotes_open,
+          (select coalesce(sum(total),0) from fin_doc where currency = ${cur} and kind='quote' and status='sent')::text as quotes_value`)
     ).rows;
     const m = (v: string) => toMinor(v, cur);
     return { currency: cur, today: t, invoiced: m(r.invoiced), received: m(r.received), spent: m(r.spent), open: m(r.open), overdue: m(r.overdue), overdueCount: r.overdue_n, quotesOpen: r.quotes_open, quotesValue: m(r.quotes_value) };
@@ -897,7 +911,7 @@ export async function financeOverview(actor: Actor) {
 export async function listPayments(actor: Actor, f: { from?: string; to?: string } = {}) {
   return withActor(actor, (tx) =>
     tx
-      .select({ p: s.finPayment, number: s.finDoc.number, buyer: s.finDoc.buyer, account: s.finAccount.nameAr, accountEn: s.finAccount.nameEn })
+      .select({ p: s.finPayment, number: s.finDoc.number, currency: s.finDoc.currency, buyer: s.finDoc.buyer, account: s.finAccount.nameAr, accountEn: s.finAccount.nameEn })
       .from(s.finPayment)
       .innerJoin(s.finDoc, eq(s.finDoc.id, s.finPayment.docId))
       .innerJoin(s.finAccount, eq(s.finAccount.id, s.finPayment.accountId))

@@ -1,4 +1,5 @@
 "use server";
+import { COUNTRY_CODES } from "@/lib/settings/country";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSessionIds, getSessionUser } from "@/lib/auth";
@@ -32,6 +33,7 @@ export async function createCompanyAction(f: FormData): Promise<Result> {
     const c = await createCompany(p, {
       name: String(f.get("name") ?? ""),
       slug: String(f.get("slug") ?? ""),
+      country: countryIn(f),
       owner: { name: String(f.get("ownerName") ?? ""), email: String(f.get("ownerEmail") ?? ""), password: String(f.get("ownerPassword") ?? "") },
     });
     const { setCompanyPlan, setCompanyService, PLAN_KEYS } = await import("@/lib/platform/plans");
@@ -45,6 +47,8 @@ export async function createCompanyAction(f: FormData): Promise<Result> {
     return { ok: false, error: readable(e) };
   }
 }
+
+const countryIn = (f: FormData) => COUNTRY_CODES.find((c) => c === f.get("country"));
 
 /** Shows the database's own reason (e.g. a duplicate) instead of the raw failed query. */
 function readable(e: unknown) {
@@ -273,6 +277,7 @@ export async function convertProspectAction(workItemId: string, f: FormData): Pr
     const made = await convertProspect(p, workItemId, {
       name: String(f.get("name") ?? ""),
       slug: String(f.get("slug") ?? ""),
+      country: countryIn(f),
       plan: String(f.get("plan") ?? "pro"),
       trialDays: Number(f.get("trialDays") || 0),
       ownerName: String(f.get("ownerName") ?? ""),

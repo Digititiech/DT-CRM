@@ -6,7 +6,7 @@ import * as s from "@/db/schema";
 const uid = (a: Actor) => (a.kind === "user" ? a.userId : "");
 
 /** Everything the home page shows, in one transaction, scoped by RLS like every other page. */
-export async function homeData(actor: Actor, now = new Date()) {
+export async function homeData(actor: Actor, now = new Date(), waitingMax = 6) {
   return withActor(actor, async (tx) => {
     const me = uid(actor);
     const hourAgo = new Date(now.getTime() - 3600e3);
@@ -51,16 +51,16 @@ export async function homeData(actor: Actor, now = new Date()) {
       .innerJoin(s.whatsappNumber, eq(s.whatsappNumber.id, s.conversation.numberId))
       .where(and(gt(s.conversation.unreadCount, 0), ne(s.whatsappNumber.status, "archive"), agentContactScope(actor, s.conversation.contactId)))
       .orderBy(s.conversation.lastMessageAt)
-      .limit(30);
+      .limit(Math.max(30, waitingMax * 3));
     const numbers = await tx
-      .select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status, lastStatusAt: s.whatsappNumber.lastStatusAt, ownerUserId: s.whatsappNumber.ownerUserId, type: s.whatsappNumber.type })
+      .select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, status: s.whatsappNumber.status, lastStatusAt: s.whatsappNumber.lastStatusAt, lastSyncAt: s.whatsappNumber.lastSyncAt, ownerUserId: s.whatsappNumber.ownerUserId, type: s.whatsappNumber.type })
       .from(s.whatsappNumber)
       .where(ne(s.whatsappNumber.status, "archive"))
       .orderBy(s.whatsappNumber.label);
     const [unowned] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.contact).where(and(isNull(s.contact.ownerUserId), isNull(s.contact.archivedAt), eq(s.contact.isGroup, false), agentContactScope(actor, s.contact.id)));
     return {
       stats: { unread: unread.n, unreadOld: unread.old, mine: mine.n, mineLate: mine.late, today: fresh.today, yesterday: fresh.yesterday, complaints: complaints.n },
-      waiting: waiting.filter((w, i) => w.lastIn !== false && waiting.findIndex((x) => x.contactId === w.contactId) === i).slice(0, 6),
+      waiting: waiting.filter((w, i) => w.lastIn !== false && waiting.findIndex((x) => x.contactId === w.contactId) === i).slice(0, waitingMax),
       numbers,
       unowned: unowned.n,
     };

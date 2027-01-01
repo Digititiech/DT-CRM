@@ -390,6 +390,13 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     Daily check on real data (lib/privacy/check.ts, worker, 3 min after start), mail on any difference; Platform → Privacy. Viewing log: audit_log entity
     "chat", Settings → Privacy. Finance (0068): an employee sees documents of customers they see or made themselves; all = finance reports extra or see_all
     (Actor.fin). **Publishing: push the approved commit to the branch `publish`, never to main; CI tests it and moves main, which the server follows.**
+  - [x] (2027-01-01, migration 0069) Review order `docs/review-order-2027-01-01.md` (by "Mi'mar", binding), **phase 1 (items 1-5) built on branch
+    fix/review-2027-01; phase 2 must not start before he accepts phase 1.** Country (settings.region.country, lib/settings/country.ts) sets currency, time zone,
+    phone code (useRegion / companyDial; never assume 971 or AED), VAT rate and tax-number form. Nothing is issued until lib/finance/readiness.ts is satisfied
+    (/finance/setup); "not registered for VAT" is an explicit choice (vatStatus). Owner: a currency change is allowed; documents keep their own currency,
+    fin_journal.currency keeps the books apart, reports show one currency at a time. Campaigns (owner): the audience always starts EMPTY, customers are picked
+    on the customers page; no number preselected; the launch confirmation's count is checked on the server (`expected`). Number state is syncState()
+    (lib/inbox/sync.ts: ok / late after 15 min / down), from whatsapp_number.last_sync_at; never show a bare "connected". Money that may be negated: `0 - x`, not `-x`.
   - Decision confirmed (owner, 2026-12-31): the responsible employee reads the customer's WHOLE thread, on every number and with every colleague. Followers
     read the customer's file and cards, never the chats (even what the customer wrote to the follower's own number).
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"

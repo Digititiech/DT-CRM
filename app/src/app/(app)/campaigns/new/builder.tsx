@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/icons";
-import { createCampaignAction, previewMessageAction, testSendAction, updateDraftAction } from "../actions";
+import { useDates } from "@/lib/use-dates";
+import { startPicking } from "@/lib/client/campaign-target";
+import { createCampaignAction, launchSummaryAction, previewMessageAction, testSendAction, updateDraftAction } from "../actions";
 import { PhoneInput } from "@/components/phone-input";
 
 type Template = { id: string; name: string; bodyAr: string; bodyEn: string; attachmentName: string | null; attachmentMime: string | null };
@@ -67,7 +69,7 @@ export function CampaignBuilder({
   limits,
   company,
   openMinutes,
-  companyDay = { from: "09:00", to: "21:00" },
+  companyDay = { from: "09:00", to: "20:00" },
   preset: initialPreset = null,
   draft = null,
   myNumberId = null,
@@ -94,6 +96,7 @@ export function CampaignBuilder({
   const b = useTranslations("campaigns.builder");
   const v = useTranslations("variables");
   const router = useRouter();
+  const day = useDates();
   const [name, setName] = useState(draft?.name ?? "");
   const [templateId, setTemplateId] = useState(draft?.templateId ?? "");
   const [lang, setLang] = useState<"ar" | "en">("ar");
@@ -105,7 +108,7 @@ export function CampaignBuilder({
   const [picked, setPicked] = useState<string[]>(draft?.audience.tags ?? []);
   const [owner, setOwner] = useState(draft?.audience.ownerUserId ?? "");
   const [activeDays, setActiveDays] = useState(draft?.audience.activeDays ? String(draft.audience.activeDays) : "");
-  const [numberId, setNumber] = useState((draft?.numberId && numbers.some((n) => n.id === draft.numberId) ? draft.numberId : null) ?? (numbers.find((n) => n.type === "promotion") ?? numbers[0])?.id ?? "");
+  const [numberId, setNumber] = useState((draft?.numberId && numbers.some((n) => n.id === draft.numberId) ? draft.numberId : null) ?? "");
   const [sendFrom, setSendFrom] = useState<"number" | "owner">(draft?.sendFrom ?? "number");
   // Owner mode: which employees' numbers carry it (all ticked = any of them).
   const staffNumbers = numbers.filter((n) => n.type !== "promotion");
@@ -134,14 +137,19 @@ export function CampaignBuilder({
 
   const body = lang === "ar" ? bodyAr : bodyEn;
   const setBody = lang === "ar" ? setBodyAr : setBodyEn;
-  const [preset, setPreset] = useState(
-    initialPreset ?? (draft && (draft.audience.contactIds || draft.audience.contactQuery) ? { contactIds: draft.audience.contactIds, contactQuery: draft.audience.contactQuery } : null),
-  );
+  // A campaign starts with nobody in it (owner, 2027-01-01): customers are picked on the customers page.
+  const [preset, setPreset] = useState<{ contactIds?: string[]; contactQuery?: string } | null>(() => {
+    if (initialPreset) return initialPreset;
+    const a = draft?.audience;
+    if (a && (a.contactIds || a.contactQuery !== undefined)) return { contactIds: a.contactIds, contactQuery: a.contactQuery };
+    return a && (a.tags?.length || a.ownerUserId || a.activeDays) ? null : { contactIds: [] };
+  });
+  const [confirming, setConfirming] = useState<Awaited<ReturnType<typeof launchSummaryAction>> | null>(null);
   // Customers added to a saved draft from the customers page stay in it.
   const extraIds = draft?.audience.extraIds;
   const extraQueries = draft?.audience.extraQueries;
   // "Nobody yet": an empty draft that customers are added to from the customers page.
-  const emptyAudience = !!preset && Array.isArray(preset.contactIds) && preset.contactIds.length === 0 && !preset.contactQuery;
+  const emptyAudience = !!preset && Array.isArray(preset.contactIds) && preset.contactIds.length === 0 && preset.contactQuery === undefined;
   const [testPhone, setTestPhone] = useState<string | null>(null);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const audience = useMemo(
@@ -213,28 +221,40 @@ export function CampaignBuilder({
     });
   };
 
-  const submit = (draft_: boolean) => {
+  const owners = { sendFrom, ownerNumbers: sendFrom === "owner" && carry.length < staffNumbers.length ? carry : [], ownerOnly: sendFrom === "owner" && ownerOnly };
+  /** "save": keep as a draft. "check": show the last confirmation. "launch": send. "pick": save, then choose customers on their page. */
+  const submit = (what: "save" | "check" | "launch" | "pick") => {
+    const draft_ = what === "save" || what === "pick";
     setError(null);
-    if (!name.trim()) return setError(b("needName"));
-    if (!bodyAr.trim() && !bodyEn.trim() && !media) return setError(b("needMessage"));
-    if (!numberId) return setError(t("err_number"));
-    if (sendFrom === "owner" && staffNumbers.length && !carry.length) return setError(b("needCarry"));
-    if (mode === "scheduled" && !startAt) return setError(b("needTime"));
+    const title = name.trim() || (what === "pick" ? b("untitled", { date: day.day(new Date()) }) : "");
+    if (!title) return setError(b("needName"));
+    if (!draft_ && !bodyAr.trim() && !bodyEn.trim() && !media) return setError(b("needMessage"));
+    if (!draft_ && !numberId) return setError(t("err_number"));
+    if (!draft_ && sendFrom === "owner" && staffNumbers.length && !carry.length) return setError(b("needCarry"));
+    if (!draft_ && mode === "scheduled" && !startAt) return setError(b("needTime"));
     if (!companyHours && (!days.length || from >= to)) return setError(b("needHours"));
     if (endAt && new Date(endAt) <= (startAt ? new Date(startAt) : new Date())) return setError(b("endBeforeStart"));
+    if (what === "check") {
+      start(async () => {
+        const r = await launchSummaryAction({ audience, ...owners }).catch(() => null);
+        if (!r) setError(t("err_generic"));
+        else if (!r.count) setError(t("err_empty"));
+        else setConfirming(r);
+      });
+      return;
+    }
     const f = new FormData();
     // A template's own file stays on the server: the campaign takes it from the template.
     const keepTemplateMedia = !!media && !media.file && media.templateId === templateId;
     f.set(
       "data",
       JSON.stringify({
-        name,
+        name: title,
         templateId: templateId || null,
         keepTemplateMedia,
-        numberId,
-        sendFrom,
-        ownerNumbers: sendFrom === "owner" && carry.length < staffNumbers.length ? carry : [],
-        ownerOnly: sendFrom === "owner" && ownerOnly,
+        numberId: numberId || null,
+        ...owners,
+        expected: confirming?.count,
         audience,
         bodyAr,
         bodyEn,
@@ -260,9 +280,14 @@ export function CampaignBuilder({
     f.set("keepMedia", media?.saved ? "1" : "");
     start(async () => {
       const r = draft ? await updateDraftAction(draft.id, !draft_, f) : await createCampaignAction(f);
-      if (r.ok) router.replace("/campaigns");
+      setConfirming(null);
+      if (r.ok && what === "pick") {
+        startPicking({ id: r.id, name: title });
+        router.push("/contacts");
+      } else if (r.ok) router.replace("/campaigns");
       else
         setError(
+          r.error.startsWith("the audience changed") ? b("audienceChanged", { n: r.error.split(": ")[1] }) :
           r.error === "no customers match" ? t("err_empty")
           : r.error.includes("linked number") ? t("err_number")
           : r.error.includes("end must be") ? b("endBeforeStart")
@@ -274,6 +299,8 @@ export function CampaignBuilder({
   };
 
   const count = preview?.count ?? null;
+  const missing = [!count && "m_audience", !numberId && "m_number", !bodyAr.trim() && !bodyEn.trim() && !media && "m_message"].filter((x): x is "m_audience" => !!x);
+  const late = from < "08:00" || to > "21:00";
   // Rough time to reach everyone: messages per open day, limited by the daily cap.
   const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
   const own = (to.split(":").map(Number).reduce((h, m) => h * 60 + m) - from.split(":").map(Number).reduce((h, m) => h * 60 + m));
@@ -443,25 +470,30 @@ export function CampaignBuilder({
           t("audience"),
           <>
           <div role="radiogroup" aria-label={t("audience")} className="mb-4 flex flex-wrap gap-2 text-sm">
-            <label className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${!emptyAudience ? "border-brand bg-brand-soft" : "border-line"}`}>
-              <input type="radio" checked={!emptyAudience} onChange={() => setPreset(initialPreset ?? null)} />
-              {b("audienceChoose")}
-            </label>
-            <label className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${emptyAudience ? "border-brand bg-brand-soft" : "border-line"}`}>
-              <input type="radio" checked={emptyAudience} onChange={() => setPreset({ contactIds: [] })} />
+            <label className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${preset ? "border-brand bg-brand-soft" : "border-line"}`}>
+              <input type="radio" checked={!!preset} onChange={() => setPreset(initialPreset ?? { contactIds: [] })} />
               {b("audienceLater")}
+            </label>
+            <label className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${!preset ? "border-brand bg-brand-soft" : "border-line"}`}>
+              <input type="radio" checked={!preset} onChange={() => setPreset(null)} />
+              {b("audienceChoose")}
             </label>
           </div>
           {emptyAudience ? (
-            <p className="rounded-xl bg-background px-3 py-3 text-sm text-gray-700">
-              {(extraIds?.length ?? 0) + (extraQueries?.length ?? 0) > 0 ? b("audienceLaterSome", { n: count ?? 0 }) : b("audienceLaterHelp")}
-            </p>
+            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-background px-3 py-3 text-sm">
+              <span className="text-2xl font-bold text-brand">{count ?? "…"}</span>
+              <span className="min-w-48 flex-1 text-gray-700">{(extraIds?.length ?? 0) + (extraQueries?.length ?? 0) > 0 ? b("audienceLaterSome", { n: count ?? 0 }) : b("audienceLaterHelp")}</span>
+              <button type="button" disabled={pending} onClick={() => submit("pick")} className="flex h-10 items-center gap-2 rounded-[10px] bg-brand px-4 font-semibold text-brand-ink disabled:opacity-60">
+                <Icon name="contacts" size={16} />
+                {b("pickCustomers")}
+              </button>
+            </div>
           ) : preset ? (
             <div className="grid gap-3">
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand/40 bg-brand-soft px-3 py-3 text-sm">
                 <span className="text-2xl font-bold text-brand">{count ?? "…"}</span>
                 <span className="flex-1">{preset.contactIds ? b("presetPicked") : b("presetFilter")}</span>
-                <button type="button" onClick={() => setPreset(null)} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold hover:border-brand">{b("presetChange")}</button>
+                <button type="button" disabled={pending} onClick={() => submit("pick")} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold hover:border-brand">{b("pickMore")}</button>
               </div>
               <p className="text-xs text-muted">{t("dndNote")}</p>
             </div>
@@ -568,6 +600,7 @@ export function CampaignBuilder({
             <label className="grid gap-1 text-sm sm:max-w-sm">
               <span className="font-semibold">{sendFrom === "owner" ? b("fallbackNumber") : b("sendFromNumber")}</span>
               <select value={numberId} onChange={(e) => setNumber(e.target.value)} className={input}>
+                <option value="">{b("chooseNumber")}</option>
                 {numbers.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.label} · {b(`type_${x.type as "sales"}`)}{x.status !== "connected" ? ` (${t("notConnected")})` : ""}
@@ -577,7 +610,7 @@ export function CampaignBuilder({
               {sendFrom === "owner" ? (
                 <span className="text-xs text-muted">{b("fallbackHelp")}</span>
               ) : (
-                pickedNumber && pickedNumber.type !== "promotion" && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{b("notPromotion")}</span>
+                pickedNumber?.type === "customer_service" ? <span role="alert" className="rounded-lg bg-red-50 px-2.5 py-2 text-xs font-semibold text-red-800">{b("supportNumber", { name: pickedNumber.label })}</span> : pickedNumber && pickedNumber.type !== "promotion" && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{b("notPromotion")}</span>
               )}
               {sendFrom === "owner" && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{b("ownerRisk")}</span>}
             </label>
@@ -654,6 +687,7 @@ export function CampaignBuilder({
                       <span>{b("and")}</span>
                       <input type="time" value={to} onChange={(e) => setTo(e.target.value)} aria-label={b("to")} className="h-10 w-32 rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand" />
                     </div>
+                    {late && <p role="status" className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{b("lateHours")}</p>}
                     <p className="text-xs text-muted">{b("h_hours")}</p>
                   </>
                 )}
@@ -699,15 +733,42 @@ export function CampaignBuilder({
           </div>,
         )}
 
-        <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface/95 px-4 py-3 backdrop-blur">
-          <button type="button" disabled={pending || !numbers.length || (emptyAudience && !count)} title={emptyAudience && !count ? b("launchNeedsCustomers") : undefined} onClick={() => submit(false)} className="flex h-10 items-center gap-2 rounded-[10px] bg-brand px-5 text-sm font-semibold text-brand-ink disabled:opacity-60">
+        <div className="sticky bottom-0 z-10 max-md:bottom-16 -mx-1 flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface/95 px-4 py-3 backdrop-blur">
+          <button type="button" disabled={pending || missing.length > 0} onClick={() => submit("check")} className="flex h-10 items-center gap-2 rounded-[10px] bg-brand px-5 text-sm font-semibold text-brand-ink disabled:opacity-60">
             <Icon name="send" size={16} />
             {count ? b("launch", { n: count }) : b("launchPlain")}
           </button>
-          <button type="button" disabled={pending} onClick={() => submit(true)} className="h-10 rounded-[10px] border border-line px-4 text-sm font-semibold hover:bg-background">{b("saveDraft")}</button>
+          <button type="button" disabled={pending} onClick={() => submit("save")} className="h-10 rounded-[10px] border border-line px-4 text-sm font-semibold hover:bg-background">{b("saveDraft")}</button>
           <Link href="/campaigns" className="text-sm text-muted">{t("back")}</Link>
+          {missing.length > 0 && <span className="text-sm text-muted">{b("missing", { list: missing.map((m) => b(m)).join("، ") })}</span>}
           {error && <span role="alert" className="text-sm text-danger">{error}</span>}
         </div>
+        {confirming && (
+          <div role="dialog" aria-modal="true" aria-labelledby="launch-title" className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" onKeyDown={(e) => e.key === "Escape" && setConfirming(null)}>
+            <div className="max-h-full w-full max-w-md overflow-y-auto rounded-[16px] bg-surface p-5 shadow-xl">
+              <h2 id="launch-title" className="text-lg font-bold">{b("confirmTitle")}</h2>
+              <p className="mt-1 text-sm text-muted">{b("confirmHelp")}</p>
+              <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                <dt className="text-muted">{b("c_count")}</dt><dd className="text-lg font-bold">{confirming.count}</dd>
+                <dt className="text-muted">{b("c_number")}</dt>
+                <dd className="font-semibold">{sendFrom === "owner" ? b("c_owners", { number: pickedNumber?.label ?? "" }) : pickedNumber?.label}{pickedNumber && ` (${b(`type_${pickedNumber.type as "sales"}`)})`}</dd>
+                <dt className="text-muted">{b("c_start")}</dt><dd>{mode !== "now" && startAt && new Date(startAt) > new Date() ? day.at(new Date(startAt)) : b("c_now")}</dd>
+                <dt className="text-muted">{b("c_hours")}</dt><dd>{DAY_KEYS.filter((d) => days.includes(d)).map((d) => b(`day_${d as "sun"}`)).join("، ")}<br /><bdi dir="ltr">{from} – {to}</bdi></dd>
+                <dt className="text-muted">{b("dailyCapShort")}</dt><dd>{dailyCap}</dd>
+                <dt className="text-muted">{b("c_optedOut")}</dt><dd>{confirming.optedOut}</dd>
+                <dt className="text-muted">{b("c_noConsent")}</dt><dd>{confirming.noConsent}</dd>
+                <dt className="text-muted">{b("c_neverWrote")}</dt><dd className={confirming.neverWrote ? "font-semibold text-amber-800" : ""}>{confirming.neverWrote}</dd>
+              </dl>
+              {pickedNumber?.type === "customer_service" && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{b("supportNumber", { name: pickedNumber.label })}</p>}
+              {late && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{b("lateHours")}</p>}
+              {confirming.neverWrote > 0 && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{t("risk")}</p>}
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button type="button" disabled={pending} onClick={() => submit("launch")} className="h-11 flex-1 rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink disabled:opacity-60">{b("launch", { n: confirming.count })}</button>
+                <button type="button" autoFocus disabled={pending} onClick={() => setConfirming(null)} className="h-11 rounded-[10px] border border-line px-4 text-sm font-semibold">{b("confirmBack")}</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* The customer's phone: exactly what one real customer of this audience will receive. */}

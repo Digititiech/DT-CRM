@@ -1,7 +1,9 @@
 "use client";
+import { CountrySelect } from "@/components/country-select";
+import { COUNTRY, type CountryCode } from "@/lib/settings/country";
 import { DATE_FORMATS, writeDay, type DateFormat } from "@/lib/dates";
 import { useState, useTransition } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { SettingsTabs, type SettingsTab } from "@/components/settings-tabs";
 import type { CompanySettings } from "@/lib/settings/company";
 import { testCompanyMailAction, saveSettingsSectionAction, uploadLogoAction, type SectionResult } from "./actions";
@@ -206,12 +208,26 @@ function CompanyCard({ initial }: { initial: CompanySettings["company"] }) {
 
 function RegionCard({ initial }: { initial: CompanySettings["region"] }) {
   const t = useTranslations("settings.general");
+  const locale = useLocale();
   const s = useSection("region", initial);
   const wh = s.value.workingHours;
   const setDay = (d: (typeof DAY_KEYS)[number], patch: Partial<(typeof wh)["sun"]>) => s.set({ workingHours: { ...wh, [d]: { ...wh[d], ...patch } } });
   return (
     <Card id="region" title={t("region_title")} help={t("region_help")} onSave={() => s.save()} pending={s.pending} result={s.result}>
       <div className="grid gap-4 sm:grid-cols-3">
+        <label className={label}>
+          <span className={nameCls}>{t("region_country")}</span>
+          <CountrySelect
+            locale={locale}
+            value={s.value.country}
+            onChange={(e) => {
+              const c = e.target.value as CountryCode;
+              s.set(c === "OTHER" ? { country: c } : { country: c, currency: COUNTRY[c].currency as typeof s.value.currency, timeZone: COUNTRY[c].timeZone });
+            }}
+            className={input}
+          />
+          <span className="text-xs text-muted">{t("region_countryHelp")}</span>
+        </label>
         <label className={label}>
           <span className={nameCls}>{t("region_timeZone")}</span>
           <select value={s.value.timeZone} onChange={(e) => s.set({ timeZone: e.target.value })} className={input}>
@@ -239,6 +255,7 @@ function RegionCard({ initial }: { initial: CompanySettings["region"] }) {
           <span className="text-xs text-muted">{t("region_dateFormatHelp")}</span>
         </label>
       </div>
+      {s.value.currency !== initial.currency && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("region_currencyChange", { from: initial.currency, to: s.value.currency })}</p>}
       <fieldset className="grid gap-2">
         <legend className={`${nameCls} mb-1 text-sm`}>{t("region_hours")}</legend>
         <p className="text-xs text-muted">{t("region_hoursHelp")}</p>

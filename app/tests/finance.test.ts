@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { appDb, ownerDb, resetData, CO, OTHER_CO } from "./helpers";
 import { calcTotals, toMinor, fromMinor, formatMoney } from "../src/lib/finance/money";
 import { jobProfit, linkExpense, createDelivery, deliveryStatus, voidDelivery, receiptByToken, saveDesignFor, designFor } from "../src/lib/finance/service";
-import { saveDraft, issueDoc, addPayment, voidPayment, creditNote, addExpense, quoteToInvoice, listAccounts, docByToken, respondByToken, deleteDraft, getDoc, listDocs } from "../src/lib/finance/service";
+import { saveDraft, issueDoc, addPayment, voidPayment, creditNote, addExpense, voidExpense, quoteToInvoice, listAccounts, docByToken, respondByToken, deleteDraft, getDoc, listDocs } from "../src/lib/finance/service";
 import { saveFinanceSettings } from "../src/lib/finance/settings";
 import { financeReport } from "../src/lib/finance/reports";
 import { withActor } from "../src/db/client";
@@ -27,6 +27,7 @@ beforeEach(async () => {
   await resetData(owner.pool);
   await q(`INSERT INTO "user" (id, name, email, role, company_id, email_verified) VALUES ('adm1','Admin','adm@co.test','admin',$1,true) ON CONFLICT DO NOTHING`, [CO]);
   [{ id: contactId }] = await q(`INSERT INTO contact (company_id, phone, name) VALUES ($1,'971500000001','عميل تجريبي') RETURNING id`, [CO]);
+  for (const c of [CO, OTHER_CO]) await q(`INSERT INTO setting (company_id, key, value) VALUES ($1,'settings.company','{"legalNameAr":"شركة الاختبار"}'), ($1,'settings.finance','{"vatStatus":"not_registered"}')`, [c]);
 });
 afterAll(async () => {
   const { getPool } = await import("../src/db/client");
@@ -46,7 +47,8 @@ describe("money", () => {
     expect(t).toMatchObject({ subtotal: 20030, discount: 2000, net: 18030, tax: 902, total: 18932 });
     expect(calcTotals([{ qty: 1, unitPrice: "100", taxRate: 5 }], "AED", false).tax).toBe(0);
     expect(() => calcTotals([{ qty: 0, unitPrice: "1" }], "AED", false)).toThrow();
-    expect(formatMoney(150050, "AED")).toBe("1,500.50 د.إ");
+    expect(formatMoney(150050, "AED")).toBe("1,500.50\u00a0د.إ");
+    expect(formatMoney(-0, "OMR")).toBe("0.000\u00a0ر.ع");
   });
 });
 
@@ -109,6 +111,60 @@ describe("bookkeeping", () => {
     expect(r.pl).toMatchObject({ income: 200500, expenses: 100125, net: 100375 });
     expect(r.vat).toMatchObject({ output: 10025, input: 5006, due: 5019 });
     expect(r.receivables.total).toBe(210525);
+  });
+
+  it("nothing is issued before the setup is complete; the tax number follows the country; not registered is a choice", async () => {
+    await q(`DELETE FROM setting WHERE company_id=$1`, [CO]);
+    await q(`INSERT INTO setting (company_id, key, value) VALUES ($1,'settings.region','{"country":"OM","currency":"OMR"}')`, [CO]);
+    const draft = () => saveDraft(adm(), { kind: "quote", contactId, lines: [{ description: "خدمة", qty: 1, unitPrice: "10.500" }] });
+    const d = await draft();
+    await expect(issueDoc(adm(), d)).rejects.toThrow(/setup first: legal_name, vat_status/);
+    expect((await getDoc(adm(), d)).doc.number).toBeNull();
+    await q(`INSERT INTO setting (company_id, key, value) VALUES ($1,'settings.company','{"legalNameAr":"شركة مسقط"}')`, [CO]);
+    const fin = { vatRegistered: true, trn: "100123456700003", defaultTaxRate: 5, quotePrefix: "QT", invoicePrefix: "INV", creditPrefix: "CN", paymentTermsDays: 7, quoteValidDays: 14, notes: "", terms: "", bankDetails: "" };
+    await expect(withActor(adm(), (tx) => saveFinanceSettings(tx, fin))).rejects.toThrow(/tax number \[OM\]/); // a UAE number in Oman
+    await withActor(adm(), (tx) => saveFinanceSettings(tx, { ...fin, trn: "om 1100012345" }));
+    await expect(issueDoc(adm(), d)).rejects.toThrow(/tax setting changed/); // the draft was made without VAT
+    await expect(withActor(adm(), (tx) => saveFinanceSettings(tx, { ...fin, trn: "OM1100012345", invoicePrefix: "QT" }))).rejects.toThrow(/own prefix/);
+    const q2 = await draft();
+    expect(await issueDoc(adm(), q2)).toMatch(/^QT-\d{4}-0001$/);
+    const { doc } = await getDoc(adm(), q2);
+    expect([doc.currency, !!doc.issueDate, !!doc.validUntil, (doc.seller as { trn: string }).trn]).toEqual(["OMR", true, true, "OM1100012345"]);
+  });
+
+  it("a changed currency keeps old documents and reports apart; figures with no source are zero", async () => {
+    const empty = await financeReport(adm(), { from: "2026-01-01", to: "2026-12-31" });
+    expect(Object.is(empty.vat.output, 0) && Object.is(empty.pl.income, 0)).toBe(true); // never minus zero
+    expect(empty.cash.every((c) => c.balance === 0 && !c.entries.length)).toBe(true);
+    const inv = await saveDraft(adm(), { kind: "invoice", contactId, issueDate: "2026-11-01", dueDate: "2026-11-08", lines: [{ description: "a", qty: 1, unitPrice: "150" }] });
+    await issueDoc(adm(), inv);
+    const open = await saveDraft(adm(), { kind: "invoice", contactId, lines: [{ description: "b", qty: 1, unitPrice: "9" }] });
+    await q(`INSERT INTO setting (company_id, key, value) VALUES ($1,'settings.region','{"country":"OM","currency":"OMR"}')`, [CO]);
+    await expect(issueDoc(adm(), open)).rejects.toThrow(/currency changed/);
+    const bank = (await listAccounts(adm())).find((a) => a.kind === "bank")!;
+    await addPayment(adm(), { docId: inv, amount: "150", method: "bank_transfer", accountId: bank.id, date: "2026-11-02" } as never);
+    const range = { from: "2026-11-01", to: "2026-12-31" };
+    const omr = await financeReport(adm(), range);
+    expect([omr.currency, omr.currencies, omr.pl.income, omr.cash.find((c) => c.id === bank.id)!.balance]).toEqual(["OMR", ["OMR", "AED"], 0, 0]);
+    const aed = await financeReport(adm(), { ...range, currency: "AED" });
+    const b = aed.cash.find((c) => c.id === bank.id)!;
+    expect([aed.pl.income, b.balance, b.before, b.in, b.out, b.entries.length]).toEqual([15000, 15000, 0, 15000, 0, 1]);
+    expect(await balanced()).toBe(true);
+  });
+
+  it("a period ending in the future does not make an invoice late today", async () => {
+    const inv = await saveDraft(adm(), { kind: "invoice", contactId, lines: [{ description: "a", qty: 1, unitPrice: "10" }] }); // due in a week
+    await issueDoc(adm(), inv);
+    const { receivables } = await financeReport(adm(), { from: "2026-01-01", to: "2099-12-31" });
+    expect([receivables.total, receivables.aging.current, receivables.open[0].days <= 0]).toEqual([1000, 1000, true]);
+  });
+
+  it("undoing an expense dated ahead leaves no balance behind on any day", async () => {
+    const acc = await listAccounts(adm());
+    const bank = acc.find((a) => a.kind === "bank")!;
+    const id = await addExpense(adm(), { accountId: acc.find((a) => a.code === "6000")!.id, paidFromAccountId: bank.id, net: "150", date: "2099-06-01" });
+    await voidExpense(adm(), id, "خطأ");
+    for (const to of ["2027-12-31", "2099-12-31"]) expect((await financeReport(adm(), { from: "2026-01-01", to })).cash.find((c) => c.id === bank.id)!.balance).toBe(0);
   });
 
   it("delivery notes: partial, then the rest; the customer confirms by signature or link; no money moves", async () => {

@@ -11,6 +11,9 @@ import { fromMinor, toMinor } from "@/lib/finance/money";
 import { baseUrl } from "@/lib/mail/password-links";
 import { DocSheet } from "../../_ui/doc-sheet";
 import { Money, StatusBadge, shownStatus } from "../../_ui/bits";
+import { withActor } from "@/db/client";
+import { financeGaps } from "@/lib/finance/readiness";
+import { SetupNotice } from "../../_ui/setup-notice";
 import { DocActions, VoidPaymentButton } from "./doc-actions";
 
 /** One quote, invoice or credit note: the printable sheet, its actions, payments and history. */
@@ -27,6 +30,7 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
   const { doc, lines, payments, related } = r;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date());
   const st = shownStatus(doc, today);
+  const gaps = doc.status === "draft" ? await withActor(a, financeGaps) : [];
   const { design } = await designFor(a);
   const dstate = doc.kind === "invoice" && doc.status !== "draft" ? await deliveryStatus(a, doc.id) : null;
   const showJob = doc.kind === "invoice" && doc.status !== "draft" && ab.extra("finance", "expenses");
@@ -50,7 +54,9 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
         {doc.workItemId && <Link href={`/work/item/${doc.workItemId}`} className="text-sm text-brand underline">{t("ed_card")}</Link>}
         {doc.contactId && <Link href={`/contacts/${doc.contactId}`} className="text-sm text-brand underline">{doc.buyer.name}</Link>}
       </div>
+      {gaps.length > 0 && <SetupNotice gaps={gaps} admin={user.role === "admin"} back={`/finance/docs/${doc.id}`} />}
       <DocActions
+        blocked={gaps.length > 0}
         id={doc.id}
         kind={doc.kind}
         status={doc.status}

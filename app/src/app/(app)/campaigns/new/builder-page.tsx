@@ -81,8 +81,10 @@ export async function BuilderPage({ preset, draftId }: { preset: { contactIds?: 
         preset={preset}
         draft={draft}
         companyDay={(() => {
+          // Sending hours start as the company's own, kept inside 09:00–20:00: nobody gets promotions at night by default.
           const h = DAYS.map((day) => d.hours[day]).find((x) => x?.open);
-          return h ? { from: h.from, to: h.to } : undefined;
+          const from = h && h.from > "09:00" ? h.from : "09:00", to = h && h.to < "20:00" ? h.to : "20:00";
+          return from < to ? { from, to } : { from: "09:00", to: "20:00" };
         })()}
         openMinutes={DAYS.map((day) => {
           const h = d.hours[day];

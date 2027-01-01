@@ -3,6 +3,7 @@
  * not tenant rows; everything created *inside* a company goes through
  * withSystem(companyId) so RLS still applies.
  */
+import { COUNTRY, countryOfCurrency, type CountryCode } from "@/lib/settings/country";
 import { eq, sql } from "drizzle-orm";
 import { mailReady } from "@/lib/mail/mailer";
 import { sendInvite } from "@/lib/mail/password-links";
@@ -51,7 +52,7 @@ export async function seedCompany(companyId: string, db: Db = getDb()) {
 /** Creates a company with its owner (a company admin). Platform admin only. */
 export async function createCompany(
   by: PlatformUser,
-  v: { name: string; slug?: string; owner: { name: string; email: string; password: string }; features?: CompanyFeatures; limits?: Record<string, number>; houseContactId?: string },
+  v: { name: string; slug?: string; owner: { name: string; email: string; password: string }; features?: CompanyFeatures; limits?: Record<string, number>; houseContactId?: string; country?: CountryCode },
   db: Db = getDb(),
 ) {
   requirePlatform(by, "companies.edit");
@@ -84,8 +85,10 @@ export async function createCompany(
         const { getPlatformConfig } = await import("./config");
         const { DEFAULTS } = await import("@/lib/settings/company");
         const n = (await getPlatformConfig(db)).newCompany;
+        // A country chosen for this company brings its currency and time zone; otherwise the platform's defaults.
+        const place = v.country && v.country !== "OTHER" ? { country: v.country, currency: COUNTRY[v.country].currency, timeZone: COUNTRY[v.country].timeZone } : { country: v.country ?? countryOfCurrency(n.currency), currency: n.currency, timeZone: n.timeZone };
         const rows = [
-          { key: "settings.region", value: { ...DEFAULTS.region, timeZone: n.timeZone, currency: n.currency, defaultLocale: n.defaultLocale } },
+          { key: "settings.region", value: { ...DEFAULTS.region, ...place, defaultLocale: n.defaultLocale } },
           { key: "settings.customers", value: { ...DEFAULTS.customers, archiveDays: n.archiveDays } },
           { key: "settings.campaigns", value: { ...DEFAULTS.campaigns, batchSize: n.campaignBatch, intervalMin: n.campaignWaitMin, intervalMax: n.campaignWaitMax, dailyCap: n.campaignDailyCap } },
         ];

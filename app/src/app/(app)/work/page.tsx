@@ -1,4 +1,5 @@
-import { getDates } from "@/lib/dates-server";
+import { getCurrency, getDates } from "@/lib/dates-server";
+import { currencySign } from "@/lib/finance/money";
 import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
@@ -53,7 +54,8 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
   const highlight = sp.fresh === "1";
   const name = new Map(users.map((u) => [u.id, u.name]));
   const label = (ar: string, en: string) => (locale === "en" ? en : ar);
-  const aed = (n: number) => `${fmt.number(n, { maximumFractionDigits: 0 })} ${locale === "en" ? "AED" : "د.إ"}`;
+  const cur = await getCurrency();
+  const amountText = (n: number) => `${fmt.number(n, { maximumFractionDigits: 0 })} ${currencySign(cur, locale)}`;
   const chipFields = (type.fields as FieldDef[]).filter((f) => f.type === "select").slice(0, 2);
   const now = nowMs();
   const cards: Card[] = items.map((i) => {
@@ -64,10 +66,10 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       ref: i.ref,
       stage: i.stage,
       title: i.title || i.contactName || formatPhone(i.contactPhone),
-      chips: chipFields.map((f) => fieldText(f, d[f.key], locale, dt.format)).filter(Boolean) as string[],
+      chips: chipFields.map((f) => fieldText(f, d[f.key], locale, dt.format, cur)).filter(Boolean) as string[],
       assignee: i.assigneeUserId ? (name.get(i.assigneeUserId) ?? "") : "",
       assigneeId: i.assigneeUserId,
-      amount: money && i.amount ? aed(i.amount) : null,
+      amount: money && i.amount ? amountText(i.amount) : null,
       lateDays: i.status === "open" ? Math.floor((now - lastMs) / 864e5) : 0,
       ago: fmt.relativeTime(new Date(lastMs)),
       tasks: i.openTasks,
@@ -79,7 +81,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
       status: i.status,
     };
   });
-  const columns: Column[] = type.stages.map((st, n) => ({ key: st.key, name: label(st.nameAr, st.nameEn), dot: DOTS[n % DOTS.length], total: money ? aed(totals.get(st.key) ?? 0) : null }));
+  const columns: Column[] = type.stages.map((st, n) => ({ key: st.key, name: label(st.nameAr, st.nameEn), dot: DOTS[n % DOTS.length], total: money ? amountText(totals.get(st.key) ?? 0) : null }));
   const params = (over: Record<string, string | null>) => {
     const p = new URLSearchParams();
     const cur: Record<string, string | null | undefined> = { fresh: highlight ? "1" : null, type: typeKey, assignee: q.assignee, status: q.status !== "open" ? q.status : null, q: q.q, sort: q.sort === "created" ? "created" : null, view: list ? "list" : null, from: q.from, to: q.to, dateBy: q.dateBy === "activity" ? "activity" : null, archived: q.archived ? "1" : null, ...over };

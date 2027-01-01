@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { onTarget, readTarget, startPicking, type CampaignTarget } from "@/lib/client/campaign-target";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { bulkAction } from "./actions";
 import { addToDraftAction } from "../campaigns/actions";
@@ -81,10 +82,29 @@ export function CampaignPick({
         router.refresh();
       }
     });
+  // Came here from a campaign's "choose customers" button: what is picked goes into that campaign.
+  const saved = useSyncExternalStore(onTarget, readTarget, () => "");
+  const wanted = saved ? (JSON.parse(saved) as CampaignTarget) : null;
+  const aim = wanted && can.campaign && drafts.some((d) => d.id === wanted.id) ? wanted : null;
+  const addToAim = () =>
+    start(async () => {
+      if (!aim) return;
+      const r = await addToDraftAction(aim.id, target);
+      if (!r.ok) return setMsg({ ok: false, text: r.error });
+      startPicking(null);
+      router.push(`/campaigns/${aim.id}/edit`);
+    });
   const sel = "h-9 rounded-[10px] border border-line bg-surface px-2 text-[13px]";
   if (!ids.length)
     return (
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        {aim && (
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-[12px] border border-brand/40 bg-brand-soft px-3 py-2">
+            <Icon name="campaigns" size={16} />
+            <span>{t("aimHelp", { name: aim.name })}</span>
+            <button type="button" onClick={() => { startPicking(null); router.push(`/campaigns/${aim.id}/edit`); }} className="text-muted underline">{t("aimBack")}</button>
+          </div>
+        )}
         {msg && (
           <div role="status" className={`flex flex-wrap items-center gap-3 rounded-[12px] border px-3 py-2 ${msg.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"}`}>
             <Icon name={msg.ok ? "check" : "close"} size={16} />
@@ -112,7 +132,13 @@ export function CampaignPick({
         </button>
       )}
       {all && <button type="button" onClick={() => setAllOf(null)} className="text-xs text-muted underline">{t("pickPageOnly", { n: ids.length })}</button>}
-      {can.campaign && (
+      {aim && (
+        <button type="button" disabled={pending} onClick={addToAim} className="flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-3 font-semibold text-brand-ink disabled:opacity-60">
+          <Icon name="campaigns" size={15} />
+          {t("aimAdd", { n: count, name: aim.name })}
+        </button>
+      )}
+      {can.campaign && !aim && (
         <CampaignMenu
           drafts={drafts}
           pending={pending}

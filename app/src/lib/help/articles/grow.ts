@@ -11,10 +11,12 @@ export const GROW: Article[] = [
 ## إنشاء حملة
 1. من [[nav.campaigns]] اضغط [[campaigns.new]] واكتب اسماً.
 2. اكتب [[campaigns.builder.messageText]]، وأضف اسم العميل من الأزرار. يمكن إرفاق صورة أو فيديو أو PDF.
-3. اختر المستلمين: بوسم، أو قائمة ذكية، أو آخر نشاط.
+3. اضغط [[campaigns.builder.pickCustomers]]: تُحفظ الحملة مسودة وتفتح صفحة العملاء. حدّد من يستلمها واضغط إضافة فترجع إلى الحملة.
 4. اختر رقم الإرسال، ثم [[campaigns.builder.howToSend]].
 5. من [[campaigns.builder.testTitle]] أرسلها إلى هاتفك أولاً.
-6. راجع عدد المستلمين واضغط [[campaigns.builder.launchPlain]].
+6. اضغط [[campaigns.builder.launchPlain]]، وراجع العدد والرقم والساعات، ثم أكّد.
+
+الحملة الجديدة تبدأ بلا مستلمين دائماً. ولا يعمل زر الإطلاق قبل اختيار العملاء والرقم وكتابة الرسالة. من أوقف الرسائل لا تصله أبداً.
 
 ## طرق الإرسال
 - [[campaigns.builder.mode_now]]
@@ -25,7 +27,7 @@ export const GROW: Article[] = [
 مع [[campaigns.builder.from_owner]] تصل الرسالة من رقم الموظف الذي يعرفه العميل، فيرد عليه مباشرة. تختار أرقام الموظفين المشاركة، ورقماً احتياطياً لمن ليس لمسؤوله رقم.
 
 ## اختيار العملاء من صفحتهم
-احفظ الحملة مسودة، ثم حدد العملاء من [[nav.contacts]] وأضفهم إليها.
+تستطيع أيضاً أن تبدأ من [[nav.contacts]]: حدّد العملاء وأضفهم إلى أي حملة محفوظة كمسودة.
 
 ## إيقافها
 [[campaigns.disable]] يوقفها مؤقتاً، و[[campaigns.enable]] يكملها من حيث توقفت. من وصلته لا تصله مرة ثانية.
@@ -39,10 +41,12 @@ export const GROW: Article[] = [
 ## Creating a campaign
 1. In [[nav.campaigns]] choose [[campaigns.new]] and name it.
 2. Write [[campaigns.builder.messageText]] and add the customer's name from the buttons. You can attach a picture, video or PDF.
-3. Choose who gets it: by tag, smart list or last activity.
+3. Choose [[campaigns.builder.pickCustomers]]: the campaign is saved as a draft and the customers page opens. Pick who gets it, press add, and you are back in the campaign.
 4. Choose the sending number, then [[campaigns.builder.howToSend]].
 5. With [[campaigns.builder.testTitle]] send it to your own phone first.
-6. Check how many will get it and choose [[campaigns.builder.launchPlain]].
+6. Choose [[campaigns.builder.launchPlain]], check the count, number and hours, then confirm.
+
+A new campaign always starts with nobody in it, and the launch button works only once customers, a number and a message are chosen. Customers who opted out never get it.
 
 ## Ways to send
 - [[campaigns.builder.mode_now]]
@@ -53,7 +57,7 @@ export const GROW: Article[] = [
 With [[campaigns.builder.from_owner]] the message comes from the employee's number the customer knows, so they reply to that person. You choose which employees' numbers take part, and a fallback number for the rest.
 
 ## Picking customers on their page
-Save the campaign as a draft, then pick customers on [[nav.contacts]] and add them to it.
+You can also start on [[nav.contacts]]: pick customers and add them to any campaign saved as a draft.
 
 ## Stopping it
 [[campaigns.disable]] pauses it, and [[campaigns.enable]] carries on where it stopped. Nobody gets it twice.

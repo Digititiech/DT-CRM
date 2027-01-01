@@ -1,3 +1,4 @@
+import type { CountryCode } from "@/lib/settings/country";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb, withSystem, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
@@ -365,7 +366,7 @@ export async function sweepHouse(db: Db = getDb(), now = new Date(), opts: { not
 export async function convertProspect(
   by: { id: string; platformRole?: string | null; platformPermissions?: Record<string, boolean> },
   workItemId: string,
-  v: { name: string; slug?: string; plan: string; trialDays: number; ownerName: string; ownerEmail: string },
+  v: { name: string; slug?: string; country?: CountryCode; plan: string; trialDays: number; ownerName: string; ownerEmail: string },
   db: Db = getDb(),
 ) {
   if (by.platformRole !== "admin") throw new Error("forbidden");
@@ -375,7 +376,7 @@ export async function convertProspect(
   if (!card) throw new Error("card not found");
   const { createCompany } = await import("./companies");
   const { setCompanyPlan, setCompanyService, PLAN_KEYS } = await import("./plans");
-  const made = await createCompany(by as never, { name: v.name, slug: v.slug, owner: { name: v.ownerName, email: v.ownerEmail, password: "" }, houseContactId: card.contactId }, db);
+  const made = await createCompany(by as never, { name: v.name, slug: v.slug, country: v.country, owner: { name: v.ownerName, email: v.ownerEmail, password: "" }, houseContactId: card.contactId }, db);
   if ((PLAN_KEYS as readonly string[]).includes(v.plan)) await setCompanyPlan(by as never, made.companyId, v.plan as "full", db);
   if (v.trialDays > 0) await setCompanyService(by as never, made.companyId, { status: "trial", trialEndsAt: new Date(Date.now() + v.trialDays * 86_400_000) }, db);
   await withSystem(

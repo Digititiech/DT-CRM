@@ -1,13 +1,18 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { CountrySelect } from "@/components/country-select";
+import { countryOfCurrency } from "@/lib/settings/country";
+import { useRegion } from "@/lib/use-region";
 import { inputCls } from "@/components/ui-classes";
 import { convertProspectAction } from "@/app/platform/actions";
 
 /** On a prospect card in the platform's own CRM: turn the won deal into a company on the platform. */
 export function ConvertProspect(p: { id: string; name: string; ownerName: string; ownerEmail: string; plans: { key: string; name: string }[]; plan: string; trialDays: number }) {
   const t = useTranslations("house.convert");
+  const locale = useLocale();
+  const { currency } = useRegion();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -37,6 +42,7 @@ export function ConvertProspect(p: { id: string; name: string; ownerName: string
       </div>
       <label className="grid gap-1">{t("name")}<input name="name" required defaultValue={p.name} className={inputCls} /></label>
       <label className="grid gap-1">{t("slug")}<input name="slug" dir="ltr" placeholder="acme" className={inputCls} /></label>
+      <label className="grid gap-1">{t("country")}<CountrySelect locale={locale} defaultValue={countryOfCurrency(currency)} className={inputCls} /></label>
       <label className="grid gap-1">{t("ownerName")}<input name="ownerName" required defaultValue={p.ownerName} className={inputCls} /></label>
       <label className="grid gap-1">{t("ownerEmail")}<input name="ownerEmail" type="email" required dir="ltr" defaultValue={p.ownerEmail} className={inputCls} /></label>
       <label className="grid gap-1">{t("plan")}

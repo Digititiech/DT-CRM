@@ -15,6 +15,8 @@ export default async function NewDoc({ searchParams }: { searchParams: Promise<{
       taxed={d.taxed}
       defaultRate={d.defaultRate}
       currency={d.currency}
+      gaps={d.gaps}
+      admin={user.role === "admin"}
     />
   );
 }

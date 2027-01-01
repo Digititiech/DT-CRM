@@ -18,7 +18,7 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
   const dt = await getDates(dateFormat);
   const cur = doc.currency;
   const m = (v: string | number) => formatMoney(typeof v === "number" ? v : toMinor(v, cur), cur, locale === "ar" ? "ar" : "en");
-  const date = (d: string | null) => (d ? dt.day(d) : "—");
+  const date = (d: string | null) => (d ? dt.day(d) : doc.status === "draft" ? t("dv_atIssue") : "—");
   const seller = doc.seller as Record<string, string>;
   const L = look(design);
   const isDelivery = doc.kind === "delivery";

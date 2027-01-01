@@ -1,4 +1,5 @@
 "use server";
+import { companyDial } from "@/lib/settings/company";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
@@ -74,7 +75,7 @@ export async function deleteFlowAction(id: string, word: string) {
 export async function runNowAction(id: string, phone: string) {
   return run(async () => {
     const a = await withExtra("run");
-    const n = normalizePhone(phone);
+    const n = normalizePhone(phone, await withActor(a, companyDial));
     const [c] = n ? await withActor(a, (tx) => tx.select({ id: s.contact.id }).from(s.contact).where(eq(s.contact.phone, n.digits))) : [];
     if (!c) throw new Error("customer, card or document not found");
     return flows.runFlowNow(a, id, { contactId: c.id });

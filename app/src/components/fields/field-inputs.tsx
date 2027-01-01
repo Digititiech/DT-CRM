@@ -1,3 +1,5 @@
+import { currencySign } from "@/lib/finance/money";
+import { useRegion } from "@/lib/use-region";
 import { writeDay, type DateFormat } from "@/lib/dates";
 import { DateInput } from "@/components/date-input";
 import type { FieldDef } from "@/lib/work/defaults";
@@ -17,6 +19,7 @@ export function FieldInputs({
   locale: string;
   fileLink?: (fieldKey: string, index: number) => string;
 }) {
+  const { currency } = useRegion();
   const label = (f: FieldDef) => (locale === "en" ? f.labelEn : f.labelAr);
   const optLabel = (o: { labelAr: string; labelEn: string }) => (locale === "en" ? o.labelEn : o.labelAr);
   return (
@@ -39,7 +42,7 @@ export function FieldInputs({
             {(f.type === "number" || f.type === "money") && (
               <div className="flex items-center gap-2">
                 <input name={name} type="number" step="any" defaultValue={v == null ? "" : String(v)} dir="ltr" className={inputCls} />
-                {f.type === "money" && <span className="text-sm text-muted">{locale === "en" ? "AED" : "درهم"}</span>}
+                {f.type === "money" && <span className="text-sm text-muted">{currencySign(currency, locale)}</span>}
               </div>
             )}
             {f.type === "date" && <DateInput name={name} defaultValue={(v as string) ?? ""} className={inputCls} />}
@@ -81,14 +84,14 @@ export function FieldInputs({
 }
 
 /** Read-only display value for a field (cards, lists). */
-export function fieldText(f: FieldDef | undefined, v: unknown, locale: string, dateFormat?: DateFormat): string {
+export function fieldText(f: FieldDef | undefined, v: unknown, locale: string, dateFormat?: DateFormat, currency = "AED"): string {
   if (!f || v == null || v === "") return "";
   if (f.type === "select") {
     const o = f.options?.find((x) => x.value === v);
     return o ? (locale === "en" ? o.labelEn : o.labelAr) : String(v);
   }
   if (f.type === "multiselect" && Array.isArray(v)) return v.map((x) => fieldText({ ...f, type: "select" }, x, locale)).join("، ");
-  if (f.type === "money") return `${Number(v).toLocaleString(locale === "en" ? "en-AE" : "ar-AE")} ${locale === "en" ? "AED" : "درهم"}`;
+  if (f.type === "money") return `${Number(v).toLocaleString(locale === "en" ? "en-AE" : "ar-AE")} ${currencySign(currency, locale)}`;
   if (f.type === "date") return writeDay(String(v).slice(0, 10), dateFormat) || String(v);
   if (f.type === "file") return Array.isArray(v) ? `(${v.length})` : "";
   return String(v);

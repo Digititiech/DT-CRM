@@ -28,12 +28,15 @@ export function fromMinor(n: number, cur: string): string {
   return neg ? `-${s}` : s;
 }
 
+/** The short sign used beside an amount: "ر.ع" / "OMR". */
+export const currencySign = (cur: string, locale: string) => (locale === "en" ? cur : (SIGN[cur] ?? cur));
+const SIGN: Record<string, string> = { AED: "د.إ", OMR: "ر.ع", SAR: "ر.س", QAR: "ر.ق", KWD: "د.ك", BHD: "د.ب", USD: "$" };
+
 /** For people: "1,234.50 د.إ" / "AED 1,234.50". */
 export function formatMoney(n: number, cur: string, locale: "ar" | "en" = "ar") {
   const d = decimalsOf(cur);
-  const num = (n / 10 ** d).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-  const sym: Record<string, string> = { AED: "د.إ", OMR: "ر.ع", SAR: "ر.س", QAR: "ر.ق", KWD: "د.ك", BHD: "د.ب", USD: "$" };
-  return locale === "ar" ? `${num} ${sym[cur] ?? cur}` : `${cur} ${num}`;
+  const num = ((n || 0) / 10 ** d).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  return locale === "ar" ? `${num}\u00a0${currencySign(cur, "ar")}` : `${cur}\u00a0${num}`;
 }
 
 export type LineIn = { qty: string | number; unitPrice: string | number; discountPct?: string | number; taxRate?: string | number };

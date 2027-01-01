@@ -20,6 +20,7 @@ import { deliverWebhooks, pruneDeliveries } from "@/lib/integrations/service";
 import { expireQuotes, markOverdue } from "@/lib/finance/service";
 import { resumeDuePauses } from "@/lib/platform/lifecycle";
 import { getCompanySettings } from "@/lib/settings/company";
+import { catchUpSince } from "@/lib/inbox/sync";
 import { catchUpNumber, numbersNeedingHistory, syncNumberHistory } from "@/lib/inbox/history";
 
 const EVERY_MS = 30_000; // connection checks and scheduled messages
@@ -152,10 +153,10 @@ async function catchUp() {
       const s = await import("@/db/schema");
       for (const companyId of await activeCompanyIds()) {
         if (await isDemoCompany(companyId)) continue;
-        const nums = await withSystem(companyId, (tx) => tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber));
+        const nums = await withSystem(companyId, (tx) => tx.select({ id: s.whatsappNumber.id, at: s.whatsappNumber.lastSyncAt }).from(s.whatsappNumber));
         for (const n of nums) {
           try {
-            const got = await catchUpNumber(companyId, n.id, messaging(), since);
+            const got = await catchUpNumber(companyId, n.id, messaging(), catchUpSince(since, n.at));
             if (got) console.log(`catch-up ${n.id}: ${got} missed messages stored`);
           } catch (e) {
             console.error(`catch-up ${n.id} failed`, e instanceof Error ? e.message : e);

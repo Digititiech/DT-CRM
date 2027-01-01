@@ -36,7 +36,7 @@ describe("campaigns", () => {
   it("only from a promotion number, audience frozen without opted-out customers", async () => {
     expect(await previewAudience(admin, { tags: ["vip"] })).toBe(21); // 22 tagged, one opted out
     await owner.pool.query(`UPDATE whatsapp_number SET status='archive' WHERE id=$1`, [sales]);
-    await expect(createCampaign(admin, { name: "x", templateId: tpl, numberId: sales, audience: {} })).rejects.toThrow(/linked number/);
+    await expect(createCampaign(admin, { name: "x", templateId: tpl, numberId: sales, audience: { contactQuery: "" } })).rejects.toThrow(/linked number/);
     const c = await createCampaign(admin, { name: "عيد", templateId: tpl, numberId: promo, audience: { tags: ["vip"] } });
     expect(c.total).toBe(21);
   });
@@ -110,7 +110,7 @@ describe("campaigns", () => {
 
   it("respects the daily cap and working hours", async () => {
     await saveSection(admin, "campaigns", { ...DEFAULTS.campaigns, dailyCap: 15 });
-    await createCampaign(admin, { name: "c", templateId: tpl, numberId: promo, audience: {} });
+    await createCampaign(admin, { name: "c", templateId: tpl, numberId: promo, audience: { contactQuery: "" } });
     expect(await run(SUN_NOON)).toBe(10);
     expect(await run(new Date(SUN_NOON.getTime() + 15 * 60_000))).toBe(5);
     expect(await run(new Date(SUN_NOON.getTime() + 30 * 60_000))).toBe(0); // cap reached for today
@@ -124,7 +124,7 @@ describe("campaigns", () => {
     await owner.pool.query(`UPDATE contact SET custom = '{"city":"العين"}', last_activity_at = now() + interval '1 hour' WHERE name = 'عميل 3'`);
     const p = await previewCampaign(admin, { audience: { tags: ["vip"] }, bodyAr: "يا {{contact.first_name}} من {{field.city}}", bodyEn: "" });
     expect(p).toMatchObject({ count: 21, sample: { name: "عميل 3", real: true }, ar: "يا عميل من العين", en: "يا عميل من العين" });
-    await expect(createCampaign(admin, { name: "x", numberId: promo, audience: {} })).rejects.toThrow(/write the message/);
+    await expect(createCampaign(admin, { name: "x", numberId: promo, audience: { contactQuery: "" } })).rejects.toThrow(/write the message/);
     const c = await createCampaign(admin, { name: "فيديو", numberId: promo, audience: { tags: ["vip"] }, bodyAr: "عرض {{field.city}}", attachment: { path: "2027-12-25/v.mp4", mime: "video/mp4", name: "v.mp4" } });
     await owner.pool.query(`UPDATE message_template SET body_ar = 'changed'`);
     await run(SUN_NOON);
@@ -136,7 +136,7 @@ describe("campaigns", () => {
 
   it("a template's file is kept when its text is edited", async () => {
     await owner.pool.query(`UPDATE message_template SET attachment_path='t.jpg', attachment_mime='image/jpeg', attachment_name='t.jpg'`);
-    const c = await createCampaign(admin, { name: "t", templateId: tpl, keepTemplateMedia: true, numberId: promo, audience: {}, bodyAr: "نص جديد" });
+    const c = await createCampaign(admin, { name: "t", templateId: tpl, keepTemplateMedia: true, numberId: promo, audience: { contactQuery: "" }, bodyAr: "نص جديد" });
     expect((await owner.pool.query(`SELECT body_ar, attachment_path FROM campaign WHERE id=$1`, [c.id])).rows[0]).toEqual({ body_ar: "نص جديد", attachment_path: "t.jpg" });
   });
 
@@ -167,7 +167,7 @@ describe("campaigns", () => {
     expect(await run(new Date(next_batch_at))).toBe(4);
     expect(await run(new Date("2027-12-26T09:00:00Z"))).toBe(0);
     expect((await owner.pool.query(`SELECT status, sent, skipped FROM campaign WHERE id=$1`, [c.id])).rows[0]).toEqual({ status: "done", sent: 8, skipped: 13 });
-    await expect(createCampaign(admin, { name: "bad", templateId: tpl, numberId: promo, audience: {}, startAt: new Date("2027-12-27T00:00:00Z"), schedule: { mode: "scheduled", endAt: "2027-12-26T00:00:00Z" } })).rejects.toThrow(/end must be after start/);
+    await expect(createCampaign(admin, { name: "bad", templateId: tpl, numberId: promo, audience: { contactQuery: "" }, startAt: new Date("2027-12-27T00:00:00Z"), schedule: { mode: "scheduled", endAt: "2027-12-26T00:00:00Z" } })).rejects.toThrow(/end must be after start/);
   });
 
   it("an audience of picked customers or of the customers page's filter", async () => {
@@ -191,7 +191,7 @@ describe("campaigns", () => {
     expect((await owner.pool.query(`SELECT count(*)::int n FROM campaign_recipient WHERE campaign_id=$1 AND contact_id=$2`, [d.id, untagged])).rows[0].n).toBe(1);
     await updateDraft(admin, d.id, { name: "مسودة 2", numberId: promo, audience: { ...audience, activeDays: 1 }, bodyAr: "نص معدّل", launch: true });
     expect((await owner.pool.query(`SELECT status, body_ar FROM campaign WHERE id=$1`, [d.id])).rows[0]).toEqual({ status: "running", body_ar: "نص معدّل" });
-    await expect(updateDraft(admin, d.id, { name: "x", numberId: promo, audience: {}, bodyAr: "y" })).rejects.toThrow(/only a draft/);
+    await expect(updateDraft(admin, d.id, { name: "x", numberId: promo, audience: { contactQuery: "" }, bodyAr: "y" })).rejects.toThrow(/only a draft/);
   });
 
   it("a draft can start with no customers; picked ones are added later and it launches", async () => {
@@ -205,7 +205,7 @@ describe("campaigns", () => {
   });
 
   it("pausing stops it; cancelling withdraws queued messages", async () => {
-    const c = await createCampaign(admin, { name: "c", templateId: tpl, numberId: promo, audience: {} });
+    const c = await createCampaign(admin, { name: "c", templateId: tpl, numberId: promo, audience: { contactQuery: "" } });
     await setCampaignStatus(admin, c.id, "paused");
     expect(await run(SUN_NOON)).toBe(0);
     await setCampaignStatus(admin, c.id, "running");

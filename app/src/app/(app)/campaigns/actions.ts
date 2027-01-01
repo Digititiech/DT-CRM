@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { assertFeature } from "@/lib/guard";
-import { addToDraft, createCampaign, previewAudience, previewCampaign, sendCampaignTest, setCampaignStatus, updateDraft } from "@/lib/campaigns/service";
+import { addToDraft, createCampaign, launchSummary, previewAudience, previewCampaign, sendCampaignTest, setCampaignStatus, updateDraft } from "@/lib/campaigns/service";
 import { loadFile } from "@/lib/files/store";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
@@ -31,11 +31,16 @@ export async function previewMessageAction(v: { audience: CampaignAudience; body
   return previewCampaign(await writer(), v);
 }
 
+/** The figures of the last confirmation before a launch. */
+export async function launchSummaryAction(v: Parameters<typeof launchSummary>[1]) {
+  return launchSummary(await writer(), v);
+}
+
 /** The builder posts FormData: the fields as JSON in "data", the photo/video/PDF in "media". */
-export async function createCampaignAction(f: FormData): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+export async function createCampaignAction(f: FormData): Promise<{ ok: true; total: number; id: string } | { ok: false; error: string }> {
   try {
     const actor = await writer();
-    const v = JSON.parse(String(f.get("data") ?? "{}")) as { name: string; templateId: string | null; numberId: string; sendFrom?: "number" | "owner"; ownerNumbers?: string[]; ownerOnly?: boolean; audience: CampaignAudience; startAt: string | null; bodyAr: string; bodyEn: string; draft: boolean; keepTemplateMedia?: boolean };
+    const v = JSON.parse(String(f.get("data") ?? "{}")) as { name: string; templateId: string | null; numberId: string | null; expected?: number; sendFrom?: "number" | "owner"; ownerNumbers?: string[]; ownerOnly?: boolean; audience: CampaignAudience; startAt: string | null; bodyAr: string; bodyEn: string; draft: boolean; keepTemplateMedia?: boolean };
     let attachment: { path: string; mime: string; name: string } | null = null;
     const file = f.get("media");
     if (file instanceof File && file.size > 0) {
@@ -44,9 +49,9 @@ export async function createCampaignAction(f: FormData): Promise<{ ok: true; tot
       if (file.size > max * 1024 * 1024) return { ok: false, error: `media size ${max}` };
       attachment = { path: await saveFile(Buffer.from(await file.arrayBuffer()), file.type, file.name), mime: file.type, name: file.name };
     }
-    const r = await createCampaign(actor, { ...v, attachment, startAt: v.startAt ? new Date(v.startAt) : null });
+    const r = await createCampaign(actor, { ...v, expected: v.draft ? undefined : (v.expected ?? -1), attachment, startAt: v.startAt ? new Date(v.startAt) : null });
     revalidatePath("/campaigns");
-    return { ok: true, total: r.total };
+    return { ok: true, total: r.total, id: r.id };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "error" };
   }
@@ -80,10 +85,10 @@ export async function testSendAction(f: FormData): Promise<{ ok: true; phone: st
 }
 
 /** Saves a draft's changes; `launch` starts it too. */
-export async function updateDraftAction(id: string, launch: boolean, f: FormData): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+export async function updateDraftAction(id: string, launch: boolean, f: FormData): Promise<{ ok: true; total: number; id: string } | { ok: false; error: string }> {
   try {
     const actor = await writer();
-    const v = JSON.parse(String(f.get("data") ?? "{}")) as { name: string; templateId: string | null; numberId: string; sendFrom?: "number" | "owner"; ownerNumbers?: string[]; ownerOnly?: boolean; audience: CampaignAudience; startAt: string | null; bodyAr: string; bodyEn: string; keepTemplateMedia?: boolean; schedule?: import("@/db/schema").CampaignSchedule };
+    const v = JSON.parse(String(f.get("data") ?? "{}")) as { name: string; templateId: string | null; numberId: string | null; expected?: number; sendFrom?: "number" | "owner"; ownerNumbers?: string[]; ownerOnly?: boolean; audience: CampaignAudience; startAt: string | null; bodyAr: string; bodyEn: string; keepTemplateMedia?: boolean; schedule?: import("@/db/schema").CampaignSchedule };
     let attachment: { path: string; mime: string; name: string } | null = null;
     const file = f.get("media");
     if (file instanceof File && file.size > 0) {
@@ -92,9 +97,9 @@ export async function updateDraftAction(id: string, launch: boolean, f: FormData
       if (file.size > max * 1024 * 1024) return { ok: false, error: `media size ${max}` };
       attachment = { path: await saveFile(Buffer.from(await file.arrayBuffer()), file.type, file.name), mime: file.type, name: file.name };
     }
-    const r = await updateDraft(actor, id, { ...v, attachment, keepMedia: f.get("keepMedia") === "1", launch, startAt: v.startAt ? new Date(v.startAt) : null });
+    const r = await updateDraft(actor, id, { ...v, expected: launch ? (v.expected ?? -1) : undefined, attachment, keepMedia: f.get("keepMedia") === "1", launch, startAt: v.startAt ? new Date(v.startAt) : null });
     revalidatePath("/campaigns");
-    return { ok: true, total: r.total };
+    return { ok: true, total: r.total, id: r.id };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "error" };
   }

@@ -245,9 +245,11 @@ Add expense types and bank accounts in [[nav.settings]] › [[settings.menu.fina
 - الأرباح والخسائر: الإيرادات ناقص المصروفات.
 - ملخص الضريبة: ضريبة المبيعات والمدخلات والصافي.
 - [[finance.r_aging]]: من عليه مبالغ، ومنذ كم يوماً.
-- [[finance.r_cash]].
+- [[finance.r_cash]]: الرصيد مجموع كل الحركات منذ البداية، لا حركات الفترة وحدها. اضغط [[finance.r_entries]] لترى الحركات التي كوّنته.
 - [[finance.r_sales]].
 - [[finance.jp_report]].
+
+إذا تغيّرت عملة الشركة، فاختر العملة من أعلى التقرير.
 
 اضغط [[finance.r_export]] لترسلها إلى المحاسب.
 
@@ -261,9 +263,11 @@ In [[nav.finance]] › [[finance.tab_reports]]. Choose the period, then read:
 - Profit and loss: income less expenses.
 - VAT summary: tax on sales, input tax and the net.
 - [[finance.r_aging]]: who owes money, and for how many days.
-- [[finance.r_cash]].
+- [[finance.r_cash]]: the balance is every entry since the start, not only the period. Open [[finance.r_entries]] to see the entries behind it.
 - [[finance.r_sales]].
 - [[finance.jp_report]].
+
+If the company changed its currency, choose the currency at the top of the report.
 
 Choose [[finance.r_export]] to send them to your accountant.
 
@@ -279,12 +283,18 @@ Choose [[finance.r_export]] to send them to your accountant.
 من [[nav.settings]] › [[settings.menu.finance]]. كل قسم يُحفظ وحده.
 
 ## قبل أول فاتورة
-1. أكمل اسم الشركة وعنوانها وشعارها من [[settings.menu.general]].
-2. في [[finance.tab_tax]] فعّل [[finance.set_vat]] إذا كانت شركتك مسجلة، واكتب رقمها. عندها تصدر الفواتير باسم [[finance.taxInvoice]].
-3. في [[finance.set_numbering]] راجع البادئات ومدة السداد.
-4. في [[finance.set_texts]] أضف بيانات التحويل البنكي والشروط.
+من [[nav.finance]] اضغط [[finance.setup.open]]، واملأ صفحة واحدة:
+1. الدولة: منها تأتي العملة ونسبة الضريبة وشكل الرقم الضريبي.
+2. الاسم القانوني للشركة.
+3. هل الشركة مسجلة في الضريبة؟ إن كانت مسجلة فاكتب رقمها الضريبي، وتصدر الفواتير باسم [[finance.taxInvoice]]. وإن لم تكن فاختر [[finance.setup.not_registered]].
+4. بادئات الترقيم.
 
-! إذا لم تكن شركتك مسجلة في الضريبة، فاترك الخيار مغلقاً ولا تضف نسبة ضريبة على البنود.
+لا يصدر أي عرض أو فاتورة قبل إكمالها. تستطيع حفظ المسودات، ويظهر فيها ما ينقص.
+
+بعدها أضف بيانات التحويل البنكي والشروط من [[finance.set_texts]].
+
+## تغيير العملة
+غيّر الدولة من [[settings.general.region_title]]. المستندات الصادرة تبقى بعملتها، وتُسدَّد بها، وتظهر كل عملة وحدها في التقارير. المسودات تحتاج فتحاً وحفظاً من جديد، وأسعار قائمة الخدمات لا تُحوَّل: راجعها.
 
 ## رسالة واتساب مع المستند
 النص تكتبه أنت في [[finance.set_waText]]. إن تركته فارغاً، يُرسل الرابط وحده.
@@ -302,12 +312,18 @@ Choose [[finance.r_export]] to send them to your accountant.
 In [[nav.settings]] › [[settings.menu.finance]]. Each section saves on its own.
 
 ## Before your first invoice
-1. Complete the company's name, address and logo in [[settings.menu.general]].
-2. Under [[finance.tab_tax]] turn on [[finance.set_vat]] if your company is registered, and enter the number. Invoices are then headed [[finance.taxInvoice]].
-3. Under [[finance.set_numbering]] check the prefixes and payment period.
-4. Under [[finance.set_texts]] add bank details and terms.
+In [[nav.finance]] choose [[finance.setup.open]] and fill in one page:
+1. Country: it sets the currency, VAT rate and the form of the tax number.
+2. The company's legal name.
+3. Is the company registered for VAT? If so, enter its tax number, and invoices are headed [[finance.taxInvoice]]. If not, choose [[finance.setup.not_registered]].
+4. Numbering prefixes.
 
-! If your company isn't registered for VAT, leave it off and don't put a tax rate on lines.
+No quote or invoice is issued before this is complete. You can save drafts, and they show what is missing.
+
+Then add bank details and terms under [[finance.set_texts]].
+
+## Changing the currency
+Change the country under [[settings.general.region_title]]. Issued documents keep their currency and are paid in it, and reports show each currency on its own. Drafts need opening and saving again, and prices in your list of services are not converted: check them.
 
 ## The WhatsApp message with a document
 You write it in [[finance.set_waText]]. If it is empty, only the link is sent.

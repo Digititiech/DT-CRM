@@ -7,6 +7,8 @@ import { homeData } from "@/lib/home";
 import { userNames } from "@/lib/work/service";
 import { avatarColors, initialOf } from "@/lib/ui/avatar";
 import { formatPhone } from "@/lib/ui/phone";
+import { QR_TYPES } from "@/lib/channels";
+import { syncState } from "@/lib/inbox/sync";
 import { nowMs } from "@/lib/ui/time";
 import { Icon } from "@/components/icons";
 import { setupProgress } from "@/lib/getting-started";
@@ -27,6 +29,8 @@ export default async function Home() {
   const dubaiHour = (now.getUTCHours() + 4) % 24;
   const first = user.name.split(" ")[0];
   const down = d.numbers.filter((n) => n.status !== "connected" && n.status !== "archive");
+  const isQr = (n: { type: string }) => (QR_TYPES as readonly string[]).includes(n.type);
+  const late = d.numbers.filter((n) => isQr(n) && syncState(n, now) === "late");
   const waitFor = (at: Date | null) => {
     if (!at) return "";
     const m = Math.max(1, Math.round((now.getTime() - at.getTime()) / 60e3));
@@ -63,6 +67,16 @@ export default async function Home() {
             <b>{t("down", { label: n.label, since: n.lastStatusAt ? waitFor(n.lastStatusAt) : "—" })}</b> {t("downHelp")}
           </span>
           {ab.can("numbers", "write") && <Link href="/settings/numbers" className="rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white">{t("relink")}</Link>}
+        </div>
+      ))}
+
+      {late.map((n) => (
+        <div key={n.id} role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+          <span className="flex-1">
+            <b>{t("late", { label: n.label, since: n.lastSyncAt ? waitFor(n.lastSyncAt) : waitFor(n.lastStatusAt) })}</b> {t("lateHelp")}
+          </span>
+          {ab.can("numbers", "write") && <Link href="/settings/numbers" className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white">{t("checkNumber")}</Link>}
         </div>
       ))}
 
@@ -109,13 +123,18 @@ export default async function Home() {
               </p>
             )}
             {d.numbers.map((n) => {
-              const ok = n.status === "connected";
+              const state = isQr(n) ? syncState(n, now) : n.status === "connected" ? "ok" : "down";
+              const ok = state === "ok";
+              const slow = state === "late";
               return (
                 <div key={n.id} className="flex items-center gap-2.5 text-sm">
-                  <span className={`h-2.5 w-2.5 rounded-full ${ok ? "bg-green-600" : "bg-red-600"}`} />
-                  <span className="flex-1 font-medium">{n.label}</span>
+                  <span className={`h-2.5 w-2.5 rounded-full ${ok ? "bg-green-600" : slow ? "bg-amber-500" : "bg-red-600"}`} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-medium">{n.label}</span>
+                    {isQr(n) && n.lastSyncAt && state !== "down" && <span className="text-xs text-gray-500">{t("lastSync", { t: waitFor(n.lastSyncAt) })}</span>}
+                  </span>
                   <span className="text-xs text-gray-500">{n.ownerUserId ? name.get(n.ownerUserId) : t("shared")}</span>
-                  <span className={`rounded-md px-2 py-0.5 text-xs ${ok ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>{ok ? t("connected") : t("disconnected")}</span>
+                  <span className={`rounded-md px-2 py-0.5 text-xs ${ok ? "bg-green-100 text-green-800" : slow ? "bg-amber-100 text-amber-900" : "bg-red-100 text-red-800"}`}>{ok ? t("connected") : slow ? t("lateShort") : t("disconnected")}</span>
                 </div>
               );
             })}

@@ -7,6 +7,9 @@ import { designFor, listAccounts } from "@/lib/finance/service";
 import { getCompanySettings } from "@/lib/settings/company";
 import { DesignEditor } from "./design-editor";
 import { SettingsTabs } from "@/components/settings-tabs";
+import { COUNTRY } from "@/lib/settings/country";
+import { financeGaps } from "@/lib/finance/readiness";
+import { SetupNotice } from "../../finance/_ui/setup-notice";
 import { ActionForm } from "@/components/action-form";
 import { addAccountAction, financeSettingsAction } from "../../finance/actions";
 
@@ -21,7 +24,10 @@ export default async function FinanceSettings() {
   const locale = await getLocale();
   const fin = await withActor(a, (tx) => getFinanceSettings(tx));
   const accounts = await listAccounts(a);
-  const logo = (await withActor(a, (tx) => getCompanySettings(tx))).company.logo;
+  const cs = await withActor(a, (tx) => getCompanySettings(tx));
+  const logo = cs.company.logo;
+  const rule = COUNTRY[cs.region.country];
+  const gaps = await withActor(a, financeGaps);
   const year = new Date().getFullYear();
   const { design } = await designFor(a);
   return (
@@ -30,11 +36,12 @@ export default async function FinanceSettings() {
         <h1 className="text-[22px] font-bold">{t("set_title")}</h1>
         <p className="text-sm text-muted">{t("set_help")}</p>
       </div>
+      <SetupNotice gaps={gaps} admin back="/finance" />
       <SettingsTabs
         label={t("set_title")}
         tabs={[
           { id: "design", title: t("ds_title"), sub: t("tab_design_sub"), icon: "palette" },
-          { id: "tax", title: t("tab_tax"), sub: t("tab_tax_sub"), icon: "shield", dot: fin.vatRegistered && !fin.trn ? "warn" : undefined },
+          { id: "tax", title: t("tab_tax"), sub: t("tab_tax_sub"), icon: "shield", dot: gaps.length ? "warn" : undefined },
           { id: "numbering", title: t("set_numbering"), sub: t("tab_numbering_sub"), icon: "list" },
           { id: "texts", title: t("set_texts"), sub: t("tab_texts_sub"), icon: "note" },
           { id: "acceptance", title: t("set_acceptance"), sub: t("tab_acceptance_sub"), icon: "check" },
@@ -58,7 +65,7 @@ export default async function FinanceSettings() {
             <label className="flex flex-col gap-1.5 text-sm">
               {t("set_trn")}
               <input name="trn" defaultValue={fin.trn} dir="ltr" className={field} />
-              <span className="text-xs text-subtle">{t("set_trnHint")}</span>
+              {rule.trn && <span className="text-xs text-subtle">{locale === "en" ? rule.trnEn : rule.trnAr}</span>}
             </label>
             <label className="flex flex-col gap-1.5 text-sm">
               {t("set_rate")}

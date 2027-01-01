@@ -1,11 +1,15 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Tx } from "@/db/client";
+import { getCompanySettings } from "@/lib/settings/company";
+import { cleanTrn, COUNTRY, trnOk } from "@/lib/settings/country";
 import * as s from "@/db/schema";
 
 /** A company's bookkeeping settings (Settings → General → Finance). */
 export const financeSchema = z.object({
   vatRegistered: z.boolean(),
+  /** "unset" until the company says whether it is registered: nothing is issued before that. */
+  vatStatus: z.enum(["unset", "registered", "not_registered"]).default("unset"),
   trn: z.string().trim().max(30),
   defaultTaxRate: z.number().min(0).max(100),
   quotePrefix: z.string().trim().min(1).max(8).regex(/^[A-Za-z0-9-]+$/),
@@ -31,6 +35,7 @@ export const financeSchema = z.object({
 export type FinanceSettings = z.infer<typeof financeSchema>;
 export const FINANCE_DEFAULTS: FinanceSettings = {
   vatRegistered: false,
+  vatStatus: "unset",
   trn: "",
   defaultTaxRate: 5,
   quotePrefix: "QT",
@@ -53,15 +58,18 @@ const KEY = "settings.finance";
 
 export async function getFinanceSettings(tx: Tx): Promise<FinanceSettings> {
   const [r] = await tx.select().from(s.setting).where(eq(s.setting.key, KEY));
-  return { ...FINANCE_DEFAULTS, ...((r?.value ?? {}) as Partial<FinanceSettings>) };
+  const v = { ...FINANCE_DEFAULTS, ...((r?.value ?? {}) as Partial<FinanceSettings>) };
+  return { ...v, vatStatus: v.vatRegistered ? "registered" : v.vatStatus === "registered" ? "unset" : v.vatStatus };
 }
 
 export async function saveFinanceSettings(tx: Tx, raw: unknown) {
   const v = financeSchema.parse(raw);
-  const trn = v.trn.replace(/\s/g, "").toUpperCase();
-  // UAE: 15 digits. Oman: OM followed by 10 digits.
-  if (v.vatRegistered && !/^\d{15}$/.test(trn) && !/^OM\d{10}$/.test(trn)) throw new Error("a VAT-registered company needs its tax number (UAE: 15 digits, Oman: OM and 10 digits)");
+  const trn = cleanTrn(v.trn);
+  const { country } = (await getCompanySettings(tx)).region;
+  if (v.vatRegistered && !trnOk(trn, country)) throw new Error(`a VAT-registered company needs its tax number [${country}] (${COUNTRY[country].trnEn || "at least 5 characters"})`);
+  if (new Set([v.quotePrefix, v.invoicePrefix, v.creditPrefix, v.deliveryPrefix, v.receiptPrefix].map((x) => x.toUpperCase())).size < 5) throw new Error("each kind of document needs its own prefix");
   v.trn = trn;
+  v.vatStatus = v.vatRegistered ? "registered" : v.vatStatus === "registered" ? "not_registered" : v.vatStatus;
   await tx.insert(s.setting).values({ key: KEY, value: v }).onConflictDoUpdate({ target: [s.setting.companyId, s.setting.key], set: { value: v } });
   return v;
 }

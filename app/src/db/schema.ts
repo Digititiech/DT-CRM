@@ -209,6 +209,8 @@ export const whatsappNumber = pgTable("whatsapp_number", {
   /** Chat history pulled from the provider: null = not yet, set when the last pass finished. */
   historySyncedAt: timestamp("history_synced_at", { withTimezone: true }),
   historyRequestedAt: timestamp("history_requested_at", { withTimezone: true }),
+  /** When this number's chats were last read: a message arrived, or the regular check succeeded. */
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1295,6 +1297,8 @@ export const finJournal = pgTable(
     source: text("source").notNull(),
     sourceId: uuid("source_id"),
     memo: text("memo"),
+    /** The currency its lines are in; never added to another currency's. */
+    currency: text("currency").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("fin_journal_company_idx").on(t.companyId, t.date), index("fin_journal_source_idx").on(t.source, t.sourceId)],

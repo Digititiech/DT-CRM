@@ -76,6 +76,9 @@ The number leaves the company for good and its chats move to [[inbox.pastNumbers
 2. تأكد أن الهاتف يعمل وعليه إنترنت، وافتح واتساب فيه دقيقة.
 3. في الهاتف راجع «الأجهزة المرتبطة». إذا اختفى الربط، فاضغط [[settings.link]] وامسح الرمز من جديد.
 
+## متصل لكن المزامنة متأخرة
+يقرأ البرنامج محادثات كل رقم كل 5 دقائق، ومع كل رسالة جديدة. إذا مرت 15 دقيقة دون قراءة ظهر تحذير أصفر في [[nav.home]] و[[nav.notifications]] بدل «متصل». جرّب الخطوات نفسها. ترى وقت آخر مزامنة في [[settings.menu.numbers]].
+
 ## لماذا ينقطع؟
 - أُزيل الجهاز من «الأجهزة المرتبطة» في الهاتف.
 - لم يُفتح واتساب على الهاتف مدة طويلة.
@@ -95,6 +98,9 @@ When a number drops, [[nav.home]] shows a warning and the people responsible are
 1. Open [[nav.settings]] › [[settings.menu.numbers]] and choose [[settings.refresh]].
 2. Check the phone is on and online, and open WhatsApp on it for a minute.
 3. On the phone look at Linked devices. If the link is gone, choose [[settings.link]] and scan the code again.
+
+## Connected, but the sync is late
+The program reads each number's chats every 5 minutes and with each new message. After 15 minutes without a reading, [[nav.home]] and [[nav.notifications]] show a yellow warning instead of "connected". Try the same steps. The last sync time is under [[settings.menu.numbers]].
 
 ## Why it happens
 - The device was removed from Linked devices on the phone.

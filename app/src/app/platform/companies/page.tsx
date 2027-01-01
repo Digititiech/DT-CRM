@@ -1,6 +1,6 @@
 import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { requirePlatform } from "@/lib/guard";
 import { companiesWithStats } from "@/lib/platform/stats";
 import { getPlans, PLAN_KEYS, totalLimit } from "@/lib/platform/plans";
@@ -9,6 +9,8 @@ import { canPlatform } from "@/lib/platform/staff";
 import { ActionForm } from "@/components/action-form";
 import { btnCls, inputCls } from "@/components/ui-classes";
 import { createCompanyAction, enterCompanyAction } from "../actions";
+import { CountrySelect } from "@/components/country-select";
+import { countryOfCurrency } from "@/lib/settings/country";
 import { DemoCard } from "./demo-card";
 
 const STATUS: Record<string, string> = { active: "bg-green-100 text-green-800", trial: "bg-blue-100 text-blue-800", paused: "bg-amber-100 text-amber-900", suspended: "bg-orange-100 text-orange-900", cancelled: "bg-red-100 text-red-800", archived: "bg-gray-200 text-gray-700" };
@@ -71,6 +73,7 @@ export default async function Companies({ searchParams }: { searchParams: Promis
           <ActionForm action={createCompanyAction} resetOnSuccess className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm">{t("companyName")}<input name="name" required className={inputCls} /></label>
             <label className="grid gap-1 text-sm">{t("slug")}<input name="slug" dir="ltr" placeholder="eitmam" className={inputCls} /></label>
+            <label className="grid gap-1 text-sm">{t("country")}<CountrySelect locale={await getLocale()} defaultValue={countryOfCurrency(cfg.newCompany.currency)} className={inputCls} /><span className="text-xs text-muted">{t("countryHelp")}</span></label>
             <label className="grid gap-1 text-sm">{t("ownerName")}<input name="ownerName" required className={inputCls} /></label>
             <label className="grid gap-1 text-sm">{t("ownerEmail")}<input name="ownerEmail" type="email" required dir="ltr" className={inputCls} /></label>
             <label className="grid gap-1 text-sm">{t("plan")}

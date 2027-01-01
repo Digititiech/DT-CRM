@@ -1,4 +1,4 @@
-import { getDates } from "@/lib/dates-server";
+import { getCurrency, getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { ChatDrawerButton } from "@/components/chat-drawer";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -30,6 +30,7 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
   const tp = await getTranslations("work.panel");
   const tw = await getTranslations("work");
   const locale = await getLocale();
+  const currency = await getCurrency();
   const when = await getDates();
   const data = await getWorkItem(a, id);
   if (!data) return null;
@@ -111,7 +112,7 @@ export async function CardPanel({ id, user, closeHref }: { id: string; user: Ses
           {shown.map((f) => (
             <div key={f.key} className={`flex flex-col gap-0.5 ${f.type === "longtext" ? "col-span-2" : ""}`}>
               <dt className={dt}>{label(f.labelAr, f.labelEn)}</dt>
-              <dd className="break-words font-medium">{fieldText(f, d[f.key], locale, when.format) || String(d[f.key])}</dd>
+              <dd className="break-words font-medium">{fieldText(f, d[f.key], locale, when.format, currency) || String(d[f.key])}</dd>
             </div>
           ))}
         </dl>

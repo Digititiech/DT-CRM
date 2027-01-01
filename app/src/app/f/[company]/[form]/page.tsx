@@ -64,6 +64,7 @@ export default async function FormPage({ params, searchParams }: { params: Promi
             form={form}
             lang={lang}
             opened={embed ? "embed" : staff ? "inside" : "link"}
+            dial={found.dial}
             token={sp.c ?? null}
             fields={(f.fields as FormFieldDef[]).map((q) => ({ key: q.key, label: L(q.labelAr, q.labelEn), type: q.type, required: !!q.required, options: (q.options ?? []).map((o) => ({ value: o.value, label: L(o.labelAr, o.labelEn) })) }))}
             text={{ submit: t("submit"), required: t("required"), invalidPhone: t("invalidPhone"), invalidEmail: t("invalidEmail"), tooLarge: t("tooLarge"), failed: t("failed"), choose: t("choose") }}

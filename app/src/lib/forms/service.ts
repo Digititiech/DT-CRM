@@ -1,3 +1,4 @@
+import { companyDial } from "@/lib/settings/company";
 import { contactByPhone } from "@/lib/contacts/lookup";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { isLive } from "@/lib/platform/lifecycle";
@@ -86,8 +87,8 @@ export async function saveFormIn(tx: Tx, id: string | null, v: FormValues) {
 export async function publicForm(companySlug: string, formSlug: string, db: Db = getDb()) {
   const [c] = await db.select({ id: s.company.id, name: s.company.name, slug: s.company.slug, status: s.company.status }).from(s.company).where(eq(s.company.slug, companySlug));
   if (!c || !isLive(c.status)) return null; // paid or on trial
-  const f = await withSystem(c.id, async (tx) => (await tx.select().from(s.form).where(and(eq(s.form.slug, formSlug), eq(s.form.active, true))))[0] ?? null, db);
-  return f ? { company: c, form: f } : null;
+  const r = await withSystem(c.id, async (tx) => ({ form: (await tx.select().from(s.form).where(and(eq(s.form.slug, formSlug), eq(s.form.active, true))))[0] ?? null, dial: await companyDial(tx) }), db);
+  return r.form ? { company: c, form: r.form, dial: r.dial } : null;
 }
 
 async function setting<T>(tx: Tx, key: string): Promise<T | null> {
@@ -147,7 +148,7 @@ export async function submitForm(companySlug: string, formSlug: string, data: Fo
     answers[f.key] = f.type === "number" || f.type === "rating" ? Number(raw) : raw;
   }
   const phoneField = fields.find((f) => f.mapsTo === "contact.phone");
-  const phone = phoneField ? toInternational(String(answers[phoneField.key] ?? "")) : null;
+  const phone = phoneField ? toInternational(String(answers[phoneField.key] ?? ""), found.dial) : null;
   if (!phone) throw new FormError(phoneField?.key ?? null, "invalid phone");
   const email = fields.filter((f) => f.mapsTo === "contact.email").map((f) => String(answers[f.key] ?? "")).find(Boolean)?.toLowerCase() || null;
   const personal = readContactToken(String(data.get("c") ?? ""));

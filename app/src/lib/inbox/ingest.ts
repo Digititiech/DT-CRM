@@ -111,6 +111,8 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
     }
   }
 
+  // A live message proves the number is being read (written at most twice a minute).
+  if (!history) await tx.update(s.whatsappNumber).set({ lastSyncAt: new Date() }).where(and(eq(s.whatsappNumber.id, number.id), sql`(${s.whatsappNumber.lastSyncAt} IS NULL OR ${s.whatsappNumber.lastSyncAt} < now() - interval '30 seconds')`));
   if (ev.group) return ingestGroupMessage(tx, ev, number, history);
 
   // Resolve the customer's phone: learn LID ↔ phone pairs, and look up a LID we learned before.

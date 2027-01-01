@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const from = ok(url.searchParams.get("from"));
   const to = ok(url.searchParams.get("to"));
   if (!from || !to) return new Response("from and to are required", { status: 400 });
-  const r = await financeReport(actorOf(u), { from, to });
+  const r = await financeReport(actorOf(u), { from, to, currency: url.searchParams.get("cur") ?? undefined });
   const m = (n: number) => fromMinor(n, r.currency);
   const rows: (string | number)[][] = [["section", "item", "amount", r.currency], ["period", `${from} → ${to}`, "", ""]];
   rows.push(["profit_loss", "income", m(r.pl.income)]);
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
   for (const [k, v] of Object.entries(r.receivables.aging)) rows.push(["receivables_aging", k, m(v)]);
   rows.push(["receivables", "total", m(r.receivables.total)]);
   for (const x of r.receivables.open) rows.push(["open_invoice", `${x.number} ${x.name} (due ${x.dueDate ?? ""})`, m(x.balance)]);
-  for (const x of r.cash) rows.push(["cash_bank", `${x.code} ${x.nameAr} / ${x.nameEn}`, m(x.balance)]);
+  for (const x of r.cash) rows.push(["cash_bank_opening", `${x.code} ${x.nameAr} / ${x.nameEn}`, m(x.before)], ["cash_bank_in", x.code, m(x.in)], ["cash_bank_out", x.code, m(x.out)], ["cash_bank", `${x.code} ${x.nameAr} / ${x.nameEn}`, m(x.balance)]);
   for (const x of r.sales) rows.push(["sales_by_customer", `${x.name} (${x.count})`, m(x.total)]);
   const csv = "\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n");
   return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="finance-${from}-${to}.csv"` } });

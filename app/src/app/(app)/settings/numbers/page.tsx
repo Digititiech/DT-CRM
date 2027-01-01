@@ -1,3 +1,4 @@
+import { SYNC_LATE_MINUTES, syncState } from "@/lib/inbox/sync";
 import { QR_TYPES } from "@/lib/channels";
 import { getDates } from "@/lib/dates-server";
 import { requireSettings } from "@/lib/guard";
@@ -72,8 +73,8 @@ export default async function Numbers() {
                 {n.status === "archive" ? (
                   <span className="rounded-full bg-line-soft px-3 py-1 text-sm text-muted">{t("statuses.archive")}</span>
                 ) : (
-                  <span className={`rounded-full px-3 py-1 text-sm ${n.status === "connected" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                    {t(`statuses.${(["connected", "connecting", "disconnected", "logged_out"].includes(n.status) ? n.status : "disconnected") as "connected"}`)}
+                  <span className={`rounded-full px-3 py-1 text-sm ${syncState(n) === "ok" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                    {syncState(n) === "late" ? t("syncLateShort") : t(`statuses.${(["connected", "connecting", "disconnected", "logged_out"].includes(n.status) ? n.status : "disconnected") as "connected"}`)}
                   </span>
                 )}
                 {n.status !== "archive" && <ConfirmDelete
@@ -85,6 +86,11 @@ export default async function Numbers() {
               </div>
             </div>
             <LinkPanel numberId={n.id} status={n.status} />
+            {n.status === "connected" && (
+              <p role={syncState(n) === "late" ? "alert" : undefined} className={`mt-3 rounded-lg px-3 py-2 text-sm ${syncState(n) === "late" ? "bg-amber-50 text-amber-950" : "bg-background text-gray-700"}`}>
+                {n.lastSyncAt ? t("lastSync", { at: dt.at(n.lastSyncAt) }) : t("neverSync")} {syncState(n) === "late" ? t("syncLate", { n: SYNC_LATE_MINUTES }) : t("syncOk")}
+              </p>
+            )}
             {n.status === "connected" && (
               <form action={syncHistoryAction.bind(null, n.id)} className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
                 <span>

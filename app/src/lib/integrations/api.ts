@@ -1,3 +1,4 @@
+import { companyDial } from "@/lib/settings/company";
 import { contactByPhone } from "@/lib/contacts/lookup";
 import { NextResponse } from "next/server";
 import { DrizzleQueryError, and, desc, eq, ilike, or, sql } from "drizzle-orm";
@@ -107,7 +108,7 @@ export async function findContact(tx: Tx, b: Record<string, unknown>) {
     return c;
   }
   const phone = str(b.phone, 30);
-  const digits = phone ? normalizePhone(phone)?.digits : undefined;
+  const digits = phone ? normalizePhone(phone, await companyDial(tx))?.digits : undefined;
   if (!digits) throw new ApiError(422, "invalid", "give contact_id or a valid phone in international format");
   const c = (await contactByPhone(tx, digits))?.contact;
   if (!c) throw new ApiError(404, "not_found", "no customer with this phone");
@@ -116,7 +117,7 @@ export async function findContact(tx: Tx, b: Record<string, unknown>) {
 
 /** Creates a customer, or updates the one with the same phone (name, email, source, custom fields, tags). */
 export async function upsertContact(tx: Tx, b: Record<string, unknown>) {
-  const digits = normalizePhone(str(b.phone, 30) ?? "")?.digits;
+  const digits = normalizePhone(str(b.phone, 30) ?? "", await companyDial(tx))?.digits;
   if (!digits) throw new ApiError(422, "invalid", "phone is required, in international format (e.g. +971501234567)");
   const custom = b.custom && typeof b.custom === "object" && !Array.isArray(b.custom) ? (b.custom as Record<string, unknown>) : {};
   const found = (await contactByPhone(tx, digits))?.contact;
@@ -151,7 +152,7 @@ export async function listContacts(tx: Tx, u: URL) {
   const owner = u.searchParams.get("owner_user_id")?.trim();
   const where = and(
     eq(s.contact.isGroup, false),
-    phone ? eq(s.contact.phone, normalizePhone(phone)?.digits ?? "-") : q ? or(ilike(s.contact.name, `%${q}%`), ilike(s.contact.email, `%${q}%`), ilike(s.contact.phone, `%${q.replace(/\D/g, "") || q}%`)) : undefined,
+    phone ? eq(s.contact.phone, normalizePhone(phone, await companyDial(tx))?.digits ?? "-") : q ? or(ilike(s.contact.name, `%${q}%`), ilike(s.contact.email, `%${q}%`), ilike(s.contact.phone, `%${q.replace(/\D/g, "") || q}%`)) : undefined,
     tag ? sql`${s.contact.id} IN (SELECT ct.contact_id FROM contact_tag ct JOIN tag t ON t.id = ct.tag_id WHERE t.name = ${tag})` : undefined,
     owner ? eq(s.contact.ownerUserId, owner) : undefined,
   );

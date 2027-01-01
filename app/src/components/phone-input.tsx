@@ -1,10 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useRegion } from "@/lib/use-region";
 import { COUNTRIES, flag, normalizePhone, splitPhone } from "@/lib/phone/countries";
 
 /**
- * Phone / WhatsApp input with a country-code picker. UAE by default; typing
+ * Phone / WhatsApp input with a country-code picker. Starts at the company's country; typing
  * +968… or 00968… switches the country by itself. The form receives the
  * international digits (e.g. 971501551570) under `name`.
  */
@@ -12,7 +13,7 @@ export function PhoneInput({
   name,
   defaultValue,
   required,
-  defaultDial = "971",
+  defaultDial: asked,
   label,
   className = "",
   onValue,
@@ -27,6 +28,8 @@ export function PhoneInput({
 }) {
   const t = useTranslations("phone");
   const locale = useLocale();
+  const region = useRegion();
+  const defaultDial = asked ?? region.dial;
   const start = useMemo(() => splitPhone(defaultValue, defaultDial), [defaultValue, defaultDial]);
   const [dial, setDial] = useState(start.country.dial);
   const [typed, setTyped] = useState(start.national);

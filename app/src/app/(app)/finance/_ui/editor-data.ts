@@ -3,6 +3,7 @@ import { withActor, type Actor } from "@/db/client";
 import * as s from "@/db/schema";
 import { getCompanySettings } from "@/lib/settings/company";
 import { getFinanceSettings } from "@/lib/finance/settings";
+import { financeGaps } from "@/lib/finance/readiness";
 import { listItems } from "@/lib/finance/service";
 
 /** What the editor needs from the server: catalog, VAT and currency, and the customer/card when preset. */
@@ -30,6 +31,7 @@ export async function editorData(a: Actor, preset: { contactId?: string | null; 
       defaultRate: fin.vatRegistered ? fin.defaultTaxRate : 0,
       currency: cs.region.currency,
       fin,
+      gaps: await financeGaps(tx),
       customer,
       cardTitle,
     };

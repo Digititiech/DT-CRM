@@ -1,4 +1,6 @@
 "use client";
+import { SetupNotice } from "./setup-notice";
+import type { SetupGap } from "@/lib/finance/readiness";
 import { DateInput } from "@/components/date-input";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -30,7 +32,7 @@ let seq = 1;
 const blank = (rate: string): Line => ({ key: seq++, description: "", qty: "1", unitPrice: "", discountPct: "0", taxRate: rate, itemId: null });
 
 /** Quote and invoice editor: customer, lines from the catalog or typed, live totals. Totals are recomputed on the server. */
-export function DocEditor({ init, items, taxed, defaultRate, currency }: { init: EditorInit; items: Item[]; taxed: boolean; defaultRate: number; currency: string }) {
+export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, admin }: { gaps: SetupGap[]; admin: boolean; init: EditorInit; items: Item[]; taxed: boolean; defaultRate: number; currency: string }) {
   const t = useTranslations("finance");
   const locale = useLocale();
   const router = useRouter();
@@ -239,6 +241,8 @@ export function DocEditor({ init, items, taxed, defaultRate, currency }: { init:
         </label>
       </section>
 
+      <SetupNotice gaps={gaps} admin={admin} back={init.id ? `/finance/docs/${init.id}/edit` : undefined} />
+      {gaps.length > 0 && <p className="text-sm text-muted">{t("setup.draftFirst")}</p>}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {confirm ? (
         <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-amber-300 bg-amber-50 p-4">
@@ -249,7 +253,7 @@ export function DocEditor({ init, items, taxed, defaultRate, currency }: { init:
       ) : (
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" disabled={pending} onClick={() => save(false)} className="h-10 rounded-[10px] border border-line bg-surface px-4 text-sm font-semibold hover:bg-background disabled:opacity-60">{t("ed_saveDraft")}</button>
-          <button type="button" disabled={pending || !customer || !totals} onClick={() => setConfirm(true)} className="h-10 rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink disabled:opacity-60">{t("ed_saveIssue")}</button>
+          <button type="button" disabled={pending || !customer || !totals || gaps.length > 0} title={gaps.length ? t("setup.blocked") : undefined} onClick={() => setConfirm(true)} className="h-10 rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink disabled:opacity-60">{t("ed_saveIssue")}</button>
         </div>
       )}
     </div>

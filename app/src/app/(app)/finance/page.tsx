@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { desc, eq } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 import { actorOf } from "@/lib/auth";
 import { requireFeature, abilities } from "@/lib/guard";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
 import { financeOverview } from "@/lib/finance/service";
+import { financeGaps } from "@/lib/finance/readiness";
+import { SetupNotice } from "./_ui/setup-notice";
 import { Money, StatusBadge, shownStatus } from "./_ui/bits";
 
 /** Finance home: this month's figures, what is owed, and the latest documents. */
@@ -16,10 +18,10 @@ export default async function FinanceHome() {
   const t = await getTranslations("finance");
   const fmt = await getFormatter();
   const locale = await getLocale();
-  const [o, recent, configured] = await Promise.all([
+  const [o, recent, gaps] = await Promise.all([
     financeOverview(a),
     withActor(a, (tx) => tx.select().from(s.finDoc).orderBy(desc(s.finDoc.updatedAt)).limit(8)),
-    withActor(a, async (tx) => (await tx.select({ k: s.setting.key }).from(s.setting).where(eq(s.setting.key, "settings.finance"))).length > 0),
+    withActor(a, financeGaps),
   ]);
   const tile = (label: string, v: number, sub?: string, tone = "") => (
     <div className="flex flex-col gap-1 rounded-[14px] border border-line bg-surface p-4">
@@ -30,11 +32,7 @@ export default async function FinanceHome() {
   );
   return (
     <div className="flex flex-col gap-5">
-      {!configured && user.role === "admin" && (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          {t("ov_setup")} <Link href="/settings/finance" className="font-semibold underline">{t("ov_setupLink")}</Link>
-        </p>
-      )}
+      {ab.can("finance", "write") && <SetupNotice gaps={gaps} admin={user.role === "admin"} />}
       <div className="flex flex-wrap gap-2">
         {ab.can("finance", "write") && (
           <>

@@ -45,6 +45,7 @@ beforeEach(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   process.env.BETTER_AUTH_URL = "https://x.test";
   await resetData(owner.pool);
+  await owner.pool.query(`INSERT INTO setting (company_id, key, value) VALUES ($1,'settings.company','{"legalNameAr":"شركة الاختبار"}'), ($1,'settings.finance','{"vatStatus":"not_registered"}') ON CONFLICT DO NOTHING`, [CO]);
   await q(`INSERT INTO platform_setting (key, value) VALUES ('config', '{"rollout":{"flows":"plans"}}') ON CONFLICT (key) DO UPDATE SET value=excluded.value`);
   await q(`INSERT INTO "user" (id, name, email, role, company_id, email_verified) VALUES ('adm1','Admin','adm@co.test','admin',$1,true), ('agt1','Agent','agt@co.test','agent',$1,true), ('adm2','Admin2','adm2@co.test','admin',$2,true) ON CONFLICT DO NOTHING`, [CO, OTHER_CO]);
   await q(`INSERT INTO whatsapp_number (company_id, label, phone, status, type) VALUES ($1,'خدمة','971500000099','connected','customer_service')`, [CO]);

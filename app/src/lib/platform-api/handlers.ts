@@ -6,6 +6,7 @@
  * keys, platform-team accounts and their access, the mail server, Google Drive and the recovery key, and the
  * keeping period of deleted companies.
  */
+import { COUNTRY_CODES } from "@/lib/settings/country";
 import { accessByCompany, lastPrivacyCheck } from "@/lib/privacy/check";
 import { eq, ne, sql } from "drizzle-orm";
 import { getDb, withSystem } from "@/db/client";
@@ -204,7 +205,7 @@ export const HANDLERS: Record<string, Handler> = {
     if (days > 365) throw bad("trial_days must be at most 365");
     if (paid && days) throw bad("send trial_days or subscription_ends_on, not both");
     if (free && (paid || days)) throw bad("this package has no trial or end date");
-    const made = await createCompany(by(c), { name: text(b, "name", true)!, slug: text(b, "slug"), owner: { name: text(owner, "name", true)!, email: text(owner, "email", true)!, password: text(owner, "password") ?? "" } });
+    const made = await createCompany(by(c), { name: text(b, "name", true)!, slug: text(b, "slug"), country: oneOf(text(b, "country"), COUNTRY_CODES, "country"), owner: { name: text(owner, "name", true)!, email: text(owner, "email", true)!, password: text(owner, "password") ?? "" } });
     await setCompanyPlan(c.key.by, made.companyId, plan);
     if (days) await setCompanyService(c.key.by, made.companyId, { status: "trial", trialEndsAt: new Date(Date.now() + days * 86_400_000) });
     if (paid) await setCompanyService(c.key.by, made.companyId, { status: "active", subscriptionEndsAt: paid });
@@ -245,7 +246,7 @@ export const HANDLERS: Record<string, Handler> = {
 
   "GET /companies/{id}/numbers": async (c) => {
     const { id } = await company(c);
-    const rows = await withSystem(id, (tx) => tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, phone: s.whatsappNumber.phone, type: s.whatsappNumber.type, status: s.whatsappNumber.status, status_at: s.whatsappNumber.lastStatusAt }).from(s.whatsappNumber).where(ne(s.whatsappNumber.status, "archive")));
+    const rows = await withSystem(id, (tx) => tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, phone: s.whatsappNumber.phone, type: s.whatsappNumber.type, status: s.whatsappNumber.status, status_at: s.whatsappNumber.lastStatusAt, last_sync_at: s.whatsappNumber.lastSyncAt }).from(s.whatsappNumber).where(ne(s.whatsappNumber.status, "archive")));
     return { items: rows };
   },
   "GET /companies/{id}/settings": async (c) => {

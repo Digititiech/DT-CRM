@@ -62,7 +62,7 @@ describe("demo account", () => {
     expect(m.external_id).toMatch(/^demo-out-/);
     const [num] = await q(`SELECT id FROM whatsapp_number WHERE company_id=$1 LIMIT 1`, [id]);
     await expect(startLinking(a, num.id)).rejects.toThrow(DEMO_REFUSED);
-    await expect(createCampaign(a, { name: "x", numberId: num.id, audience: {}, bodyAr: "مرحبا", bodyEn: "" })).rejects.toThrow(DEMO_REFUSED);
+    await expect(createCampaign(a, { name: "x", numberId: num.id, audience: { contactQuery: "" }, bodyAr: "مرحبا", bodyEn: "" })).rejects.toThrow(DEMO_REFUSED);
     await expect(createUser(a, { name: "x", email: "x@x.test", role: "agent", password: "long-enough-pw" })).rejects.toThrow(DEMO_REFUSED);
     expect(await sendMail({ to: "a@b.test", subject: "s", html: "h", text: "t", kind: "test", companyId: id }, { db: app.db })).toBe("skipped");
   });

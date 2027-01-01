@@ -29,6 +29,7 @@ beforeEach(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   process.env.BETTER_AUTH_SECRET ??= "test-secret-for-api-only";
   await resetData(owner.pool);
+  await owner.pool.query(`INSERT INTO setting (company_id, key, value) VALUES ($1,'settings.company','{"legalNameAr":"شركة الاختبار"}'), ($1,'settings.finance','{"vatStatus":"not_registered"}') ON CONFLICT DO NOTHING`, [CO]);
   await q(`INSERT INTO "user" (id, name, email, role, company_id, email_verified) VALUES ('adm1','Admin','adm@co.test','admin',$1,true), ('ag1','Agent','ag@co.test','agent',$1,true), ('ag2','Agent2','ag2@co.test','agent',$1,true)`, [CO]);
   await q(`INSERT INTO work_item_type (company_id, key, name_ar, name_en, stages) VALUES ($1,'sales','مبيعات','Sales','[{"key":"new","nameAr":"جديد"},{"key":"won","nameAr":"تم"}]')`, [CO]);
   full = await createApiKey({ kind: "user", userId: "adm1", role: "admin", companyId: CO }, { name: "all", scopes: [...API_SCOPES] });

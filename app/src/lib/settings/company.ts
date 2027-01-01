@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withActor, type Actor, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { DATE_FORMATS, DEFAULT_DATE_FORMAT } from "@/lib/dates";
+import { COUNTRY, COUNTRY_CODES, countryOfCurrency, type CountryCode } from "./country";
 import { seal } from "@/lib/crypto/seal";
 import { DEFAULT_ASSIGNEE_KEY, COMPLAINT_WATCHERS_KEY, DUPLICATE_RULE_KEY, ROUTING_BY_NUMBER_KEY, ROUTING_FOLLOW_KEY } from "./keys";
 
@@ -35,7 +36,8 @@ const schemas = {
     legalNameAr: z.string().trim().max(200),
     legalNameEn: z.string().trim().max(200),
     licenseNo: z.string().trim().max(60),
-    trn: z.string().trim().regex(/^(\d{15})?$/, "15 digits"),
+    // 15 digits in most of the Gulf, OM and 10 digits in Oman.
+    trn: z.string().trim().regex(/^(\d{15}|OM\d{10})?$/, "15 digits"),
     address: z.string().trim().max(500),
     phone: z.string().trim().max(30),
     email: z.string().trim().refine((v) => v === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "invalid email"),
@@ -43,6 +45,8 @@ const schemas = {
     logo: z.string().max(200).nullable(),
   }),
   region: z.object({
+    /** Sets the currency, time zone, phone code and tax rules offered; left out = read from the currency. */
+    country: z.enum(COUNTRY_CODES).optional(),
     timeZone: z.string().refine((v) => {
       try {
         new Intl.DateTimeFormat("en", { timeZone: v });
@@ -91,7 +95,7 @@ const schemas = {
 
 type Schemas = typeof schemas;
 type Stored<K extends Section> = z.infer<Schemas[K]>;
-export type CompanySettings = { [K in Exclude<Section, "mail">]: Stored<K> } & { mail: Omit<Stored<"mail">, "password"> & { hasPassword: boolean } };
+export type CompanySettings = { [K in Exclude<Section, "mail">]: Stored<K> } & { region: { country: CountryCode } } & { mail: Omit<Stored<"mail">, "password"> & { hasPassword: boolean } };
 
 const open = (from: string, to: string) => ({ open: true, from, to });
 export const DEFAULTS: { [K in Section]: Stored<K> } = {
@@ -114,6 +118,9 @@ export const DEFAULTS: { [K in Section]: Stored<K> } = {
 const key = (section: Section) => `settings.${section}`;
 const SEALED_MAIL = "settings.mail.password";
 
+/** The phone code a local number is read with, e.g. 968 for a company in Oman. */
+export const companyDial = async (tx: Tx) => COUNTRY[(await getCompanySettings(tx)).region.country].dial;
+
 /** Stored values over the defaults (a company with nothing saved gets the defaults). */
 export async function getCompanySettings(tx: Tx): Promise<CompanySettings> {
   const rows = await tx
@@ -134,9 +141,10 @@ export async function getCompanySettings(tx: Tx): Promise<CompanySettings> {
     if (w) merged.complaints = { sales: w.sales ?? [], admin: w.admin ?? [], general: w.general ?? [] };
   }
   merged.region.workingHours = { ...DEFAULTS.region.workingHours, ...merged.region.workingHours };
+  const region = { ...merged.region, country: merged.region.country ?? countryOfCurrency(merged.region.currency) };
   const { password: _p, ...mail } = merged.mail as Stored<"mail">;
   void _p;
-  return { ...merged, mail: { ...mail, hasPassword: !!rows.find((r) => r.key === SEALED_MAIL) } };
+  return { ...merged, region, mail: { ...mail, hasPassword: !!rows.find((r) => r.key === SEALED_MAIL) } };
 }
 
 async function put(tx: Tx, k: string, value: unknown) {

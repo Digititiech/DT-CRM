@@ -1,5 +1,5 @@
 import { isoDay, writeDay } from "@/lib/dates";
-import { getDates } from "@/lib/dates-server";
+import { getCurrency, getDates } from "@/lib/dates-server";
 import { getLocale } from "next-intl/server";
 import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth";
@@ -23,6 +23,7 @@ export async function GET(req: Request) {
   if (!u?.companyId) return new Response("unauthorized", { status: 401 });
   if (!hasExtra(u, u.companyFeatures, "work", "export")) return new Response("forbidden", { status: 403 });
   const p = new URL(req.url).searchParams;
+  const cur = await getCurrency();
   const typeKey = p.get("type") ?? "";
   const ids = p.get("ids") ? p.get("ids")!.split(",").filter((x) => /^[0-9a-f-]{36}$/.test(x)) : null;
   const status = p.get("status") ?? "open";
@@ -48,7 +49,7 @@ export async function GET(req: Request) {
   const head = [t("export.ref"), t("export.title"), t("export.customer"), t("export.phone"), t("export.stage"), t("export.status"), t("export.reason"), t("export.assignee"), t("export.created"), t("export.activity"), ...fields.map((f) => (locale === "en" ? f.labelEn : f.labelAr))];
   const body = rows.map((r) => [
     r.ref, r.title, r.contactName, `+${r.contactPhone}`, stage.get(r.stage) ?? r.stage, t(`statuses.${r.status as "open"}`), r.reason, r.assignee, at(r.createdAt), at(r.lastActivityAt),
-    ...fields.map((f) => fieldText(f, (r.data as Record<string, unknown>)[f.key], locale, dt.format)),
+    ...fields.map((f) => fieldText(f, (r.data as Record<string, unknown>)[f.key], locale, dt.format, cur)),
   ]);
   await withActor(actor, (tx) => tx.insert(s.auditLog).values({ actorUserId: u.id, entity: "work_item", entityId: typeKey, action: "exported", data: { n: rows.length, picked: !!ids } }));
   const csv = "\uFEFF" + [head, ...body].map((r) => r.map(cell).join(",")).join("\r\n");

@@ -1,3 +1,4 @@
+import { companyDial } from "@/lib/settings/company";
 import { randomUUID } from "node:crypto";
 import { contactByPhone } from "@/lib/contacts/lookup";
 import { eq, inArray } from "drizzle-orm";
@@ -58,6 +59,7 @@ export async function importContactsCsv(actor: Actor, text: string): Promise<Imp
   if (rows.length > 20001) throw new Error("up to 20,000 customers per file");
   return withActor(actor, async (tx) => {
     const fields = ((await tx.select().from(s.setting).where(eq(s.setting.key, CONTACT_FIELDS_KEY)))[0]?.value ?? []) as FieldDef[];
+    const dial = await companyDial(tx);
     const header = rows[0].map((h) => h.trim().toLowerCase());
     const col = header.map((h) => HEAD[h] ?? (fields.find((f) => f.labelAr.toLowerCase() === h || f.labelEn.toLowerCase() === h || f.key === h)?.key ? `custom:${fields.find((f) => f.labelAr.toLowerCase() === h || f.labelEn.toLowerCase() === h || f.key === h)!.key}` : null));
     if (!col.includes("phone")) throw new Error("the file needs a phone column");
@@ -67,7 +69,7 @@ export async function importContactsCsv(actor: Actor, text: string): Promise<Imp
     const res: ImportResult = { created: 0, updated: 0, skipped: [] };
     for (const [i, r] of rows.slice(1).entries()) {
       const get = (k: string) => r[col.indexOf(k)]?.trim() ?? "";
-      const phone = toInternational(get("phone"));
+      const phone = toInternational(get("phone"), dial);
       if (!phone) {
         res.skipped.push({ row: i + 2, reason: "invalid phone" });
         continue;

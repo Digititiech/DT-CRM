@@ -1,4 +1,5 @@
 "use server";
+import { companyDial } from "@/lib/settings/company";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -36,7 +37,7 @@ export async function saveContactAction(id: string, f: FormData): Promise<Result
     const parsed = await parseFieldForm(fields, f);
     const phoneIn = String(f.get("phone") ?? "").trim();
     const { normalizePhone } = await import("@/lib/phone/countries");
-    const phone = phoneIn ? normalizePhone(phoneIn)?.digits : undefined;
+    const phone = phoneIn ? normalizePhone(phoneIn, await withActor(a, companyDial))?.digits : undefined;
     if (phoneIn && !phone) {
       const { getTranslations } = await import("next-intl/server");
       return { ok: false, error: (await getTranslations("phone"))("invalid") };
@@ -155,7 +156,7 @@ export async function mergeContactAction(keepId: string, otherPhone: string): Pr
     const a = await actor();
     const { toInternational } = await import("@/lib/forms/phone");
     const { mergeContacts } = await import("@/lib/contacts/merge");
-    const phone = toInternational(otherPhone) ?? otherPhone.replace(/\D/g, "");
+    const phone = toInternational(otherPhone, await withActor(a, companyDial)) ?? otherPhone.replace(/\D/g, "");
     const [other] = await withActor(a, (tx) => tx.select({ id: s.contact.id }).from(s.contact).where(eq(s.contact.phone, phone)));
     if (!other) return { ok: false, error: "no customer with that phone" };
     await mergeContacts(a, keepId, other.id);

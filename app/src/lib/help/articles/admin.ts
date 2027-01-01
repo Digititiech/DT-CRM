@@ -69,7 +69,8 @@ An employee who still has customers, open cards or numbers can't be deleted. The
 الاسم القانوني والرخصة والعنوان والشعار. تظهر على الفواتير والنماذج.
 
 ## المنطقة وساعات العمل
-- اختر التوقيت والعملة وأيام العمل وساعاتها.
+- [[settings.general.region_country]]: تحدد العملة والتوقيت ومفتاح الهاتف في كل النماذج وشكل الرقم الضريبي.
+- راجع العملة وأيام العمل وساعاتها.
 - [[settings.general.region_dateFormat]]: اليوم ثم الشهر ثم السنة ما لم تغيّرها. تُطبَّق على كل الصفحات والمستندات والرسائل.
 - [[settings.general.region_sendInHours]]: عند تفعيله تنتظر الرسائل الآلية بداية الدوام. إذا أردت إرسالها في أي وقت، فأوقفه.
 
@@ -95,6 +96,7 @@ In [[nav.settings]]. Search for any setting at the top of the page, or press / o
 Legal name, licence, address and logo. They appear on invoices and forms.
 
 ## Region and hours
+- [[settings.general.region_country]]: sets the currency, time zone, the phone code in every form, and the form of the tax number.
 - Choose the time zone, currency, working days and hours.
 - [[settings.general.region_dateFormat]]: day, month, year unless you change it. It applies to every page, document and message.
 - [[settings.general.region_sendInHours]]: when on, automatic messages wait for opening time. Turn it off to send at any time.
@@ -245,7 +247,7 @@ The log is read-only and nobody can change it in the program. If the platform's 
     ar: {
       title: "الربط مع برامج أخرى", summary: "ما المتاح الآن، وكيف تطلب ربطاً غير موجود.", keywords: "ربط تكامل زابير zapier اودو odoo google جوجل محاسبة برنامج اخر موقع",
       body: `
-من [[nav.settings]] › [[settings.menu.integrations]] ترى كل برنامج وحالته: متاح، أو جزء من النظام، أو قريباً.
+من [[nav.settings]] › [[settings.menu.integrations]] ترى كل برنامج وحالته: مربوط، أو غير مربوط بعد، أو جزء من النظام. وما تحت [[integrations.laterTitle]] لا يعمل الآن.
 
 ## أي طريقة تناسبك؟
 - **تريد نموذجاً في موقعك:** استخدم [كود التضمين](help:forms). لا يحتاج مبرمجاً.
@@ -259,7 +261,7 @@ The log is read-only and nobody can change it in the program. If the platform's 
     en: {
       title: "Connecting other programs", summary: "What is available now, and how to ask for one that isn't.", keywords: "integration connect zapier odoo google accounting website other software",
       body: `
-In [[nav.settings]] › [[settings.menu.integrations]] you see each program and its state: available, part of the program, or coming soon.
+In [[nav.settings]] › [[settings.menu.integrations]] you see each program and its state: linked, not linked yet, or part of the program. What is under [[integrations.laterTitle]] does not work now.
 
 ## Which way suits you?
 - **A form on your website:** use the [embed code](help:forms). No developer needed.

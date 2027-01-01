@@ -1,4 +1,4 @@
-import { getDates } from "@/lib/dates-server";
+import { getCurrency, getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -37,6 +37,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
   const tf = await getTranslations("finance");
   const tw = await getTranslations("work");
   const locale = await getLocale();
+  const currency = await getCurrency();
   const dt = await getDates();
   const data = await getWorkItem(a, id);
   if (!data) notFound();
@@ -155,7 +156,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
                 shown.map((f) => (
                   <div key={f.key} className="flex flex-col gap-0.5">
                     <dt className="text-xs text-gray-500">{label(f.labelAr, f.labelEn)}</dt>
-                    <dd className="break-words font-medium">{fieldText(f, d[f.key], locale, dt.format) || String(d[f.key])}</dd>
+                    <dd className="break-words font-medium">{fieldText(f, d[f.key], locale, dt.format, currency) || String(d[f.key])}</dd>
                   </div>
                 ))}
             </dl>

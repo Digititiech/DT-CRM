@@ -49,6 +49,11 @@ export function MetaLinks({ result, demo, access, assets, offers, legal }: { res
       {result && RESULTS.includes(result) && <p role="status" className={`rounded-[10px] px-4 py-2.5 text-sm ${result === "signed_in" ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-900"}`}>{t(`r_${result}` as "r_failed")}</p>}
       {note && <p role={note.ok ? "status" : "alert"} className={`rounded-[10px] px-4 py-2.5 text-sm ${note.ok ? "bg-green-50 text-green-900" : "bg-red-50 text-red-800"}`}>{note.text}</p>}
 
+      {!assets.length && (
+        <p role="status" className="flex flex-wrap items-center gap-2 rounded-[14px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <b>{t("notLinked")}</b> {t(offers.length ? "nextPick" : canSignIn ? "nextSignIn" : access.messages === "waiting_approval" ? "nextWaiting" : "nextNotReady")}
+        </p>
+      )}
       <section className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface p-5">
         <div className="min-w-0 flex-1 basis-60">
           <h2 className="font-bold">{t(assets.length ? "signInAgain" : "signInTitle")}</h2>

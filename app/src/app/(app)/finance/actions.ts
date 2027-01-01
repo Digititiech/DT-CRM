@@ -9,6 +9,8 @@ import { saveFinanceSettings } from "@/lib/finance/settings";
 import { searchCustomers } from "@/lib/inbox/service";
 import { baseUrl } from "@/lib/mail/password-links";
 import { withActor } from "@/db/client";
+import { COUNTRY } from "@/lib/settings/country";
+import type { SetupValues } from "./setup/setup-form";
 
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 const fail = async (e: unknown): Promise<{ ok: false; error: string }> => ({ ok: false, error: finErr(e instanceof Error ? e.message : "error", await getLocale()) });
@@ -191,6 +193,7 @@ export async function financeSettingsAction(f: FormData): Promise<Result> {
         ...cur,
         // a checkbox is only sent when ticked: its tab sends a marker so unticking is seen
         vatRegistered: has("vatRegistered__shown") ? f.get("vatRegistered") === "on" : cur.vatRegistered,
+        vatStatus: has("vatRegistered__shown") ? (f.get("vatRegistered") === "on" ? "registered" : "not_registered") : cur.vatStatus,
         trn: g("trn", cur.trn),
         defaultTaxRate: n("defaultTaxRate", cur.defaultTaxRate),
         quotePrefix: g("quotePrefix", cur.quotePrefix),
@@ -211,6 +214,32 @@ export async function financeSettingsAction(f: FormData): Promise<Result> {
       });
     });
     revalidatePath("/settings/finance");
+    done();
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** The one-page setup before the first document: company name and country, VAT, numbering. */
+export async function financeSetupAction(v: SetupValues): Promise<Result> {
+  try {
+    const a = await admin();
+    const { getFinanceSettings } = await import("@/lib/finance/settings");
+    const { getCompanySettings, saveSection } = await import("@/lib/settings/company");
+    const cs = await withActor(a, (tx) => getCompanySettings(tx));
+    const names = { legalNameAr: String(v.legalNameAr ?? "").trim(), legalNameEn: String(v.legalNameEn ?? "").trim() };
+    const renamed = names.legalNameAr !== cs.company.legalNameAr || names.legalNameEn !== cs.company.legalNameEn;
+    const moved = v.country !== cs.region.country;
+    if (renamed || moved) await assertFeature("company", "write");
+    if (moved) await saveSection(a, "region", { ...cs.region, country: v.country, ...(v.country === "OTHER" ? {} : { currency: COUNTRY[v.country]?.currency, timeZone: COUNTRY[v.country]?.timeZone }) });
+    if (renamed) await saveSection(a, "company", { ...cs.company, ...names });
+    await withActor(a, async (tx) => {
+      const cur = await getFinanceSettings(tx);
+      const on = v.vatStatus === "registered";
+      await saveFinanceSettings(tx, { ...cur, vatRegistered: on, vatStatus: on ? "registered" : "not_registered", trn: on ? String(v.trn ?? "") : cur.trn, defaultTaxRate: on ? Number(v.rate) : cur.defaultTaxRate, quotePrefix: v.quotePrefix, invoicePrefix: v.invoicePrefix, creditPrefix: v.creditPrefix });
+    });
+    revalidatePath("/settings", "layout");
     done();
     return { ok: true };
   } catch (e) {

@@ -28,6 +28,8 @@ export type DocActionsProps = {
   accounts: { id: string; name: string; kind: string }[];
   methods: string[];
   invoiceId: string | null;
+  /** The company has not finished its invoicing setup: a draft cannot be issued. */
+  blocked: boolean;
 };
 
 /** Everything that can be done to a document, shown only when it applies. */
@@ -79,7 +81,7 @@ export function DocActions(p: DocActionsProps) {
         {p.canWrite && isDraft && (
           <>
             <Link href={`/finance/docs/${p.id}/edit`} className={`${btn} flex items-center`}>{t("act_edit")}</Link>
-            <button type="button" onClick={() => setPanel("issue")} className={primary}>{t("act_issue")}</button>
+            <button type="button" disabled={p.blocked} onClick={() => setPanel("issue")} className={primary}>{t("act_issue")}</button>
           </>
         )}
         {!isDraft && (

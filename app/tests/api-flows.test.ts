@@ -23,6 +23,7 @@ beforeEach(async () => {
   process.env.DATABASE_URL = app.pool.options.connectionString;
   process.env.BETTER_AUTH_SECRET ??= "test-secret-for-api-only";
   await resetData(owner.pool);
+  await owner.pool.query(`INSERT INTO setting (company_id, key, value) VALUES ($1,'settings.company','{"legalNameAr":"شركة الاختبار"}'), ($1,'settings.finance','{"vatStatus":"not_registered"}') ON CONFLICT DO NOTHING`, [CO]);
   await q(`INSERT INTO platform_setting (key, value) VALUES ('config', '{"rollout":{"flows":"plans"}}') ON CONFLICT (key) DO UPDATE SET value=excluded.value`);
   await q(`INSERT INTO "user" (id, name, email, role, company_id, email_verified) VALUES ('adm1','Admin','adm@co.test','admin',$1,true), ('adm2','A2','adm2@co.test','admin',$2,true)`, [CO, OTHER_CO]);
   await q(`INSERT INTO contact (company_id, phone, name) VALUES ($1,'971501112233','Ahmed')`, [CO]);

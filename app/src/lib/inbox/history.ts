@@ -66,7 +66,7 @@ export async function syncNumberHistory(companyId: string, numberId: string, pro
     (tx) =>
       tx
         .update(s.whatsappNumber)
-        .set({ historySyncedAt: started, ...(n.historySyncedAt ? {} : { historyRequestedAt: new Date(started.getTime() + 30 * 60_000) }) })
+        .set({ lastSyncAt: started, historySyncedAt: started, ...(n.historySyncedAt ? {} : { historyRequestedAt: new Date(started.getTime() + 30 * 60_000) }) })
         .where(eq(s.whatsappNumber.id, numberId)),
     db,
   );
@@ -116,9 +116,15 @@ export async function catchUpNumber(companyId: string, numberId: string, provide
   const [n] = await withSystem(companyId, (tx) => tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, numberId)), db);
   if (!n?.deviceId || n.status !== "connected") return 0;
   let stored = 0;
-  const { chats } = await provider.listChats(n.deviceId, 0, CATCH_CHATS); // newest first
-  for (const chat of chats) {
-    if (chat.lastMessageAt && chat.lastMessageAt < since) break;
+  const started = new Date();
+  const moved: Awaited<ReturnType<MessagingProvider["listChats"]>>["chats"] = [];
+  for (let offset = 0; offset < CATCH_CHATS * 10; offset += CATCH_CHATS) {
+    const { chats } = await provider.listChats(n.deviceId, offset, CATCH_CHATS); // newest first
+    const recent = chats.filter((c) => !c.lastMessageAt || c.lastMessageAt >= since);
+    moved.push(...recent);
+    if (chats.length < CATCH_CHATS || recent.length < chats.length) break;
+  }
+  for (const chat of moved) {
     const [server] = chat.jid.split("@").slice(1);
     if (server !== "s.whatsapp.net" && server !== "lid") continue;
     let page = await provider.listChatMessages(n.deviceId, chat.jid, 0, CATCH_MESSAGES);
@@ -141,5 +147,6 @@ export async function catchUpNumber(companyId: string, numberId: string, provide
       }
     }, db);
   }
+  await withSystem(companyId, (tx) => tx.update(s.whatsappNumber).set({ lastSyncAt: started }).where(eq(s.whatsappNumber.id, numberId)), db);
   return stored;
 }

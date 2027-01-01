@@ -35,6 +35,8 @@ export default async function EditDoc({ params }: { params: Promise<{ id: string
       taxed={d.taxed}
       defaultRate={d.defaultRate}
       currency={d.currency}
+      gaps={d.gaps}
+      admin={user.role === "admin"}
     />
   );
 }

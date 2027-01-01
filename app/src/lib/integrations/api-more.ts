@@ -1,3 +1,5 @@
+import { syncState } from "@/lib/inbox/sync";
+import { QR_TYPES } from "@/lib/channels";
 import { chatAccess, seesAllCustomers } from "@/lib/privacy/access";
 import type { CompanyFeatures } from "@/lib/permissions/features";
 import { getCompanySettings } from "@/lib/settings/company";
@@ -273,7 +275,7 @@ export async function templateText(tx: Tx, templateId: string, contactId: string
 
 export async function listNumbersApi(tx: Tx) {
   const rows = await tx.select().from(s.whatsappNumber).where(sql`${s.whatsappNumber.status} <> 'archive'`).orderBy(asc(s.whatsappNumber.label));
-  return { items: rows.map((n) => ({ id: n.id, label: n.label, phone: n.phone, type: n.type, status: n.status, owner_user_id: n.ownerUserId })) };
+  return { items: rows.map((n) => ({ id: n.id, label: n.label, phone: n.phone, type: n.type, status: n.status, sync: (QR_TYPES as readonly string[]).includes(n.type) ? syncState(n) : null, last_sync_at: n.lastSyncAt, owner_user_id: n.ownerUserId })) };
 }
 
 export async function listCampaignsApi(tx: Tx) {
