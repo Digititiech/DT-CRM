@@ -319,6 +319,47 @@ If a backup fails or is late, you get an email once a day.
     },
   },
   {
+    slug: "platform-meta", category: "platform", platform: true, related: ["platform-backups", "meta"],
+    ar: {
+      title: "إعداد تطبيق Meta للمنصة", summary: "اربط التطبيق، وتحقق من العنوان، وأنشئ إعداد دخول لكل وحدة.", keywords: "meta ميتا فيسبوك انستغرام ماسنجر webhook verify token configuration id تحقق فشل ويب هوك",
+      body: `
+كل شيء من [[platform.config.title]] في تبويب Meta. يراه مدير المنصة فقط.
+
+## استقبال الأحداث
+1. احفظ App ID وApp Secret. يظهر بعدها رمز التحقق.
+2. اضغط [[platform.meta.w_test]] وتأكد أن النتيجة «جاهز».
+3. لماسنجر اضغط [[platform.meta.w_register]]. يُرسل العنوان والرمز إلى Meta دون نسخ.
+4. لإنستغرام وواتساب Meta الرسمي: انسخ العنوان والرمز إلى لوحة Meta واضغط Verify and save، ثم اشترك في الحقول المكتوبة تحت كل قناة.
+
+إذا رفضت Meta، فاضغط الاختبار مرة أخرى وانظر [[platform.meta.w_checks]]: يظهر وقت كل محاولة وسبب رفضها. إذا لم تظهر أي محاولة، فطلب Meta لم يصل إلى الخادم.
+
+## إعدادات الدخول
+تحت كل وحدة اضغط [[platform.meta.c_how]]. أنشئ الإعداد في Facebook Login for Business بهذه القيم، ثم ضع رقمه في خانة Configuration ID واحفظ.
+
+! لا ترسل App Secret في أي محادثة. يُكتب في هذه الصفحة فقط.
+`,
+    },
+    en: {
+      title: "Setting up the platform's Meta app", summary: "Connect the app, check the address, and create a login configuration for each module.", keywords: "meta facebook instagram messenger webhook verify token configuration id verification failed",
+      body: `
+Everything is in [[platform.config.title]], in the Meta tab. Only the platform admin sees it.
+
+## Receiving events
+1. Save the App ID and App Secret. The verify token then appears.
+2. Choose [[platform.meta.w_test]] and make sure it says "Ready".
+3. For Messenger choose [[platform.meta.w_register]]. The address and token go to Meta without copying.
+4. For Instagram and official WhatsApp from Meta: copy the address and token into Meta's dashboard, press Verify and save, then subscribe to the fields written under each channel.
+
+If Meta refuses, run the test again and look at [[platform.meta.w_checks]]: each attempt shows its time and why it was refused. If no attempt shows, Meta's request never reached the server.
+
+## Login configurations
+Under each module open [[platform.meta.c_how]]. Create the configuration in Facebook Login for Business with those values, then put its number in the Configuration ID box and save.
+
+! Never send the App Secret in a chat. It is typed on this page only.
+`,
+    },
+  },
+  {
     slug: "platform-seo", category: "platform", platform: true, related: ["platform-companies"],
     ar: {
       title: "الظهور في Google وصورة المشاركة", summary: "ما الذي يظهر من المنصة في محركات البحث، وكيف تغيّر نصه وصورته وتربط Search Console.", keywords: "seo سيو جوجل google بحث ظهور عنوان وصف صورة الرابط واتساب ايقونة favicon sitemap خريطة الموقع search console bing",

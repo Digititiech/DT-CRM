@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { MetaAppStatus, MetaModule } from "@/lib/meta/app";
 import { btnCls, inputCls } from "@/components/ui-classes";
+import { MetaReceiving } from "./meta-setup";
 import { saveMetaAppAction } from "./actions";
 
 const MODULES: MetaModule[] = ["messages", "comments", "whatsapp"];
 
 /** Platform → Settings → Meta: the operator's one Meta app, what Meta approved, and who may try the rest. */
-export function MetaPanel({ app, addresses, companies, legal }: { app: MetaAppStatus | null; addresses: { key: string; value: string }[]; companies: { id: string; name: string }[]; legal: boolean }) {
+export function MetaPanel({ app, addresses, companies, legal, needs, fields }: { needs: Record<MetaModule, { scopes: string[]; assets: string[]; variation: string }>; fields: Record<"page" | "instagram" | "whatsapp_business_account", string[]>; app: MetaAppStatus | null; addresses: { key: string; value: string }[]; companies: { id: string; name: string }[]; legal: boolean }) {
   const t = useTranslations("platform.meta");
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -53,6 +54,7 @@ export function MetaPanel({ app, addresses, companies, legal }: { app: MetaAppSt
         </dl>
         {!app && <p className="text-xs text-muted">{t("tokenAfterSave")}</p>}
       </section>
+      <MetaReceiving fields={fields} ready={!!app?.hasSecret} />
       <section className={box}>
         <h3 className="font-bold">{t("modules")}</h3>
         <p className="text-sm text-muted">{t("modulesHelp")}</p>
@@ -60,6 +62,16 @@ export function MetaPanel({ app, addresses, companies, legal }: { app: MetaAppSt
           <div key={m} className="grid items-end gap-3 border-t border-line-soft pt-3 sm:grid-cols-[1fr_auto]">
             <label className="grid gap-1 text-sm"><span className="font-semibold">{t(`m_${m}`)}</span><input name={`config_${m}`} dir="ltr" inputMode="numeric" placeholder="Configuration ID" defaultValue={app?.configs[m] ?? ""} className={inputCls} /></label>
             <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" name="approved" value={m} defaultChecked={app?.approved.includes(m)} className="h-4 w-4 accent-brand" />{t("approved")}</label>
+            <details className="text-sm sm:col-span-2" open={!app?.configs[m]}>
+              <summary className="cursor-pointer text-brand">{t("c_how")}</summary>
+              <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
+                <dt className="text-muted">Login variation</dt><dd dir="ltr" className="sm:text-start">{needs[m].variation}</dd>
+                <dt className="text-muted">Access token</dt><dd dir="ltr">System-user access token</dd>
+                <dt className="text-muted">Token expiration</dt><dd dir="ltr">{m === "whatsapp" ? "60 days" : "Never"}</dd>
+                <dt className="text-muted">Assets</dt><dd dir="ltr">{needs[m].assets.join(", ")}</dd>
+                <dt className="text-muted">Permissions</dt><dd dir="ltr" className="break-words">{needs[m].scopes.join(", ")}</dd>
+              </dl>
+            </details>
           </div>
         ))}
         <label className="flex items-start gap-2 border-t border-line-soft pt-3 text-sm"><input type="checkbox" name="humanAgent" defaultChecked={app?.humanAgent} className="mt-0.5 h-4 w-4 accent-brand" /><span>{t("humanAgent")}<span className="block text-xs text-muted">{t("humanAgentHelp")}</span></span></label>

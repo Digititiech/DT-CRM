@@ -53,6 +53,12 @@ export async function graph(method: "GET" | "POST" | "DELETE", path: string, tok
   return send(url, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
 }
 
+/** A call about the app itself, with the app's own token. Values go in the body, so a token never sits in an address. */
+export async function appCall(method: "GET" | "POST", edge: "subscriptions", params: Record<string, string> = {}): Promise<Json> {
+  const { app, secret, root } = await base();
+  return send(new URL(`${root}/${app.appId}/${edge}`), { method, headers: { Authorization: `Bearer ${app.appId}|${secret}` }, body: method === "POST" ? new URLSearchParams(params) : undefined });
+}
+
 /** Meta's official sign-in page, with the configuration (permissions and asset kinds) made for this module. */
 export async function signInUrl(configId: string, redirectUri: string, state: string) {
   const { app } = await base();

@@ -227,7 +227,8 @@ async function MetaTab({ legal }: { legal: boolean }) {
     { key: "privacy", value: `${base}/legal/privacy` },
     { key: "terms", value: `${base}/legal/terms` },
   ];
-  return <MetaPanel app={app} addresses={addresses} companies={companies.map((c) => ({ id: c.id, name: c.name }))} legal={legal} />;
+  const { CONFIG_NEEDS, WEBHOOK_FIELDS } = await import("@/lib/meta/setup");
+  return <MetaPanel needs={CONFIG_NEEDS} fields={WEBHOOK_FIELDS} app={app} addresses={addresses} companies={companies.map((c) => ({ id: c.id, name: c.name }))} legal={legal} />;
 }
 
 /** What subscribers ask for among the integrations not built yet, most wanted first. */

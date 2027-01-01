@@ -417,6 +417,8 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
   - [ ] Meta integration (Instagram, Messenger, official WhatsApp), phase 1 in progress on branch feat/meta, never straight on main. Governing spec
     `docs/meta-integration-builder-spec.md`, order `docs/meta-phase1-order.md`, steps and progress `docs/meta-phase1-plan.md`. A channel is still a
     whatsapp_number row (types instagram, messenger, whatsapp_meta; lib/channels.ts): filter QR numbers with QR_TYPES, never with "not email".
+    Newest order `docs/meta-order-2027-01-01.md`: items 1, 2 and 4 built (lib/meta/setup.ts, Platform → Settings → Meta); item 3 (receive and answer on
+    Instagram, Messenger, comments, official WhatsApp) = plan steps 4, 5, 7, still to build. Never ask for or accept the App Secret in a chat.
     Every send on a Meta channel must pass maySend (lib/meta/window.ts) first. First trial only on Digiti Tech.
     Decision (owner, 2026-12-30): no billing of Meta's message fees through us and no service margin on them; do not add it, nor a place for it.
     Each customer pays Meta directly (Tech Provider model).

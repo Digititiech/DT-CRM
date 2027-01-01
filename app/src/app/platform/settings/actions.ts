@@ -66,6 +66,36 @@ export async function saveMetaAppAction(v: import("@/lib/meta/app").MetaAppInput
   });
 }
 
+export type MetaCheck = { self: import("@/lib/meta/setup").SelfTest; checks: import("@/lib/meta/setup").Attempt[]; channels: import("@/lib/meta/setup").ChannelState[]; error: string | null };
+/** Our address tested the way Meta asks it, the last times it was asked, and what Meta says it sends. No token in the answer. */
+export async function metaCheckAction(): Promise<{ ok: true; data: MetaCheck } | { ok: false; error: string }> {
+  let data: MetaCheck | null = null;
+  const r = await admin(async () => {
+    const m = await import("@/lib/meta/setup");
+    const [self, state] = await Promise.all([m.selfTest(m.webhookAddress()), m.channelStates(m.webhookAddress())]);
+    data = { self, ...state, checks: await m.lastChecks() };
+  });
+  return r.ok ? { ok: true, data: data! } : r;
+}
+
+/** Registers Messenger's webhook at Meta from here. Changes the operator's own app only. */
+export async function metaRegisterPageAction() {
+  return admin(async (u) => {
+    const { registerPageWebhook, webhookAddress } = await import("@/lib/meta/setup");
+    const { MetaError } = await import("@/lib/meta/graph");
+    await registerPageWebhook(webhookAddress()).catch((e: unknown) => {
+      throw new Error(e instanceof MetaError ? `${e.kind}:${e.code}` : "other");
+    });
+    const { getDb } = await import("@/db/client");
+    const { auditLog } = await import("@/db/schema");
+    const { sql } = await import("drizzle-orm");
+    await getDb().transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.role', 'admin', true)`);
+      await tx.insert(auditLog).values({ companyId: sql`NULL`, actorUserId: u.id, entity: "platform", entityId: "meta_app", action: "platform.meta_app", data: { webhook: "page" } });
+    });
+  });
+}
+
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 /** Platform logo: PNG, JPG or WEBP up to 1 MB (no SVG: it can carry scripts). */

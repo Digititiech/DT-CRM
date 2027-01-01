@@ -4,6 +4,8 @@ import { appDb, CO, OTHER_CO, ownerDb, resetData } from "./helpers";
 import { getPool, withActor, withSystem, type Actor } from "../src/db/client";
 import * as s from "../src/db/schema";
 import { metaAppSecret, metaAppStatus, moduleAccess, saveMetaApp } from "../src/lib/meta/app";
+import { channelStates, lastChecks, registerPageWebhook, selfTest } from "../src/lib/meta/setup";
+import { setGraphFetchForTests } from "../src/lib/meta/graph";
 import { processEvents, storeEvents } from "../src/lib/meta/queue";
 import { splitWebhook } from "../src/lib/meta/webhook";
 import { DAY_MS, maySend, replyWindow, WEEK_MS } from "../src/lib/meta/window";
@@ -21,7 +23,7 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   await resetData(owner.pool);
-  await owner.pool.query(`DELETE FROM meta_event; DELETE FROM platform_setting WHERE key = 'meta_app'`);
+  await owner.pool.query(`DELETE FROM meta_event; DELETE FROM platform_setting WHERE key IN ('meta_app', 'meta_webhook_checks')`);
 });
 afterAll(async () => {
   await owner.pool.query(`DELETE FROM platform_setting WHERE key = 'meta_app'`);
@@ -104,12 +106,46 @@ describe("events from Meta", () => {
     expect((await owner.pool.query(`SELECT count(*)::int n FROM meta_event`)).rows[0].n).toBe(1);
   });
   it("answers Meta's address check only with our token", async () => {
-    const ask = (token: string) => GET(new Request(`http://x/api/meta/webhook?hub.mode=subscribe&hub.verify_token=${token}&hub.challenge=77`));
+    const ask = (token: string) => GET(new Request(`http://x/api/meta/webhook?hub.mode=subscribe&hub.verify_token=${token}&hub.challenge=77`, { headers: { "User-Agent": "facebookplatform/1.0" } }));
     expect((await ask("")).status).toBe(403);
     await saveMetaApp({ appId: "123456789", secret: SECRET, graphVersion: "v24.0" });
     expect((await ask("wrong")).status).toBe(403);
     const ok = await ask((await metaAppStatus())!.verifyToken);
-    expect([ok.status, await ok.text()]).toEqual([200, "77"]);
+    expect([ok.status, await ok.text(), ok.headers.get("content-type")]).toEqual([200, "77", "text/plain; charset=utf-8"]);
+    // Spaces picked up while copying do not matter; what was sent is never kept, only how it ended.
+    expect((await ask(`%20${(await metaAppStatus())!.verifyToken}%0A`)).status).toBe(200);
+    const kept = JSON.stringify(await lastChecks());
+    expect(kept).toContain("wrong_token");
+    expect(kept).not.toContain((await metaAppStatus())!.verifyToken);
+  });
+  it("the self test passes on our address, and fails on one that redirects, answers JSON or takes any token", async () => {
+    const via = (f: (r: Request) => Promise<Response> | Response) => selfTest("https://x.test/api/meta/webhook", ((u: URL, i: RequestInit) => Promise.resolve(f(new Request(u, i)))) as never);
+    expect((await via(GET)).reached).toBe(false); // nothing saved yet
+    await saveMetaApp({ appId: "123456789", secret: SECRET, graphVersion: "v24.0" });
+    expect(await via(GET)).toEqual({ ok: true, right: true, wrong: true, reached: true });
+    expect((await via(() => new Response(null, { status: 307 }))).ok).toBe(false);
+    const echo = (r: Request) => new URL(r.url).searchParams.get("hub.challenge")!;
+    expect((await via((r) => Response.json(Number(echo(r))))).right).toBe(false);
+    expect(await via((r) => new Response(echo(r)))).toMatchObject({ ok: false, right: true, wrong: false });
+  });
+  it("reads Meta's subscriptions and registers Messenger without showing the token or the secret", async () => {
+    await saveMetaApp({ appId: "123456789", secret: SECRET, graphVersion: "v24.0" });
+    const calls: { url: string; body: string }[] = [];
+    setGraphFetchForTests(async (u, i) => {
+      calls.push({ url: String(u), body: String(i?.body ?? "") });
+      return Response.json(i?.method === "POST" ? { success: true } : { data: [{ object: "page", callback_url: "https://x.test/w", active: true, fields: [{ name: "messages" }] }] });
+    });
+    try {
+      const st = await channelStates("https://x.test/w");
+      expect(st.channels[0]).toMatchObject({ object: "page", active: true, ourAddress: true });
+      expect(st.channels[0].missing).toContain("feed");
+      expect(st.channels[2]).toMatchObject({ object: "whatsapp_business_account", active: false });
+      await registerPageWebhook("https://x.test/w");
+      expect(new URLSearchParams(calls[1].body).get("object")).toBe("page");
+      expect(calls.map((c) => c.url).join()).not.toMatch(new RegExp(`${SECRET}|${(await metaAppStatus())!.verifyToken}`));
+    } finally {
+      setGraphFetchForTests(null);
+    }
   });
 
   it("each event reaches its own company once; a repeat after it is done changes nothing", async () => {
