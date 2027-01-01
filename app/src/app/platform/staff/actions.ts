@@ -5,7 +5,7 @@ import { getSessionUser } from "@/lib/auth";
 import { updateUser } from "@/lib/admin/users";
 import { reassignAll } from "@/lib/admin/reassign";
 import { setUserNumbers } from "@/lib/admin/numbers";
-import { permissionsFromForm } from "@/lib/permissions/form";
+import { maxDiscountFromForm, permissionsFromForm } from "@/lib/permissions/form";
 import { setUserPermissions } from "@/lib/platform/companies";
 import * as people from "@/lib/platform/people";
 import { PLATFORM_PERMS, type PlatformActor } from "@/lib/platform/staff";
@@ -109,7 +109,7 @@ export async function seatAction(userId: string, companyId: string, f: FormData)
 export async function seatPermissionsAction(userId: string, companyId: string, f: FormData) {
   return run(async (by) => {
     const { actor, row } = await seat(by, userId, companyId);
-    await setUserPermissions(actor, row.id, permissionsFromForm(f));
+    await setUserPermissions(actor, row.id, permissionsFromForm(f), undefined, { maxDiscount: maxDiscountFromForm(f) });
   });
 }
 export async function seatNumbersAction(userId: string, companyId: string, f: FormData) {

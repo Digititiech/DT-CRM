@@ -39,36 +39,74 @@ export function formatMoney(n: number, cur: string, locale: "ar" | "en" = "ar") 
   return locale === "ar" ? `${num}\u00a0${currencySign(cur, "ar")}` : `${cur}\u00a0${num}`;
 }
 
-export type LineIn = { qty: string | number; unitPrice: string | number; discountPct?: string | number; taxRate?: string | number };
-export type LineOut = { net: number; tax: number; gross: number; discount: number };
+/** A line's discount is a percentage or, when `discountAmount` is above zero, a fixed amount off the whole line. */
+export type LineIn = { qty: string | number; unitPrice: string | number; discountPct?: string | number; discountAmount?: string | number; taxRate?: string | number };
+/** `net` is after the line's own discount; `share` is its part of the discount on the whole document; tax is on net − share. */
+export type LineOut = { net: number; share: number; tax: number; gross: number; discount: number };
+export type DocDiscount = { kind: "pct" | "amount"; value: string | number } | null | undefined;
 
 const rate = (v: string | number | undefined) => (v === undefined || v === "" ? 0 : Number(v));
 
-/**
- * One line: gross = qty × price, discount = gross × pct, net = gross − discount, tax = net × rate.
- * Each value is rounded to the currency's minor unit, line by line (as invoices print it).
- */
-export function calcLine(l: LineIn, cur: string, taxed: boolean): LineOut {
+/** One line before tax: gross = qty × price, minus its own discount. Rounded to the currency's minor unit. */
+function lineNet(l: LineIn, cur: string) {
   const qtyMilli = Math.round(Number(l.qty) * 1000);
   if (!Number.isFinite(qtyMilli) || qtyMilli <= 0) throw new Error("quantity must be more than zero");
   const price = toMinor(l.unitPrice, cur);
   if (price < 0) throw new Error("price cannot be negative");
-  const disc = rate(l.discountPct);
-  if (disc < 0 || disc > 100) throw new Error("discount must be between 0 and 100%");
-  const tr = taxed ? rate(l.taxRate) : 0;
-  if (tr < 0 || tr > 100) throw new Error("tax rate must be between 0 and 100%");
   const gross = Math.round((price * qtyMilli) / 1000);
-  const discount = Math.round((gross * disc) / 100);
-  const net = gross - discount;
-  const tax = Math.round((net * tr) / 100);
-  return { gross, discount, net, tax };
+  const fixed = toMinor(l.discountAmount, cur);
+  if (fixed < 0) throw new Error("discount cannot be negative");
+  if (fixed > gross) throw new Error("discount is more than the line");
+  const pct = rate(l.discountPct);
+  if (!(pct >= 0 && pct <= 100)) throw new Error("discount must be between 0 and 100%");
+  const discount = fixed > 0 ? fixed : Math.round((gross * pct) / 100);
+  return { gross, discount, net: gross - discount };
 }
 
-export function calcTotals(lines: LineIn[], cur: string, taxed: boolean) {
-  const out = lines.map((l) => calcLine(l, cur, taxed));
-  const subtotal = out.reduce((a, l) => a + l.gross, 0);
-  const discount = out.reduce((a, l) => a + l.discount, 0);
-  const tax = out.reduce((a, l) => a + l.tax, 0);
+/** Splits an amount over the lines by their size, to the last minor unit (the biggest remainders take what is left). */
+function split(amount: number, nets: number[]): number[] {
+  const sum = nets.reduce((a, n) => a + n, 0);
+  if (!amount || !sum) return nets.map(() => 0);
+  const exact = nets.map((n) => (amount * n) / sum);
+  const out = exact.map(Math.floor);
+  let left = amount - out.reduce((a, n) => a + n, 0);
+  for (const i of exact.map((e, i) => [e - Math.floor(e), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((x) => x[1])) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+/**
+ * The document's figures, in this order (order of 2027-01-02): each line's own discount, then the discount on the
+ * whole document spread over the lines, then tax, line by line, on what is left.
+ */
+export function calcTotals(lines: LineIn[], cur: string, taxed: boolean, off?: DocDiscount) {
+  const base = lines.map((l) => lineNet(l, cur));
+  const subtotal = base.reduce((a, l) => a + l.gross, 0);
+  const lineDiscount = base.reduce((a, l) => a + l.discount, 0);
+  const before = subtotal - lineDiscount;
+  let docDiscount = 0;
+  if (off?.kind === "amount") {
+    docDiscount = toMinor(off.value, cur);
+    if (docDiscount < 0) throw new Error("discount cannot be negative");
+    if (docDiscount > before) throw new Error("discount is more than the total");
+  } else if (off) {
+    const pct = rate(off.value);
+    if (!(pct >= 0 && pct <= 100)) throw new Error("discount must be between 0 and 100%");
+    docDiscount = Math.round((before * pct) / 100);
+  }
+  const shares = split(docDiscount, base.map((l) => l.net));
+  const out: LineOut[] = base.map((l, i) => {
+    const tr = taxed ? rate(lines[i].taxRate) : 0;
+    if (!(tr >= 0 && tr <= 100)) throw new Error("tax rate must be between 0 and 100%");
+    return { ...l, share: shares[i], tax: Math.round(((l.net - shares[i]) * tr) / 100) };
+  });
+  const discount = lineDiscount + docDiscount;
   const net = subtotal - discount;
-  return { lines: out, subtotal, discount, net, tax, total: net + tax };
+  const tax = out.reduce((a, l) => a + l.tax, 0);
+  /** All discounts together as a percentage of the prices: what an employee's cap is compared with. */
+  const discountPct = subtotal ? (discount * 100) / subtotal : 0;
+  return { lines: out, subtotal, lineDiscount, docDiscount, discount, discountPct, net, tax, total: net + tax };
 }

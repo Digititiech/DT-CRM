@@ -1,3 +1,4 @@
+import { numbersSummary } from "@/lib/inbox/number-summary";
 import { abilities, requireSettings } from "@/lib/guard";
 import { getLocale, getTranslations } from "next-intl/server";
 import { and, inArray, ne } from "drizzle-orm";
@@ -26,14 +27,13 @@ export default async function IntegrationsPage() {
     webhooks: hooks.filter((h) => h.active).length ? t("nHooks", { n: hooks.filter((h) => h.active).length }) : "",
   };
   const links = abilities(u).can("meta") ? (await listLinks(a)).assets : [];
-  const numbers = await withActor(a, (tx) => tx.select({ status: s.whatsappNumber.status, lastSyncAt: s.whatsappNumber.lastSyncAt, lastStatusAt: s.whatsappNumber.lastStatusAt }).from(s.whatsappNumber).where(and(inArray(s.whatsappNumber.type, [...QR_TYPES]), ne(s.whatsappNumber.status, "archive"))));
+  const { all: linkedNumbers, working: live } = await withActor(a, (tx) => numbersSummary(tx));
   // Meta can be linked only once its official app is ready for this company.
   const metaReady = moduleAccess(await metaAppStatus(), "messages", u.companyId) === "ready";
-  const live = numbers.filter((n) => syncState(n) === "ok").length;
   connected.meta = links.some((l) => l.status === "connected") ? t("nLinks", { n: links.filter((l) => l.status === "connected").length }) : "";
-  connected.whatsapp_qr = live ? t("nNumbers", { n: live }) : "";
+  connected.whatsapp_qr = live ? t("nNumbers", { n: live, all: linkedNumbers }) : "";
   // Set up inside the program but not linked yet, or linked and broken: said plainly, never as working.
-  const unlinked: Record<string, string> = { ...(connected.meta ? {} : { meta: t(links.length ? "brokenLink" : "notLinked") }), ...(live ? {} : { whatsapp_qr: t(numbers.length ? "brokenLink" : "notLinked") }) };
+  const unlinked: Record<string, string> = { ...(connected.meta ? {} : { meta: t(links.length ? "brokenLink" : "notLinked") }), ...(live ? {} : { whatsapp_qr: t(linkedNumbers ? "brokenLink" : "notLinked") }) };
   connected.zapier = connected.webhooks || connected.api;
   return (
     <div className="flex max-w-6xl flex-col gap-5">

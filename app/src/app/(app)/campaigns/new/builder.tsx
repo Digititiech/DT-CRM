@@ -316,6 +316,8 @@ export function CampaignBuilder({
   const calendarDays = !openDays.length ? 0 : daysNeeded <= openDays.length ? daysNeeded : Math.ceil(daysNeeded * (7 / openDays.length));
   const pickedNumber = numbers.find((n) => n.id === numberId);
   const shownText = lang === "ar" ? preview?.ar : preview?.en;
+  // The line customers can stop with; it follows the language they really get.
+  const stopLine = lang === "en" && bodyEn.trim() ? preview?.optOut?.en : preview?.optOut?.ar;
   const unknown = /\{\{[^}]+\}\}/.test(shownText ?? "");
   const kind = media ? kindOf(media.mime) : null;
   const time = new Intl.DateTimeFormat("ar-AE", { hour: "numeric", minute: "2-digit" }).format(new Date());
@@ -798,6 +800,7 @@ export function CampaignBuilder({
                   </div>
                 )}
                 {shownText && <div className="whitespace-pre-wrap break-words px-1.5 pt-0.5" dir="auto">{waText(shownText)}</div>}
+                {stopLine && <div className={`whitespace-pre-wrap break-words px-1.5 ${shownText ? "pt-4" : "pt-0.5"}`} dir="auto">{stopLine}</div>}
                 <div className="px-1.5 pb-0.5 text-end text-[10.5px] text-[#667781]" dir="ltr">{time} ✓✓</div>
               </div>
             )}
@@ -811,6 +814,7 @@ export function CampaignBuilder({
           )}
           {lang === "en" && !bodyEn && bodyAr && <p>{b("enFallback")}</p>}
           {unknown && <p className="text-danger">{b("unknownVar")}</p>}
+          {preview && (stopLine ? <p>{b("optOutAuto")} <Link href="/settings?tab=campaigns" className="text-brand underline">{b("optOutChange")}</Link></p> : <p className="text-danger">{b("optOutNone")} <Link href="/settings?tab=campaigns" className="underline">{b("optOutChange")}</Link></p>)}
         </div>
         <div className="mx-auto mt-4 grid w-[320px] grid-cols-[minmax(0,1fr)] gap-2 rounded-[14px] border border-line bg-surface p-3">
           <span className="text-sm font-semibold">{b("testTitle")}</span>

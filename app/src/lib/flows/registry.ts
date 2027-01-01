@@ -46,6 +46,8 @@ export const EVENTS = {
   "invoice.paid": docEvent("سداد فاتورة بالكامل", "Invoice paid", "عند سداد كامل قيمة الفاتورة", "When an invoice is paid in full"),
   "payment.received": { ...docEvent("تسجيل دفعة", "Payment recorded", "عند تسجيل أي دفعة، كاملة أو جزئية", "When any payment is recorded, full or partial"), refs: ["contact", "card", "doc", "payment"] },
   "credit_note.issued": docEvent("إصدار إشعار دائن", "Credit note issued", "عند إلغاء فاتورة بإشعار دائن", "When an invoice is cancelled with a credit note"),
+  "discount.requested": docEvent("طلب موافقة على خصم", "Discount approval asked", "عندما يطلب موظف موافقة المدير على خصم أعلى من سقفه", "When an employee asks a manager to approve a discount above their cap"),
+  "discount.decided": docEvent("الرد على طلب خصم", "Discount request answered", "عند موافقة المدير على الخصم أو رفضه", "When a manager approves or refuses the discount"),
   "delivery.confirmed": docEvent("تأكيد استلام", "Delivery confirmed", "عند تأكيد العميل استلام التسليم", "When the customer confirms a delivery"),
   "expense.created": { ar: "تسجيل مصروف", en: "Expense recorded", group: "finance", desc: { ar: "عند تسجيل مصروف جديد", en: "When a new expense is recorded" }, refs: [], feature: "finance" },
 } as const satisfies Record<string, EventDef>;

@@ -321,7 +321,7 @@ export const HANDLERS: Record<string, Handler> = {
   "PATCH /users/{id}/companies/{company_id}": async (c) => {
     const { p, seat, actor } = await seatOf(c);
     const b = c.body;
-    if (!["role", "preset", "active", "permissions", "number_ids", "default_number_id"].some((k) => has(b, k))) throw bad("send at least one field");
+    if (!["role", "preset", "active", "permissions", "number_ids", "default_number_id", "max_discount_pct"].some((k) => has(b, k))) throw bad("send at least one field");
     if (has(b, "preset") && has(b, "permissions")) throw bad("send preset or permissions, not both");
     const role = oneOf(text(b, "role"), ["admin", "agent"] as const, "role");
     const active = bool(b, "active");
@@ -336,7 +336,11 @@ export const HANDLERS: Record<string, Handler> = {
     const ids = list(b, "number_ids");
     if (active !== undefined && p.seats.length === 1) throw bad("this is their only company: use PATCH /users/{id} with active");
     if (role || active !== undefined) await updateUser(actor, seat.row.id, { role: role ?? (seat.row.role === "agent" ? "agent" : "admin"), active: active ?? seat.row.active, phone: seat.row.phone ?? "" });
-    if (perms) await setUserPermissions(actor, seat.row.id, perms);
+    if (perms || has(b, "max_discount_pct")) {
+      const cap = b.max_discount_pct === null ? null : has(b, "max_discount_pct") ? Number(b.max_discount_pct) : undefined;
+      if (typeof cap === "number" && !(cap >= 0 && cap <= 100)) throw bad("max_discount_pct is between 0 and 100, or null");
+      await setUserPermissions(actor, seat.row.id, perms ?? seat.row.permissions, undefined, { maxDiscount: cap });
+    }
     if (ids || has(b, "default_number_id")) {
       const cur = (await personOut(c, p.login.id)).companies.find((x) => x.company_id === seat.companyId)!;
       await setUserNumbers(actor, seat.row.id, ids ?? cur.number_ids ?? [], has(b, "default_number_id") ? (text(b, "default_number_id") ?? null) : seat.row.defaultNumberId);

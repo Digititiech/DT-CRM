@@ -150,15 +150,17 @@ export async function switchCompany(by: PlatformUser, sessionId: string, company
 }
 
 /** Company admin sets an employee's permission matrix (RLS keeps it inside the company). */
-export async function setUserPermissions(actor: Actor, userId: string, input: unknown, db: Db = getDb()): Promise<Permissions> {
+export async function setUserPermissions(actor: Actor, userId: string, input: unknown, db: Db = getDb(), more: { /** The employee's own discount cap in percent; null = the company's general one. */ maxDiscount?: number | null } = {}): Promise<Permissions> {
   if (actor.kind !== "system" && actor.role !== "admin") throw new Error("forbidden");
   const clean = sanitizePermissions(input);
+  const cap = more.maxDiscount;
+  if (typeof cap === "number" && !(cap >= 0 && cap <= 100)) throw new Error("the discount cap is between 0 and 100");
   await withActor(
     actor,
     async (tx) => {
-      const res = await tx.update(s.user).set({ permissions: clean, updatedAt: new Date() }).where(eq(s.user.id, userId)).returning({ id: s.user.id });
+      const res = await tx.update(s.user).set({ permissions: clean, ...(cap === undefined ? {} : { maxDiscountPct: cap === null ? null : String(cap) }), updatedAt: new Date() }).where(eq(s.user.id, userId)).returning({ id: s.user.id });
       if (!res.length) throw new Error("user not found");
-      await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "user", entityId: userId, action: "permissions", data: clean });
+      await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "user", entityId: userId, action: "permissions", data: cap === undefined ? clean : { ...clean, maxDiscount: cap } });
     },
     db,
   );

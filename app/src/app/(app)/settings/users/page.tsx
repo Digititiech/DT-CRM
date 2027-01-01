@@ -1,6 +1,6 @@
 import { requireSettings } from "@/lib/guard";
 import Link from "next/link";
-import { inArray } from "drizzle-orm";
+import { inArray, ne } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { actorOf } from "@/lib/auth";
 import { getDb, withActor } from "@/db/client";
@@ -20,7 +20,7 @@ export default async function Users() {
   const actor = actorOf(me);
   const [users, numbers, handlers] = await withActor(actor, async (tx) => [
     await tx.select().from(s.user).orderBy(s.user.name),
-    await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, ownerUserId: s.whatsappNumber.ownerUserId }).from(s.whatsappNumber),
+    await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, ownerUserId: s.whatsappNumber.ownerUserId }).from(s.whatsappNumber).where(ne(s.whatsappNumber.status, "archive")),
     await tx.select({ numberId: s.numberHandler.numberId, userId: s.numberHandler.userId }).from(s.numberHandler),
   ] as const);
   const withLogin = new Set(

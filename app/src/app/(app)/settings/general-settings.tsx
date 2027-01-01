@@ -408,6 +408,15 @@ function CampaignsCard({ initial }: { initial: CompanySettings["campaigns"] }) {
         <input value={words} onChange={(e) => setWords(e.target.value)} className={input} />
         <span className="text-xs text-muted">{t("campaigns_optOutHelp")}</span>
       </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(["optOutLineAr", "optOutLineEn"] as const).map((k) => (
+          <label key={k} className={label}>
+            <span className={nameCls}>{t(`campaigns_${k}`)}</span>
+            <input value={s.value[k]} maxLength={200} dir={k === "optOutLineEn" ? "ltr" : undefined} placeholder={t(`campaigns_${k}Ph`)} onChange={(e) => s.set({ [k]: e.target.value } as Partial<typeof initial>)} className={input} />
+          </label>
+        ))}
+      </div>
+      <p className="-mt-2 text-xs text-muted">{t("campaigns_optOutLineHelp")}</p>
     </Card>
   );
 }

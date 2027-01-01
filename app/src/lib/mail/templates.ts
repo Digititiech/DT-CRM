@@ -42,6 +42,20 @@ export function inviteEmail(v: { lang?: string | null; name: string; company: st
       );
 }
 
+/** A quote, invoice or reminder to a customer: the company's own words and a link. Nothing of the platform's in it. */
+export function documentEmail(v: { company: string; title: string; text: string; url: string }) {
+  const subject = `${v.title} | ${v.company}`;
+  const html = `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f6f7f9;font-family:Tahoma,Arial,sans-serif">
+<div style="max-width:560px;margin:24px auto;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:28px;text-align:right" dir="rtl">
+<p style="font-size:15px;font-weight:bold;color:#111827;margin:0 0 6px">${esc(v.company)}</p>
+<h1 style="font-size:20px;color:#111827;margin:0 0 16px">${esc(v.title)}</h1>
+${v.text ? `<p style="font-size:15px;line-height:1.8;color:#374151;white-space:pre-wrap">${esc(v.text)}</p>` : ""}
+<p style="margin:24px 0"><a href="${esc(v.url)}" style="background:#0f766e;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">عرض المستند</a></p>
+<p style="font-size:12px;color:#6b7280;word-break:break-all" dir="ltr">${esc(v.url)}</p>
+</div></body></html>`;
+  return { subject, html, text: [v.company, v.title, "", ...(v.text ? [v.text, ""] : []), v.url].join("\n") };
+}
+
 /** Someone with an account is added to another company: same email and password. */
 export function addedToCompanyEmail(v: { lang?: string | null; name: string; company: string; url: string }) {
   return L(v.lang) === "ar"

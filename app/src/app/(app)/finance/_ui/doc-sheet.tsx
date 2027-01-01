@@ -41,6 +41,11 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
   };
   const num = design.showLineNumbers;
   const showTax = doc.taxInvoice;
+  const anyOff = lines.some((l) => Number(l.discountPct) > 0 || Number(l.discountAmount) > 0);
+  // With a discount on the whole document, tax is worked out after it: each line shows its price, tax stays in the totals.
+  const docOff = toMinor(doc.docDiscount, cur);
+  const lineOff = toMinor(doc.discountTotal, cur) - docOff;
+  const lineTax = showTax && !docOff;
   const paid = toMinor(doc.paidTotal, cur);
   const total = toMinor(doc.total, cur);
   return (
@@ -107,10 +112,10 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
               <th className="px-2 py-2 text-start font-medium">{t("ed_desc")}</th>
               <th className="px-2 py-2 text-end font-medium">{t("ed_qty")}</th>
               <th className="px-2 py-2 text-end font-medium">{t("ed_price")}</th>
-              {lines.some((l) => Number(l.discountPct) > 0) && <th className="px-2 py-2 text-end font-medium">{t("ed_disc")}</th>}
+              {anyOff && <th className="px-2 py-2 text-end font-medium">{t("ed_disc")}</th>}
               {showTax && <th className="px-2 py-2 text-end font-medium">{t("ed_tax")}</th>}
-              {showTax && <th className="px-2 py-2 text-end font-medium">{t("vat")}</th>}
-              <th className="px-2 py-2 text-end font-medium">{t(showTax ? "ed_lineTotalVat" : "ed_lineTotal")}</th>
+              {lineTax && <th className="px-2 py-2 text-end font-medium">{t("vat")}</th>}
+              <th className="px-2 py-2 text-end font-medium">{t(lineTax ? "ed_lineTotalVat" : "ed_lineTotal")}</th>
             </tr>
           </thead>
           <tbody>
@@ -120,10 +125,10 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
                 <td className="stack-main whitespace-pre-wrap px-2 py-2.5 max-md:font-semibold">{l.description}</td>
                 <td dir="ltr" data-label={t("ed_qty")} className="px-2 py-2.5 text-end tabular-nums">{Number(l.qty)}</td>
                 <td dir="ltr" data-label={t("ed_price")} className="px-2 py-2.5 text-end tabular-nums">{m(l.unitPrice)}</td>
-                {lines.some((x) => Number(x.discountPct) > 0) && <td dir="ltr" data-label={t("ed_disc")} className="px-2 py-2.5 text-end tabular-nums">{Number(l.discountPct) ? `${Number(l.discountPct)}%` : "—"}</td>}
+                {anyOff && <td dir="ltr" data-label={t("ed_disc")} className="px-2 py-2.5 text-end tabular-nums">{Number(l.discountAmount) ? m(l.discountAmount) : Number(l.discountPct) ? `${Number(l.discountPct)}%` : "—"}</td>}
                 {showTax && <td dir="ltr" data-label={t("ed_tax")} className="px-2 py-2.5 text-end tabular-nums">{Number(l.taxRate)}%</td>}
-                {showTax && <td dir="ltr" data-label={t("vat")} className="px-2 py-2.5 text-end tabular-nums">{m(l.tax)}</td>}
-                <td dir="ltr" data-label={t(showTax ? "ed_lineTotalVat" : "ed_lineTotal")} className="px-2 py-2.5 text-end font-medium tabular-nums">{m(toMinor(l.net, cur) + (showTax ? toMinor(l.tax, cur) : 0))}</td>
+                {lineTax && <td dir="ltr" data-label={t("vat")} className="px-2 py-2.5 text-end tabular-nums">{m(l.tax)}</td>}
+                <td dir="ltr" data-label={t(lineTax ? "ed_lineTotalVat" : "ed_lineTotal")} className="px-2 py-2.5 text-end font-medium tabular-nums">{m(toMinor(l.net, cur) + (lineTax ? toMinor(l.tax, cur) : 0))}</td>
               </tr>
             ))}
           </tbody>
@@ -150,10 +155,16 @@ export async function DocSheet({ doc, lines, locale, sourceNumber, design, asset
         {!isDelivery && <dl className="ms-auto grid w-full grid-cols-2 gap-x-6 sm:w-auto sm:min-w-64 gap-y-1.5">
           <dt className="text-gray-500">{t("subtotal")}</dt>
           <dd dir="ltr" className="text-end tabular-nums">{m(doc.subtotal)}</dd>
-          {toMinor(doc.discountTotal, cur) > 0 && (
+          {lineOff > 0 && (
             <>
-              <dt className="text-gray-500">{t("discount")}</dt>
-              <dd dir="ltr" className="text-end tabular-nums">-{m(doc.discountTotal)}</dd>
+              <dt className="text-gray-500">{t(docOff ? "dc_lines" : "discount")}</dt>
+              <dd dir="ltr" className="text-end tabular-nums">-{m(lineOff)}</dd>
+            </>
+          )}
+          {docOff > 0 && (
+            <>
+              <dt className="text-gray-500">{t(lineOff ? "dc_doc" : "discount")}{doc.discountKind === "pct" ? <bdi dir="ltr"> {Number(doc.discountValue)}%</bdi> : null}</dt>
+              <dd dir="ltr" className="text-end tabular-nums">-{m(docOff)}</dd>
             </>
           )}
           {showTax && (

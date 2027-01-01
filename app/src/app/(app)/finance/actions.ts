@@ -1,10 +1,15 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { getLocale } from "next-intl/server";
-import { actorOf } from "@/lib/auth";
+import { actorOf, getSessionUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/admin/guard";
+import { can } from "@/lib/permissions/features";
 import { assertExtra, assertFeature } from "@/lib/guard";
 import { finErr } from "@/lib/finance/errors";
 import * as fin from "@/lib/finance/service";
+import { askDiscount, decideDiscount } from "@/lib/finance/discount";
+import { sendDoc, sendDraft } from "@/lib/finance/sending";
+import { getDates } from "@/lib/dates-server";
 import { saveFinanceSettings } from "@/lib/finance/settings";
 import { searchCustomers } from "@/lib/inbox/service";
 import { baseUrl } from "@/lib/mail/password-links";
@@ -25,13 +30,35 @@ export async function findCustomersAction(q: string) {
   return (await searchCustomers(a, q, 8)).map((c) => ({ id: c.id, name: c.name, phone: c.phone }));
 }
 
-export async function saveDocAction(v: fin.DraftInput, issue: boolean): Promise<Result<{ id: string }>> {
+export async function saveDocAction(v: fin.DraftInput, issue: boolean, askApproval = false): Promise<Result<{ id: string }>> {
   try {
     const a = await write();
     const id = await fin.saveDraft(a, v);
     if (issue) await fin.issueDoc(a, id);
+    else if (askApproval) await askDiscount(a, id, v.discountReason ?? "");
     done();
     return { ok: true, data: { id } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** A draft's discount above the employee's cap: ask a manager, and the manager's answer. */
+export async function askDiscountAction(id: string, reason: string): Promise<Result> {
+  try {
+    await askDiscount(await write(), id, reason);
+    done(`/finance/docs/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function decideDiscountAction(id: string, v: { ok: boolean; pct: number; note?: string }): Promise<Result> {
+  try {
+    await decideDiscount(await write(), id, v);
+    done(`/finance/docs/${id}`);
+    return { ok: true };
   } catch (e) {
     return fail(e);
   }
@@ -118,11 +145,17 @@ export async function creditNoteAction(id: string, reason: string): Promise<Resu
   }
 }
 
-export async function sendWhatsAppAction(id: string): Promise<Result> {
+/** What the send panel shows first. */
+export async function sendDraftAction(id: string) {
+  return sendDraft(await write(), id);
+}
+
+/** Sends a document or a reminder after the person confirmed its exact words. */
+export async function sendDocAction(id: string, v: Parameters<typeof sendDoc>[2]): Promise<Result<{ at: string | null }>> {
   try {
-    await fin.sendDocWhatsApp(await write(), id, baseUrl());
+    const r = await sendDoc(await write(), id, v, baseUrl());
     done(`/finance/docs/${id}`);
-    return { ok: true };
+    return { ok: true, data: { at: r.at ? (await getDates()).at(r.at) : null } };
   } catch (e) {
     return fail(e);
   }
@@ -189,11 +222,12 @@ export async function financeSettingsAction(f: FormData): Promise<Result> {
       const has = (k: string) => f.has(k);
       const g = (k: string, d: string) => (has(k) ? String(f.get(k) ?? "") : d);
       const n = (k: string, d: number) => (has(k) ? Number(f.get(k) || 0) : d);
+      // Unanswered stays unanswered: saving the tab never decides it for the company.
+      const vat = f.get("vatStatus") === "registered" ? "registered" : f.get("vatStatus") === "not_registered" ? "not_registered" : null;
       await saveFinanceSettings(tx, {
         ...cur,
-        // a checkbox is only sent when ticked: its tab sends a marker so unticking is seen
-        vatRegistered: has("vatRegistered__shown") ? f.get("vatRegistered") === "on" : cur.vatRegistered,
-        vatStatus: has("vatRegistered__shown") ? (f.get("vatRegistered") === "on" ? "registered" : "not_registered") : cur.vatStatus,
+        vatRegistered: vat ? vat === "registered" : cur.vatRegistered,
+        vatStatus: vat ?? cur.vatStatus,
         trn: g("trn", cur.trn),
         defaultTaxRate: n("defaultTaxRate", cur.defaultTaxRate),
         quotePrefix: g("quotePrefix", cur.quotePrefix),
@@ -209,6 +243,8 @@ export async function financeSettingsAction(f: FormData): Promise<Result> {
         whatsappText: g("whatsappText", cur.whatsappText),
         deliveryTerms: g("deliveryTerms", cur.deliveryTerms),
         receiptNote: g("receiptNote", cur.receiptNote),
+        reminderText: g("reminderText", cur.reminderText),
+        discountCap: has("discountCap") ? (String(f.get("discountCap")).trim() === "" ? null : Number(f.get("discountCap"))) : cur.discountCap,
         quoteAcceptance: (g("quoteAcceptance", cur.quoteAcceptance) || "any") as typeof cur.quoteAcceptance,
         deliveryConfirm: (g("deliveryConfirm", cur.deliveryConfirm) || "any") as typeof cur.deliveryConfirm,
       });
@@ -224,7 +260,10 @@ export async function financeSettingsAction(f: FormData): Promise<Result> {
 /** The one-page setup before the first document: company name and country, VAT, numbering. */
 export async function financeSetupAction(v: SetupValues): Promise<Result> {
   try {
-    const a = await admin();
+    const u = await getSessionUser();
+    // A company whose package has no finance still says its country and name in the guided setup.
+    const withFinance = !!u && can(u, u.companyFeatures, "finance", "write");
+    const a = withFinance ? await admin() : actorOf(await requireAdmin("company"));
     const { getFinanceSettings } = await import("@/lib/finance/settings");
     const { getCompanySettings, saveSection } = await import("@/lib/settings/company");
     const cs = await withActor(a, (tx) => getCompanySettings(tx));
@@ -234,7 +273,7 @@ export async function financeSetupAction(v: SetupValues): Promise<Result> {
     if (renamed || moved) await assertFeature("company", "write");
     if (moved) await saveSection(a, "region", { ...cs.region, country: v.country, ...(v.country === "OTHER" ? {} : { currency: COUNTRY[v.country]?.currency, timeZone: COUNTRY[v.country]?.timeZone }) });
     if (renamed) await saveSection(a, "company", { ...cs.company, ...names });
-    await withActor(a, async (tx) => {
+    if (withFinance) await withActor(a, async (tx) => {
       const cur = await getFinanceSettings(tx);
       const on = v.vatStatus === "registered";
       await saveFinanceSettings(tx, { ...cur, vatRegistered: on, vatStatus: on ? "registered" : "not_registered", trn: on ? String(v.trn ?? "") : cur.trn, defaultTaxRate: on ? Number(v.rate) : cur.defaultTaxRate, quotePrefix: v.quotePrefix, invoicePrefix: v.invoicePrefix, creditPrefix: v.creditPrefix });

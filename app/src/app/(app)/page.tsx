@@ -11,7 +11,8 @@ import { QR_TYPES } from "@/lib/channels";
 import { syncState } from "@/lib/inbox/sync";
 import { nowMs } from "@/lib/ui/time";
 import { Icon } from "@/components/icons";
-import { setupProgress } from "@/lib/getting-started";
+import { redirect } from "next/navigation";
+import { guideNeeded, setupProgress } from "@/lib/getting-started";
 import { SetupCard } from "./setup-card";
 import { freshHref, newTodayByType } from "@/lib/work/fresh";
 
@@ -20,6 +21,7 @@ export default async function Home() {
   const user = await requireUser();
   const ab = abilities(user);
   const actor = actorOf(user);
+  if (user.role === "admin" && !user.companyIsDemo && !user.actingAsPlatform && !user.companyIsOperator && (await guideNeeded(actor))) redirect("/start");
   const t = await getTranslations("home");
   const fmt = await getFormatter();
   const dt = await getDates();
@@ -58,7 +60,7 @@ export default async function Home() {
         )}
       </div>
 
-      {setup && <SetupCard done={setup} open={(f) => ab.can(f, "write")} />}
+      {setup && <SetupCard done={setup.done} region={setup.region} open={(f) => ab.can(f, "write")} />}
 
       {down.map((n) => (
         <div key={n.id} role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -115,7 +117,10 @@ export default async function Home() {
         )}
         <div className="flex min-w-0 flex-[2_1_300px] flex-col gap-4">
           <section className="flex flex-col gap-2 rounded-[14px] border border-line bg-surface px-[18px] py-4">
-            <h2 className="mb-1 text-[15px] font-bold">{t("numbers")}</h2>
+            <h2 className="mb-1 flex flex-wrap items-baseline justify-between gap-2 text-[15px] font-bold">
+              {t("numbers")}
+              {d.numbers.some(isQr) && <span className="text-xs font-normal text-gray-600">{t("numbersWorking", { n: d.numbers.filter((n) => isQr(n) && syncState(n, now) === "ok").length, all: d.numbers.filter(isQr).length })}</span>}
+            </h2>
             {d.numbers.length === 0 && (
               <p className="text-sm text-muted">
                 {t("noNumbers")}

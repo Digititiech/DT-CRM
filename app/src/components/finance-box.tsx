@@ -14,6 +14,7 @@ export async function FinanceBox({ actor, contactId, workItemId, canWrite }: { a
     <section aria-labelledby="fin-box" className="rounded-lg border border-line bg-surface p-4">
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h2 id="fin-box" className="flex-1 font-semibold">{t("box_title")}</h2>
+        {contactId && <Link href={`/finance/statement/${contactId}`} className="text-sm text-brand">{t("stm_title")}</Link>}
         {canWrite && (
           <>
             <Link href={`/finance/new?kind=quote&${qs}`} className="text-sm text-brand">+ {t("kind_quote")}</Link>

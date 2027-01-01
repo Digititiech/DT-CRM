@@ -1,5 +1,5 @@
 import { SYNC_LATE_MINUTES, syncState } from "@/lib/inbox/sync";
-import { QR_TYPES } from "@/lib/channels";
+import { isNumber } from "@/lib/inbox/number-summary";
 import { getDates } from "@/lib/dates-server";
 import { requireSettings } from "@/lib/guard";
 import { eq, ne, inArray } from "drizzle-orm";
@@ -19,7 +19,7 @@ export default async function Numbers() {
   const t = await getTranslations("settings");
   const dt = await getDates();
   const { numbers, users, handlers } = await withActor(actorOf(u), async (tx) => ({
-    numbers: await tx.select().from(s.whatsappNumber).where(inArray(s.whatsappNumber.type, [...QR_TYPES])).orderBy(s.whatsappNumber.createdAt),
+    numbers: await tx.select().from(s.whatsappNumber).where(isNumber).orderBy(s.whatsappNumber.createdAt),
     users: await tx.select({ id: s.user.id, name: s.user.name }).from(s.user).where(eq(s.user.active, true)).orderBy(s.user.name),
     handlers: await tx.select().from(s.numberHandler),
   }));
@@ -55,10 +55,12 @@ export default async function Numbers() {
     );
   };
 
-  const liveCount = numbers.filter((n) => n.status !== "archive").length;
+  const liveCount = numbers.length;
+  const working = numbers.filter((n) => syncState(n) === "ok").length;
   return (
     <div className="space-y-8">
       {liveCount === 0 && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t("noLiveNumbers")}</p>}
+      {liveCount > 0 && <p className={`text-sm font-semibold ${working < liveCount ? "text-amber-800" : "text-emerald-800"}`}>{t("numbersWorking", { n: working, all: liveCount })}</p>}
       <ul className="space-y-4">
         {numbers.filter((n) => n.status !== "archive").map((n) => (
           <li key={n.id} className="rounded-lg border border-line bg-surface p-4">

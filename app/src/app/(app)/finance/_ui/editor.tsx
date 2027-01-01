@@ -5,10 +5,12 @@ import { DateInput } from "@/components/date-input";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { calcTotals, formatMoney } from "@/lib/finance/money";
+import { calcTotals, currencySign, formatMoney } from "@/lib/finance/money";
+import { finErr } from "@/lib/finance/errors";
 import { findCustomersAction, saveDocAction } from "../actions";
 
-type Line = { key: number; description: string; qty: string; unitPrice: string; discountPct: string; taxRate: string; itemId: string | null };
+type Off = "pct" | "amount";
+type Line = { key: number; description: string; qty: string; unitPrice: string; off: Off; discount: string; taxRate: string; itemId: string | null };
 type Item = { id: string; name: string; description: string | null; price: string; taxRate: string; unit: string | null };
 type Customer = { id: string; name: string | null; phone: string };
 export type EditorInit = {
@@ -25,14 +27,20 @@ export type EditorInit = {
   terms: string;
   buyerTrn: string;
   buyerAddress: string;
+  discount: { kind: Off; value: string };
+  discountReason: string;
 };
 
 const field = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand";
 let seq = 1;
-const blank = (rate: string): Line => ({ key: seq++, description: "", qty: "1", unitPrice: "", discountPct: "0", taxRate: rate, itemId: null });
+const blank = (rate: string): Line => ({ key: seq++, description: "", qty: "1", unitPrice: "", off: "pct", discount: "", taxRate: rate, itemId: null });
+
+const lineIn = (l: Line) => ({ qty: l.qty, unitPrice: l.unitPrice || "0", discountPct: l.off === "pct" ? l.discount || "0" : "0", discountAmount: l.off === "amount" ? l.discount || "0" : "0", taxRate: l.taxRate || "0" });
+/** The largest discount this person gives alone; `okPct` is what a manager already approved on this draft. */
+export type DiscountRule = { cap: number | null; okPct: number | null };
 
 /** Quote and invoice editor: customer, lines from the catalog or typed, live totals. Totals are recomputed on the server. */
-export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, admin }: { gaps: SetupGap[]; admin: boolean; init: EditorInit; items: Item[]; taxed: boolean; defaultRate: number; currency: string }) {
+export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, admin, rule, vatUnset }: { gaps: SetupGap[]; admin: boolean; rule: DiscountRule; vatUnset: boolean; init: EditorInit; items: Item[]; taxed: boolean; defaultRate: number; currency: string }) {
   const t = useTranslations("finance");
   const locale = useLocale();
   const router = useRouter();
@@ -42,6 +50,8 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
   const [found, setFound] = useState<{ q: string; rows: Customer[] } | null>(null);
   const [lines, setLines] = useState<Line[]>(init.lines.length ? init.lines.map((l) => ({ ...l, key: seq++ })) : [blank(String(defaultRate))]);
   const [v, setV] = useState({ issueDate: init.issueDate, dueDate: init.dueDate, validUntil: init.validUntil, notes: init.notes, terms: init.terms, buyerTrn: init.buyerTrn, buyerAddress: init.buyerAddress });
+  const [off, setOff] = useState(init.discount);
+  const [reason, setReason] = useState(init.discountReason);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
 
@@ -53,19 +63,21 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
   }, [q]);
   const results = found && found.q === q.trim() ? found.rows : [];
 
-  const totals = useMemo(() => {
+  const { totals, bad } = useMemo(() => {
     try {
       const ok = lines.filter((l) => l.unitPrice !== "" && Number(l.qty) > 0);
-      return ok.length ? calcTotals(ok, currency, taxed) : null;
-    } catch {
-      return null;
+      return { totals: ok.length ? calcTotals(ok.map(lineIn), currency, taxed, off) : null, bad: null };
+    } catch (e) {
+      return { totals: null, bad: finErr((e as Error).message, locale) };
     }
-  }, [lines, currency, taxed]);
+  }, [lines, currency, taxed, off, locale]);
+  const pct = totals ? Math.round(totals.discountPct * 100) / 100 : 0;
+  const over = rule.cap !== null && !!totals && totals.discountPct > rule.cap + 0.0001 && !(rule.okPct !== null && totals.discountPct <= rule.okPct + 0.0001);
   const lineAmount = (l: Line) => {
     try {
       if (l.unitPrice === "" || !(Number(l.qty) > 0)) return null;
-      const r = calcTotals([l], currency, taxed);
-      return r.net + r.tax;
+      const r = calcTotals([lineIn(l)], currency, taxed);
+      return totals?.docDiscount ? r.net : r.net + r.tax;
     } catch {
       return null;
     }
@@ -77,8 +89,9 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
     if (it) set(key, { itemId: it.id, description: it.description ? `${it.name} — ${it.description}` : it.name, unitPrice: String(Number(it.price)), taxRate: String(Number(it.taxRate)) });
   };
 
-  const save = (issue: boolean) => {
+  const save = (issue: boolean, ask = false) => {
     setError(null);
+    if (ask && !reason.trim()) return setError(t("dc_needReason"));
     if (!customer) return setError(t("ed_customerSearch"));
     start(async () => {
       const r = await saveDocAction(
@@ -87,7 +100,9 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
           kind: init.kind,
           contactId: customer.id,
           workItemId: init.workItemId,
-          lines: lines.filter((l) => l.description.trim() || l.unitPrice !== "").map((l) => ({ description: l.description, qty: l.qty, unitPrice: l.unitPrice || "0", discountPct: l.discountPct || "0", taxRate: l.taxRate || "0", itemId: l.itemId })),
+          lines: lines.filter((l) => l.description.trim() || l.unitPrice !== "").map((l) => ({ ...lineIn(l), description: l.description, itemId: l.itemId })),
+          discount: { kind: off.kind, value: off.value || "0" },
+          discountReason: reason,
           issueDate: v.issueDate || null,
           dueDate: v.dueDate || null,
           validUntil: v.validUntil || null,
@@ -97,6 +112,7 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
           buyerAddress: v.buyerAddress,
         },
         issue,
+        ask,
       );
       if (!r.ok) {
         setConfirm(false);
@@ -157,21 +173,21 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
 
       <section className="rounded-[14px] border border-line bg-surface p-4">
         <h3 className="mb-3 font-semibold">{t("ed_lines")}</h3>
-        {!taxed && <p className="mb-3 text-xs text-subtle">{t("ed_noVat")}</p>}
-        <div className="hidden grid-cols-[1fr_80px_120px_80px_80px_120px_32px] gap-2 px-1 pb-1 text-xs text-muted md:grid">
+        {!taxed && <p className={`mb-3 text-xs ${vatUnset ? "text-amber-800" : "text-subtle"}`}>{t(vatUnset ? "ed_vatUnset" : "ed_noVat")}</p>}
+        <div className="hidden grid-cols-[1fr_80px_110px_130px_70px_120px_32px] gap-2 px-1 pb-1 text-xs text-muted md:grid">
           <span>{t("ed_desc")}</span>
           <span>{t("ed_qty")}</span>
           <span>{t("ed_price")}</span>
           <span>{t("ed_disc")}</span>
           <span>{taxed ? t("ed_tax") : ""}</span>
-          <span className="text-end">{t(taxed ? "ed_lineTotalVat" : "ed_lineTotal")}</span>
+          <span className="text-end">{t(taxed && !totals?.docDiscount ? "ed_lineTotalVat" : "ed_lineTotal")}</span>
           <span />
         </div>
         <ul className="flex flex-col gap-3 md:gap-2">
           {lines.map((l, i) => {
             const amt = lineAmount(l);
             return (
-              <li key={l.key} className="grid grid-cols-2 gap-2 rounded-[10px] border border-line-soft p-2 md:grid-cols-[1fr_80px_120px_80px_80px_120px_32px] md:items-center md:border-0 md:p-0">
+              <li key={l.key} className="grid grid-cols-2 gap-2 rounded-[10px] border border-line-soft p-2 md:grid-cols-[1fr_80px_110px_130px_70px_120px_32px] md:items-center md:border-0 md:p-0">
                 <div className="col-span-2 flex gap-1.5 md:col-span-1">
                   <input aria-label={`${t("ed_desc")} ${i + 1}`} value={l.description} onChange={(e) => set(l.key, { description: e.target.value, itemId: null })} className={field} placeholder={t("ed_desc")} />
                   {items.length > 0 && (
@@ -185,7 +201,7 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
                 </div>
                 <label className="flex flex-col gap-0.5 text-[11px] text-muted"><span className="md:sr-only">{t("ed_qty")}</span><input aria-label={t("ed_qty")} inputMode="decimal" dir="ltr" value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} className={field} /></label>
                 <label className="flex flex-col gap-0.5 text-[11px] text-muted"><span className="md:sr-only">{t("ed_price")}</span><input aria-label={t("ed_price")} inputMode="decimal" dir="ltr" value={l.unitPrice} onChange={(e) => set(l.key, { unitPrice: e.target.value })} className={field} placeholder="0" /></label>
-                <label className="flex flex-col gap-0.5 text-[11px] text-muted"><span className="md:sr-only">{t("ed_disc")}</span><input aria-label={t("ed_disc")} inputMode="decimal" dir="ltr" value={l.discountPct} onChange={(e) => set(l.key, { discountPct: e.target.value })} className={field} /></label>
+                <div className="flex flex-col gap-0.5 text-[11px] text-muted"><span className="md:sr-only">{t("ed_disc")}</span><OffInput label={`${t("ed_disc")} ${i + 1}`} kind={l.off} value={l.discount} currency={currency} onChange={(off, discount) => set(l.key, { off, discount })} /></div>
                 {taxed ? <label className="flex flex-col gap-0.5 text-[11px] text-muted"><span className="md:sr-only">{t("ed_tax")}</span><input aria-label={t("ed_tax")} inputMode="decimal" dir="ltr" value={l.taxRate} onChange={(e) => set(l.key, { taxRate: e.target.value })} className={field} /></label> : <span className="hidden md:block" />}
                 <span dir="ltr" className="self-center text-end text-sm tabular-nums">{amt === null ? "—" : money(amt)}</span>
                 <button type="button" aria-label={t("ed_remove")} disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="h-8 w-8 self-center rounded-lg text-lg text-muted hover:bg-red-50 hover:text-red-700 disabled:opacity-30">×</button>
@@ -197,10 +213,21 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
         <dl className="ms-auto mt-4 grid max-w-sm grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
           <dt className="text-muted">{t("subtotal")}</dt>
           <dd dir="ltr" className="text-end tabular-nums">{totals ? money(totals.subtotal) : "—"}</dd>
+          {!!totals?.lineDiscount && (
+            <>
+              <dt className="text-muted">{t("dc_lines")}</dt>
+              <dd dir="ltr" className="text-end tabular-nums">-{money(totals.lineDiscount)}</dd>
+            </>
+          )}
+          <dt className="self-center text-muted">{t("dc_doc")}</dt>
+          <dd className="flex flex-col items-end gap-1">
+            <OffInput label={t("dc_doc")} kind={off.kind} value={off.value} currency={currency} onChange={(kind, value) => setOff({ kind, value })} />
+            {!!totals?.docDiscount && <span dir="ltr" className="tabular-nums">-{money(totals.docDiscount)}</span>}
+          </dd>
           {!!totals?.discount && (
             <>
-              <dt className="text-muted">{t("discount")}</dt>
-              <dd dir="ltr" className="text-end tabular-nums">-{money(totals.discount)}</dd>
+              <dt className="text-muted">{t("net")}</dt>
+              <dd dir="ltr" className="text-end tabular-nums">{money(totals.net)}</dd>
             </>
           )}
           {taxed && (
@@ -212,6 +239,16 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
           <dt className="border-t border-line pt-1.5 font-semibold">{t("total")}</dt>
           <dd dir="ltr" className="border-t border-line pt-1.5 text-end text-base font-bold tabular-nums">{totals ? money(totals.total) : "—"}</dd>
         </dl>
+        {bad && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{bad}</p>}
+        {!!totals?.discount && (
+          <div className={`mt-4 flex flex-col gap-2 rounded-[10px] border p-3 text-sm ${over ? "border-amber-300 bg-amber-50" : "border-line-soft bg-background"}`}>
+            <p className={over ? "font-semibold text-amber-950" : "text-muted"}>{over ? t("dc_over", { pct, cap: rule.cap! }) : rule.cap !== null ? t("dc_within", { pct, cap: rule.cap }) : t("dc_total", { pct })}</p>
+            <label className="flex flex-col gap-1">
+              {t(over ? "dc_reasonMust" : "dc_reason")}
+              <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} className={field} />
+            </label>
+          </div>
+        )}
       </section>
 
       <section className="grid gap-4 rounded-[14px] border border-line bg-surface p-4 md:grid-cols-3">
@@ -253,10 +290,29 @@ export function DocEditor({ init, items, taxed, defaultRate, currency, gaps, adm
       ) : (
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" disabled={pending} onClick={() => save(false)} className="h-10 rounded-[10px] border border-line bg-surface px-4 text-sm font-semibold hover:bg-background disabled:opacity-60">{t("ed_saveDraft")}</button>
+          {over ? (
+            <button type="button" disabled={pending || !customer || !totals} onClick={() => save(false, true)} className="h-10 rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink disabled:opacity-60">{t("dc_saveAsk")}</button>
+          ) : (
           <button type="button" disabled={pending || !customer || !totals || gaps.length > 0} title={gaps.length ? t("setup.blocked") : undefined} onClick={() => setConfirm(true)} className="h-10 rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink disabled:opacity-60">{t("ed_saveIssue")}</button>
+          )}
         </div>
       )}
     </div>
   );
 }
 
+
+/** A discount typed as a percentage or as money: one box with its kind beside it. */
+function OffInput({ label, kind, value, currency, onChange }: { label: string; kind: Off; value: string; currency: string; onChange: (kind: Off, value: string) => void }) {
+  const t = useTranslations("finance");
+  const locale = useLocale();
+  return (
+    <span dir="ltr" className="flex h-10 w-full min-w-28 overflow-hidden rounded-[10px] border border-line bg-surface focus-within:border-brand">
+      <input aria-label={label} inputMode="decimal" value={value} placeholder="0" onChange={(e) => onChange(kind, e.target.value)} className="min-w-0 flex-1 px-2.5 text-sm text-foreground outline-none" />
+      <select aria-label={`${label}: ${t("dc_kind")}`} value={kind} onChange={(e) => onChange(e.target.value as Off, value)} className="shrink-0 border-s border-line bg-line-soft px-1 text-xs text-foreground">
+        <option value="pct">%</option>
+        <option value="amount">{currencySign(currency, locale)}</option>
+      </select>
+    </span>
+  );
+}

@@ -14,3 +14,10 @@ export function permissionsFromForm(f: FormData): Permissions {
   }
   return perms;
 }
+
+/** The employee's own discount cap typed beside the matrix; empty = the company's general cap. */
+export function maxDiscountFromForm(f: FormData): number | null | undefined {
+  if (!f.has("maxDiscount")) return undefined;
+  const v = String(f.get("maxDiscount")).trim();
+  return v === "" ? null : Number(v);
+}

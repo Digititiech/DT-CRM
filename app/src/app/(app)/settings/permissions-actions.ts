@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { actorOf } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin/guard";
-import { permissionsFromForm } from "@/lib/permissions/form";
+import { maxDiscountFromForm, permissionsFromForm } from "@/lib/permissions/form";
 import { setUserPermissions } from "@/lib/platform/companies";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -10,7 +10,7 @@ type Result = { ok: true } | { ok: false; error: string };
 export async function savePermissionsAction(userId: string, f: FormData): Promise<Result> {
   try {
     const a = actorOf(await requireAdmin("users"));
-    await setUserPermissions(a, userId, permissionsFromForm(f));
+    await setUserPermissions(a, userId, permissionsFromForm(f), undefined, { maxDiscount: maxDiscountFromForm(f) });
     revalidatePath(`/settings/users/${userId}`);
     return { ok: true };
   } catch (e) {

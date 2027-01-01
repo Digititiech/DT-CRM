@@ -15,7 +15,7 @@ export type TableClass = "customer" | "own" | "admin" | "config" | "ledger" | "s
 export const TABLES: Record<string, TableClass> = {
   contact: "customer", contact_phone: "customer", contact_follower: "customer", contact_tag: "customer",
   conversation: "customer", message: "customer", work_item: "customer", work_item_note: "customer", work_item_watcher: "customer",
-  form_submission: "customer", fin_doc: "customer", fin_doc_line: "customer", fin_payment: "customer",
+  form_submission: "customer", fin_doc: "customer", fin_doc_line: "customer", fin_payment: "customer", fin_sent: "customer",
   task: "own", notification: "own", notification_pref: "own", push_subscription: "own", conversation_star: "own", contact_list: "own",
   api_key: "admin", audit_log: "admin", automation_job: "admin", automation_rule: "admin", campaign: "admin", campaign_recipient: "admin",
   email_account: "admin", flow: "admin", flow_run: "admin", flow_step_log: "admin", flow_version: "admin", import_map: "admin",

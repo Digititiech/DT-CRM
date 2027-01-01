@@ -4,10 +4,11 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { confirmDeliveryAction, creditNoteAction, deleteDraftAction, issueAction, voidDeliveryAction, paymentAction, quoteOutcomeAction, sendWhatsAppAction, toInvoiceAction, voidPaymentAction } from "../../actions";
+import { confirmDeliveryAction, creditNoteAction, deleteDraftAction, issueAction, voidDeliveryAction, paymentAction, quoteOutcomeAction, toInvoiceAction, voidPaymentAction } from "../../actions";
+import { SendPanel } from "./send-panel";
 
 type R = { ok: true; data?: { id: string } } | { ok: false; error: string };
-type Panel = null | "issue" | "delete" | "reject" | "received" | "voidDelivery" | "pay" | "credit" | { voidPayment: string };
+type Panel = null | "send" | "remind" | "issue" | "delete" | "reject" | "received" | "voidDelivery" | "pay" | "credit" | { voidPayment: string };
 
 const btn = "h-9 rounded-[10px] border border-line bg-surface px-3 text-sm hover:bg-background disabled:opacity-60";
 const primary = "h-9 rounded-[10px] bg-brand px-3 text-sm font-semibold text-brand-ink disabled:opacity-60";
@@ -30,6 +31,10 @@ export type DocActionsProps = {
   invoiceId: string | null;
   /** The company has not finished its invoicing setup: a draft cannot be issued. */
   blocked: boolean;
+  /** A discount above this person's cap is waiting for a manager. */
+  needsApproval: boolean;
+  /** When the customer was last reminded to pay. */
+  lastReminder: string | null;
 };
 
 /** Everything that can be done to a document, shown only when it applies. */
@@ -81,14 +86,14 @@ export function DocActions(p: DocActionsProps) {
         {p.canWrite && isDraft && (
           <>
             <Link href={`/finance/docs/${p.id}/edit`} className={`${btn} flex items-center`}>{t("act_edit")}</Link>
-            <button type="button" disabled={p.blocked} onClick={() => setPanel("issue")} className={primary}>{t("act_issue")}</button>
+            <button type="button" disabled={p.blocked || p.needsApproval} title={p.needsApproval ? t("dc_waitIssue") : undefined} onClick={() => setPanel("issue")} className={primary}>{t("act_issue")}</button>
           </>
         )}
         {!isDraft && (
           <>
             <button type="button" onClick={() => window.print()} className={btn}>{t("act_print")}</button>
             <button type="button" onClick={copy} className={btn}>{t("act_copy")}</button>
-            {p.canWrite && p.hasContact && <button type="button" disabled={pending} onClick={() => run(() => sendWhatsAppAction(p.id), () => (setNote(t("act_queued")), router.refresh()))} className={btn}>{t("act_whatsapp")}</button>}
+            {p.canWrite && p.hasContact && p.status !== "void" && <button type="button" onClick={() => (setNote(null), setPanel("send"))} className={btn}>{t("sp_send")}</button>}
           </>
         )}
         {p.canWrite && p.kind === "quote" && p.status === "sent" && (
@@ -105,6 +110,7 @@ export function DocActions(p: DocActionsProps) {
           )
         )}
         {p.canWrite && p.kind === "invoice" && issued && (p.status === "issued" || p.status === "partially_paid") && <button type="button" onClick={() => setPanel("pay")} className={primary}>{t("act_payment")}</button>}
+        {p.canWrite && p.hasContact && p.kind === "invoice" && (p.status === "issued" || p.status === "partially_paid") && <button type="button" onClick={() => (setNote(null), setPanel("remind"))} className={btn}>{t("sp_remind")}</button>}
         {p.canWrite && p.kind === "invoice" && issued && p.delivery !== "full" && <Link href={`/finance/deliveries/new?invoice=${p.id}`} className={`${btn} flex items-center`}>{t("act_newDelivery")}</Link>}
         {p.canWrite && p.kind === "delivery" && p.status === "issued" && <button type="button" onClick={() => setPanel("received")} className={primary}>{t("act_received")}</button>}
         {p.canVoid && p.kind === "delivery" && p.status !== "void" && <button type="button" onClick={() => setPanel("voidDelivery")} className={`${btn} text-red-700`}>{t("act_voidDelivery")}</button>}
@@ -114,6 +120,7 @@ export function DocActions(p: DocActionsProps) {
       {note && <p role="status" className="text-sm text-emerald-700">{note}</p>}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
+      {(panel === "send" || panel === "remind") && <SendPanel key={panel} id={p.id} link={p.link} reminder={panel === "remind"} lastReminder={p.lastReminder} onClose={(done) => (setPanel(null), setNote(done ?? null))} />}
       {panel === "issue" && confirmBox(t("ed_issueWarn"), () => run(() => issueAction(p.id)))}
       {panel === "delete" && confirmBox(null, () => run(() => deleteDraftAction(p.id), () => router.push(p.kind === "quote" ? "/finance/quotes" : "/finance/invoices")))}
       {panel === "reject" && confirmBox(null, () => run(() => quoteOutcomeAction(p.id, "rejected", text)), t("act_reason"))}

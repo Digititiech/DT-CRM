@@ -43,12 +43,12 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     status: kind === "quote" ? "sent" : "issued", contactId: null, workItemId: null, sourceDocId: null,
     buyer: { name: "عميل تجريبي", phone: "971500000000", email: "", trn: "", address: "أبوظبي" }, seller,
     issueDate: day, dueDate: day, validUntil: day, currency: cur, taxInvoice: taxed,
-    subtotal: String(net), discountTotal: "0", taxTotal: String(tax), total: String(net + tax), paidTotal: kind === "receipt" ? String(net / 2) : "0",
+    subtotal: String(net), discountTotal: "0", discountKind: "pct", discountValue: "0", docDiscount: "0", discountReason: null, discountState: null, discountOkPct: null, discountAskedBy: null, discountAskedAt: null, discountDecidedBy: null, discountDecidedAt: null, discountNote: null, taxTotal: String(tax), total: String(net + tax), paidTotal: kind === "receipt" ? String(net / 2) : "0",
     notes: null, terms: (kind === "delivery" ? fin.deliveryTerms : fin.terms) || null, publicToken: "preview", sentAt: null, viewedAt: null,
     acceptedAt: null, acceptedBy: null, acceptedMethod: null, acceptedSignature: null, rejectedAt: null, rejectReason: null, deliveredAt: null, deliveryNote: null,
     voidedAt: null, voidReason: null, overdueAt: null, createdBy: null, createdAt: now, updatedAt: now,
   } as Doc;
-  const lines = sample.map(([description, qty, p], i) => ({ id: `l${i}`, companyId: user.companyId, docId: "preview", position: i, itemId: null, description, qty: String(qty), unitPrice: String(p), discountPct: "0", taxRate: String(rate), net: String(qty * p), tax: String(Math.round(qty * p * rate) / 100), sourceLineId: null })) as Line[];
+  const lines = sample.map(([description, qty, p], i) => ({ id: `l${i}`, companyId: user.companyId, docId: "preview", position: i, itemId: null, description, qty: String(qty), unitPrice: String(p), discountPct: "0", discountAmount: "0", taxRate: String(rate), net: String(qty * p), tax: String(Math.round(qty * p * rate) / 100), sourceLineId: null })) as Line[];
   const assets = { logo: "/api/finance/asset/logo", stamp: design.stamp ? `/api/finance/asset/stamp?v=${encodeURIComponent(design.stamp.slice(-16))}` : null };
   return (
     <main className="min-h-screen bg-gray-100 p-4">

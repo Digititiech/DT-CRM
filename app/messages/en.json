@@ -21,7 +21,11 @@
     "forms": "Forms",
     "finance": "Finance",
     "help": "Help center",
-    "switchCompany": "Switch company"
+    "switchCompany": "Switch company",
+    "stale": "The number “{label}” has not been read since {at}. Some messages may not show here yet.",
+    "staleNever": "The number “{label}” is not connected. Its messages do not arrive here.",
+    "staleMany": "{n} WhatsApp QR numbers are not being read now. Some messages may not show here yet.",
+    "staleOpen": "Check the numbers"
   },
   "login": {
     "title": "Sign in",
@@ -95,7 +99,8 @@
     "lateHelp": "The number is linked, but its messages may not be arriving. Open WhatsApp on its phone and check the internet; link it again if this goes on.",
     "checkNumber": "Check the number",
     "lateShort": "Late",
-    "lastSync": "Last synced {t} ago"
+    "lastSync": "Last synced {t} ago",
+    "numbersWorking": "{n} of {all} working"
   },
   "inbox": {
     "title": "Messages",
@@ -441,7 +446,12 @@
       "region_dateFormatHelp": "On every page, document and message",
       "region_country": "Country",
       "region_countryHelp": "Sets the currency, time zone, phone code, VAT rate and the form of the tax number.",
-      "region_currencyChange": "The currency will change from {from} to {to}. Issued documents keep their own currency, and reports show each currency on its own. Product and service prices are not converted: check them after saving."
+      "region_currencyChange": "The currency will change from {from} to {to}. Issued documents keep their own currency, and reports show each currency on its own. Product and service prices are not converted: check them after saving.",
+      "campaigns_optOutLineAr": "Opt-out line in Arabic",
+      "campaigns_optOutLineEn": "Opt-out line in English",
+      "campaigns_optOutLineArPh": "لإيقاف هذه الرسائل أرسل: '{{word}}'",
+      "campaigns_optOutLineEnPh": "To stop these messages, reply: '{{word}}'",
+      "campaigns_optOutLineHelp": "Added by itself under every campaign message. The opt-out word goes where '{{word}}' is. Empty: the wording shown is used."
     },
     "defaultAssignee": "Default owner for new customers",
     "defaultAssigneeHelp": "New customers who write to the customer-service number, or a number without an owner, go to this person.",
@@ -885,7 +895,10 @@
     "lastSync": "Chats last synced: {at}.",
     "neverSync": "This number's chats have not been read yet.",
     "syncOk": "Updated every 5 minutes and with each new message.",
-    "syncLate": "More than {n} minutes have passed without a sync, so new messages may not be arriving. Open WhatsApp on its phone and check the internet; link it again if this goes on."
+    "syncLate": "More than {n} minutes have passed without a sync, so new messages may not be arriving. Open WhatsApp on its phone and check the internet; link it again if this goes on.",
+    "maxDiscount": "Largest discount without a manager, %",
+    "maxDiscountHelp": "Empty: the general cap in finance settings. Above it, the employee asks for approval on the document's page.",
+    "numbersWorking": "{n} of {all} working now"
   },
   "contacts": {
     "title": "Customers",
@@ -2878,7 +2891,10 @@
       "c_noConsent": "No recorded consent",
       "c_neverWrote": "Never wrote to you",
       "confirmBack": "Back to editing",
-      "audienceChanged": "The number of recipients changed to {n} since you checked. Check it and confirm again."
+      "audienceChanged": "The number of recipients changed to {n} since you checked. Check it and confirm again.",
+      "optOutAuto": "The last line is added by itself so the customer knows how to stop the messages.",
+      "optOutChange": "Change the wording",
+      "optOutNone": "There is no opt-out word in the campaign settings, so customers cannot know how to stop."
     },
     "ownMessage": "campaign's own message",
     "noNumber": "No WhatsApp number is linked. Add one to send campaigns.",
@@ -3201,7 +3217,7 @@
     "brokenLink": "Disconnected",
     "linkNow": "Start linking",
     "nLinks": "{n, plural, one {# asset} other {# assets}}",
-    "nNumbers": "{n, plural, one {# number} other {# numbers}}",
+    "nNumbers": "{n} of {all} working",
     "laterTitle": "Not available yet",
     "laterHelp": "These integrations do not work yet. Ask for what you need; the most requested are built first.",
     "seeStatus": "See status"
@@ -3269,7 +3285,7 @@
     "ed_desc": "Description",
     "ed_qty": "Qty",
     "ed_price": "Unit price",
-    "ed_disc": "Disc. %",
+    "ed_disc": "Discount",
     "ed_tax": "VAT %",
     "ed_lineTotal": "Amount",
     "ed_addLine": "Add line",
@@ -3282,7 +3298,7 @@
     "ed_notes": "Notes for the customer",
     "ed_terms": "Terms and conditions",
     "ed_card": "Linked to card",
-    "ed_saveDraft": "Save draft",
+    "ed_saveDraft": "Save draft and preview",
     "ed_saveIssue": "Save and issue",
     "ed_issueWarn": "Once issued it gets a final number and can't be edited. An invoice is cancelled only by a credit note.",
     "ed_noVat": "The company is not VAT-registered, so no VAT is charged.",
@@ -3605,7 +3621,10 @@
       "not_registered": "The company is not VAT-registered",
       "not_registered_help": "Invoices go out without VAT and without a tax number.",
       "save": "Save and continue",
-      "incomplete": "Fill in what is missing to save."
+      "incomplete": "Fill in what is missing to save.",
+      "guideTitle": "Company, tax and numbering",
+      "guideHelp": "These appear on every quote and invoice. The country sets the currency, time zone, phone code and tax rate.",
+      "next": "Save and continue"
     },
     "dv_atIssue": "Set at issue",
     "r_currencies": "Currency:",
@@ -3623,7 +3642,76 @@
     "src_expense_void": "Expense voided",
     "src_other": "Entry",
     "voidMark": "CANCELLED",
-    "ds_englishTitle": "English title too"
+    "ds_englishTitle": "English title too",
+    "ed_vatUnset": "The company has not said yet whether it is registered for VAT, so this draft has no tax.",
+    "vat_unanswered": "This question has not been answered yet. No quote or invoice is issued before it is.",
+    "dc_kind": "Kind of discount",
+    "dc_lines": "Discount on lines",
+    "dc_doc": "Discount on the total",
+    "dc_total": "Discounts come to {pct}% of the prices.",
+    "dc_within": "Discounts come to {pct}%; your cap is {cap}%.",
+    "dc_over": "Discounts come to {pct}%; your cap is {cap}%. A manager must approve before it is issued.",
+    "dc_reason": "Reason (internal, the customer never sees it)",
+    "dc_reasonMust": "Reason for the manager (required)",
+    "dc_needReason": "Write the reason so the manager can decide.",
+    "dc_saveAsk": "Save and ask a manager",
+    "dc_ask": "Ask a manager",
+    "dc_waitIssue": "Waiting for a manager to approve the discount",
+    "dc_title": "Discount",
+    "dc_inside": "Internal: the customer never sees this.",
+    "dc_reasonWas": "Reason",
+    "dc_pending": "{who} asked for approval on {at}. Waiting for a manager.",
+    "dc_approved": "Approved by {who} on {at}",
+    "dc_rejected": "Refused by {who} on {at}",
+    "dc_note": "Note to the employee (required to refuse)",
+    "dc_noteMust": "Write why first",
+    "dc_approve": "Approve this discount",
+    "dc_refuse": "Refuse",
+    "dc_capTitle": "Discount cap",
+    "dc_capSub": "The most an employee gives alone",
+    "dc_capHelp": "The most an employee discounts without approval. It counts the whole document: the lines' discounts and the one on the total, against the prices before discount. Above it a reason and a manager's approval are needed, and both are logged. Managers have no cap.",
+    "dc_capField": "General cap for employees, %",
+    "dc_capEmpty": "Empty: no cap. For one employee's own cap: Settings, Employees, their page.",
+    "set_reminder": "Payment reminder text",
+    "set_reminderHint": "Every reminder starts with it, and the employee reads it before sending. You can use '{{'contact.name'}}', '{{'document.number'}}', '{{'document.balance'}}' and '{{'document.due_date'}}'. Empty: the employee writes it each time.",
+    "sp_send": "Send to the customer",
+    "sp_remind": "Remind to pay",
+    "sp_channel": "How to send",
+    "sp_whatsapp": "WhatsApp QR",
+    "sp_email": "Email",
+    "sp_to": "To",
+    "sp_text": "Text before the link (optional)",
+    "sp_textMust": "Reminder text",
+    "sp_textHint": "The ready text comes from finance settings. The document's link goes with it.",
+    "sp_textHintRemind": "The ready text comes from finance settings. The invoice's link goes with it.",
+    "sp_review": "Review before sending",
+    "sp_willSend": "This goes by WhatsApp to",
+    "sp_willMail": "This goes by email to",
+    "sp_back": "Edit",
+    "sp_agree": "Agreed, send",
+    "sp_agreeRemind": "Agreed, send the reminder",
+    "sp_queued": "The message is queued for {at}",
+    "sp_mailed": "The email was sent",
+    "sp_failed": "Could not open sending. Try again.",
+    "sp_dnd": "The customer asked not to be contacted, so nothing is sent.",
+    "sp_noPhone": "This customer has no WhatsApp number. Choose email.",
+    "sp_last": "The last reminder for this invoice was on {at}.",
+    "sp_log": "Sent",
+    "sp_wasReminder": "Payment reminder",
+    "sp_wasDocument": "The document",
+    "sp_auto": "Automatic",
+    "stm_title": "Customer statement",
+    "stm_csv": "Download CSV",
+    "stm_entry": "Entry",
+    "stm_debit": "Charged",
+    "stm_credit": "Credited",
+    "stm_balance": "Balance",
+    "stm_opening": "Opening balance",
+    "stm_for": "for",
+    "stm_none": "Nothing in this period.",
+    "stm_due": "Due from the customer",
+    "stm_creditBalance": "In the customer's favour",
+    "stm_oneCurrency": "One currency at a time:"
   },
   "developers": {
     "title": "API reference",
@@ -3687,7 +3775,7 @@
       "help": "Legal name and logo, shown on invoices and forms."
     },
     "hours": {
-      "title": "Set working hours and currency",
+      "title": "Currency and working hours",
       "help": "Automatic messages keep to these hours."
     },
     "number": {
@@ -3700,11 +3788,19 @@
     },
     "contacts": {
       "title": "Import your customers",
-      "help": "From a CSV file, using the template."
+      "help": "From an Excel or CSV file."
     },
     "template": {
       "title": "Write your first message template",
       "help": "A ready reply the team uses in chats."
+    },
+    "change": "Change",
+    "everyDay": "Every day",
+    "noHours": "every day is closed",
+    "now": "In use now: {currency}, {hours}",
+    "invoicing": {
+      "title": "Get invoicing ready",
+      "help": "Tax status and document numbering, before the first quote or invoice."
     }
   },
   "flows": {
@@ -3992,5 +4088,37 @@
     "nextSignIn": "Next step: press “Connect Meta account” and sign in.",
     "nextWaiting": "Linking is waiting for approval from Meta, so you cannot start now.",
     "nextNotReady": "Linking is not available on your account yet. Contact support to ask when."
+  },
+  "start": {
+    "title": "Let's set up {company}",
+    "help": "Four steps are enough for your first message and your first invoice. Each one saves by itself, and everything can be changed later in the settings.",
+    "later": "Later",
+    "next": "Next",
+    "skip": "Skip this step",
+    "saveNext": "Save and continue",
+    "isDone": "done",
+    "complete": "Complete it",
+    "step_basics": "Company, tax and numbering",
+    "step_hours": "Working hours",
+    "step_number": "WhatsApp QR number",
+    "step_template": "Welcome template",
+    "hoursHelp": "Automatic messages go out in these hours. If one day is different, change it later in the settings.",
+    "workDays": "Working days",
+    "hoursOrder": "Closing time must be after opening time.",
+    "numberHelp": "Name the number, then scan the QR code from its phone: WhatsApp, Linked devices, Link a device. This kind of link is not official, so avoid bulk messages to people who never wrote to you.",
+    "numberName": "The number's name in the program",
+    "numberNamePh": "Example: Sales",
+    "numberUse": "Used for",
+    "numberAdd": "Add it and show the code",
+    "linked": "Linked",
+    "templateHelp": "A ready reply an employee picks in a chat. Write it in your company's words. It is not sent to anyone by itself.",
+    "templateName": "Welcome",
+    "templateTitle": "Template name",
+    "templateAr": "Arabic text",
+    "templateEn": "English text (optional)",
+    "templateSaved": "You already have templates: {names}",
+    "endTitle": "The account is ready",
+    "endLeft": "Some steps are left; complete them any time",
+    "finish": "Go to the home page"
   }
 }

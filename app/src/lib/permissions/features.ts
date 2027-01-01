@@ -60,6 +60,7 @@ export const FEATURES: FeatureDef[] = [
     { key: "expenses", labelAr: "المصروفات", labelEn: "Expenses" },
     { key: "reports", labelAr: "التقارير المالية", labelEn: "Financial reports" },
     { key: "void", labelAr: "إلغاء الفواتير والدفعات", labelEn: "Void invoices & payments" },
+    { key: "approve_discount", labelAr: "الموافقة على خصم أعلى من السقف", labelEn: "Approve discounts above the cap" },
   ] },
   { key: "forms", group: "work", labelAr: "النماذج", labelEn: "Forms", extras: [
     { key: "build", labelAr: "إنشاء وتعديل النماذج", labelEn: "Build forms" },

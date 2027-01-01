@@ -15,6 +15,10 @@ import { withActor } from "@/db/client";
 import { financeGaps } from "@/lib/finance/readiness";
 import { SetupNotice } from "../../_ui/setup-notice";
 import { DocActions, VoidPaymentButton } from "./doc-actions";
+import { DiscountPanel } from "./discount-panel";
+import { discountGate, discountNames, round } from "@/lib/finance/discount";
+import { sentLog } from "@/lib/finance/sending";
+import { formatPhone } from "@/lib/ui/phone";
 
 /** One quote, invoice or credit note: the printable sheet, its actions, payments and history. */
 export default async function DocPage({ params }: { params: Promise<{ id: string }> }) {
@@ -32,6 +36,8 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
   const st = shownStatus(doc, today);
   const gaps = doc.status === "draft" ? await withActor(a, financeGaps) : [];
   const { design } = await designFor(a);
+  const off = toMinor(doc.discountTotal, doc.currency) > 0 && (doc.kind === "quote" || doc.kind === "invoice") ? await withActor(a, async (tx) => ({ ...(await discountGate(tx, a, doc)), ...(await discountNames(tx, doc)) })) : null;
+  const sent = doc.status === "draft" ? [] : await sentLog(a, doc.id);
   const dstate = doc.kind === "invoice" && doc.status !== "draft" ? await deliveryStatus(a, doc.id) : null;
   const showJob = doc.kind === "invoice" && doc.status !== "draft" && ab.extra("finance", "expenses");
   const [job] = showJob ? await jobProfit(a, { docId: doc.id }) : [];
@@ -53,6 +59,7 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
         <StatusBadge status={st} label={t(`st_${st}`)} />
         {doc.workItemId && <Link href={`/work/item/${doc.workItemId}`} className="text-sm text-brand underline">{t("ed_card")}</Link>}
         {doc.contactId && <Link href={`/contacts/${doc.contactId}`} className="text-sm text-brand underline">{doc.buyer.name}</Link>}
+        {doc.contactId && <Link href={`/finance/statement/${doc.contactId}`} className="text-sm text-brand underline">{t("stm_title")}</Link>}
       </div>
       {gaps.length > 0 && <SetupNotice gaps={gaps} admin={user.role === "admin"} back={`/finance/docs/${doc.id}`} />}
       <DocActions
@@ -70,7 +77,16 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
         accounts={accounts.map((x) => ({ id: x.id, name: locale === "ar" ? x.nameAr : x.nameEn, kind: x.kind ?? "" }))}
         methods={[...METHODS]}
         invoiceId={invoice?.id ?? null}
+        needsApproval={!!off && off.over && !off.approved}
+        lastReminder={at(sent.find((x) => x.kind === "reminder")?.createdAt ?? null) || null}
       />
+      {off && (
+        <DiscountPanel
+          key={`${doc.discountState}-${doc.discountTotal}`}
+          id={doc.id}
+          d={{ pct: round(off.pct), amount: fm(doc.discountTotal), cap: off.cap, over: off.over, approved: off.approved, canApprove: off.canApprove, canWrite: ab.can("finance", "write"), draft: doc.status === "draft", state: doc.discountState, reason: doc.discountReason, askedBy: off.askedBy, askedAt: at(doc.discountAskedAt), decidedBy: off.decidedBy, decidedAt: at(doc.discountDecidedAt), note: doc.discountNote }}
+        />
+      )}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
           <DocSheet doc={doc} lines={lines} locale={locale} sourceNumber={source?.number} design={design} assets={{ logo: `/api/d/${doc.publicToken}/logo`, stamp: design.stamp ? `/api/finance/asset/stamp?v=${encodeURIComponent(design.stamp.slice(-16))}` : null }} />
@@ -106,6 +122,25 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
               free={jobEx.free.map((x) => ({ id: x.id, label: `${x.date} · ${x.account}${x.supplierName ? ` · ${x.supplierName}` : ""} · ${fm(x.net)}` }))}
               canEdit={ab.can("finance", "write")}
             />
+          )}
+          {sent.length > 0 && (
+            <section className="rounded-[14px] border border-line bg-surface p-4 text-sm">
+              <h2 className="mb-2 font-semibold">{t("sp_log")}</h2>
+              <ul className="flex flex-col gap-2.5">
+                {sent.map((x) => (
+                  <li key={x.id}>
+                    <details>
+                      <summary className="cursor-pointer">
+                        {t(x.kind === "reminder" ? "sp_wasReminder" : "sp_wasDocument")} · {t(`sp_${x.channel}`)}
+                        <span className="block text-xs text-muted">{at(x.createdAt)}{x.sentByName ? ` · ${x.sentByName}` : ` · ${t("sp_auto")}`}</span>
+                      </summary>
+                      <p className="mt-1 text-xs text-muted"><bdi dir="ltr">{x.channel === "email" ? x.sentTo : formatPhone(x.sentTo)}</bdi></p>
+                      <p className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-background p-2 text-xs">{x.body}</p>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           {dstate && (
             <section className="rounded-[14px] border border-line bg-surface p-4 text-sm">

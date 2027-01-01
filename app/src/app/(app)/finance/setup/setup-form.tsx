@@ -10,7 +10,7 @@ export type SetupValues = { country: CountryCode; currency: string; legalNameAr:
 const field = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand disabled:bg-line-soft";
 const lab = "flex flex-col gap-1.5 text-sm";
 
-export function SetupForm({ init, back, company }: { init: SetupValues; back: string; company: boolean }) {
+export function SetupForm({ init, back, company, finance = true, guide = false }: { init: SetupValues; back: string; company: boolean; finance?: boolean; guide?: boolean }) {
   const t = useTranslations("finance.setup");
   const f = useTranslations("finance");
   const locale = useLocale();
@@ -22,7 +22,7 @@ export function SetupForm({ init, back, company }: { init: SetupValues; back: st
   const rule = COUNTRY[v.country];
   const registered = v.vatStatus === "registered";
   const badTrn = registered && v.trn.trim() !== "" && !trnOk(cleanTrn(v.trn), v.country);
-  const ready = (v.legalNameAr.trim() || v.legalNameEn.trim()) && v.vatStatus !== "unset" && (!registered || (trnOk(cleanTrn(v.trn), v.country) && v.rate > 0)) && v.quotePrefix && v.invoicePrefix && v.creditPrefix;
+  const ready = (v.legalNameAr.trim() || v.legalNameEn.trim()) && (!finance || (v.vatStatus !== "unset" && (!registered || (trnOk(cleanTrn(v.trn), v.country) && v.rate > 0)) && v.quotePrefix && v.invoicePrefix && v.creditPrefix));
   const year = new Date().getFullYear();
   return (
     <form
@@ -38,8 +38,8 @@ export function SetupForm({ init, back, company }: { init: SetupValues; back: st
       }}
     >
       <div>
-        <h2 className="text-lg font-bold">{t("title")}</h2>
-        <p className="text-sm text-muted">{t("help")}</p>
+        <h2 className="text-lg font-bold">{t(guide ? "guideTitle" : "title")}</h2>
+        <p className="text-sm text-muted">{t(guide ? "guideHelp" : "help")}</p>
       </div>
       {!company && <p className="text-sm text-muted">{t("companyLocked")}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -70,7 +70,7 @@ export function SetupForm({ init, back, company }: { init: SetupValues; back: st
         </label>
       </div>
       {v.currency !== init.currency && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("currencyChange", { from: init.currency, to: v.currency })}</p>}
-      <fieldset className="flex flex-col gap-2">
+      {finance && <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-semibold">{t("vat")}</legend>
         {(["registered", "not_registered"] as const).map((k) => (
           <label key={k} className={`flex cursor-pointer items-start gap-3 rounded-[10px] border p-3 text-sm ${v.vatStatus === k ? "border-brand bg-brand-soft" : "border-line"}`}>
@@ -81,8 +81,8 @@ export function SetupForm({ init, back, company }: { init: SetupValues; back: st
             </span>
           </label>
         ))}
-      </fieldset>
-      {registered && (
+      </fieldset>}
+      {finance && registered && (
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={lab}>
             {f("set_trn")}
@@ -95,7 +95,7 @@ export function SetupForm({ init, back, company }: { init: SetupValues; back: st
           </label>
         </div>
       )}
-      <div className="grid gap-4 sm:grid-cols-3">
+      {finance && <div className="grid gap-4 sm:grid-cols-3">
         {(["quotePrefix", "invoicePrefix", "creditPrefix"] as const).map((k) => (
           <label key={k} className={lab}>
             {f(({ quotePrefix: "set_qp", invoicePrefix: "set_ip", creditPrefix: "set_cp" } as const)[k])}
@@ -103,10 +103,10 @@ export function SetupForm({ init, back, company }: { init: SetupValues; back: st
             <span dir="ltr" className="text-xs text-subtle rtl:text-end">{v[k]}-{year}-0001</span>
           </label>
         ))}
-      </div>
+      </div>}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <button disabled={!ready || pending} className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink disabled:opacity-50">{t("save")}</button>
+        <button disabled={!ready || pending} className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink disabled:opacity-50">{t(guide ? "next" : "save")}</button>
         {!ready && <span className="text-sm text-muted">{t("incomplete")}</span>}
       </div>
     </form>

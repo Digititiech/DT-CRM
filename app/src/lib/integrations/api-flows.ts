@@ -106,6 +106,14 @@ async function finance<T>(f: (m: typeof import("@/lib/finance/service")) => Prom
 export const quoteToInvoiceApi = (companyId: string, id: string) => finance(async (m) => financeDoc(companyId, await m.quoteToInvoice(sys(companyId), id)));
 export const sendDocApi = (companyId: string, id: string, b: Record<string, unknown>) =>
   finance(async (m) => {
+    // A reminder, or email: said in the request, which is the company's own consent to send it.
+    if (b.kind === "reminder" || b.channel === "email") {
+      const { sendDoc, sendDraft } = await import("@/lib/finance/sending");
+      const kind = b.kind === "reminder" ? ("reminder" as const) : ("document" as const);
+      const d = await sendDraft(sys(companyId), id);
+      const r = await sendDoc(sys(companyId), id, { kind, channel: b.channel === "email" ? "email" : "whatsapp", text: typeof b.text === "string" ? b.text : d[kind], email: typeof b.email === "string" ? b.email : d.email, approved: true }, base());
+      return { message_id: null, scheduled_at: r.at };
+    }
     const r = await m.sendDocWhatsApp(sys(companyId), id, base(), typeof b.text === "string" ? b.text.slice(0, 1000) : undefined);
     return { message_id: r.messageId, scheduled_at: r.scheduledAt };
   });

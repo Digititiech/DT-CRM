@@ -81,6 +81,21 @@ export function mediaKindOf(mime: string) {
   return mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : "document";
 }
 
+/**
+ * The line every campaign message ends with, telling the customer how to stop them (order of 2027-01-02, item 2).
+ * The word in it is one the program really listens for. Null only when the company removed every opt-out word.
+ */
+export function optOutLines(c: CompanySettings["campaigns"]): { ar: string; en: string } | null {
+  const words = c.optOutKeywords.map((w) => w.trim()).filter(Boolean);
+  if (!words.length) return null;
+  const arabic = words.find((w) => /[\u0600-\u06FF]/.test(w)) ?? words[0];
+  const latin = words.find((w) => /^[\x20-\x7e]+$/.test(w)) ?? words[0];
+  const put = (line: string, usual: string, word: string) => (line.includes("{{word}}") ? line : line ? `${line} {{word}}` : usual).replaceAll("{{word}}", word);
+  return { ar: put(c.optOutLineAr, "لإيقاف هذه الرسائل أرسل: {{word}}", arabic), en: put(c.optOutLineEn, "To stop these messages, reply: {{word}}", latin) };
+}
+/** The message with its opt-out line under it. */
+export const withOptOut = (body: string, line: string | null | undefined) => (line ? (body ? `${body}\n\n${line}` : line) : body);
+
 /** What fills a campaign's variables for one customer. */
 async function renderContext(tx: Tx, baseUrl?: string) {
   const st = await getCompanySettings(tx);
@@ -116,6 +131,7 @@ export async function previewCampaign(actor: Actor, v: { audience: CampaignAudie
       sample: { name: who.name, phone: who.phone, real: !!first },
       ar: render(v.bodyAr, ctx).trim(),
       en: render(v.bodyEn || v.bodyAr, ctx).trim(),
+      optOut: optOutLines((await getCompanySettings(tx)).campaigns),
     };
   });
 }
@@ -187,9 +203,10 @@ export async function createCampaign(actor: Actor, v: { name: string; templateId
       else if (v.keepTemplateMedia && !msg.attachmentPath && tpl.attachmentPath) msg = { ...msg, attachmentPath: tpl.attachmentPath, attachmentMime: tpl.attachmentMime, attachmentName: tpl.attachmentName };
     }
     if (!v.draft && !msg.bodyAr && !msg.bodyEn && !msg.attachmentPath) throw new CampaignError("write the message");
+    const stop = optOutLines((await getCompanySettings(tx)).campaigns);
     const [c] = await tx
       .insert(s.campaign)
-      .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", ownerNumbers: v.sendFrom === "owner" ? (v.ownerNumbers ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x)) : [], ownerOnly: v.sendFrom === "owner" && !!v.ownerOnly, audience: v.audience, schedule: v.schedule ?? null, endAt, status: v.draft ? "draft" : "running", startAt: v.startAt ?? (v.draft ? null : new Date()), createdByUserId: actor.kind === "user" ? actor.userId : null })
+      .values({ name: v.name.trim(), templateId: v.templateId ?? null, ...msg, optOutAr: stop?.ar ?? null, optOutEn: stop?.en ?? null, numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", ownerNumbers: v.sendFrom === "owner" ? (v.ownerNumbers ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x)) : [], ownerOnly: v.sendFrom === "owner" && !!v.ownerOnly, audience: v.audience, schedule: v.schedule ?? null, endAt, status: v.draft ? "draft" : "running", startAt: v.startAt ?? (v.draft ? null : new Date()), createdByUserId: actor.kind === "user" ? actor.userId : null })
       .returning();
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
       SELECT company_id, ${c.id}, id FROM contact WHERE ${audienceWhere(v.audience, actor)} ON CONFLICT DO NOTHING`);
@@ -221,8 +238,8 @@ export async function sendCampaignTest(
   const phone = normalizePhone(v.phone, await withActor(actor, companyDial))?.digits;
   if (!phone) throw new CampaignError("invalid phone");
   const p = await previewCampaign(actor, { audience: v.audience, bodyAr: v.bodyAr, bodyEn: v.bodyEn });
-  const text = v.lang === "en" ? p.en : p.ar;
-  if (!text && !v.file) throw new CampaignError("write the message");
+  if (!(v.lang === "en" ? p.en : p.ar) && !v.file) throw new CampaignError("write the message");
+  const text = withOptOut(v.lang === "en" ? p.en : p.ar, v.lang === "en" && v.bodyEn.trim() ? p.optOut?.en : p.optOut?.ar);
   const convId = await withActor(actor, async (tx) => {
     const [n] = await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, v.numberId));
     if (!n || n.status === "archive") throw new CampaignError("choose a linked number");
@@ -283,9 +300,10 @@ export async function updateDraft(
     }
     const bodyAr = v.bodyAr?.trim() || null, bodyEn = v.bodyEn?.trim() || null;
     if (v.launch && !bodyAr && !bodyEn && !media.attachmentPath) throw new CampaignError("write the message");
+    const stop = optOutLines((await getCompanySettings(tx)).campaigns);
     await tx
       .update(s.campaign)
-      .set({ name: v.name.trim(), templateId: v.templateId ?? null, bodyAr, bodyEn, ...media, numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", ownerNumbers: v.sendFrom === "owner" ? (v.ownerNumbers ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x)) : [], ownerOnly: v.sendFrom === "owner" && !!v.ownerOnly, audience: v.audience, schedule: v.schedule ?? null, endAt, startAt: v.startAt ?? (v.launch ? new Date() : null), status: v.launch ? "running" : "draft", nextBatchAt: null })
+      .set({ name: v.name.trim(), templateId: v.templateId ?? null, bodyAr, bodyEn, optOutAr: stop?.ar ?? null, optOutEn: stop?.en ?? null, ...media, numberId, sendFrom: v.sendFrom === "owner" ? "owner" : "number", ownerNumbers: v.sendFrom === "owner" ? (v.ownerNumbers ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x)) : [], ownerOnly: v.sendFrom === "owner" && !!v.ownerOnly, audience: v.audience, schedule: v.schedule ?? null, endAt, startAt: v.startAt ?? (v.launch ? new Date() : null), status: v.launch ? "running" : "draft", nextBatchAt: null })
       .where(eq(s.campaign.id, id));
     await tx.delete(s.campaignRecipient).where(eq(s.campaignRecipient.campaignId, id));
     await tx.execute(sql`INSERT INTO campaign_recipient (company_id, campaign_id, contact_id)
@@ -474,13 +492,15 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             skipped++;
             continue;
           }
-          const body = render((contact.locale === "en" && tpl.bodyEn) || tpl.bodyAr || tpl.bodyEn, {
+          const english = contact.locale === "en" && !!tpl.bodyEn;
+          const own = render((contact.locale === "en" && tpl.bodyEn) || tpl.bodyAr || tpl.bodyEn, {
             contact: { id: contact.id, name: contact.name, phone: contact.phone, custom: contact.custom as Record<string, unknown> },
             fields: fieldDefs,
             company: { ...company, legalName: st.company.legalNameAr, phone: st.company.phone, email: st.company.email, website: st.company.website, reviewLink: st.rating.reviewLink },
             baseUrl: opts.baseUrl ?? process.env.BETTER_AUTH_URL,
             dateFormat: st.region.dateFormat,
           }).trim();
+          const body = withOptOut(own, own || tpl.attachmentPath ? (english || (!tpl.bodyAr && !!tpl.bodyEn) ? c.optOutEn : c.optOutAr) : null);
           if (!body && !tpl.attachmentPath) {
             await done({ status: "skipped", reason: "empty message" });
             skipped++;

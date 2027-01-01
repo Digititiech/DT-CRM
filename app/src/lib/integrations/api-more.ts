@@ -323,6 +323,7 @@ const docOut = (d: typeof s.finDoc.$inferSelect) => ({
   tax_invoice: d.taxInvoice,
   subtotal: d.subtotal,
   discount: d.discountTotal,
+  document_discount: { kind: d.discountKind === "amount" ? "amount" : "percent", value: d.discountValue, amount: d.docDiscount },
   tax: d.taxTotal,
   total: d.total,
   paid: d.paidTotal,
@@ -340,7 +341,7 @@ export async function financeDoc(companyId: string, id: string) {
   if (!r) throw new ApiError(404, "not_found", "document not found");
   return {
     ...docOut(r.doc),
-    lines: r.lines.map((l) => ({ description: l.description, qty: l.qty, unit_price: l.unitPrice, discount_pct: l.discountPct, tax_rate: l.taxRate, net: l.net, tax: l.tax })),
+    lines: r.lines.map((l) => ({ description: l.description, qty: l.qty, unit_price: l.unitPrice, discount_pct: l.discountPct, discount_amount: l.discountAmount, tax_rate: l.taxRate, net: l.net, tax: l.tax })),
     payments: r.payments.map(({ p }) => ({ id: p.id, amount: p.amount, date: p.date, method: p.method, reference: p.reference, voided: !!p.voidedAt })),
   };
 }
@@ -358,7 +359,9 @@ export async function createFinanceDoc(tx: Tx, companyId: string, b: Record<stri
       kind,
       contactId: c.id,
       workItemId: cardId,
-      lines: lines.map((l) => ({ description: String(l.description ?? ""), qty: String(l.qty ?? "1"), unitPrice: String(l.unit_price ?? "0"), discountPct: String(l.discount_pct ?? "0"), taxRate: String(l.tax_rate ?? "5") })),
+      lines: lines.map((l) => ({ description: String(l.description ?? ""), qty: String(l.qty ?? "1"), unitPrice: String(l.unit_price ?? "0"), discountPct: String(l.discount_pct ?? "0"), discountAmount: String(l.discount_amount ?? "0"), taxRate: String(l.tax_rate ?? "5") })),
+      discount: b.discount_amount !== undefined ? { kind: "amount", value: String(b.discount_amount) } : b.discount_pct !== undefined ? { kind: "pct", value: String(b.discount_pct) } : null,
+      discountReason: str(b.discount_reason, 500) ?? null,
       notes: str(b.notes, 2000) ?? null,
       terms: str(b.terms, 4000) ?? null,
       buyerTrn: str(b.buyer_trn, 30) ?? null,
@@ -389,6 +392,16 @@ export async function payFinanceDoc(companyId: string, id: string, b: Record<str
     throw finErr(e);
   }
   return financeDoc(companyId, id);
+}
+
+export async function financeStatement(companyId: string, u: URL) {
+  const { customerStatement } = await import("@/lib/finance/sending");
+  const [contact, from, to] = ["contact_id", "from", "to"].map((k) => u.searchParams.get(k) ?? "");
+  if (!isUuid(contact)) throw new ApiError(422, "invalid", "contact_id is required");
+  if (![from, to].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))) throw new ApiError(422, "invalid", "from and to are YYYY-MM-DD");
+  const r = await customerStatement(sys(companyId), contact, { from, to, currency: u.searchParams.get("currency") ?? undefined });
+  if (!r) throw new ApiError(404, "not_found", "customer not found");
+  return { contact_id: contact, currency: r.currency, currencies: r.currencies, from, to, opening: r.plain(r.opening), charged: r.plain(r.debit), credited: r.plain(r.credit), closing: r.plain(r.closing), entries: r.rows.map((x) => ({ date: x.date, kind: x.kind, number: x.number, invoice_number: x.ref, charged: r.plain(x.debit), credited: r.plain(x.credit), balance: r.plain(x.balance) })) };
 }
 
 export async function financeExpenses(companyId: string, u: URL) {

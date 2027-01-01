@@ -87,6 +87,8 @@ export const user = pgTable("user", {
   permissions: jsonb("permissions").notNull().default({}),
   /** The WhatsApp number this employee sends from unless they pick another. */
   defaultNumberId: uuid("default_number_id").references((): AnyPgColumn => whatsappNumber.id, { onDelete: "set null" }),
+  /** The largest discount this employee gives without a manager, in percent; null = the company's general cap. */
+  maxDiscountPct: numeric("max_discount_pct", { precision: 5, scale: 2 }),
   /** Platform staff: which platform areas they may use (see lib/platform/staff.ts). */
   platformPermissions: jsonb("platform_permissions").notNull().default({}),
   /** Set on the employee rows of a person who works in several companies: the row that signs in (see lib/platform/people.ts). */
@@ -918,6 +920,9 @@ export const campaign = pgTable(
     /** The campaign's own message, frozen when it is created (older campaigns read their template). */
     bodyAr: text("body_ar"),
     bodyEn: text("body_en"),
+    /** The opt-out line added under the message, frozen with it; null on campaigns made before 2027-01-02. */
+    optOutAr: text("opt_out_ar"),
+    optOutEn: text("opt_out_en"),
     attachmentPath: text("attachment_path"),
     attachmentMime: text("attachment_mime"),
     attachmentName: text("attachment_name"),
@@ -1155,7 +1160,21 @@ export const finDoc = pgTable(
     currency: text("currency").notNull().default("AED"),
     taxInvoice: boolean("tax_invoice").notNull().default(false),
     subtotal: money("subtotal"),
+    /** Every discount together: the lines' own and the one on the whole document. */
     discountTotal: money("discount_total"),
+    /** The discount on the whole document: as typed (kind and value) and what it came to. */
+    discountKind: text("discount_kind").$type<"pct" | "amount">().notNull().default("pct"),
+    discountValue: money("discount_value"),
+    docDiscount: money("doc_discount"),
+    /** Inside the company only, never printed: why, and the manager's answer when it was above the employee's cap. */
+    discountReason: text("discount_reason"),
+    discountState: text("discount_state").$type<"pending" | "approved" | "rejected">(),
+    discountOkPct: numeric("discount_ok_pct", { precision: 7, scale: 4 }),
+    discountAskedBy: text("discount_asked_by").references(() => user.id, { onDelete: "set null" }),
+    discountAskedAt: timestamp("discount_asked_at", { withTimezone: true }),
+    discountDecidedBy: text("discount_decided_by").references(() => user.id, { onDelete: "set null" }),
+    discountDecidedAt: timestamp("discount_decided_at", { withTimezone: true }),
+    discountNote: text("discount_note"),
     taxTotal: money("tax_total"),
     total: money("total"),
     paidTotal: money("paid_total"),
@@ -1206,6 +1225,8 @@ export const finDocLine = pgTable(
     qty: numeric("qty", { precision: 14, scale: 3 }).notNull().default("1"),
     unitPrice: money("unit_price"),
     discountPct: numeric("discount_pct", { precision: 5, scale: 2 }).notNull().default("0"),
+    /** A fixed amount off the line, instead of the percentage. */
+    discountAmount: money("discount_amount"),
     taxRate: numeric("tax_rate", { precision: 5, scale: 2 }).notNull().default("0"),
     net: money("net"),
     tax: money("tax"),
@@ -1213,6 +1234,26 @@ export const finDocLine = pgTable(
     sourceLineId: uuid("source_line_id"),
   },
   (t) => [index("fin_doc_line_source_idx").on(t.sourceLineId), index("fin_doc_line_doc_idx").on(t.docId, t.position), index("fin_doc_line_item_idx").on(t.itemId), index("fin_doc_line_company_idx").on(t.companyId)],
+);
+
+/** What was sent about a document by hand: its link, or a payment reminder, with the exact words. */
+export const finSent = pgTable(
+  "fin_sent",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    docId: uuid("doc_id")
+      .notNull()
+      .references(() => finDoc.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"document" | "reminder">().notNull(),
+    channel: text("channel").$type<"whatsapp" | "email">().notNull(),
+    sentTo: text("sent_to").notNull(),
+    body: text("body").notNull(),
+    sentBy: text("sent_by").references(() => user.id, { onDelete: "set null" }),
+    sentByName: text("sent_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("fin_sent_company_idx").on(t.companyId), index("fin_sent_doc_idx").on(t.docId, t.createdAt), index("fin_sent_sent_by_idx").on(t.sentBy)],
 );
 
 export const finPayment = pgTable(

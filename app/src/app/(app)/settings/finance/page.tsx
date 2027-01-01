@@ -44,6 +44,7 @@ export default async function FinanceSettings() {
           { id: "tax", title: t("tab_tax"), sub: t("tab_tax_sub"), icon: "shield", dot: gaps.length ? "warn" : undefined },
           { id: "numbering", title: t("set_numbering"), sub: t("tab_numbering_sub"), icon: "list" },
           { id: "texts", title: t("set_texts"), sub: t("tab_texts_sub"), icon: "note" },
+          { id: "discounts", title: t("dc_capTitle"), sub: t("dc_capSub"), icon: "shield" },
           { id: "acceptance", title: t("set_acceptance"), sub: t("tab_acceptance_sub"), icon: "check" },
           { id: "accounts", title: t("set_accounts"), sub: t("tab_accounts_sub"), icon: "finance" },
         ]}
@@ -52,15 +53,20 @@ export default async function FinanceSettings() {
           design: <DesignEditor initial={design} hasLogo={!!logo} />,
           tax: (
         <ActionForm action={financeSettingsAction} className="flex flex-col gap-4">
-          <input type="hidden" name="vatRegistered__shown" value="1" />
           <section className={box}>
-          <label className="flex items-start gap-3">
-            <input type="checkbox" name="vatRegistered" defaultChecked={fin.vatRegistered} className="mt-1 h-4 w-4" />
-            <span>
-              <span className="block font-semibold">{t("set_vat")}</span>
-              <span className="text-sm text-muted">{t("set_vatHelp")}</span>
-            </span>
-          </label>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 font-semibold">{t("setup.vat")}</legend>
+            {fin.vatStatus === "unset" && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">{t("vat_unanswered")}</p>}
+            {(["registered", "not_registered"] as const).map((k) => (
+              <label key={k} className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-line p-3 text-sm has-checked:border-brand has-checked:bg-brand-soft">
+                <input type="radio" name="vatStatus" value={k} defaultChecked={fin.vatStatus === k} className="mt-0.5 h-4 w-4 accent-brand" />
+                <span>
+                  <span className="block font-semibold">{t(`setup.${k}`)}</span>
+                  <span className="text-muted">{t(`setup.${k}_help`)}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5 text-sm">
               {t("set_trn")}
@@ -135,10 +141,31 @@ export default async function FinanceSettings() {
             <span className="text-xs text-subtle">{t("set_waTextHint")}</span>
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
+            {t("set_reminder")}
+            <textarea name="reminderText" rows={3} defaultValue={fin.reminderText} className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
+            <span className="text-xs text-subtle">{t("set_reminderHint")}</span>
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
             {t("set_bank")}
             <textarea name="bankDetails" rows={3} defaultValue={fin.bankDetails} dir="auto" className="rounded-[10px] border border-line px-3 py-2 outline-none focus:border-brand" />
           </label>
         </section>
+          <div className="flex justify-end">
+            <button className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink">{t("set_save")}</button>
+          </div>
+        </ActionForm>
+          ),
+          discounts: (
+        <ActionForm action={financeSettingsAction} className="flex flex-col gap-4">
+          <section className={box}>
+            <h2 className="font-semibold">{t("dc_capTitle")}</h2>
+            <p className="text-sm text-muted">{t("dc_capHelp")}</p>
+            <label className="flex max-w-xs flex-col gap-1.5 text-sm">
+              {t("dc_capField")}
+              <input name="discountCap" type="number" min={0} max={100} step="0.01" dir="ltr" defaultValue={fin.discountCap ?? ""} className={field} />
+              <span className="text-xs text-subtle">{t("dc_capEmpty")}</span>
+            </label>
+          </section>
           <div className="flex justify-end">
             <button className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink">{t("set_save")}</button>
           </div>

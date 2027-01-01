@@ -4,10 +4,12 @@ import { getDb, withActor, withSystem, type Actor, type Db, type Tx } from "@/db
 import * as s from "@/db/schema";
 import { emit } from "@/lib/automation/emit";
 import { getCompanySettings } from "@/lib/settings/company";
-import { calcTotals, fromMinor, toMinor, type LineIn } from "./money";
+import { calcTotals, fromMinor, toMinor, type DocDiscount, type LineIn } from "./money";
 import { getFinanceSettings } from "./settings";
 import { getDesign, saveDesign } from "./design";
 import { financeGaps } from "./readiness";
+import { FinanceError } from "./errors-class";
+import { assertDiscountAllowed, pctOf, round } from "./discount";
 
 /** The company's document design (staff pages and preview). */
 export async function designFor(actor: Actor) {
@@ -33,7 +35,7 @@ export async function saveDesignFor(actor: Actor, raw: unknown, stamp?: { set: s
  * double-entry journal in the same transaction. Issued documents are never edited or deleted:
  * invoices are cancelled by a credit note, payments and expenses are voided with a reason.
  */
-export class FinanceError extends Error {}
+export { FinanceError };
 export type DocKind = "quote" | "invoice" | "credit_note" | "delivery";
 
 const today = (tz = "Asia/Dubai") => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
@@ -162,6 +164,10 @@ export type DraftInput = {
   terms?: string | null;
   buyerTrn?: string | null;
   buyerAddress?: string | null;
+  /** Off the whole document, after the lines' own discounts and before tax. */
+  discount?: DocDiscount;
+  /** Why; kept inside the company, never printed. */
+  discountReason?: string | null;
 };
 
 async function ctxOf(tx: Tx) {
@@ -179,7 +185,7 @@ export async function saveDraft(actor: Actor, v: DraftInput) {
     const [contact] = await tx.select().from(s.contact).where(eq(s.contact.id, v.contactId));
     if (!contact) throw new FinanceError("customer not found");
     const taxed = fin.vatRegistered;
-    const t = calcTotals(v.lines, cur, taxed);
+    const t = calcTotals(v.lines, cur, taxed, v.discount);
     const head = {
       contactId: contact.id,
       workItemId: v.workItemId || null,
@@ -191,6 +197,10 @@ export async function saveDraft(actor: Actor, v: DraftInput) {
       validUntil: v.kind === "quote" ? v.validUntil || null : null,
       subtotal: fromMinor(t.subtotal, cur),
       discountTotal: fromMinor(t.discount, cur),
+      discountKind: v.discount?.kind ?? ("pct" as const),
+      discountValue: v.discount?.kind === "amount" ? fromMinor(toMinor(v.discount.value, cur), cur) : String(Number(v.discount?.value || 0)),
+      docDiscount: fromMinor(t.docDiscount, cur),
+      discountReason: v.discountReason?.trim().slice(0, 500) || null,
       taxTotal: fromMinor(t.tax, cur),
       total: fromMinor(t.total, cur),
       notes: v.notes?.trim() || null,
@@ -199,10 +209,13 @@ export async function saveDraft(actor: Actor, v: DraftInput) {
     };
     let id = v.id;
     if (id) {
-      const [d] = await tx.select({ status: s.finDoc.status, kind: s.finDoc.kind }).from(s.finDoc).where(eq(s.finDoc.id, id));
+      const [d] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, id)).for("update");
       if (!d) throw new FinanceError("not found");
       if (d.status !== "draft") throw new FinanceError("only drafts can be edited; an issued document is cancelled with a credit note");
-      await tx.update(s.finDoc).set(head).where(eq(s.finDoc.id, id));
+      // A manager answered about the discount they saw: a bigger one, or any change while they are still looking, asks again.
+      const keep = d.discountState === "approved" ? t.discountPct <= Number(d.discountOkPct) + 0.0001 : d.discountState === "pending" && Math.abs(t.discountPct - pctOf(d)) < 0.0001;
+      const again = d.discountState && !keep ? { discountState: null, discountOkPct: null, discountDecidedBy: null, discountDecidedAt: null, discountNote: null } : {};
+      await tx.update(s.finDoc).set({ ...head, discountReason: head.discountReason ?? d.discountReason, ...again }).where(eq(s.finDoc.id, id));
       await tx.delete(s.finDocLine).where(eq(s.finDocLine.docId, id));
     } else {
       const [d] = await tx.insert(s.finDoc).values({ ...head, kind: v.kind, publicToken: randomBytes(18).toString("base64url"), createdBy: uid(actor) }).returning({ id: s.finDoc.id });
@@ -216,7 +229,8 @@ export async function saveDraft(actor: Actor, v: DraftInput) {
         description: l.description.trim().slice(0, 500),
         qty: String(Number(l.qty)),
         unitPrice: fromMinor(toMinor(l.unitPrice, cur), cur),
-        discountPct: String(Number(l.discountPct || 0)),
+        discountPct: toMinor(l.discountAmount, cur) > 0 ? "0" : String(Number(l.discountPct || 0)),
+        discountAmount: fromMinor(toMinor(l.discountAmount, cur), cur),
         taxRate: String(taxed ? Number(l.taxRate || 0) : 0),
         net: fromMinor(t.lines[i].net, cur),
         tax: fromMinor(t.lines[i].tax, cur),
@@ -233,6 +247,13 @@ async function nextNumber(tx: Tx, kind: DocKind | "receipt", prefix: string, dat
   return `${prefix}-${date.slice(0, 4)}-${String(next).padStart(4, "0")}`;
 }
 
+/** The company's side of a document as its settings say now; frozen into the document when it is issued. */
+async function sellerNow(tx: Tx) {
+  const { fin, company } = await ctxOf(tx);
+  const [co] = await tx.select({ name: s.company.name }).from(s.company).where(eq(s.company.id, sql`app.cid()`));
+  return { name: company.legalNameAr || company.legalNameEn || co?.name || "", nameEn: company.legalNameEn || "", trn: fin.vatRegistered ? fin.trn : "", address: company.address || "", phone: company.phone || "", email: company.email || "", logo: company.logo || "", bank: fin.bankDetails };
+}
+
 /**
  * Issues a draft: gives it its number, freezes seller and buyer, and for an invoice posts
  * Dr receivables / Cr sales / Cr VAT output.
@@ -242,15 +263,15 @@ export async function issueDoc(actor: Actor, id: string) {
     const [d] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, id)).for("update");
     if (!d) throw new FinanceError("not found");
     if (d.status !== "draft") throw new FinanceError("already issued");
-    const { cur, tz, fin, company } = await ctxOf(tx);
+    const { cur, tz, fin } = await ctxOf(tx);
     const gaps = await financeGaps(tx);
     if (gaps.length) throw new FinanceError(`complete the invoicing setup first: ${gaps.join(", ")}`);
     if (d.currency !== cur) throw new FinanceError("the company's currency changed since this draft; open it, check the prices and save it again");
     if (d.taxInvoice !== fin.vatRegistered) throw new FinanceError("the tax setting changed since this draft; open it, check the tax and save it again");
+    await assertDiscountAllowed(tx, actor, d);
     const date = d.issueDate ?? today(tz);
     const number = await nextNumber(tx, d.kind as DocKind, d.kind === "quote" ? fin.quotePrefix : fin.invoicePrefix, date);
-    const [co] = await tx.select({ name: s.company.name }).from(s.company).where(eq(s.company.id, sql`app.cid()`));
-    const seller = { name: company.legalNameAr || company.legalNameEn || co?.name || "", nameEn: company.legalNameEn || "", trn: fin.vatRegistered ? fin.trn : "", address: company.address || "", phone: company.phone || "", email: company.email || "", logo: company.logo || "", bank: fin.bankDetails };
+    const seller = await sellerNow(tx);
     const patch: Partial<typeof s.finDoc.$inferInsert> = { number, seller, issueDate: date, status: d.kind === "quote" ? "sent" : "issued", terms: d.terms ?? (fin.terms || null), notes: d.notes ?? (fin.notes || null), updatedAt: new Date() };
     if (d.kind === "invoice") patch.dueDate = d.dueDate ?? addDays(date, fin.paymentTermsDays);
     if (d.kind === "quote") patch.validUntil = d.validUntil ?? addDays(date, fin.quoteValidDays);
@@ -263,7 +284,7 @@ export async function issueDoc(actor: Actor, id: string) {
       const tax = toMinor(d.taxTotal, cur);
       await post(tx, cur, { date, source: "invoice", sourceId: id, memo: number, lines: [{ accountId: ar.id, debit: total }, { accountId: sales.id, credit: total - tax }, { accountId: vat.id, credit: tax }] });
     }
-    await log(tx, actor, id, `${d.kind}.issued`, { number, total: d.total });
+    await log(tx, actor, id, `${d.kind}.issued`, { number, total: d.total, ...(toMinor(d.discountTotal, cur) > 0 ? { discount: d.discountTotal, discountPct: round(pctOf(d)), discountReason: d.discountReason, discountApprovedBy: d.discountState === "approved" ? d.discountDecidedBy : null } : {}) });
     await emit(tx, d.kind === "quote" ? "quote.sent" : "invoice.issued", { docId: id, contactId: d.contactId, workItemId: d.workItemId });
     return number;
   });
@@ -291,14 +312,17 @@ export async function quoteToInvoice(actor: Actor, quoteId: string) {
     kind: "invoice",
     contactId: q.doc.contactId,
     workItemId: q.doc.workItemId,
-    lines: q.lines.map((l) => ({ description: l.description, itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice, discountPct: l.discountPct, taxRate: l.taxRate })),
+    lines: q.lines.map((l) => ({ description: l.description, itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice, discountPct: l.discountPct, discountAmount: l.discountAmount, taxRate: l.taxRate })),
+    discount: { kind: q.doc.discountKind, value: q.doc.discountValue },
+    discountReason: q.doc.discountReason,
     notes: q.doc.notes,
     terms: q.doc.terms,
     buyerTrn: q.doc.buyer.trn,
     buyerAddress: q.doc.buyer.address,
   });
   await withActor(actor, async (tx) => {
-    await tx.update(s.finDoc).set({ sourceDocId: quoteId }).where(eq(s.finDoc.id, id));
+    // The customer was offered this discount already: the invoice made from the quote is not asked about again.
+    await tx.update(s.finDoc).set({ sourceDocId: quoteId, ...(pctOf(q.doc) > 0 ? { discountState: "approved" as const, discountOkPct: pctOf(q.doc).toFixed(4) } : {}), discountDecidedBy: q.doc.discountDecidedBy, discountDecidedAt: q.doc.discountDecidedAt }).where(eq(s.finDoc.id, id));
     if (q.doc.status !== "accepted") await tx.update(s.finDoc).set({ status: "accepted", acceptedAt: new Date(), acceptedBy: "staff", acceptedMethod: "staff" }).where(eq(s.finDoc.id, quoteId));
   });
   return id;
@@ -415,7 +439,7 @@ export async function creditNote(actor: Actor, invoiceId: string, reason: string
     const number = await nextNumber(tx, "credit_note", fin.creditPrefix, date);
     const [cn] = await tx
       .insert(s.finDoc)
-      .values({ kind: "credit_note", number, status: "issued", contactId: d.contactId, workItemId: d.workItemId, sourceDocId: d.id, buyer: d.buyer, seller: d.seller, issueDate: date, currency: d.currency, taxInvoice: d.taxInvoice, subtotal: d.subtotal, discountTotal: d.discountTotal, taxTotal: d.taxTotal, total: d.total, notes: reason.trim(), publicToken: randomBytes(18).toString("base64url"), createdBy: uid(actor) })
+      .values({ kind: "credit_note", number, status: "issued", contactId: d.contactId, workItemId: d.workItemId, sourceDocId: d.id, buyer: d.buyer, seller: d.seller, issueDate: date, currency: d.currency, taxInvoice: d.taxInvoice, subtotal: d.subtotal, discountTotal: d.discountTotal, discountKind: d.discountKind, discountValue: d.discountValue, docDiscount: d.docDiscount, taxTotal: d.taxTotal, total: d.total, notes: reason.trim(), publicToken: randomBytes(18).toString("base64url"), createdBy: uid(actor) })
       .returning({ id: s.finDoc.id });
     const lines = await tx.select().from(s.finDocLine).where(eq(s.finDocLine.docId, d.id));
     if (lines.length) await tx.insert(s.finDocLine).values(lines.map(({ id: _id, companyId: _c, docId: _d, ...l }) => ({ ...l, docId: cn.id })));
@@ -579,6 +603,8 @@ export async function getDoc(actor: Actor, id: string) {
 async function readDoc(tx: Tx, id: string) {
   const [doc] = await tx.select().from(s.finDoc).where(eq(s.finDoc.id, id));
   if (!doc) throw new FinanceError("not found");
+  // A draft is previewed as it would be printed today; nothing of this is saved before it is issued.
+  if (doc.status === "draft") doc.seller = await sellerNow(tx);
   const lines = await tx.select().from(s.finDocLine).where(eq(s.finDocLine.docId, id)).orderBy(asc(s.finDocLine.position));
   const payments = await tx.select({ p: s.finPayment, account: s.finAccount.nameAr }).from(s.finPayment).innerJoin(s.finAccount, eq(s.finAccount.id, s.finPayment.accountId)).where(eq(s.finPayment.docId, id)).orderBy(asc(s.finPayment.createdAt));
   const related = await tx
@@ -614,7 +640,7 @@ export async function listDocs(actor: Actor, f: DocFilter, tz = "Asia/Dubai") {
           f.workItemId ? eq(s.finDoc.workItemId, f.workItemId) : undefined,
           f.from ? sql`coalesce(${s.finDoc.issueDate}, ${s.finDoc.createdAt}::date) >= ${f.from}` : undefined,
           f.to ? sql`coalesce(${s.finDoc.issueDate}, ${s.finDoc.createdAt}::date) <= ${f.to}` : undefined,
-          q ? sql`(${s.finDoc.number} ilike ${"%" + q + "%"} or ${s.finDoc.buyer}->>'name' ilike ${"%" + q + "%"} or ${s.finDoc.buyer}->>'phone' ilike ${"%" + q.replace(/\D/g, "") + "%"})` : undefined,
+          q ? sql`(${s.finDoc.number} ilike ${"%" + q + "%"} or ${s.finDoc.buyer}->>'name' ilike ${"%" + q + "%"} ${q.replace(/\D/g, "").length >= 3 ? sql`or ${s.finDoc.buyer}->>'phone' ilike ${"%" + q.replace(/\D/g, "") + "%"}` : sql``})` : undefined,
         ),
       )
       .orderBy(desc(s.finDoc.createdAt))
@@ -880,6 +906,7 @@ export async function sendDocWhatsApp(actor: Actor, id: string, base: string, te
     const link = docLink(base, d.publicToken);
     const body = words ? `${words}\n${link}` : link;
     const r = await queueTextToContact(tx, actor.companyId, d.contactId, body, new Date(), { origin: "finance", userId: uid(actor) });
+    await tx.insert(s.finSent).values({ docId: id, kind: "document", channel: "whatsapp", sentTo: d.buyer.phone ?? "", body, sentBy: uid(actor) });
     if (!d.sentAt) await tx.update(s.finDoc).set({ sentAt: new Date() }).where(eq(s.finDoc.id, id));
     return r;
   });

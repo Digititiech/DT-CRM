@@ -79,6 +79,9 @@ const schemas = {
       intervalMax: z.number().int().min(1).max(240),
       dailyCap: z.number().int().min(1).max(5000),
       optOutKeywords: z.array(z.string().trim().min(1).max(40)).max(20),
+      /** The line added under every campaign message; {{word}} is the opt-out word. Empty = the usual wording. */
+      optOutLineAr: z.string().trim().max(200).default(""),
+      optOutLineEn: z.string().trim().max(200).default(""),
     })
     .refine((c) => c.intervalMin <= c.intervalMax, { message: "shortest wait must not exceed the longest", path: ["intervalMax"] }),
   mail: z.object({
@@ -111,7 +114,7 @@ export const DEFAULTS: { [K in Section]: Stored<K> } = {
   customers: { defaultAssignee: null, intakeAlertUsers: [], duplicateRule: "phone", archiveDays: 90, autoArchive: true },
   complaints: { sales: [], admin: [], general: [] },
   rating: { reviewLink: "", goodRating: 4, lowRatingAlertUsers: [] },
-  campaigns: { batchSize: 10, intervalMin: 5, intervalMax: 10, dailyCap: 200, optOutKeywords: ["إلغاء", "stop", "الغاء"] },
+  campaigns: { batchSize: 10, intervalMin: 5, intervalMax: 10, dailyCap: 200, optOutKeywords: ["إلغاء", "stop", "الغاء"], optOutLineAr: "", optOutLineEn: "" },
   mail: { mode: "platform", provider: "smtp", host: "", port: 587, user: "", from: "" },
 };
 

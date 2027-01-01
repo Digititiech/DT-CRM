@@ -131,7 +131,8 @@ describe("campaigns", () => {
     const rows = (await owner.pool.query(`SELECT m.kind, m.body, m.media_path FROM message m JOIN campaign_recipient r ON r.message_id = m.id WHERE r.campaign_id = $1`, [c.id])).rows;
     expect(rows).toHaveLength(10);
     expect(rows.every((r) => r.kind === "video" && r.media_path === "file:2027-12-25/v.mp4")).toBe(true);
-    expect(rows.some((r) => r.body === "عرض العين")).toBe(true);
+    // The opt-out line comes by itself, with a word the program listens for (order of 2027-01-02).
+    expect(rows.some((r) => r.body === "عرض العين\n\nلإيقاف هذه الرسائل أرسل: إلغاء")).toBe(true);
   });
 
   it("a template's file is kept when its text is edited", async () => {

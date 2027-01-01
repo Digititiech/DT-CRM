@@ -177,6 +177,13 @@ export async function PermissionForm({ user: u, sources, features, house, action
             </table>
           </fieldset>
         ))}
+        {u.role === "agent" && companyHas(features, "finance") && (
+          <label className="grid max-w-md gap-1 rounded-lg border border-line bg-surface p-3 text-sm">
+            <span className="font-semibold">{t("maxDiscount")}</span>
+            <input name="maxDiscount" type="number" min={0} max={100} step="0.01" dir="ltr" defaultValue={u.maxDiscountPct === null ? "" : Number(u.maxDiscountPct)} className={inputCls} />
+            <span className="text-xs text-muted">{t("maxDiscountHelp")}</span>
+          </label>
+        )}
         <button className={btnCls}>{t("save")}</button>
       </ActionForm>
     </>

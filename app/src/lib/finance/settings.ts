@@ -31,6 +31,10 @@ export const financeSchema = z.object({
   /** How a customer may accept a quote / confirm a delivery from the link: signature, link button, or either. */
   quoteAcceptance: z.enum(["any", "signature", "link"]).default("any"),
   deliveryConfirm: z.enum(["any", "signature", "link"]).default("any"),
+  /** The largest discount, in percent, an employee gives without a manager; null = no cap. An employee's own cap wins. */
+  discountCap: z.number().min(0).max(100).nullable().default(null),
+  /** The company's own words for a payment reminder; empty = whoever sends it writes them. */
+  reminderText: z.string().max(1000).default(""),
 });
 export type FinanceSettings = z.infer<typeof financeSchema>;
 export const FINANCE_DEFAULTS: FinanceSettings = {
@@ -53,6 +57,8 @@ export const FINANCE_DEFAULTS: FinanceSettings = {
   receiptNote: "",
   quoteAcceptance: "any",
   deliveryConfirm: "any",
+  discountCap: null,
+  reminderText: "",
 };
 const KEY = "settings.finance";
 

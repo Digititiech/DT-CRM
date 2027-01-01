@@ -12,6 +12,8 @@ import { OutboxHost } from "@/components/outbox-host";
 import { VisibleHeight } from "@/components/visible-height";
 import { CompanySwitcher, CompanyWatch } from "@/components/shell/company-switcher";
 import { TopBar } from "@/components/shell/top-bar";
+import { SyncBanner } from "@/components/shell/sync-banner";
+import { numbersInTrouble } from "@/lib/inbox/number-summary";
 import { activeAnnouncement, getPlatformConfig } from "@/lib/platform/config";
 
 /** App shell from the approved design: icon rail, platform banner, content. Items follow the user's permissions. */
@@ -22,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const locale = await getLocale();
   const companies = { list: user.companies, current: user.companyId, label: t("switchCompany") };
   const a = abilities(user);
-  const [unread, tasks, cfg] = await Promise.all([unreadCount(actorOf(user)), a.can("tasks") ? myOpenCounts(actorOf(user)) : null, getPlatformConfig()]);
+  const [stale, unread, tasks, cfg] = await Promise.all([a.can("inbox") && !user.companyIsDemo ? numbersInTrouble(actorOf(user), a.can("numbers")) : [], unreadCount(actorOf(user)), a.can("tasks") ? myOpenCounts(actorOf(user)) : null, getPlatformConfig()]);
   const news = activeAnnouncement(cfg.announcement, user.role);
   const all: (RailItem & { show: boolean })[] = [
     { href: "/", label: t("home"), icon: "home", show: true },
@@ -98,6 +100,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </form>
             }
           />
+          {stale.length > 0 && (
+            <SyncBanner
+              text={stale.length > 1 ? t("staleMany", { n: stale.length }) : stale[0].lastSyncAt ? t("stale", { label: stale[0].label, at: (await getDates()).at(stale[0].lastSyncAt) }) : t("staleNever", { label: stale[0].label })}
+              action={user.role === "admin" && a.can("numbers") ? { href: "/settings/numbers", label: t("staleOpen") } : null}
+            />
+          )}
           {notice && (
             <p role="status" className={`px-4 py-2 text-center text-sm ${notice.kind === "grace" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
               {ts(`notice_${notice.kind}`, { n: notice.days, date: (await getDates()).day(notice.date) })}
