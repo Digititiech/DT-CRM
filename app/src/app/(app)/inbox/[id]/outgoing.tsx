@@ -13,6 +13,15 @@ export function whyNot(t: ReturnType<typeof useTranslations<"inbox">>, e?: strin
   if (e === "network") return t("outbox.noNetwork");
   if (e === "unauthorized") return t("outbox.signedOut");
   if (e === "forbidden") return t("outbox.forbidden");
+  // Writing first, and the official channels (lib/inbox/first-contact.ts).
+  const [code, n] = (e ?? "").split(":");
+  if (code === "new_chat_cap") return t("first.cap", { n });
+  if (code === "new_chat_gap") return t("first.gap", { n });
+  if (code === "new_chat_unanswered") return t("first.unanswered", { n });
+  if (code === "new_chat_permission") return t("first.permission");
+  if (code === "customer_dnd") return t("first.dnd");
+  if (code === "template_needed") return t("first.template");
+  if (code === "never_wrote" || code === "window_closed") return t("first.window");
   return t("err.send");
 }
 

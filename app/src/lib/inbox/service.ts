@@ -1,3 +1,4 @@
+import { assertMayWrite, recheckScheduled } from "./first-contact";
 import { legsOf, markLegsRead } from "./reads";
 import { sendLeg } from "./numbers";
 import { agentContactScope } from "@/lib/visibility";
@@ -276,6 +277,7 @@ export async function resendMessage(actor: Actor, id: string) {
     if (!m?.by || (actor.role === "agent" && m.by !== actor.userId)) throw new Error("message not found");
     const leg = await sendLeg(tx, actor, m.contactId, m.numberId, true, m.conversationId);
     if (!leg) throw new Error("you are not assigned to this number");
+    await assertMayWrite(tx, actor, m.contactId, leg.numberId);
     // Only one press counts: the second finds it already on its way.
     const [mine] = await tx.update(s.message).set({ status: "sending" }).where(and(eq(s.message.id, id), eq(s.message.status, "failed"))).returning({ id: s.message.id });
     if (!mine) throw new Error("message is not waiting for a retry");
@@ -308,6 +310,7 @@ export async function sendInConversation(actor: Actor, conversationId: string, o
       const leg = await sendLeg(tx, actor, t.contactId, opts.fromNumberId ?? t.legs.find((l) => l.id === conversationId)?.numberId, !!opts.fromNumberId, conversationId);
       if (!leg) throw new Error(opts.fromNumberId ? "you are not assigned to this number" : "no number to send from");
       conversationId = leg.conversationId;
+      await assertMayWrite(tx, actor, t.contactId, leg.numberId);
     }
     if (opts.replyToId) {
       const [q] = await tx.select({ id: s.message.id }).from(s.message).where(and(eq(s.message.id, opts.replyToId), inArray(s.message.conversationId, [...t.ids, conversationId])));
@@ -484,10 +487,21 @@ export async function sendDueScheduled(companyId: string, now = new Date(), db?:
     db,
   );
   let sent = 0;
+  const opened = new Map<string, number>();
   for (const m of due) {
     const claimed = await withSystem(
       companyId,
-      (tx) => tx.update(s.message).set({ status: "sending" }).where(and(eq(s.message.id, m.id), eq(s.message.status, "scheduled"))).returning({ id: s.message.id }),
+      async (tx) => {
+        const mine = and(eq(s.message.id, m.id), eq(s.message.status, "scheduled"));
+        const r = await recheckScheduled(tx, m.id, now, opened);
+        if (r.later) await tx.update(s.message).set({ scheduledAt: r.later }).where(mine);
+        if (r.stop) {
+          const [x] = await tx.update(s.message).set({ status: "failed" }).where(mine).returning({ c: s.message.conversationId });
+          if (x) await notifyChange(tx, x.c);
+        }
+        if (r.later || r.stop) return [];
+        return tx.update(s.message).set({ status: "sending" }).where(mine).returning({ id: s.message.id });
+      },
       db,
     );
     if (!claimed.length) continue;

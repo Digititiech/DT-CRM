@@ -1,3 +1,4 @@
+import { startChatTx } from "@/lib/inbox/start";
 import { syncState } from "@/lib/inbox/sync";
 import { QR_TYPES } from "@/lib/channels";
 import { chatAccess, seesAllCustomers } from "@/lib/privacy/access";
@@ -218,6 +219,26 @@ export async function listConversationsApi(tx: Tx, u: URL) {
     limit,
     offset,
   };
+}
+
+/** POST /conversations: the customer's chat on one of the company's WhatsApp numbers, empty if new. Nothing is sent. */
+export async function startConversationApi(tx: Tx, b: Record<string, unknown>) {
+  const c = await findContact(tx, b);
+  if (!isUuid(String(b.number_id ?? ""))) throw new ApiError(422, "invalid", "number_id is required");
+  try {
+    const r = await startChatTx(tx, { kind: "system", companyId: c.companyId! }, c.id, String(b.number_id));
+    return { id: r.id, created: r.created, contact_id: c.id, number_id: String(b.number_id) };
+  } catch (e) {
+    const why: Record<string, [number, string, string]> = {
+      "you are not assigned to this number": [404, "not_found", "no such WhatsApp number to send from"],
+      number_down: [422, "number_disconnected", "this number is not connected"],
+      customer_dnd: [422, "do_not_disturb", "the customer asked not to be contacted"],
+      no_phone: [422, "invalid", "this customer cannot be reached on that number"],
+    };
+    const w = why[e instanceof Error ? e.message : ""];
+    if (w) throw new ApiError(...w);
+    throw e;
+  }
 }
 
 export async function conversationMessages(tx: Tx, id: string, u: URL) {

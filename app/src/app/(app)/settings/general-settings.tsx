@@ -380,7 +380,7 @@ function CampaignsCard({ initial }: { initial: CompanySettings["campaigns"] }) {
   const t = useTranslations("settings.general");
   const s = useSection("campaigns", initial);
   const [words, setWords] = useState(initial.optOutKeywords.join("، "));
-  const num = (k: "batchSize" | "intervalMin" | "intervalMax" | "dailyCap", min: number, max: number) => (
+  const num = (k: "batchSize" | "intervalMin" | "intervalMax" | "dailyCap" | "newChatsPerDay" | "newChatGapSec" | "newChatMaxUnanswered", min: number, max: number) => (
     <label className={label}>
       <span className={nameCls}>{t(`campaigns_${k}`)}</span>
       <input type="number" dir="ltr" min={min} max={max} value={s.value[k]} onChange={(e) => s.set({ [k]: Number(e.target.value) } as Partial<typeof initial>)} className={input} />
@@ -403,6 +403,15 @@ function CampaignsCard({ initial }: { initial: CompanySettings["campaigns"] }) {
         {num("dailyCap", 1, 5000)}
       </div>
       <p className="-mt-2 text-xs text-muted">{t("campaigns_summary", { n: s.value.batchSize, a: s.value.intervalMin, b: s.value.intervalMax, cap: s.value.dailyCap })}</p>
+      <div className="border-t border-line-soft pt-4">
+        <h3 className="font-semibold">{t("firstContact")}</h3>
+        <p className="text-sm text-muted">{t("firstContactHelp")}</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {num("newChatsPerDay", 1, 200)}
+        {num("newChatGapSec", 0, 600)}
+        {num("newChatMaxUnanswered", 1, 10)}
+      </div>
       <label className={label}>
         <span className={nameCls}>{t("campaigns_optOut")}</span>
         <input value={words} onChange={(e) => setWords(e.target.value)} className={input} />

@@ -25,6 +25,7 @@ export type FeatureDef = {
 
 export const FEATURES: FeatureDef[] = [
   { key: "inbox", group: "communication", labelAr: "الرسائل", labelEn: "Messages", extras: [
+    { key: "start_chat", labelAr: "بدء محادثة مع عميل لم يراسل الشركة", labelEn: "Start a chat with a customer who hasn't written" },
     { key: "attachments", labelAr: "إرسال مرفقات", labelEn: "Send attachments" },
     { key: "forward", labelAr: "إعادة توجيه", labelEn: "Forward" },
     { key: "delete_messages", labelAr: "حذف رسائل من المحادثة", labelEn: "Delete messages from a chat" },
@@ -106,14 +107,14 @@ export type Subject = {
 /** Built-in starting points; an admin applies one and then adjusts. */
 export const PRESETS: Record<string, Permissions> = {
   sales: {
-    inbox: { level: "write", extras: { attachments: true, forward: true } },
+    inbox: { level: "write", extras: { start_chat: true, attachments: true, forward: true } },
     scheduled: { level: "write" }, notes: { level: "write" }, templates: { level: "read" },
     contacts: { level: "write" }, tags: { level: "write" }, tasks: { level: "write" },
     work: { level: "write", extras: { close: true } }, amounts: { level: "write" }, forms: { level: "read" },
     finance: { level: "write" },
   },
   customer_service: {
-    inbox: { level: "write", extras: { attachments: true, forward: true, all_chats: true } }, team_inbox: { level: "write" },
+    inbox: { level: "write", extras: { start_chat: true, attachments: true, forward: true, all_chats: true } }, team_inbox: { level: "write" },
     notes: { level: "write" }, templates: { level: "read" }, contacts: { level: "read" },
     tasks: { level: "write" }, work: { level: "write" }, forms: { level: "read" },
   },
@@ -130,13 +131,13 @@ export const PRESETS: Record<string, Permissions> = {
 export const HOUSE_PRESETS: Record<string, Permissions> = {
   // Finds and closes new subscribers: prospects, chats, campaigns to leads; sees own customers.
   platform_sales: {
-    inbox: { level: "write", extras: { attachments: true, forward: true } }, scheduled: { level: "write" }, notes: { level: "write" },
+    inbox: { level: "write", extras: { start_chat: true, attachments: true, forward: true } }, scheduled: { level: "write" }, notes: { level: "write" },
     templates: { level: "read" }, contacts: { level: "write" }, tags: { level: "write" }, tasks: { level: "write" },
     work: { level: "write", extras: { close: true } }, amounts: { level: "write" }, forms: { level: "read" }, campaigns: { level: "write" },
   },
   // Onboarding and support for every subscriber: sees all customers, works the support and onboarding boards.
   platform_success: {
-    inbox: { level: "write", extras: { attachments: true } }, team_inbox: { level: "write" }, notes: { level: "write" }, templates: { level: "read" },
+    inbox: { level: "write", extras: { start_chat: true, attachments: true } }, team_inbox: { level: "write" }, notes: { level: "write" }, templates: { level: "read" },
     contacts: { level: "write", extras: { see_all: true } }, tags: { level: "write" }, tasks: { level: "write" }, work: { level: "write", extras: { close: true } }, forms: { level: "read" },
   },
   // Renewals and payments: all subscribers, amounts, reports and export; no campaigns.

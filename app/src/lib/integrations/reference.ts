@@ -37,7 +37,7 @@ export const SCOPE_GROUPS = [
     key: "messages", ar: "الرسائل والواتساب", en: "Messages and WhatsApp",
     scopes: [
       { scope: "conversations:read", ar: "قراءة المحادثات ورسائلها", en: "Read conversations and their messages" },
-      { scope: "conversations:write", ar: "تعيين المحادثات كمقروءة أو غير مقروءة", en: "Mark conversations read or unread" },
+      { scope: "conversations:write", ar: "فتح محادثة جديدة، وتعيين المحادثات كمقروءة أو غير مقروءة", en: "Open a new conversation, and mark conversations read or unread" },
       { scope: "messages:send", ar: "إرسال رسائل واتساب (نص أو قالب)", en: "Send WhatsApp messages (text or template)" },
       { scope: "templates:read", ar: "قراءة قوالب الرسائل", en: "Read message templates" },
       { scope: "numbers:read", ar: "قراءة أرقام الواتساب وحالة ربطها", en: "Read WhatsApp numbers and their connection" },
@@ -142,6 +142,7 @@ export const ENDPOINTS: EndpointGroup[] = [
     key: "messages", ar: "الرسائل والواتساب", en: "Messages and WhatsApp",
     endpoints: [
       { method: "GET", path: "/conversations", scope: "conversations:read", ar: "محادثة واحدة لكل عميل، الأحدث أولاً. channels فيها كل رقم أو بريد تواصل عليه، و unread رسائله التي لم يقرأها الموظف المسؤول", en: "One conversation per customer, newest first. channels lists every number or mailbox they used; unread is what the responsible employee has not read", query: [{ name: "contact_id", type: "string", ar: "محادثة عميل", en: "One customer's conversation" }, { name: "number_id", type: "string", ar: "من تواصلوا على رقم", en: "Customers who used a number" }, { name: "unread", type: "true", ar: "غير المقروءة فقط", en: "Unread only" }, ...pg] },
+      { method: "POST", path: "/conversations", scope: "conversations:write", ar: "فتح محادثة العميل على رقم تختاره. إن كانت موجودة تعود نفسها و created تكون false. لا يُرسل شيء", en: "Open the customer's conversation on a number you choose. If it exists the same one comes back with created false. Nothing is sent", body: [{ name: "contact_id | phone", type: "string", required: true, ar: "العميل", en: "The customer" }, { name: "number_id", type: "string", required: true, ar: "رقم واتساب الشركة، من GET /numbers", en: "The company's WhatsApp number, from GET /numbers" }] },
       { method: "GET", path: "/conversations/{id}/messages", scope: "conversations:read", ar: "كل رسائل العميل من كل الأرقام (الأحدث أولاً)، ومع كل رسالة رقمها ومن أرسلها ووقت الوصول والقراءة", en: "All the customer's messages over every number (newest first), each with its number, sender, delivery and read times", query: pg },
       { method: "POST", path: "/conversations/{id}/read", scope: "conversations:write", ar: "تعيين المحادثة كمقروءة، ويظهر ذلك للعميل في واتساب", en: "Mark the conversation read; the customer sees it on WhatsApp" },
       { method: "DELETE", path: "/conversations/{id}/read", scope: "conversations:write", ar: "إعادتها إلى غير المقروءة عندنا فقط", en: "Make it unread again, on our side only" },

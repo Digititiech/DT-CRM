@@ -279,6 +279,7 @@ export function Thread({
       {viewing && <MediaViewer items={gallery} openId={viewing} onChange={setViewing} onClose={closeViewer} />}
       {/* relative: hidden screen-reader text inside must count toward this box, not the page (it made the page scroll on and on). */}
       <ol ref={list} className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7">
+        {!shown.length && !going.length && !scheduled.length && <li className="m-auto max-w-xs rounded-xl bg-surface px-4 py-3 text-center text-sm text-muted">{t("first.empty", { name: contactName })}</li>}
         {shown.map((m, i) => {
           const out = m.direction === "out";
           const note = m.kind === "note";

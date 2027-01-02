@@ -315,6 +315,16 @@
       "forbidden": "You don't have permission to send attachments.",
       "awayGoing": "{n, plural, one {1 file being sent} other {# files being sent}}",
       "awayFailed": "{n, plural, one {1 file not sent} other {# files not sent}}"
+    },
+    "first": {
+      "cap": "Not sent: this number reached today's limit of {n} new chats, which protects it from being restricted. Send it tomorrow or from another number.",
+      "gap": "Not sent: wait {n} seconds before writing to another new customer from this number, then try again.",
+      "unanswered": "Not sent: {n} messages went out this week and the customer has not answered. Wait for an answer.",
+      "permission": "Not sent: writing first to a customer isn't in your permissions.",
+      "dnd": "Not sent: the customer asked not to be contacted.",
+      "template": "Not sent: more than 24 hours after the customer's last message, official WhatsApp accepts only a template approved by Meta.",
+      "window": "Not sent: the reply window on this channel is over, or the customer has not written yet.",
+      "empty": "A chat with {name}. No messages yet."
     }
   },
   "settings": {
@@ -454,7 +464,12 @@
       "campaigns_optOutLineEn": "Opt-out line in English",
       "campaigns_optOutLineArPh": "لإيقاف هذه الرسائل أرسل: '{{word}}'",
       "campaigns_optOutLineEnPh": "To stop these messages, reply: '{{word}}'",
-      "campaigns_optOutLineHelp": "Added by itself under every campaign message. The opt-out word goes where '{{word}}' is. Empty: the wording shown is used."
+      "campaigns_optOutLineHelp": "Added by itself under every campaign message. The opt-out word goes where '{{word}}' is. Empty: the wording shown is used.",
+      "firstContact": "Writing first (WhatsApp QR)",
+      "firstContactHelp": "Writing to many strangers is the first reason a number gets restricted. These limits are for employees' messages to customers who have never written to you; nobody who has written is affected.",
+      "campaigns_newChatsPerDay": "New chats a day per number",
+      "campaigns_newChatGapSec": "Seconds between two new chats",
+      "campaigns_newChatMaxUnanswered": "Messages before the customer's first answer"
     },
     "defaultAssignee": "Default owner for new customers",
     "defaultAssigneeHelp": "New customers who write to the customer-service number, or a number without an owner, go to this person.",
@@ -1272,7 +1287,8 @@
       "chooseTag": "Choose a tag…",
       "tagTabHelp": "The tag shows as a tab on the customers page; order and rename it here."
     },
-    "openTenant": "Subscriber · open in the platform console"
+    "openTenant": "Subscriber · open in the platform console",
+    "newChat": "New chat"
   },
   "work": {
     "title": "Tickets",
@@ -3275,7 +3291,8 @@
     "laterHelp": "These integrations do not work yet. Ask for what you need; the most requested are built first.",
     "seeStatus": "See status",
     "ev_discount_requested": "Discount approval asked",
-    "ev_discount_decided": "Discount request answered"
+    "ev_discount_decided": "Discount request answered",
+    "ev_conversation_started": "Chat started"
   },
   "finance": {
     "title": "Finance",
@@ -4216,5 +4233,30 @@
     "ok": "Got it",
     "settings": "Settings",
     "platform": "Platform console"
+  },
+  "newChat": {
+    "title": "New chat with ⁨{name}⁩",
+    "loading": "Loading numbers…",
+    "pick": "Which number will you write from?",
+    "pickHave": "This customer has one conversation across all numbers. Choose the one to write from.",
+    "qr": "WhatsApp QR",
+    "official": "Official WhatsApp (Meta)",
+    "current": "You already have a chat on this number; it opens as it is",
+    "down": "Not connected",
+    "template": "More than 24 hours since they wrote, or they never did: only a template approved by Meta can be sent",
+    "left": "They have never written to you. This number has {left} of {cap} new chats left today",
+    "noneLeft": "They have never written to you, and this number reached today's limit ({cap}). The chat opens, but nothing goes out before tomorrow",
+    "nothingSent": "Opening it sends nothing.",
+    "start": "Start the chat",
+    "openIt": "Open the chat",
+    "close": "Close",
+    "why_permission": "Starting a chat with a new customer isn't in your permissions. Ask your company admin.",
+    "why_dnd": "This customer asked not to be contacted.",
+    "why_down": "This number isn't connected. Choose another or link it again.",
+    "why_noPhone": "This customer has no phone number to write to.",
+    "why_notYours": "The customer's responsible employee or an admin starts the chat.",
+    "why_gone": "This customer is no longer available to you.",
+    "why_noNumber": "No WhatsApp number is assigned to you. Ask your company admin.",
+    "why_failed": "The chat could not be opened. Try again."
   }
 }

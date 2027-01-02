@@ -120,7 +120,7 @@ They are still on the phone. After linking, choose [[settings.historySync]] if t
   {
     slug: "inbox", category: "messages", features: ["inbox", "notes"], pages: ["/inbox"], related: ["files-and-scheduling", "share-and-transfer", "templates", "who-sees-what"],
     ar: {
-      title: "صفحة الرسائل والرد على العملاء", summary: "محادثة واحدة لكل عميل، والرد، ومن قرأ ومتى، والملاحظات الداخلية.", keywords: "محادثة واحدة عدد الرسائل غير المقروءة وقت القراءة وقت الارسال مين قرأ محادثات شات دردشة رد رسايل انبوكس صندوق الوارد غير مقروءة نجمة تمييز ملاحظة منشن",
+      title: "صفحة الرسائل والرد على العملاء", summary: "محادثة واحدة لكل عميل، والرد، ومن قرأ ومتى، والملاحظات الداخلية.", keywords: "محادثة جديدة بدء محادثة مراسلة عميل جديد محادثة واحدة عدد الرسائل غير المقروءة وقت القراءة وقت الارسال مين قرأ محادثات شات دردشة رد رسايل انبوكس صندوق الوارد غير مقروءة نجمة تمييز ملاحظة منشن",
       body: `
 الصفحة ثلاثة أجزاء: قائمة المحادثات، والمحادثة المفتوحة، وملف العميل. على الهاتف تظهر واحدة بعد الأخرى.
 
@@ -167,6 +167,18 @@ They are still on the phone. After linking, choose [[settings.historySync]] if t
 ## ملاحظة داخلية
 اختر [[inbox.note]] واكتب. لا يراها العميل أبداً. اكتب @ ثم اسم زميلك ليصله تنبيه.
 
+## محادثة جديدة
+تبدأ من ملف العميل أو من صفه في قائمة العملاء:
+1. اضغط [[contacts.newChat]].
+2. اختر الرقم الذي تراسله منه. ترى حالة كل رقم، وكم بقي له من محادثات جديدة اليوم.
+3. اضغط [[newChat.start]]. تُفتح المحادثة فارغة بجانب الصفحة، ولا يُرسل شيء حتى تكتب.
+
+إذا كان له محادثة من قبل فلا تتكرر: تُفتح نفسها، والرقم الجديد ينضم إليها.
+
+يبدؤها المسؤول عن العميل أو المدير، ولمن لديه صلاحية «بدء محادثة مع عميل لم يراسل الشركة». وتُسجَّل في [سجل التدقيق](help:audit-log).
+
+! مراسلة من لم يكتب لكم لها حدود تحمي رقم واتساب QR: عدد محادثات جديدة في اليوم، ومهلة بين كل اثنتين، وعدد رسائل قبل أول رد. يغيّرها المدير من [[nav.settings]] › [[settings.menu.campaigns]]. في واتساب Meta الرسمي يُقبل بعد 24 ساعة من آخر رسالة للعميل قالب معتمد من Meta فقط.
+
 ## عميل غير موجود
 ابحث بالاسم أو الرقم. إذا لم يظهر، فاضغط [[inbox.addCustomer]] وابدأ المحادثة مباشرة.
 
@@ -175,7 +187,7 @@ They are still on the phone. After linking, choose [[settings.historySync]] if t
 `,
     },
     en: {
-      title: "The messages page and replying to customers", summary: "One chat per customer, replying, who read what and when, and internal notes.", keywords: "one conversation read time sent time delivered who read unread count inbox chat conversation reply unread star note mention delete message",
+      title: "The messages page and replying to customers", summary: "One chat per customer, replying, who read what and when, and internal notes.", keywords: "new chat start conversation write first one conversation read time sent time delivered who read unread count inbox chat conversation reply unread star note mention delete message",
       body: `
 The page has three parts: the list of chats, the open chat and the customer's file. On a phone they show one after another.
 
@@ -221,6 +233,18 @@ If a colleague is typing to the same customer, you see a warning so you don't bo
 
 ## Internal note
 Choose [[inbox.note]] and write. The customer never sees it. Type @ and a colleague's name to alert them.
+
+## A new chat
+Start it from the customer's file, or from their row in the customers list:
+1. Choose [[contacts.newChat]].
+2. Pick the number to write from. You see each number's state and how many new chats it has left today.
+3. Choose [[newChat.start]]. An empty chat opens beside the page, and nothing is sent until you write.
+
+If they already have a chat it is never repeated: the same one opens, and the new number joins it.
+
+The customer's responsible employee or an admin starts it, with the permission “Start a chat with a customer who hasn't written”. It is kept in the [audit log](help:audit-log).
+
+! Writing to someone who never wrote to you has limits that protect a WhatsApp QR number: new chats a day, a pause between two, and how many messages before a first answer. An admin changes them in [[nav.settings]] › [[settings.menu.campaigns]]. On official WhatsApp, once 24 hours have passed since the customer's last message, only a template approved by Meta is accepted.
 
 ## A customer who isn't there
 Search by name or number. If nothing shows, choose [[inbox.addCustomer]] and start the chat at once.

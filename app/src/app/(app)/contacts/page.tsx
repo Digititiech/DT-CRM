@@ -18,6 +18,7 @@ import { ClickRow } from "@/components/click-row";
 import { AddFromSearch } from "./add-from-search";
 import { CampaignPick, PickAll, PickRow } from "./campaign-pick";
 import { RuleBuilder, type RuleSources } from "./rule-builder";
+import { NewChatButton } from "@/components/new-chat";
 import { QuickAssign } from "./quick-assign";
 import { withActor } from "@/db/client";
 import * as s from "@/db/schema";
@@ -82,6 +83,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const sel = "h-9 rounded-[10px] border border-line bg-surface px-2 text-[13px]";
   const canCampaign = user.role !== "agent" && a.can("campaigns", "write");
   // The old assignment page lives here now: customers with no owner get an employee picker in their row.
+  const canStart = a.can("inbox", "write") && a.extra("inbox", "start_chat");
   const canAssign = user.role !== "agent" && a.can("assignment", "write");
   const activePeople = people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));
   // Picking customers is for anyone who can change them or send campaigns.
@@ -222,12 +224,13 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                 {(["customer", "phone", "owner", "line", "tags", "added", "last"] as const).map((c, i) => (
                   <th key={c} scope="col" className={`px-2 py-3 text-start font-semibold ${i === 0 && !canPick ? "ps-4" : ""} ${c === "last" ? "pe-4" : ""}`}>{t(`cols.${c}`)}</th>
                 ))}
+                {canStart && <th scope="col" className="w-10 pe-4"><span className="sr-only">{t("newChat")}</span></th>}
               </tr>
             </thead>
             <tbody>
               {list.rows.length === 0 && (
                 <tr>
-                  <td colSpan={canPick ? 8 : 7} className="p-8 text-center text-muted">
+                  <td colSpan={7 + (canPick ? 1 : 0) + (canStart ? 1 : 0)} className="p-8 text-center text-muted">
                     {q.q && a.can("contacts", "write") ? <AddFromSearch q={q.q} /> : t("empty")}
                   </td>
                 </tr>
@@ -270,6 +273,16 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                       </span>
                     )}
                   </td>
+                  {canStart && (
+                    <td className="px-2 py-2.5 pe-4">
+                      {(user.role !== "agent" || r.ownerUserId === user.id) && /^\d+$/.test(r.phone) && (
+                        <NewChatButton contactId={r.id} name={r.name ?? formatPhone(r.phone)} label={t("newChat")} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line px-2.5 text-xs font-semibold text-brand hover:bg-brand-soft">
+                          <Icon name="inbox" size={15} />
+                          {t("newChat")}
+                        </NewChatButton>
+                      )}
+                    </td>
+                  )}
                 </ClickRow>
               ))}
             </tbody>

@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { getDates } from "@/lib/dates-server";
 import Link from "next/link";
 import { ChatDrawerButton } from "@/components/chat-drawer";
+import { NewChatButton } from "@/components/new-chat";
 import { formatPhone } from "@/lib/ui/phone";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -73,6 +74,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const name = new Map(users.map((u) => [u.id, u.name]));
   const privileged = user.role !== "agent";
   const canWrite = ab.can("contacts", "write");
+  const canStart = ab.can("inbox", "write") && ab.extra("inbox", "start_chat") && /^\d+$/.test(contact.phone) && !contact.isGroup && (user.role !== "agent" || contact.ownerUserId === user.id);
   const canAssign = privileged && ab.can("assignment", "write");
   const canFollowers = ab.can("assignment", "write") && (privileged || contact.ownerUserId === user.id);
   const label = (ar: string, en?: string | null) => (locale === "en" ? en || ar : ar);
@@ -160,6 +162,12 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
                 <Icon name="inbox" size={16} />
                 {tp("chat")}
               </ChatDrawerButton>
+            )}
+            {canStart && (
+              <NewChatButton contactId={id} name={contact.name ?? formatPhone(contact.phone)} label={t("newChat")} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-brand px-3 text-[13px] font-semibold text-brand hover:bg-brand-soft">
+                <Icon name="plus" size={16} />
+                {t("newChat")}
+              </NewChatButton>
             )}
             {canWrite && !editing && (
               <Link href={`/contacts/${id}?edit=1`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line px-3 text-[13px] font-semibold hover:bg-background">

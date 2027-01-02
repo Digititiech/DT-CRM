@@ -82,6 +82,10 @@ const schemas = {
       /** The line added under every campaign message; {{word}} is the opt-out word. Empty = the usual wording. */
       optOutLineAr: z.string().trim().max(200).default(""),
       optOutLineEn: z.string().trim().max(200).default(""),
+      /** Protecting QR numbers (lib/inbox/first-contact.ts): new people a day per number, the pause between two, messages before a first answer. */
+      newChatsPerDay: z.number().int().min(1).max(200).default(30),
+      newChatGapSec: z.number().int().min(0).max(600).default(30),
+      newChatMaxUnanswered: z.number().int().min(1).max(10).default(3),
     })
     .refine((c) => c.intervalMin <= c.intervalMax, { message: "shortest wait must not exceed the longest", path: ["intervalMax"] }),
   mail: z.object({
@@ -114,7 +118,7 @@ export const DEFAULTS: { [K in Section]: Stored<K> } = {
   customers: { defaultAssignee: null, intakeAlertUsers: [], duplicateRule: "phone", archiveDays: 90, autoArchive: true },
   complaints: { sales: [], admin: [], general: [] },
   rating: { reviewLink: "", goodRating: 4, lowRatingAlertUsers: [] },
-  campaigns: { batchSize: 10, intervalMin: 5, intervalMax: 10, dailyCap: 200, optOutKeywords: ["إلغاء", "stop", "الغاء"], optOutLineAr: "", optOutLineEn: "" },
+  campaigns: { batchSize: 10, intervalMin: 5, intervalMax: 10, dailyCap: 200, optOutKeywords: ["إلغاء", "stop", "الغاء"], optOutLineAr: "", optOutLineEn: "", newChatsPerDay: 30, newChatGapSec: 30, newChatMaxUnanswered: 3 },
   mail: { mode: "platform", provider: "smtp", host: "", port: 587, user: "", from: "" },
 };
 

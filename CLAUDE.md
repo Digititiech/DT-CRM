@@ -412,6 +412,12 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     interface says «الرقم الضريبي» without TRN. Only the workflow board may scroll sideways on phones.
     Owner (2027-01-02): the board's sideways scroll is his explicit exception. The local sending test is enough before publishing, on condition that the first
     test after it is on «تجريبي 1», to his own number only, and sending stops at once if it fails. Publish only after Mi'mar's verdict and the owner's yes.
+  - [x] (owner, 2027-01-02, migration 0071, branch feat/new-chat) **«محادثة جديدة»** on the customer's page and in the customers list (order `docs/order-2027-01-02-new-chat.md`,
+    lib/inbox/start.ts): pick the sending number, an empty chat opens or the customer's existing thread does (never a second one), nothing is sent. Permission
+    inbox.start_chat (kept by whoever could write in the inbox), only the responsible employee or an admin; audit + event conversation.started; POST /api/v1/conversations.
+    **Every message an employee sends passes assertMayWrite (lib/inbox/first-contact.ts)**: official channels outside 24 h need an approved template (sending those
+    templates comes with the Meta order); WhatsApp QR has limits for people who NEVER wrote (settings campaigns: newChatsPerDay 30, newChatGapSec 30, newChatMaxUnanswered 3
+    a week), counted per number; whoever has written is never held back. Scheduled messages are checked again when due (recheckScheduled).
   - Decision confirmed (owner, 2026-12-31): the responsible employee reads the customer's WHOLE thread, on every number and with every colleague. Followers
     read the customer's file and cards, never the chats (even what the customer wrote to the follower's own number).
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"

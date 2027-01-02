@@ -43,7 +43,7 @@ export async function sendLeg(tx: Tx, actor: Actor, contactId: string, wanted?: 
   const { numbers, defaultId } = await sendableNumbers(tx, actor);
   const legs = await tx.select().from(s.conversation).where(eq(s.conversation.contactId, contactId)).orderBy(sql`${s.conversation.lastMessageAt} DESC NULLS LAST`);
   const dialable = !c.phone.startsWith("email:") && !c.phone.startsWith("tenant-");
-  const reach = numbers.filter((n) => (n.type === "email" ? !!c.email : (dialable && channelOf(n.type) === "whatsapp_qr") || legs.some((l) => l.numberId === n.id && l.peerPhone)));
+  const reach = numbers.filter((n) => (n.type === "email" ? !!c.email : (dialable && ["whatsapp_qr", "whatsapp_meta"].includes(channelOf(n.type))) || legs.some((l) => l.numberId === n.id && l.peerPhone)));
   // A group exists only on the numbers that are in it.
   const usable = c.isGroup ? reach.filter((n) => legs.some((l) => l.numberId === n.id)) : reach;
   const ok = (id: string | null | undefined) => (id ? usable.find((n) => n.id === id) : undefined);

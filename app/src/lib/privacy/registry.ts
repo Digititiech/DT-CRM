@@ -46,6 +46,7 @@ export const RULE: Record<Exclude<TableClass, "platform">, RegExp> = {
  */
 export const TRUSTED_FUNCTIONS: Record<string, string> = {
   agent_owner_or_follower: "yes/no about the caller", agent_owns_contact: "yes/no about the caller", agent_sees_contact: "yes/no about the caller",
+  new_chat_usage: "two figures about one number of the caller's own company: how many new people today, and when last",
   first_view_today: "yes/no about one entry in the log",
   agent_uses_number: "yes/no about the caller, live numbers only", agent_works_thread: "yes/no about the caller, live numbers only",
   is_group_contact: "says only whether a record is a group", can_see_work_item: "yes/no about the caller",
