@@ -246,7 +246,7 @@ export const HANDLERS: Record<string, Handler> = {
 
   "GET /companies/{id}/numbers": async (c) => {
     const { id } = await company(c);
-    const rows = await withSystem(id, (tx) => tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, phone: s.whatsappNumber.phone, type: s.whatsappNumber.type, status: s.whatsappNumber.status, status_at: s.whatsappNumber.lastStatusAt, last_sync_at: s.whatsappNumber.lastSyncAt }).from(s.whatsappNumber).where(ne(s.whatsappNumber.status, "archive")));
+    const rows = await withSystem(id, (tx) => tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, phone: s.whatsappNumber.phone, type: s.whatsappNumber.type, status: s.whatsappNumber.status, status_at: s.whatsappNumber.lastStatusAt, last_sync_at: s.whatsappNumber.lastSyncAt, link_refused: s.whatsappNumber.linkRefused }).from(s.whatsappNumber).where(ne(s.whatsappNumber.status, "archive")));
     return { items: rows };
   },
   "GET /companies/{id}/settings": async (c) => {

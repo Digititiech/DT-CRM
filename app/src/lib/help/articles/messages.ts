@@ -4,7 +4,7 @@ export const MESSAGES: Article[] = [
   {
     slug: "link-number", category: "messages", features: ["numbers"], pages: ["/settings/numbers"], related: ["number-disconnected", "avoid-ban", "employees"],
     ar: {
-      title: "ربط رقم واتساب", summary: "أضف رقماً وامسح رمز QR من هاتفه، وحدد من يعمل عليه.", keywords: "ربط واتس واتساب باركود qr رمز كيو ار مسح رقم جديد اضافة رقم توصيل الجهاز المرتبط",
+      title: "ربط رقم واتساب", summary: "أضف رقماً وامسح رمز QR من هاتفه، وحدد من يعمل عليه.", keywords: "ربط واتس واتساب باركود qr رمز كيو ار مسح رقم جديد اضافة رقم توصيل الجهاز المرتبط مرتبط بحساب اخر لا يمكن ربط الرقم شركتين",
       body: `
 ![صفحة الأرقام](numbers)
 
@@ -21,6 +21,9 @@ export const MESSAGES: Article[] = [
 
 الرمز يتجدد تلقائياً، فلا تقلق إذا انتهت مدته. ثم تُسحب المحادثات السابقة من الهاتف خلال دقائق.
 
+## الرقم مرتبط بحساب آخر
+يعمل الرقم في شركة واحدة في كل وقت. إذا كان مربوطاً بحساب آخر في البرنامج، يُفصل فوراً وتظهر الرسالة «[[settings.linkRefused.in_use]]»، ولا تُنقل أي محادثة. افصله من الحساب الآخر بزر [[settings.unlink]] ثم أعد المحاولة. لديك أكثر من شركة؟ خصص لكل شركة رقماً، وتنقّل بينها بحساب دخول واحد.
+
 ## أنواع الأرقام
 - [[settings.types.sales]]: من يكتب عليه لأول مرة يصبح عميلاً لصاحب الرقم.
 - [[settings.types.customer_service]]: رقم مشترك. العميل الجديد يذهب إلى المسؤول الافتراضي.
@@ -36,7 +39,7 @@ export const MESSAGES: Article[] = [
 `,
     },
     en: {
-      title: "Link a WhatsApp number", summary: "Add a number, scan its QR code from the phone, and choose who works on it.", keywords: "connect whatsapp qr code scan barcode add number linked device pair",
+      title: "Link a WhatsApp number", summary: "Add a number, scan its QR code from the phone, and choose who works on it.", keywords: "connect whatsapp qr code scan barcode add number linked device pair another account already linked two companies",
       body: `
 ![The numbers page](numbers)
 
@@ -52,6 +55,9 @@ export const MESSAGES: Article[] = [
 5. Wait until the status is [[settings.statuses.connected]].
 
 The code renews itself, so don't worry if it expires. Earlier chats are then read from the phone within minutes.
+
+## The number is linked to another account
+A number works in one company at a time. If it is linked to another account in the program, it is disconnected at once and you see “[[settings.linkRefused.in_use]]”; no chat is brought over. Unlink it in the other account with [[settings.unlink]], then try again. Have more than one company? Give each its own number, and switch between them with one sign-in.
 
 ## Kinds of numbers
 - [[settings.types.sales]]: whoever writes to it for the first time becomes a customer of the number's owner.

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { qrAction, statusAction, unlinkAction } from "../actions";
 
 /** Shows a QR to link the number, refreshes it, and stops once the phone is linked. */
-export function LinkPanel({ numberId, status }: { numberId: string; status: string }) {
+export function LinkPanel({ numberId, status, refused }: { numberId: string; status: string; refused: "in_use" | "own" | null }) {
   const t = useTranslations("settings");
   const router = useRouter();
   const [qr, setQr] = useState<{ src: string; seconds: number } | null>(null);
@@ -16,7 +16,8 @@ export function LinkPanel({ numberId, status }: { numberId: string; status: stri
     if (!qr) return;
     const poll = setInterval(async () => {
       const st = await statusAction(numberId);
-      if (st === "connected") {
+      // Linked, or refused because the phone works elsewhere: the page says which.
+      if (st === "connected" || st === "in_use" || st === "own") {
         setQr(null);
         router.refresh();
       }
@@ -61,6 +62,12 @@ export function LinkPanel({ numberId, status }: { numberId: string; status: stri
         )}
       </div>
       {error && <p className="text-sm text-red-700">{error}</p>}
+      {refused && !qr && status !== "connected" && (
+        <div role="alert" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          <p className="font-semibold">{t(`linkRefused.${refused}`)}</p>
+          <p>{t(`linkRefused.${refused}_next`)}</p>
+        </div>
+      )}
       {qr && (
         <div className="flex items-start gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}

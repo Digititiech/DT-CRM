@@ -4,7 +4,7 @@ import * as s from "@/db/schema";
 import type { MessagingProvider } from "@/lib/messaging/types";
 import { activeCompanyIds } from "@/lib/tenancy";
 import { companyEvent } from "@/lib/platform-api/events";
-import { recordLinkedPhone } from "@/lib/admin/numbers";
+import { settleLink } from "@/lib/admin/numbers";
 
 /**
  * Checks every linked number. When one stops being connected, admins get an
@@ -34,7 +34,7 @@ async function checkCompany(companyId: string, provider: MessagingProvider, db?:
     } catch {
       to = "disconnected";
     }
-    if (phone && phone !== n.phone) await withSystem(companyId, (tx) => recordLinkedPhone(tx, n.id, phone!), db);
+    if (to === "connected" && !(await settleLink({ kind: "system", companyId }, n, phone, provider, db))) continue;
     if (to === n.status) continue;
     changes.push({ id: n.id, from: n.status, to });
     let turned: "number.disconnected" | "number.connected" | null = null as "number.disconnected" | "number.connected" | null;

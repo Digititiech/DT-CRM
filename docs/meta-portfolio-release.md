@@ -17,7 +17,7 @@ Fail: "copy the record", send it, stop. One attempt, then a decision.
 Rollback, smallest first:
 - A. Put the old configuration id back (one field, no release).
 - B. Take the trial company out of the trial list: the module closes to everyone.
-- C. Push `rollback/meta-portfolio` to `publish`: the code of 35ea0da on top of the fix. No migration in this release, so nothing in the
+- C. (Later commits were published since: do not push `rollback/meta-portfolio`; `git revert 2125823` on top of main instead, test, then publish.) No migration in this release, so nothing in the
   database has to go back. Assets linked meanwhile: unlink them in the program BEFORE C (the old code unsubscribes Instagram at the wrong address).
 - At Meta: remove DT-CRM from the portfolio's connected apps.
 

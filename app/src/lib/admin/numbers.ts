@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
-import { withActor, type Actor } from "@/db/client";
+import { withActor, type Actor, type Db } from "@/db/client";
 import * as s from "@/db/schema";
 import { messaging, webhookSecret, webhookUrl } from "@/lib/messaging";
+import type { MessagingProvider } from "@/lib/messaging/types";
 import { assertWithinLimit } from "@/lib/platform/plans";
 
 export function normalisePhone(input: string): string {
@@ -43,46 +44,58 @@ export async function startLinking(actor: Actor, id: string) {
   }
   if (!n.deviceId) {
     await messaging().createDevice(n.id, { url: webhookUrl(), secret: webhookSecret() });
-    await withActor(actor, (tx) => tx.update(s.whatsappNumber).set({ deviceId: n.id, status: "connecting" }).where(eq(s.whatsappNumber.id, id)));
+    await withActor(actor, (tx) => tx.update(s.whatsappNumber).set({ deviceId: n.id, status: "connecting", lastStatusAt: new Date(), linkRefused: null }).where(eq(s.whatsappNumber.id, id)));
   }
   return messaging().getLoginQr(n.deviceId ?? n.id);
 }
 
+type Tx = Parameters<Parameters<typeof withActor>[1]>[0];
+export type Claim = "ok" | "in_use" | "own";
+/**
+ * Stores the phone WhatsApp reports for a linked number, so nobody types it. Refused when the phone is linked in another
+ * company right now ("in_use": it never says which) or belongs to another number of this one ("own").
+ */
+export async function claimPhone(tx: Tx, numberId: string, phone: string): Promise<Claim> {
+  const [me] = await tx.select({ status: s.whatsappNumber.status }).from(s.whatsappNumber).where(eq(s.whatsappNumber.id, numberId));
+  if (!me || me.status === "archive") return "own"; // the history record keeps its marker
+  const r = (await tx.execute<{ r: string }>(sql`SELECT app.claim_phone(${numberId}::uuid, ${phone}) AS r`)).rows[0].r;
+  return r === "ok" || r === "in_use" ? r : "own";
+}
+
 const warned = new Set<string>();
-/** Said once per run: the monitor asks again every half minute. */
-function phoneTaken(numberId: string) {
-  if (!warned.has(numberId)) console.warn("linked phone already used by another number", numberId);
-  warned.add(numberId);
+type Linked = { id: string; deviceId: string | null; status: string; phone: string | null; historySyncedAt: Date | null };
+/**
+ * Called each time WhatsApp says a number is signed in, before we call it connected. A link that has only just been made with a
+ * phone in use elsewhere is cut at once, before any chat comes in. One that was already working is left alone and only logged.
+ * True = the number may be used.
+ */
+export async function settleLink(actor: Actor, n: Linked, phone: string | undefined, provider: Pick<MessagingProvider, "deleteDevice">, db?: Db): Promise<boolean> {
+  const fresh = n.status !== "connected" || (!n.phone && !n.historySyncedAt);
+  if (!phone || (!fresh && phone === n.phone)) return true;
+  const got = await withActor(actor, (tx) => claimPhone(tx, n.id, phone), db);
+  if (got === "ok") return true;
+  if (!fresh) {
+    if (!warned.has(n.id)) console.warn("linked phone already used by another number", n.id); // once per run: asked every half minute
+    warned.add(n.id);
+    return true;
+  }
+  // Ours first: from here on its events belong to nobody, whatever the provider answers.
+  await withActor(actor, async (tx) => {
+    await tx.update(s.whatsappNumber).set({ deviceId: null, status: "disconnected", lastStatusAt: new Date(), linkRefused: got }).where(eq(s.whatsappNumber.id, n.id));
+    await tx.insert(s.auditLog).values({ actorUserId: actor.kind === "user" ? actor.userId : null, entity: "whatsapp_number", entityId: n.id, action: "link_refused", data: { reason: got } });
+  }, db);
+  if (n.deviceId) await provider.deleteDevice(n.deviceId).catch((e) => console.error("refused device not removed", n.id, e instanceof Error ? e.name : "error"));
   return false;
 }
-/**
- * Stores the phone WhatsApp reports for a linked number, so nobody types it.
- * Refused (and logged) if another number already holds that phone, here or in another company.
- */
-export async function recordLinkedPhone(tx: Parameters<Parameters<typeof withActor>[1]>[0], numberId: string, phone: string) {
-  const [me] = await tx.select({ status: s.whatsappNumber.status, phone: s.whatsappNumber.phone }).from(s.whatsappNumber).where(eq(s.whatsappNumber.id, numberId));
-  if (!me || me.status === "archive" || me.phone === "000000000000") return false; // the history record keeps its marker
-  const [other] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(eq(s.whatsappNumber.phone, phone));
-  if (other && other.id !== numberId) return phoneTaken(numberId);
-  // Another company's number is not visible above; only the database knows. A savepoint, so the refusal spoils nothing else.
-  try {
-    await tx.transaction((sp) => sp.update(s.whatsappNumber).set({ phone }).where(eq(s.whatsappNumber.id, numberId)));
-  } catch (e) {
-    if ([e, (e as { cause?: unknown })?.cause].some((x) => (x as { constraint?: string } | undefined)?.constraint === "whatsapp_number_phone_unique")) return phoneTaken(numberId);
-    throw e;
-  }
-  return true;
-}
-
 
 /** Reads the provider status and records it. */
-export async function refreshStatus(actor: Actor, id: string) {
+export async function refreshStatus(actor: Actor, id: string): Promise<string> {
   const n = await withActor(actor, async (tx) => (await tx.select().from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]);
-  if (!n?.deviceId) return "disconnected";
+  if (!n?.deviceId) return n?.linkRefused ?? "disconnected";
   const st = await messaging().getStatus(n.deviceId);
   const status = st.loggedIn ? "connected" : st.connected ? "connecting" : "disconnected";
+  if (st.loggedIn && !(await settleLink(actor, n, st.phone, messaging()))) return (await withActor(actor, async (tx) => (await tx.select({ r: s.whatsappNumber.linkRefused }).from(s.whatsappNumber).where(eq(s.whatsappNumber.id, id)))[0]))?.r ?? "in_use";
   await withActor(actor, (tx) => tx.update(s.whatsappNumber).set({ status, lastStatusAt: new Date() }).where(eq(s.whatsappNumber.id, id)));
-  if (st.loggedIn && st.phone && st.phone !== n.phone) await withActor(actor, (tx) => recordLinkedPhone(tx, n.id, st.phone!));
   return status;
 }
 

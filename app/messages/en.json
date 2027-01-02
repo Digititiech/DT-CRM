@@ -916,7 +916,13 @@
     "syncLate": "More than {n} minutes have passed without a sync, so new messages may not be arriving. Open WhatsApp on its phone and check the internet; link it again if this goes on.",
     "maxDiscount": "Largest discount without a manager, %",
     "maxDiscountHelp": "Empty: the general cap in finance settings. Above it, the employee asks for approval on the document's page.",
-    "numbersWorking": "{n} of {all} working now"
+    "numbersWorking": "{n} of {all} working now",
+    "linkRefused": {
+      "in_use": "This number can't be linked now because it is linked to another account.",
+      "in_use_next": "Unlink it in the other account, then try again. If you only removed it from Linked devices on your phone, wait 15 minutes. No chat was brought here.",
+      "own": "This phone is already another number of your company.",
+      "own_next": "Link it from that number's own card, or delete that number and try again."
+    }
   },
   "contacts": {
     "title": "Customers",

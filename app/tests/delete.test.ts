@@ -73,9 +73,9 @@ describe("deleting", () => {
     expect(convs).toHaveLength(1);
     expect((await q(`SELECT count(*)::int n FROM message WHERE conversation_id=$1`, [convs[0].id]))[0].n).toBe(2);
     const [{ id: fresh }] = await q(`INSERT INTO whatsapp_number (company_id, label, type, device_id, status) VALUES ($1,'جديد','sales','dev2','connected') RETURNING id`, [CO]);
-    const { recordLinkedPhone } = await import("../src/lib/admin/numbers");
+    const { claimPhone } = await import("../src/lib/admin/numbers");
     const { withSystem } = await import("../src/db/client");
-    expect(await withSystem(CO, (tx) => recordLinkedPhone(tx, fresh, "971500000001"), app.db)).toBe(true);
+    expect(await withSystem(CO, (tx) => claimPhone(tx, fresh, "971500000001"), app.db)).toBe("ok");
     expect(await q(`SELECT id FROM conversation WHERE number_id=$1`, [fresh])).toHaveLength(0);
   });
 

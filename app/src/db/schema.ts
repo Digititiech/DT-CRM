@@ -197,12 +197,14 @@ export const numberTypeEnum = pgEnum("number_type", ["sales", "customer_service"
 export const whatsappNumber = pgTable("whatsapp_number", {
   id: uuid("id").primaryKey().defaultRandom(),
   companyId: companyId(),
-  phone: text("phone").unique(), // E.164 without +; one company per number. Filled from WhatsApp when linked.
+  phone: text("phone"), // E.164 without +. Filled from WhatsApp when linked, only through app.claim_phone: linked in one company at a time.
   label: text("label").notNull(),
   type: numberTypeEnum("type").notNull(),
   ownerUserId: text("owner_user_id").references(() => user.id),
   deviceId: text("device_id").unique(), // GOWA device id
   status: text("status").notNull().default("disconnected"),
+  /** Why the last link was refused: the phone is linked in another company, or is another number of this one. */
+  linkRefused: text("link_refused").$type<"in_use" | "own">(),
   /** The company's one history record: chats of deleted numbers live here, read by each customer's responsible employee. */
   isHistory: boolean("is_history").notNull().default(false),
   /** Set when a past-number record is being deleted for good; the worker removes it in batches. */

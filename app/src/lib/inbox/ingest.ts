@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import * as s from "@/db/schema";
+import { claimPhone } from "@/lib/admin/numbers";
 import type { InboundEvent } from "@/lib/messaging/types";
 import { emit } from "@/lib/automation/emit";
 import { alertNewCustomer } from "@/lib/settings/company";
@@ -103,12 +104,13 @@ export async function ingestEvent(tx: Tx, ev: InboundEvent, opts: { history?: bo
   }
 
   if (!number) return { kind: "ignored", reason: "unknown number" };
-  if (!number.phone && ev.devicePhone && ev.deviceId && number.deviceId === ev.deviceId) {
-    const [taken] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(eq(s.whatsappNumber.phone, ev.devicePhone));
-    if (!taken) {
-      await tx.update(s.whatsappNumber).set({ phone: ev.devicePhone }).where(eq(s.whatsappNumber.id, number.id));
-      number.phone = ev.devicePhone;
-    }
+  // A link not confirmed yet: nothing is stored until we know its phone is free (settleLink decides; the catch-up brings what waited).
+  const settled = number.status === "connected" || !!opts.numberId;
+  if (!settled && number.status === "connecting" && !ev.devicePhone) return { kind: "ignored", reason: "link not confirmed yet" };
+  if (ev.devicePhone && ev.deviceId && number.deviceId === ev.deviceId && (!number.phone || !settled)) {
+    const got = await claimPhone(tx, number.id, ev.devicePhone);
+    if (got === "ok") number.phone = ev.devicePhone;
+    else if (!settled) return { kind: "ignored", reason: "phone linked elsewhere" };
   }
 
   // A live message proves the number is being read (written at most twice a minute).

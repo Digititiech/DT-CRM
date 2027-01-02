@@ -87,7 +87,7 @@ export default async function Numbers() {
                 />}
               </div>
             </div>
-            <LinkPanel numberId={n.id} status={n.status} />
+            <LinkPanel numberId={n.id} status={n.status} refused={n.linkRefused} />
             {n.status === "connected" && (
               <p role={syncState(n) === "late" ? "alert" : undefined} className={`mt-3 rounded-lg px-3 py-2 text-sm ${syncState(n) === "late" ? "bg-amber-50 text-amber-950" : "bg-background text-gray-700"}`}>
                 {n.lastSyncAt ? t("lastSync", { at: dt.at(n.lastSyncAt) }) : t("neverSync")} {syncState(n) === "late" ? t("syncLate", { n: SYNC_LATE_MINUTES }) : t("syncOk")}

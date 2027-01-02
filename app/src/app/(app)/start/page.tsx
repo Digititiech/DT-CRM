@@ -30,7 +30,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<{ 
     cs: await getCompanySettings(tx),
     fin: await getFinanceSettings(tx),
     gaps: await financeGaps(tx),
-    numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, phone: s.whatsappNumber.phone, status: s.whatsappNumber.status }).from(s.whatsappNumber).where(isNumber).orderBy(asc(s.whatsappNumber.createdAt)),
+    numbers: await tx.select({ id: s.whatsappNumber.id, label: s.whatsappNumber.label, phone: s.whatsappNumber.phone, status: s.whatsappNumber.status, linkRefused: s.whatsappNumber.linkRefused }).from(s.whatsappNumber).where(isNumber).orderBy(asc(s.whatsappNumber.createdAt)),
     templates: await tx.select({ id: s.messageTemplate.id, name: s.messageTemplate.name }).from(s.messageTemplate).orderBy(asc(s.messageTemplate.createdAt)).limit(5),
   }));
   const finance = ab.can("finance", "write");
@@ -85,7 +85,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<{ 
             {d.numbers.map((n) => (
               <div key={n.id} className="rounded-[10px] border border-line-soft p-3">
                 <p className="mb-2 font-semibold">{n.label} {n.phone && <bdi dir="ltr" className="text-sm font-normal text-muted">+{n.phone}</bdi>} {n.status === "connected" && <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs text-emerald-800">{t("linked")}</span>}</p>
-                {n.status !== "connected" && <LinkPanel numberId={n.id} status={n.status} />}
+                {n.status !== "connected" && <LinkPanel numberId={n.id} status={n.status} refused={n.linkRefused} />}
               </div>
             ))}
             {d.numbers.length === 0 && <NumberStep />}

@@ -418,6 +418,10 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     **Every message an employee sends passes assertMayWrite (lib/inbox/first-contact.ts)**: official channels outside 24 h need an approved template (sending those
     templates comes with the Meta order); WhatsApp QR has limits for people who NEVER wrote (settings campaigns: newChatsPerDay 30, newChatGapSec 30, newChatMaxUnanswered 3
     a week), counted per number; whoever has written is never held back. Scheduled messages are checked again when due (recheckScheduled).
+  - [x] (owner, 2027-01-02, migration 0072) **A phone is linked in one company at a time** (order `docs/order-2027-01-02-shared-phone.md`). whatsapp_number.phone is unique per
+    company, no longer platform-wide, and is written ONLY through app.claim_phone (ok / in_use / own; never says which company). settleLink (lib/admin/numbers.ts) runs before a
+    number is called connected, from the page and the worker: a fresh link whose phone works elsewhere is cut before any chat comes in (link_refused shown on the card); while a
+    link is unconfirmed ingest stores nothing. Free again when the other company unlinks it, or 15 minutes after it drops. Links that worked before the rule are only logged.
   - Decision confirmed (owner, 2026-12-31): the responsible employee reads the customer's WHOLE thread, on every number and with every colleague. Followers
     read the customer's file and cards, never the chats (even what the customer wrote to the follower's own number).
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"

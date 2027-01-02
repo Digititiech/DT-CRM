@@ -150,7 +150,7 @@ export const ENDPOINTS: EndpointGroup[] = [
       { method: "GET", path: "/messages/waiting", scope: "conversations:read", ar: "الرسائل الآلية المنتظرة التي لم تُرسل بعد، حسب الرقم والمصدر", en: "Automatic messages not sent yet, by number and origin" },
       { method: "DELETE", path: "/messages/waiting", scope: "messages:send", ar: "إلغاء الرسائل الآلية المنتظرة. لا يمس ما جدوله الموظفون ولا الحملات", en: "Cancel waiting automatic messages. What employees scheduled and campaigns are not touched", query: [{ name: "origin", type: "automation | api | finance", ar: "مصدرها", en: "Who wrote them" }, { name: "number_id", type: "string", ar: "رقم واحد فقط", en: "One number only" }, { name: "all", type: "boolean", ar: "true لإلغاء الكل", en: "true to cancel all" }] },
       { method: "GET", path: "/templates", scope: "templates:read", ar: "قوالب الرسائل", en: "Message templates" },
-      { method: "GET", path: "/numbers", scope: "numbers:read", ar: "أرقام الواتساب ونوعها وحالة ربطها", en: "WhatsApp numbers, their type and connection" },
+      { method: "GET", path: "/numbers", scope: "numbers:read", ar: "أرقام الواتساب ونوعها وحالة ربطها. link_refused: سبب رفض آخر ربط (in_use: الرقم مرتبط بحساب آخر، own: هو رقم آخر في شركتك)", en: "WhatsApp numbers, their type and connection. link_refused: why the last link was refused (in_use: linked to another account, own: another number of your company)" },
       { method: "GET", path: "/campaigns", scope: "campaigns:read", ar: "الحملات وحالتها وتقدّمها", en: "Campaigns, their status and progress" },
     ],
   },
