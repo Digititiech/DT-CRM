@@ -410,6 +410,8 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     After Mi'mar's verdict (2027-01-02): an unset discount cap counts as 0 (every employee discount needs approval; 100 = no limit); campaigns made before the
     opt-out line get it on what is still unsent; a refusal redirects with ?denied=<feature> (components/shell/denied-notice.tsx), never silently; the Arabic
     interface says «الرقم الضريبي» without TRN. Only the workflow board may scroll sideways on phones.
+    Owner (2027-01-02): the board's sideways scroll is his explicit exception. The local sending test is enough before publishing, on condition that the first
+    test after it is on «تجريبي 1», to his own number only, and sending stops at once if it fails. Publish only after Mi'mar's verdict and the owner's yes.
   - Decision confirmed (owner, 2026-12-31): the responsible employee reads the customer's WHOLE thread, on every number and with every colleague. Followers
     read the customer's file and cards, never the chats (even what the customer wrote to the follower's own number).
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"
