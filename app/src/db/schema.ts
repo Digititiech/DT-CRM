@@ -244,7 +244,7 @@ export const metaConnection = pgTable("meta_connection", {
   family: text("family").$type<"social" | "whatsapp">().notNull().default("social"),
   metaUserId: text("meta_user_id").notNull(),
   /** What was shared at Meta, to choose from: names and ids, no tokens. */
-  available: jsonb("available").$type<{ kind: "page" | "instagram"; id: string; name: string; picture: string | null; pageId?: string }[]>().notNull().default([]),
+  available: jsonb("available").$type<{ kind: "page" | "instagram"; id: string; name: string; picture: string | null }[]>().notNull().default([]),
   metaUserName: text("meta_user_name"),
   tokenSealed: text("token_sealed"),
   scopes: text("scopes").array().notNull().default([]),

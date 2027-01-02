@@ -9,11 +9,12 @@ import { getDb, type Db } from "@/db/client";
 import { readPlatform, writePlatform } from "@/lib/platform/kv";
 import { META_MODULES, metaAppStatus, type MetaModule } from "./app";
 import { appCall, MetaError } from "./graph";
-import { BESIDE } from "./discover";
 import { NEEDS } from "./links";
 
 const uniq = (x: string[]) => [...new Set(x)];
 const both = (m: "messages" | "comments") => [...NEEDS.page[m].scopes, ...NEEDS.instagram[m].scopes];
+/** Permissions Meta requires beside the ones we use (developers.facebook.com/docs/permissions). */
+const BESIDE = ["pages_show_list", "pages_read_engagement"];
 
 /** What each login configuration must ask for. One module's permissions only (spec §2); comments answer privately, so they include messages. */
 export const CONFIG_NEEDS: Record<MetaModule, { scopes: string[]; assets: string[]; variation: string }> = {

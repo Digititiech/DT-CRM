@@ -284,7 +284,7 @@ Choose [[integrations.ask]] and write what you need. We set priorities by what c
   {
     slug: "meta", category: "connect", features: ["meta"], pages: ["/settings/integrations/meta"], related: ["integrations", "inbox"],
     ar: {
-      title: "ربط إنستغرام وصفحة فيسبوك", summary: "تسجيل دخول Meta الرسمي، واختيار ما تربطه، وإصلاح الربط المنقطع.", keywords: "انستقرام انستا إنستغرام فيسبوك ماسنجر ميتا meta محفظة بورتفوليو business portfolio لم تشارك صفحة ربط منقطع تعليقات",
+      title: "ربط إنستغرام وصفحة فيسبوك", summary: "تسجيل دخول Meta الرسمي، واختيار ما تربطه، وإصلاح الربط المنقطع.", keywords: "انستقرام انستا إنستغرام فيسبوك ماسنجر ميتا meta صفحة ربط منقطع تعليقات",
       body: `
 الربط لمدير الشركة فقط. تحتاج حساب إنستغرام احترافياً (أعمال أو منشئ محتوى)، فالحساب الشخصي لا يُربط. إذا لم تجد الصفحة في إعداداتك، فالتكامل لم يُفتح لشركتك بعد.
 
@@ -295,12 +295,6 @@ Choose [[integrations.ask]] and write what you need. We set priorities by what c
 4. حدد الوحدات لكل حساب، واضغط [[meta.link]].
 
 إذا ظهر «[[meta.m_waiting_approval]]»، فالوحدة تنتظر موافقة Meta ولا يمكن تفعيلها بعد.
-
-## الصفحة ملك محفظة أخرى
-اختر في نافذة Meta المحفظة المالكة للصفحة، أياً كان اسمها. إن ظهرت الصفحة معطّلة فأنت داخل محفظة لا تملكها: ارجع خطوة واختر المالكة. حدد الصفحة وحساب إنستغرام المرتبط بها معاً.
-
-## قالت Meta «متصل» ولم يظهر شيء هنا
-تظهر أعلى الصفحة رسالة بالسبب والخطوة التالية، وتحتها [[meta.log]]: المحفظة، وما وصلنا، وما رُفض ولماذا. اضغط [[meta.copy]] وأرسله إلى الدعم إن احتجت. لا يحوي كلمة مرور ولا رمز وصول.
 
 ## الحساب مربوط بشركة أخرى
 كل صفحة أو حساب يُربط بشركة واحدة في البرنامج. فك ربطه من الشركة الأولى، ثم اربطه هنا.
@@ -313,7 +307,7 @@ Choose [[integrations.ask]] and write what you need. We set priorities by what c
 `,
     },
     en: {
-      title: "Linking Instagram and a Facebook page", summary: "Meta's official sign-in, choosing what to link, and fixing a link that stopped.", keywords: "instagram insta facebook messenger meta business portfolio nothing shared page link disconnected comments",
+      title: "Linking Instagram and a Facebook page", summary: "Meta's official sign-in, choosing what to link, and fixing a link that stopped.", keywords: "instagram insta facebook messenger meta page link disconnected comments",
       body: `
 Only the company admin can link. You need a professional Instagram account (business or creator); a personal one can't be linked. If the page is not in your settings, the integration is not open for your company yet.
 
@@ -324,12 +318,6 @@ Only the company admin can link. You need a professional Instagram account (busi
 4. Tick the modules for each account and press [[meta.link]].
 
 If you see “[[meta.m_waiting_approval]]”, the module is waiting for Meta and can't be switched on yet.
-
-## The page belongs to another portfolio
-In Meta's window choose the portfolio that owns the page, whichever it is. If the page is greyed out, you are in a portfolio that doesn't own it: go back a step and choose the owner. Tick the page and its Instagram account together.
-
-## Meta said “connected” and nothing shows here
-A message at the top gives the reason and the next step. Below it is the [[meta.log]]: the portfolio, what reached us, and what was refused and why. Press [[meta.copy]] and send it to support if you need to. It holds no password and no access token.
 
 ## The account is linked to another company
 A page or account is linked to one company in the program. Unlink it there, then link it here.

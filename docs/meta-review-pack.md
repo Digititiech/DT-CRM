@@ -28,7 +28,6 @@ Meta تراجع استعمالاً حقيقياً. لا يُقدَّم الطل�
 | `pages_show_list` | ليختار مدير الشركة صفحته | The company admin signs in and picks which of their Pages to connect to their DT-CRM inbox. |
 | `pages_manage_metadata` | لاستقبال أحداث الصفحة | Subscribes the chosen Page to webhooks, so new customer messages reach the inbox. |
 | `pages_read_engagement` | اسم الصفحة وصورتها، ويعتمد عليها `instagram_basic` | Shows the connected Page's name and picture in settings and in the inbox. |
-| `business_management` | إظهار الصفحات المملوكة لمحفظة أعمال عند الربط | Most Pages belong to a business portfolio, and Meta lists those Pages to the app only with this permission. Used only to read which Pages the person chose; nothing in the portfolio is changed. |
 | `pages_messaging` | قراءة رسائل ماسنجر والرد عليها | Employees read and answer messages customers send to the Page, inside the allowed reply window. |
 | `instagram_basic` | اسم حساب إنستغرام وصورته | Shows which professional account is connected. |
 | `instagram_manage_messages` | قراءة رسائل إنستغرام والرد عليها | Employees read and answer Instagram Direct messages from the same inbox. |
@@ -47,12 +46,7 @@ Meta تراجع استعمالاً حقيقياً. لا يُقدَّم الطل�
 | `whatsapp_business_management` | ربط الرقم وإدارة القوالب | The company connects its own WhatsApp Business account through Embedded Signup and manages its templates. |
 | `whatsapp_business_messaging` | إرسال الرسائل واستقبالها | Employees answer customers, and send approved templates to customers who agreed to receive them. |
 
-لا نطلب صلاحيات الإعلانات أو النشر في هذه المرحلة.
-
-**`business_management` قيد التحقق (2027-01-02):** كانت مستبعدة، وأُضيفت لأن Meta لا تُدرج صفحات المحافظ دونها. صلاحية واسعة: تسمح بالقراءة والكتابة في مدير الأعمال، ونحن نستخدمها لقراءة القائمة فقط.
-- قبل الاعتماد تعمل لأصحاب الأدوار في التطبيق وحدهم. لأي عميل آخر تحتاج وصولاً متقدماً: مراجعة التطبيق والتحقق من النشاط.
-- بعض المطورين رُفض طلبهم لها. إن رُفضت فالبديل الذي نختبره أولاً: قراءة الصفحة برقمها حين تذكره Meta في الدخول.
-- لا تدخل طلب المراجعة قبل أن يثبت الاختبار الحقيقي أنها لازمة.
+لا نطلب صلاحيات الإعلانات أو النشر أو إدارة الأعمال في هذه المرحلة.
 
 ## 4. حساب المراجعة
 - شركة «تجريبي 1» أو Digiti Tech ببيانات مختلقة فقط، وصفحة فيسبوك وحساب إنستغرام تجريبيان.

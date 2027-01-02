@@ -4,14 +4,13 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { btnCls } from "@/components/ui-classes";
-import { Attempts, Verdict, type AttemptRow } from "./attempts";
 import { linkAction, modulesAction, testAction, unlinkAction } from "./actions";
 
 type Module = "messages" | "comments";
 type Kind = "page" | "instagram";
 type Access = "ready" | "waiting_approval" | "not_set_up";
 type Asset = { id: string; kind: Kind; name: string; picture: string | null; status: "connected" | "broken"; error: string | null; modules: { key: Module; on: boolean; missing: boolean }[] };
-type Offer = { connectionId: string; kind: Kind; id: string; name: string; picture: string | null; modules: Module[]; missing: string[] };
+type Offer = { connectionId: string; kind: Kind; id: string; name: string; picture: string | null; modules: Module[] };
 
 const quiet = "h-10 rounded-[10px] border border-line px-4 text-sm font-semibold disabled:opacity-50";
 const RESULTS = ["signed_in", "no_assets", "refused", "expired", "failed", "waiting", "demo"];
@@ -29,7 +28,7 @@ function Face({ kind, picture, name }: { kind: Kind; picture: string | null; nam
   );
 }
 
-export function MetaLinks({ result, demo, access, assets, offers, attempts, legal }: { result?: string; demo: boolean; access: Record<Module, Access>; assets: Asset[]; offers: Offer[]; attempts: AttemptRow[]; legal: { privacy: boolean; terms: boolean } }) {
+export function MetaLinks({ result, demo, access, assets, offers, legal }: { result?: string; demo: boolean; access: Record<Module, Access>; assets: Asset[]; offers: Offer[]; legal: { privacy: boolean; terms: boolean } }) {
   const t = useTranslations("meta");
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -42,18 +41,15 @@ export function MetaLinks({ result, demo, access, assets, offers, attempts, lega
       setNote({ ok: r.ok, text: r.ok ? done : say(r.error) });
       if (r.ok) router.refresh();
     });
-  // The record says more than the word in the address: shown while it is still the state of things.
-  const last = attempts[0] && attempts[0].outcome !== "ok" && (!offers.length || result) ? attempts[0] : null;
   const canSignIn = !demo && access.messages === "ready";
   const badge = (a: Asset) => (a.status === "broken" ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800");
 
   return (
     <div className="flex flex-col gap-5">
-      {last && <Verdict a={last} />}
-      {result && RESULTS.includes(result) && !(last && ["no_assets", "refused", "failed"].includes(result)) && <p role="status" className={`rounded-[10px] px-4 py-2.5 text-sm ${result === "signed_in" ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-900"}`}>{t(`r_${result}` as "r_failed")}</p>}
+      {result && RESULTS.includes(result) && <p role="status" className={`rounded-[10px] px-4 py-2.5 text-sm ${result === "signed_in" ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-900"}`}>{t(`r_${result}` as "r_failed")}</p>}
       {note && <p role={note.ok ? "status" : "alert"} className={`rounded-[10px] px-4 py-2.5 text-sm ${note.ok ? "bg-green-50 text-green-900" : "bg-red-50 text-red-800"}`}>{note.text}</p>}
 
-      {!assets.length && !last && (
+      {!assets.length && (
         <p role="status" className="flex flex-wrap items-center gap-2 rounded-[14px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           <b>{t("notLinked")}</b> {t(offers.length ? "nextPick" : canSignIn ? "nextSignIn" : access.messages === "waiting_approval" ? "nextWaiting" : "nextNotReady")}
         </p>
@@ -62,7 +58,6 @@ export function MetaLinks({ result, demo, access, assets, offers, attempts, lega
         <div className="min-w-0 flex-1 basis-60">
           <h2 className="font-bold">{t(assets.length ? "signInAgain" : "signInTitle")}</h2>
           <p className="text-sm text-muted">{t(assets.length ? "signInAgainHelp" : "signInHelp")}</p>
-          <p className="mt-1 text-sm text-muted">{t("portfolioHint")}</p>
         </div>
         {canSignIn ? (
           // A full page load: the route redirects to Meta.
@@ -156,7 +151,6 @@ export function MetaLinks({ result, demo, access, assets, offers, attempts, lega
                   <div className="min-w-0 flex-1 basis-40">
                     <div className="truncate text-sm font-semibold"><bdi>{o.name}</bdi></div>
                     <div className="text-xs text-muted">{t(`k_${o.kind}`)}</div>
-                    {!open.length && o.missing.length > 0 && <p className="mt-1 text-xs text-amber-900 [overflow-wrap:anywhere]">{t("offerMissing", { list: o.missing.join("، ") })}</p>}
                   </div>
                   <fieldset className="flex gap-4 text-sm">
                     <legend className="sr-only">{t("modules")}</legend>
@@ -174,8 +168,6 @@ export function MetaLinks({ result, demo, access, assets, offers, attempts, lega
           </ul>
         </section>
       )}
-
-      <Attempts rows={attempts} open={!!last} />
     </div>
   );
 }
