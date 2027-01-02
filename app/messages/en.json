@@ -3679,7 +3679,9 @@
       "incomplete": "Fill in what is missing to save.",
       "guideTitle": "Company, tax and numbering",
       "guideHelp": "These appear on every quote and invoice. The country sets the currency, time zone, phone code and tax rate.",
-      "next": "Save and continue"
+      "next": "Save and continue",
+      "cap": "Highest discount an employee issues without approval, %",
+      "capHelp": "0 means every discount needs an admin's approval. Admins have no cap."
     },
     "dv_atIssue": "Set at issue",
     "r_currencies": "Currency:",
@@ -3726,7 +3728,7 @@
     "dc_capSub": "The most an employee gives alone",
     "dc_capHelp": "The most an employee discounts without approval. It counts the whole document: the lines' discounts and the one on the total, against the prices before discount. Above it a reason and a manager's approval are needed, and both are logged. Managers have no cap.",
     "dc_capField": "General cap for employees, %",
-    "dc_capEmpty": "Empty: no cap. For one employee's own cap: Settings, Employees, their page.",
+    "dc_capEmpty": "Empty means 0%: every discount by an employee needs an admin's approval. Write 100 to leave discounts unlimited. For one employee's own cap: Settings, Employees, their page.",
     "set_reminder": "Payment reminder text",
     "set_reminderHint": "Every reminder starts with it, and the employee reads it before sending. You can use '{{'contact.name'}}', '{{'document.number'}}', '{{'document.balance'}}' and '{{'document.due_date'}}'. Empty: the employee writes it each time.",
     "sp_send": "Send to the customer",
@@ -4205,5 +4207,14 @@
     "article": "There is no article at this address",
     "articleBody": "Search for what you need, or pick it from the index.",
     "index": "All articles"
+  },
+  "denied": {
+    "named": "“{name}” did not open: your permissions or your company's package don't include it.",
+    "page": "The page did not open: your permissions don't include it.",
+    "ask": "Ask your company admin.",
+    "why": "How permissions work",
+    "ok": "Got it",
+    "settings": "Settings",
+    "platform": "Platform console"
   }
 }

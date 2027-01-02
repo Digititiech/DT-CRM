@@ -276,7 +276,7 @@ export async function financeSetupAction(v: SetupValues): Promise<Result> {
     if (withFinance) await withActor(a, async (tx) => {
       const cur = await getFinanceSettings(tx);
       const on = v.vatStatus === "registered";
-      await saveFinanceSettings(tx, { ...cur, vatRegistered: on, vatStatus: on ? "registered" : "not_registered", trn: on ? String(v.trn ?? "") : cur.trn, defaultTaxRate: on ? Number(v.rate) : cur.defaultTaxRate, quotePrefix: v.quotePrefix, invoicePrefix: v.invoicePrefix, creditPrefix: v.creditPrefix });
+      await saveFinanceSettings(tx, { ...cur, vatRegistered: on, vatStatus: on ? "registered" : "not_registered", trn: on ? String(v.trn ?? "") : cur.trn, defaultTaxRate: on ? Number(v.rate) : cur.defaultTaxRate, quotePrefix: v.quotePrefix, invoicePrefix: v.invoicePrefix, creditPrefix: v.creditPrefix, discountCap: Number.isFinite(Number(v.discountCap)) ? Number(v.discountCap) : 0 });
     });
     revalidatePath("/settings", "layout");
     done();

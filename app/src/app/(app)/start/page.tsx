@@ -19,7 +19,7 @@ import { HoursStep, NumberStep, TemplateStep } from "./steps";
 /** The guided setup of a new company, step by step: what its first message and its first invoice need. */
 export default async function Start({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
   const user = await requireUser();
-  if (user.role !== "admin") redirect("/");
+  if (user.role !== "admin") redirect("/?denied=settings");
   const ab = abilities(user);
   const t = await getTranslations("start");
   const sp = await searchParams;
@@ -72,7 +72,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<{ 
             finance={finance}
             back={next}
             company
-            init={{ country: d.cs.region.country, currency: d.cs.region.currency, legalNameAr: d.cs.company.legalNameAr, legalNameEn: d.cs.company.legalNameEn, vatStatus: d.fin.vatStatus, trn: d.fin.trn, rate: d.fin.defaultTaxRate, quotePrefix: d.fin.quotePrefix, invoicePrefix: d.fin.invoicePrefix, creditPrefix: d.fin.creditPrefix }}
+            init={{ country: d.cs.region.country, currency: d.cs.region.currency, legalNameAr: d.cs.company.legalNameAr, legalNameEn: d.cs.company.legalNameEn, vatStatus: d.fin.vatStatus, trn: d.fin.trn, rate: d.fin.defaultTaxRate, quotePrefix: d.fin.quotePrefix, invoicePrefix: d.fin.invoicePrefix, creditPrefix: d.fin.creditPrefix, discountCap: d.fin.discountCap ?? 0 }}
           />
         )}
         {step === "hours" && <HoursStep next={next} days={[...DAYS]} open={open} from={first.from} to={first.to} />}

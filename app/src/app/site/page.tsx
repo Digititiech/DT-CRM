@@ -155,6 +155,21 @@ export default async function Site() {
               </tbody>
             </table>
           </div>
+          <ul className="st-cards">
+            {sold.map((p) => (
+              <li key={p.key}>
+                <h3>{p.name}</h3>
+                {priced && <p>{price(p)}</p>}
+                <dl>
+                  <div><dt>{w.plans.numbers}</dt><dd>{p.limits.numbers ?? w.plans.noLimit}</dd></div>
+                  <div><dt>{w.plans.users}</dt><dd>{p.limits.users ?? w.plans.noLimit}</dd></div>
+                  {extras && p.pricing.extraNumber !== null && p.pricing.extraUser !== null && <div><dt>{w.plans.more}</dt><dd>{w.plans.extra.replace("{n}", money(p.pricing.extraNumber, p.pricing.currency)).replace("{u}", money(p.pricing.extraUser, p.pricing.currency))}</dd></div>}
+                  {w.plans.rows.map((r) => <div key={r.key} className={p.features.includes(r.key) ? "y" : "n"}><dt>{r.label}</dt><dd>{p.features.includes(r.key) ? w.plans.yes : w.plans.no}</dd></div>)}
+                </dl>
+                <a href={`#request-${p.key}`}>{w.plans.choose.replace("{name}", p.name)}</a>
+              </li>
+            ))}
+          </ul>
           {priced && <p className="st-small">{w.plans.vat}</p>}
         </section>
 

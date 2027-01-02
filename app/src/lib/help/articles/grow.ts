@@ -21,7 +21,7 @@ export const GROW: Article[] = [
 ![كتابة الحملة ومعاينتها](campaign)
 
 ## سطر إيقاف الرسائل
-يُضاف أسفل كل رسالة حملة سطر يخبر العميل كيف يوقفها، وتراه في المعاينة. غيّر صيغته من [[nav.settings]] › [[settings.menu.campaigns]].
+يُضاف أسفل كل رسالة حملة سطر يخبر العميل كيف يوقفها، وتراه في المعاينة. غيّر صيغته من [[nav.settings]] › [[settings.menu.campaigns]]. الحملات القديمة التي لم يكتمل إرسالها يُضاف السطر لما بقي منها.
 
 ## طرق الإرسال
 - [[campaigns.builder.mode_now]]
@@ -56,7 +56,7 @@ A new campaign always starts with nobody in it, and the launch button works only
 ![Writing a campaign with its preview](campaign)
 
 ## The opt-out line
-A line telling customers how to stop these messages is added under every campaign message, and the preview shows it. Change its wording in [[nav.settings]] › [[settings.menu.campaigns]].
+A line telling customers how to stop these messages is added under every campaign message, and the preview shows it. Change its wording in [[nav.settings]] › [[settings.menu.campaigns]]. Older campaigns still sending get it on what is left.
 
 ## Ways to send
 - [[campaigns.builder.mode_now]]

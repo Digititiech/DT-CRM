@@ -94,7 +94,7 @@ function Outcome({ won, lost, abandoned, labels, fmt }: { won: number; lost: num
 /** Manager reports: overview, workflows, customers, conversations and the team, with one filter row. */
 export default async function Reports({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireFeature("reports");
-  if (user.role === "agent") redirect("/");
+  if (user.role === "agent") redirect("/?denied=reports");
   const sp = await searchParams;
   const t = await getTranslations("reports");
   const tw = await getTranslations("work");

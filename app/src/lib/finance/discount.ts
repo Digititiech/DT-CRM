@@ -36,7 +36,8 @@ export async function discountCap(tx: Tx, actor: Actor): Promise<number | null> 
   if (actor.kind === "system" || (await approver(tx, actor))) return null;
   const [u] = await tx.select({ cap: s.user.maxDiscountPct }).from(s.user).where(eq(s.user.id, actor.userId));
   if (u?.cap !== null && u?.cap !== undefined) return Number(u.cap);
-  return (await getFinanceSettings(tx)).discountCap;
+  // Not set yet = 0: the protection is on from the first day, and an admin loosens it on purpose.
+  return (await getFinanceSettings(tx)).discountCap ?? 0;
 }
 
 type Doc = typeof s.finDoc.$inferSelect;

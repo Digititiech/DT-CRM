@@ -13,6 +13,7 @@ import { VisibleHeight } from "@/components/visible-height";
 import { CompanySwitcher, CompanyWatch } from "@/components/shell/company-switcher";
 import { TopBar } from "@/components/shell/top-bar";
 import { SearchDialog } from "@/components/shell/search-box";
+import { DeniedNotice } from "@/components/shell/denied-notice";
 import { SyncBanner } from "@/components/shell/sync-banner";
 import { numbersInTrouble } from "@/lib/inbox/number-summary";
 import { activeAnnouncement, getPlatformConfig } from "@/lib/platform/config";
@@ -102,6 +103,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </form>
             }
           />
+          <DeniedNotice />
           {stale.length > 0 && (
             <SyncBanner
               text={stale.length > 1 ? t("staleMany", { n: stale.length }) : stale[0].lastSyncAt ? t("stale", { label: stale[0].label, at: (await getDates()).at(stale[0].lastSyncAt) }) : t("staleNever", { label: stale[0].label })}

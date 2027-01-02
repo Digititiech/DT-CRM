@@ -135,6 +135,15 @@ describe("campaigns", () => {
     expect(rows.some((r) => r.body === "عرض العين\n\nلإيقاف هذه الرسائل أرسل: إلغاء")).toBe(true);
   });
 
+  it("a campaign made before the opt-out line existed gets it on what it still has to send", async () => {
+    const c = await createCampaign(admin, { name: "قديمة", numberId: promo, audience: { tags: ["vip"] }, bodyAr: "عرض قديم" });
+    await owner.pool.query(`UPDATE campaign SET opt_out_ar = NULL, opt_out_en = NULL WHERE id = $1`, [c.id]);
+    await run(SUN_NOON);
+    const rows = (await owner.pool.query(`SELECT m.body FROM message m JOIN campaign_recipient r ON r.message_id = m.id WHERE r.campaign_id = $1`, [c.id])).rows;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.body === "عرض قديم\n\nلإيقاف هذه الرسائل أرسل: إلغاء")).toBe(true);
+  });
+
   it("a template's file is kept when its text is edited", async () => {
     await owner.pool.query(`UPDATE message_template SET attachment_path='t.jpg', attachment_mime='image/jpeg', attachment_name='t.jpg'`);
     const c = await createCampaign(admin, { name: "t", templateId: tpl, keepTemplateMedia: true, numberId: promo, audience: { contactQuery: "" }, bodyAr: "نص جديد" });

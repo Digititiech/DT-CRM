@@ -149,3 +149,8 @@ body {
   :lang(en) table.stack td[data-label][dir="ltr"] { flex-direction: row; }
   table.stack td:empty { display: none; }
 }
+
+/* Code samples wrap on phones, so the workflow board is the only thing that moves sideways. */
+@media (max-width: 640px) {
+  pre { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+}

@@ -131,6 +131,21 @@
 .st-plans td.y span::before { content: ""; display: inline-block; width: .85rem; height: .85rem; border-radius: 50%; background: var(--blue); margin-inline-end: .55rem; }
 .st-plans td.n span { color: #6d8496; }
 .st-plans tr.ask td { border: 0; padding-top: 1.2rem; font-weight: 700; }
+/* Phones: each package is a card; the wide table is for larger screens. */
+.st-plans .st-cards { display: none; list-style: none; margin-block: 0; }
+@media (max-width: 44rem) {
+  .st-plans .st-scroll { display: none; }
+  .st-plans .st-cards { display: grid; gap: 2.4rem; }
+  .st-cards h3 { margin: 0; padding-bottom: .5rem; font-size: 1.6rem; border-bottom: 3px solid var(--ink); }
+  .st-cards > li > p { margin: .8rem 0 0; }
+  .st-cards dl { margin: 0; }
+  .st-cards dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid #d7e3ec; line-height: 1.5; }
+  .st-cards dd { margin: 0; text-align: end; font-weight: 700; }
+  .st-cards .n { color: #5f7789; }
+  .st-cards .n dd { font-weight: 400; }
+  .st-cards small { display: block; color: var(--red); font-size: .95rem; }
+  .st-cards li > a { display: inline-block; padding: .9rem 0; font-weight: 700; }
+}
 .st-plans > .st-small { padding-top: .9rem; }
 .st-faq { padding-bottom: clamp(3.5rem, 7vw, 6rem); }
 .st-faq dl { margin-block: 1.4rem 0; }

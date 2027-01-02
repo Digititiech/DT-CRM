@@ -17,7 +17,7 @@ export default async function ImportPage({ params }: { params: Promise<{ company
   const { companyId } = await params;
   const u = await getSessionUser();
   if (!u) redirect("/login");
-  if (u.platformRole !== "admin") redirect("/");
+  if (u.platformRole !== "admin") redirect("/?denied=platform");
   const by = { id: u.loginId, platformRole: u.platformRole };
   const company = (await listCompanies(by)).find((c) => c.id === companyId);
   if (!company) notFound();

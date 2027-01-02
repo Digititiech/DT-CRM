@@ -12,7 +12,7 @@ import { emailAllowed } from "@/lib/email/service";
  */
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const u = await getSessionUser();
-  if (u?.role !== "admin") redirect("/");
+  if (u?.role !== "admin") redirect("/?denied=settings");
   const t = await getTranslations("settings");
   const m = await getTranslations("settings.menu");
   const FEATURE: Record<string, string> = { general: "company", region: "company", mail: "company", customers: "company", complaints: "company", rating: "company", campaigns: "company", audit: "company", privacy: "users", users: "users", numbers: "numbers", types: "pipelines_setup", fields: "pipelines_setup", lists: "tags", templates: "templates", forms: "forms", automations: "automations", flows: "flows", finance: "finance", design: "finance", integrations: "api", meta: "meta", email: "numbers" };

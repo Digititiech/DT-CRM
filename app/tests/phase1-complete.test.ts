@@ -103,6 +103,15 @@ describe("discount cap and approval", () => {
     await expect(issueDoc(emp, id)).rejects.toThrow(/manager's approval/);
   });
 
+  it("no cap chosen yet: the protection is on, every employee discount waits for an admin", async () => {
+    await setting("settings.finance", { vatStatus: "not_registered" });
+    await expect(issueDoc(emp, await draft(emp, 1))).rejects.toThrow(/manager's approval/);
+    await issueDoc(emp, await draft(emp, 0));
+    await issueDoc(adm, await draft(adm, 50));
+    await setting("settings.finance", { vatStatus: "not_registered", discountCap: 100 });
+    await issueDoc(emp, await draft(emp, 50));
+  });
+
   it("the employee's own cap wins over the company's; whoever may approve has none; managers have none", async () => {
     await setUserPermissions(adm, "emp1", { finance: { level: "write" }, contacts: { level: "write" } }, undefined, { maxDiscount: 25 });
     await issueDoc(emp, await draft(emp, 25));
@@ -244,4 +253,11 @@ it("every webhook event has its name in both languages (two new ones showed as r
     const m = (await import(`../messages/${l}.json`)).default.integrations as Record<string, string>;
     expect(WEBHOOK_EVENTS.filter((e) => !m[`ev_${e.replace(".", "_")}`]), l).toEqual([]);
   }
+});
+
+it("nobody is sent to the home page without being told why", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const silent = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && /redirect\("\/"\)|\? "\/" : "\/platform"/.test(readFileSync(`src/${f}`, "utf8")));
+  // Not refusals: leaving a company, finishing or skipping the guided setup, a company that works again.
+  expect(silent.sort()).toEqual(["app/(app)/start/actions.ts", "app/(app)/start/page.tsx", "app/platform/actions.ts", "app/unavailable/page.tsx"]);
 });

@@ -15,7 +15,7 @@ import { BrandMark } from "@/components/brand/brand";
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
   const u = await getSessionUser();
   if (!u) redirect("/login");
-  if (!u.platformRole) redirect("/");
+  if (!u.platformRole) redirect("/?denied=platform");
   const t = await getTranslations("platform.nav");
   const cfg = await getPlatformConfig();
   const tn = await getTranslations("nav");

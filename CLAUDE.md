@@ -407,6 +407,9 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     (lib/contacts/sheet.ts): columns, a trial run, a REQUIRED decision about existing customers (skip/fill/overwrite), an error report.
     Help: pictures `![caption](name)` from lib/help/pictures.ts + public/help-img (sample account only); synonyms in lib/help/search.ts; "open this page" shows only to
     those who can open it (lib/help/may-open.ts must follow a new page's guard); not-found pages in components/not-found.tsx. There is no MCP server; help says so.
+    After Mi'mar's verdict (2027-01-02): an unset discount cap counts as 0 (every employee discount needs approval; 100 = no limit); campaigns made before the
+    opt-out line get it on what is still unsent; a refusal redirects with ?denied=<feature> (components/shell/denied-notice.tsx), never silently; the Arabic
+    interface says «الرقم الضريبي» without TRN. Only the workflow board may scroll sideways on phones.
   - Decision confirmed (owner, 2026-12-31): the responsible employee reads the customer's WHOLE thread, on every number and with every colleague. Followers
     read the customer's file and cards, never the chats (even what the customer wrote to the follower's own number).
   - Help center, later (owner, 2026-12-28): an article on exporting and deleting a company's data when it leaves; update "subscription"

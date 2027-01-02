@@ -16,9 +16,9 @@ export type CompanyUser = SessionUser & { companyId: string };
  */
 export async function requirePlatform(perm?: PlatformPerm): Promise<SessionUser> {
   const u = (await getSessionUser()) ?? redirect("/login");
-  if (!u.platformRole) redirect("/");
+  if (!u.platformRole) redirect("/?denied=platform");
   const me = { id: u.loginId, platformRole: u.platformRole, platformPermissions: u.platformPermissions };
-  if (perm && !canPlatform(me, perm)) redirect(perm === "companies.view" ? "/" : "/platform");
+  if (perm && !canPlatform(me, perm)) redirect(perm === "companies.view" ? "/?denied=platform" : "/platform");
   return u;
 }
 
@@ -53,7 +53,7 @@ export function abilities(u: SessionUser) {
 /** A settings page: company admins whose permissions include that feature; others go to the first settings page they may open. */
 export async function requireSettings(feature: string): Promise<CompanyUser> {
   const u = await requireUser();
-  if (u.role !== "admin") redirect("/");
+  if (u.role !== "admin") redirect("/?denied=settings");
   if (!can(u, u.companyFeatures, feature, "read")) redirect("/settings/users?denied=" + encodeURIComponent(feature));
   return u;
 }

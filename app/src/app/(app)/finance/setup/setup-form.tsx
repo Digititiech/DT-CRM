@@ -6,7 +6,7 @@ import { CountrySelect } from "@/components/country-select";
 import { cleanTrn, COUNTRY, trnOk, type CountryCode } from "@/lib/settings/country";
 import { financeSetupAction } from "../actions";
 
-export type SetupValues = { country: CountryCode; currency: string; legalNameAr: string; legalNameEn: string; vatStatus: "unset" | "registered" | "not_registered"; trn: string; rate: number; quotePrefix: string; invoicePrefix: string; creditPrefix: string };
+export type SetupValues = { country: CountryCode; currency: string; legalNameAr: string; legalNameEn: string; vatStatus: "unset" | "registered" | "not_registered"; trn: string; rate: number; quotePrefix: string; invoicePrefix: string; creditPrefix: string; discountCap: number };
 const field = "h-10 w-full rounded-[10px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand disabled:bg-line-soft";
 const lab = "flex flex-col gap-1.5 text-sm";
 
@@ -104,6 +104,13 @@ export function SetupForm({ init, back, company, finance = true, guide = false }
           </label>
         ))}
       </div>}
+      {finance && (
+        <label className={`${lab} max-w-sm`}>
+          {t("cap")}
+          <input type="number" min={0} max={100} step="0.01" value={v.discountCap} dir="ltr" onChange={(e) => set({ discountCap: Number(e.target.value) })} className={field} />
+          <span className="text-xs text-subtle">{t("capHelp")}</span>
+        </label>
+      )}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <button disabled={!ready || pending} className="h-10 rounded-[10px] bg-brand px-5 font-semibold text-brand-ink disabled:opacity-50">{t(guide ? "next" : "save")}</button>

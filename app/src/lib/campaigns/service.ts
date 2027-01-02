@@ -500,7 +500,9 @@ export async function processCampaigns(companyId: string, db?: Db, opts: { now?:
             baseUrl: opts.baseUrl ?? process.env.BETTER_AUTH_URL,
             dateFormat: st.region.dateFormat,
           }).trim();
-          const body = withOptOut(own, own || tpl.attachmentPath ? (english || (!tpl.bodyAr && !!tpl.bodyEn) ? c.optOutEn : c.optOutAr) : null);
+          // A campaign made before the opt-out line existed gets the company's present one on all it still has to send.
+          const stop = c.optOutAr || c.optOutEn ? { ar: c.optOutAr, en: c.optOutEn } : optOutLines(st.campaigns);
+          const body = withOptOut(own, own || tpl.attachmentPath ? (english || (!tpl.bodyAr && !!tpl.bodyEn) ? stop?.en : stop?.ar) : null);
           if (!body && !tpl.attachmentPath) {
             await done({ status: "skipped", reason: "empty message" });
             skipped++;

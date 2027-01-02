@@ -16,7 +16,7 @@ export default async function FinanceSetup({ searchParams }: { searchParams: Pro
     <SetupForm
       back={/^\/finance(\/|$)/.test(back) ? back : "/finance"}
       company={abilities(user).can("company", "write")}
-      init={{ country: cs.region.country, currency: cs.region.currency, legalNameAr: cs.company.legalNameAr, legalNameEn: cs.company.legalNameEn, vatStatus: fin.vatStatus, trn: fin.trn, rate: fin.defaultTaxRate, quotePrefix: fin.quotePrefix, invoicePrefix: fin.invoicePrefix, creditPrefix: fin.creditPrefix }}
+      init={{ country: cs.region.country, currency: cs.region.currency, legalNameAr: cs.company.legalNameAr, legalNameEn: cs.company.legalNameEn, vatStatus: fin.vatStatus, trn: fin.trn, rate: fin.defaultTaxRate, quotePrefix: fin.quotePrefix, invoicePrefix: fin.invoicePrefix, creditPrefix: fin.creditPrefix, discountCap: fin.discountCap ?? 0 }}
     />
   );
 }

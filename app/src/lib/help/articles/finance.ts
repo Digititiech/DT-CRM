@@ -328,7 +328,7 @@ Choose [[finance.r_export]] to send them to your accountant.
 بعدها أضف بيانات التحويل البنكي والشروط من [[finance.set_texts]].
 
 ## سقف الخصم
-في [[finance.dc_capTitle]] حدد أعلى خصم يصدره الموظف دون موافقة. ولموظف بعينه ضع سقفاً خاصاً في صفحته من [[settings.menu.users]]. ما زاد يصلك طلباً بالسبب في صفحة المستند، فتوافق أو ترفض، ويبقى القرار مسجلاً. المدراء بلا سقف.
+في [[finance.dc_capTitle]] حدد أعلى خصم يصدره الموظف دون موافقة. قبل أن تحدده يكون 0%، أي أن كل خصم من موظف يحتاج موافقتك. ولموظف بعينه ضع سقفاً خاصاً في صفحته من [[settings.menu.users]]. ما زاد يصلك طلباً بالسبب في صفحة المستند، فتوافق أو ترفض، ويبقى القرار مسجلاً. المدراء بلا سقف.
 
 ## تغيير العملة
 غيّر الدولة من [[settings.general.region_title]]. المستندات الصادرة تبقى بعملتها، وتُسدَّد بها، وتظهر كل عملة وحدها في التقارير. المسودات تحتاج فتحاً وحفظاً من جديد، وأسعار قائمة الخدمات لا تُحوَّل: راجعها.
@@ -360,7 +360,7 @@ No quote or invoice is issued before this is complete. You can save drafts, and 
 Then add bank details and terms under [[finance.set_texts]].
 
 ## The discount limit
-Under [[finance.dc_capTitle]] set the highest discount an employee can issue alone. For one employee, set their own limit on their page in [[settings.menu.users]]. Anything above it reaches you as a request with its reason on the document's page; you agree or refuse, and the decision stays on record. Admins have no limit.
+Under [[finance.dc_capTitle]] set the highest discount an employee can issue alone. Until you do it is 0%, so every discount by an employee needs your approval. For one employee, set their own limit on their page in [[settings.menu.users]]. Anything above it reaches you as a request with its reason on the document's page; you agree or refuse, and the decision stays on record. Admins have no limit.
 
 ## Changing the currency
 Change the country under [[settings.general.region_title]]. Issued documents keep their currency and are paid in it, and reports show each currency on its own. Drafts need opening and saving again, and prices in your list of services are not converted: check them.
