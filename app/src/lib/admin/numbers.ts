@@ -48,19 +48,29 @@ export async function startLinking(actor: Actor, id: string) {
   return messaging().getLoginQr(n.deviceId ?? n.id);
 }
 
+const warned = new Set<string>();
+/** Said once per run: the monitor asks again every half minute. */
+function phoneTaken(numberId: string) {
+  if (!warned.has(numberId)) console.warn("linked phone already used by another number", numberId);
+  warned.add(numberId);
+  return false;
+}
 /**
  * Stores the phone WhatsApp reports for a linked number, so nobody types it.
- * Refused (and logged) if another number already holds that phone.
+ * Refused (and logged) if another number already holds that phone, here or in another company.
  */
 export async function recordLinkedPhone(tx: Parameters<Parameters<typeof withActor>[1]>[0], numberId: string, phone: string) {
   const [me] = await tx.select({ status: s.whatsappNumber.status, phone: s.whatsappNumber.phone }).from(s.whatsappNumber).where(eq(s.whatsappNumber.id, numberId));
   if (!me || me.status === "archive" || me.phone === "000000000000") return false; // the history record keeps its marker
   const [other] = await tx.select({ id: s.whatsappNumber.id }).from(s.whatsappNumber).where(eq(s.whatsappNumber.phone, phone));
-  if (other && other.id !== numberId) {
-    console.warn("linked phone already used by another number", numberId);
-    return false;
+  if (other && other.id !== numberId) return phoneTaken(numberId);
+  // Another company's number is not visible above; only the database knows. A savepoint, so the refusal spoils nothing else.
+  try {
+    await tx.transaction((sp) => sp.update(s.whatsappNumber).set({ phone }).where(eq(s.whatsappNumber.id, numberId)));
+  } catch (e) {
+    if ([e, (e as { cause?: unknown })?.cause].some((x) => (x as { constraint?: string } | undefined)?.constraint === "whatsapp_number_phone_unique")) return phoneTaken(numberId);
+    throw e;
   }
-  await tx.update(s.whatsappNumber).set({ phone }).where(eq(s.whatsappNumber.id, numberId));
   return true;
 }
 

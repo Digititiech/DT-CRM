@@ -12,7 +12,8 @@ import { recordLinkedPhone } from "@/lib/admin/numbers";
  */
 export async function checkConnections(provider: MessagingProvider, db?: Db) {
   const changes: { id: string; from: string; to: string }[] = [];
-  for (const companyId of await activeCompanyIds(db)) changes.push(...(await checkCompany(companyId, provider, db)));
+  // One company's trouble must never leave the others unwatched.
+  for (const companyId of await activeCompanyIds(db)) changes.push(...(await checkCompany(companyId, provider, db).catch((e) => (console.error("connection check failed", companyId, e instanceof Error ? e.name : "error"), []))));
   return changes;
 }
 
