@@ -2,16 +2,16 @@
  * A company's links to its Meta assets: the official sign-in, choosing assets, switching modules, testing, unlinking.
  * Company admins only; the tokens stay sealed in the database and are never returned from here.
  */
-import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne, or } from "drizzle-orm";
 import { withActor, type Actor, type Db, type Tx } from "@/db/client";
 import * as s from "@/db/schema";
 import { seal, unseal } from "@/lib/crypto/seal";
 import { metaAppStatus, moduleAccess, type MetaModule } from "./app";
-import { exchangeCode, graph, inspectToken, MetaError, type TokenInfo } from "./graph";
+import { BESIDE, codeOf, discover, emptyAttempt, type AssetKind, type Attempt, type Available, type Outcome } from "./discover";
+import { exchangeCode, graph, inspectToken, longLived, MetaError } from "./graph";
 
 const PURPOSE = "meta-token";
-export type AssetKind = "page" | "instagram";
-export type Available = { kind: AssetKind; id: string; name: string; picture: string | null };
+export type { AssetKind, Attempt, Available, Outcome };
 export type SocialModule = Exclude<MetaModule, "whatsapp">;
 export const SOCIAL_MODULES: SocialModule[] = ["messages", "comments"];
 
@@ -22,8 +22,8 @@ export const NEEDS: Record<AssetKind, Record<SocialModule, { scopes: string[]; f
     comments: { scopes: ["pages_read_engagement", "pages_read_user_content", "pages_manage_engagement", "pages_manage_metadata"], fields: ["feed", "mention"] },
   },
   instagram: {
-    messages: { scopes: ["instagram_basic", "instagram_manage_messages"], fields: ["messages", "messaging_postbacks", "messaging_seen", "message_reactions", "messaging_referral"] },
-    comments: { scopes: ["instagram_basic", "instagram_manage_comments"], fields: ["comments", "mentions"] },
+    messages: { scopes: ["instagram_basic", "instagram_manage_messages", "pages_manage_metadata"], fields: ["messages", "messaging_postbacks", "messaging_seen", "message_reactions", "messaging_referral"] },
+    comments: { scopes: ["instagram_basic", "instagram_manage_comments", "pages_manage_metadata"], fields: ["comments", "mentions"] },
   },
 };
 export const missingScopes = (kind: AssetKind, m: SocialModule, have: string[]) => NEEDS[kind][m].scopes.filter((x) => !have.includes(x));
@@ -38,61 +38,104 @@ const log = (tx: Tx, a: Actor, id: string, action: string, data: Record<string, 
 /** Meta's code only; never its words. */
 const reason = (e: unknown) => (e instanceof MetaError ? `${e.kind}:${e.code}` : "other");
 
-/** The assets behind a token: the ids Meta says were shared, then the name and picture of each. */
-async function shared(token: string, info: TokenInfo): Promise<Available[]> {
-  const ids = (prefix: string) => [...new Set(Object.entries(info.targets).filter(([k]) => k.startsWith(prefix)).flatMap(([, v]) => v))].filter((x) => /^\d+$/.test(x)).slice(0, 100);
-  const out: Available[] = [];
-  const url = (v: unknown) => (typeof v === "string" && v.startsWith("https://") ? v : null);
-  for (const id of ids("pages_")) {
-    try {
-      const p = await graph("GET", `/${id}`, token, { fields: "id,name,picture{url}" });
-      out.push({ kind: "page", id, name: String(p.name ?? id), picture: url(((p.picture as { data?: { url?: string } } | undefined)?.data ?? {}).url) });
-    } catch (e) {
-      if (!(e instanceof MetaError) || e.kind !== "permission") throw e; // one asset we may not read is left out, not fatal
-    }
-  }
-  for (const id of ids("instagram_")) {
-    try {
-      const p = await graph("GET", `/${id}`, token, { fields: "id,username,name,profile_picture_url" });
-      out.push({ kind: "instagram", id, name: p.username ? `@${String(p.username)}` : String(p.name ?? id), picture: url(p.profile_picture_url) });
-    } catch (e) {
-      if (!(e instanceof MetaError) || e.kind !== "permission") throw e;
-    }
-  }
-  return out;
+/* ---------------------------------------------------------------- the official sign-in */
+
+const needed = (m: string | null) => {
+  const on: SocialModule[] = m === "comments" ? ["messages", "comments"] : ["messages"];
+  return [...new Set([...BESIDE, ...on.flatMap((x) => [...NEEDS.page[x].scopes, ...NEEDS.instagram[x].scopes])])];
+};
+const STOPPED: Record<MetaError["kind"], Outcome> = { token: "token", permission: "refused", refused: "refused", rate: "temporary", temporary: "temporary" };
+
+/** Every sign-in leaves one line in the audit log: what came, what did not, and why. No tokens (lib/meta/discover.ts). */
+export async function recordAttempt(actor: Actor, at: Attempt, db?: Db) {
+  await withActor(actor, (tx) => log(tx, actor, "sign_in", "sign_in_checked", at), db);
+}
+export async function listAttempts(actor: Actor, limit = 5, db?: Db) {
+  must(actor);
+  const rows = await withActor(actor, (tx) => tx.select({ id: s.auditLog.id, at: s.auditLog.at, data: s.auditLog.data }).from(s.auditLog).where(and(eq(s.auditLog.entity, "meta"), eq(s.auditLog.action, "meta.sign_in_checked"))).orderBy(desc(s.auditLog.id)).limit(limit), db);
+  return rows.map((r) => ({ id: String(r.id), at: r.at.toISOString(), ...(r.data as Attempt) }));
 }
 
 /** After the official sign-in: keeps the sealed token and what was shared. Signing in again renews every link made with it. */
-export async function finishSignIn(actor: Actor, code: string, redirectUri: string, db?: Db) {
+export async function finishSignIn(actor: Actor, code: string, redirectUri: string, module: string | null = null, db?: Db) {
+  must(actor);
+  const at = emptyAttempt(module);
+  try {
+    return await takeIn(actor, code, redirectUri, at, db);
+  } catch (e) {
+    if (e instanceof MetaError) {
+      if (at.outcome === "other") at.outcome = STOPPED[e.kind];
+      if (!at.failed.some((x) => x.code.trace === e.trace && x.code.code === e.code)) at.failed.push({ step: "sign_in", code: codeOf(e) });
+    }
+    await recordAttempt(actor, at, db).catch(() => undefined);
+    throw e;
+  }
+}
+
+async function takeIn(actor: Actor, code: string, redirectUri: string, at: Attempt, db?: Db) {
   const a = must(actor);
-  const token = await exchangeCode(code, redirectUri);
-  const info = await inspectToken(token);
+  let token: string;
+  try {
+    token = await exchangeCode(code, redirectUri);
+  } catch (e) {
+    if (e instanceof MetaError && e.kind !== "temporary" && e.kind !== "rate") at.outcome = "code";
+    throw e;
+  }
+  let info = await inspectToken(token);
   if (!info.userId) throw new MetaError(190, "token");
-  const available = await shared(token, info);
+  if (info.type === "USER") {
+    const t = await longLived(token).catch(() => token);
+    if (t !== token) [token, info] = [t, await inspectToken(t)];
+  }
+  const available = await discover(token, info, needed(at.module), at);
+  // Links that had stopped work again, as far as their asset is still shared: each with its page's own new token.
+  const mine = await withActor(actor, (tx) => tx.select({ id: s.metaAsset.id, kind: s.metaAsset.kind, externalId: s.metaAsset.externalId }).from(s.metaAsset).where(ne(s.metaAsset.status, "unlinked")), db);
+  const renewed: { id: string; x: Available; token: string }[] = [];
+  for (const m of mine) {
+    const x = available.find((y) => y.kind === m.kind && y.id === m.externalId);
+    if (!x) continue;
+    try {
+      renewed.push({ id: m.id, x, token: await pageToken(pageIdOf(x), token) });
+    } catch (e) {
+      if (!(e instanceof MetaError)) throw e;
+      at.failed.push({ step: `renew ${x.kind} ${x.id}`, code: codeOf(e) });
+    }
+  }
   const values = { tokenSealed: seal(token, PURPOSE), scopes: info.scopes, expiresAt: info.expiresAt, status: "connected" as const, lastError: null, available, connectedBy: a.userId };
   return withActor(actor, async (tx) => {
     const [c] = await tx.insert(s.metaConnection).values({ family: "social", metaUserId: info.userId, ...values }).onConflictDoUpdate({ target: [s.metaConnection.companyId, s.metaConnection.family, s.metaConnection.metaUserId], set: values }).returning({ id: s.metaConnection.id });
-    // Links that had stopped work again, as far as their asset is still shared.
-    for (const x of available) {
-      const [back] = await tx.update(s.metaAsset).set({ status: "connected", lastError: null, tokenSealed: values.tokenSealed, connectionId: c.id, name: x.name, pictureUrl: x.picture }).where(and(eq(s.metaAsset.kind, x.kind), eq(s.metaAsset.externalId, x.id), ne(s.metaAsset.status, "unlinked"))).returning({ numberId: s.metaAsset.numberId });
+    for (const { id, x, token: t } of renewed) {
+      const [back] = await tx.update(s.metaAsset).set({ status: "connected", lastError: null, tokenSealed: seal(t, PURPOSE), connectionId: c.id, name: x.name, pictureUrl: x.picture, parentExternalId: x.pageId ?? null }).where(eq(s.metaAsset.id, id)).returning({ numberId: s.metaAsset.numberId });
       if (back?.numberId) await tx.update(s.whatsappNumber).set({ status: "connected", lastStatusAt: new Date() }).where(eq(s.whatsappNumber.id, back.numberId));
     }
     await log(tx, actor, c.id, "signed_in", { assets: available.length, scopes: info.scopes });
+    await log(tx, actor, "sign_in", "sign_in_checked", at);
     return { id: c.id, assets: available.length };
   }, db);
 }
 
 const channelType = { page: "messenger", instagram: "instagram" } as const;
 
-/** The page's own token (replies are sent with it); Instagram works with the business token itself. */
-async function assetToken(kind: AssetKind, id: string, token: string) {
-  if (kind !== "page") return token;
-  const t = (await graph("GET", `/${id}`, token, { fields: "access_token" })).access_token;
+const pageIdOf = (x: { kind: AssetKind; id: string; pageId?: string | null }) => {
+  const id = x.kind === "page" ? x.id : x.pageId;
+  if (!id) throw new Error("not_shared"); // an Instagram account from before its page was kept: signing in again fills it
+  return id;
+};
+/** The page's own token. Instagram too is read and answered with its page's token (this kind of sign-in has no other). */
+async function pageToken(pageId: string, token: string) {
+  const t = (await graph("GET", `/${pageId}`, token, { fields: "access_token" })).access_token;
   if (typeof t !== "string" || !t) throw new MetaError(200, "permission");
   return t;
 }
-const listen = (kind: AssetKind, id: string, token: string, modules: SocialModule[]) =>
-  graph("POST", `/${id}/subscribed_apps`, token, { subscribed_fields: modules.flatMap((m) => NEEDS[kind][m].fields).join(",") });
+/** What the page must send us for one asset. An account's own events follow the app's Instagram webhook once its page is subscribed. */
+const pageFields = (kind: AssetKind, modules: SocialModule[]) => (kind === "page" ? modules.flatMap((m) => NEEDS.page[m].fields) : modules.map((m) => (m === "messages" ? "messages" : "feed")));
+/** One list per page at Meta, and each call replaces it: so it always carries what the page and its account need together. */
+async function listen(tx: Tx, pageId: string, token: string, self: { id: string; kind: AssetKind; modules: SocialModule[] }) {
+  const near = await tx.select({ id: s.metaAsset.id, kind: s.metaAsset.kind, modules: s.metaAsset.modules }).from(s.metaAsset).where(and(ne(s.metaAsset.status, "unlinked"), ne(s.metaAsset.id, self.id), or(and(eq(s.metaAsset.kind, "page"), eq(s.metaAsset.externalId, pageId)), and(eq(s.metaAsset.kind, "instagram"), eq(s.metaAsset.parentExternalId, pageId)))));
+  const fields = [...new Set([...pageFields(self.kind, self.modules), ...near.flatMap((n) => pageFields(n.kind as AssetKind, SOCIAL_MODULES.filter((m) => n.modules[m])))])];
+  if (fields.length) await graph("POST", `/${pageId}/subscribed_apps`, token, { subscribed_fields: fields.join(",") });
+  else await graph("DELETE", `/${pageId}/subscribed_apps`, token);
+}
 
 async function checkModules(companyId: string, kind: AssetKind, scopes: string[], modules: SocialModule[]) {
   const app = await metaAppStatus();
@@ -112,7 +155,8 @@ export async function linkAsset(actor: Actor, connectionId: string, kind: AssetK
   const pick = conn?.available.find((x) => x.kind === kind && x.id === externalId);
   if (!conn?.tokenSealed || !pick) throw new Error("not_shared");
   await checkModules(a.companyId, kind, conn.scopes, on);
-  const token = await assetToken(kind, externalId, unseal(conn.tokenSealed, PURPOSE));
+  const pageId = pageIdOf(pick);
+  const token = await pageToken(pageId, unseal(conn.tokenSealed, PURPOSE));
   const id = await withActor(actor, async (tx) => {
     // The same asset linked here before keeps its channel, so its history and its new messages stay together.
     const [old] = await tx.select({ numberId: s.metaAsset.numberId }).from(s.metaAsset).where(and(eq(s.metaAsset.kind, kind), eq(s.metaAsset.externalId, externalId), isNotNull(s.metaAsset.numberId))).orderBy(desc(s.metaAsset.linkedAt)).limit(1);
@@ -121,7 +165,7 @@ export async function linkAsset(actor: Actor, connectionId: string, kind: AssetK
     else numberId = (await tx.insert(s.whatsappNumber).values({ label: pick.name, type: channelType[kind], status: "connected", lastStatusAt: new Date() }).returning({ id: s.whatsappNumber.id }))[0].id;
     const [row] = await tx
       .insert(s.metaAsset)
-      .values({ connectionId, kind, externalId, name: pick.name, pictureUrl: pick.picture, tokenSealed: seal(token, PURPOSE), numberId, modules: Object.fromEntries(on.map((m) => [m, true])) })
+      .values({ connectionId, kind, externalId, parentExternalId: pick.pageId ?? null, name: pick.name, pictureUrl: pick.picture, tokenSealed: seal(token, PURPOSE), numberId, modules: Object.fromEntries(on.map((m) => [m, true])) })
       .returning({ id: s.metaAsset.id })
       .catch((e: unknown) => {
         if ([e, (e as { cause?: unknown })?.cause].some((x) => (x as { constraint?: string } | undefined)?.constraint === "meta_asset_one_company_uq")) throw new Error("taken");
@@ -129,7 +173,7 @@ export async function linkAsset(actor: Actor, connectionId: string, kind: AssetK
       });
     await log(tx, actor, row.id, "linked", { kind, name: pick.name, modules: on });
     // Last, inside the transaction: if Meta refuses, nothing here says it is linked.
-    await listen(kind, externalId, token, on);
+    await listen(tx, pageId, token, { id: row.id, kind, modules: on });
     return row.id;
   }, db);
   return id;
@@ -147,11 +191,10 @@ export async function setModules(actor: Actor, id: string, modules: SocialModule
   const on = SOCIAL_MODULES.filter((m) => modules.includes(m)), was = SOCIAL_MODULES.filter((m) => x.modules[m]);
   // Switching off always works; only what is being switched on has to be allowed.
   await checkModules(x.companyId, x.kind, x.scopes, on.filter((m) => !was.includes(m)));
-  if (on.length) await listen(x.kind, x.externalId, x.token, on);
-  else await graph("DELETE", `/${x.externalId}/subscribed_apps`, x.token);
   await withActor(actor, async (tx) => {
     await tx.update(s.metaAsset).set({ modules: Object.fromEntries(on.map((m) => [m, true])) }).where(eq(s.metaAsset.id, id));
     await log(tx, actor, id, "modules", { before: was, after: on });
+    await listen(tx, pageIdOf({ ...x, id: x.externalId, pageId: x.parentExternalId }), x.token, { id, kind: x.kind, modules: on });
   }, db);
 }
 
@@ -166,11 +209,11 @@ export async function testAsset(actor: Actor, id: string, db?: Db): Promise<Test
     const info = await inspectToken(x.token);
     r.token = true;
     r.permissions = [...new Set(on.flatMap((m) => missingScopes(x.kind, m, info.scopes)))];
-    const subs = (await graph("GET", `/${x.externalId}/subscribed_apps`, x.token)).data;
+    const subs = (await graph("GET", `/${pageIdOf({ ...x, id: x.externalId, pageId: x.parentExternalId })}/subscribed_apps`, x.token)).data;
     const appId = (await metaAppStatus())?.appId;
     const mine = Array.isArray(subs) ? (subs as { id?: unknown; subscribed_fields?: unknown[] }[]).find((y) => String(y.id) === appId) : undefined;
     const fields = (mine?.subscribed_fields ?? []).map((f) => (typeof f === "string" ? f : String((f as { name?: string })?.name ?? "")));
-    r.listening = !!mine && on.every((m) => NEEDS[x.kind][m].fields.every((f) => fields.includes(f)));
+    r.listening = !!mine && pageFields(x.kind, on).every((f) => fields.includes(f));
   } catch (e) {
     error = reason(e);
     // Meta being slow for a moment is not a broken link.
@@ -198,7 +241,8 @@ export async function unlinkAsset(actor: Actor, id: string, db?: Db) {
     await log(tx, actor, id, "unlinked", { kind: x.kind, name: x.name });
   }, db);
   // Told to Meta last and on a best effort: here it has already stopped, whatever Meta answers.
-  await graph("DELETE", `/${x.externalId}/subscribed_apps`, x.token).catch(() => null);
+  // What the same page still needs for its other link stays.
+  await withActor(actor, (tx) => listen(tx, pageIdOf({ ...x, id: x.externalId, pageId: x.parentExternalId }), x.token, { id, kind: x.kind, modules: [] }), db).catch(() => null);
 }
 
 /** What the page shows. No tokens. */

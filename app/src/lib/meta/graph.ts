@@ -8,6 +8,9 @@ export class MetaError extends Error {
   constructor(
     readonly code: number,
     readonly kind: "token" | "permission" | "rate" | "temporary" | "refused",
+    readonly subcode = 0,
+    /** Meta's number for the failed call, which its support asks for. Not a secret. */
+    readonly trace: string | null = null,
   ) {
     super(`meta ${kind} (${code})`);
     this.name = "MetaError";
@@ -31,8 +34,8 @@ async function send(url: URL, init: RequestInit): Promise<Json> {
   }
   const b = (await res.json().catch(() => ({}))) as Json;
   if (!res.ok || b.error) {
-    const code = Number((b.error as Json | undefined)?.code ?? 0) || 0;
-    throw new MetaError(code, kindOf(code, res.status));
+    const err = (b.error ?? {}) as Json, code = Number(err.code ?? 0) || 0, trace = String(err.fbtrace_id ?? "");
+    throw new MetaError(code, kindOf(code, res.status), Number(err.error_subcode ?? 0) || 0, /^[\w-]{1,40}$/.test(trace) ? trace : null);
   }
   return b;
 }
@@ -76,7 +79,16 @@ export async function exchangeCode(code: string, redirectUri: string) {
   return token;
 }
 
-export type TokenInfo = { userId: string; scopes: string[]; expiresAt: Date | null; /** Assets shared per permission; a permission without a list covers all of them. */ targets: Record<string, string[]> };
+/** A person's token lives an hour or two, and so would the page tokens taken from it; this one lasts. A portfolio's token needs none of this. */
+export async function longLived(token: string) {
+  const { app, secret, root } = await base();
+  const u = new URL(`${root}/oauth/access_token`);
+  for (const [k, v] of Object.entries({ grant_type: "fb_exchange_token", client_id: app.appId, client_secret: secret, fb_exchange_token: token })) u.searchParams.set(k, v);
+  const t = (await send(u, { method: "GET" })).access_token;
+  return typeof t === "string" && t ? t : token;
+}
+
+export type TokenInfo = { /** USER, SYSTEM_USER (a portfolio's) or PAGE. */ type: string; userId: string; scopes: string[]; expiresAt: Date | null; /** Assets shared per permission; a permission without a list covers all of them. */ targets: Record<string, string[]> };
 /** Asks Meta about a token: ours, valid, its permissions and the assets it reaches. */
 export async function inspectToken(token: string): Promise<TokenInfo> {
   const { app, secret, root } = await base();
@@ -87,6 +99,7 @@ export async function inspectToken(token: string): Promise<TokenInfo> {
   const list = Array.isArray(d.granular_scopes) ? (d.granular_scopes as { scope?: string; target_ids?: unknown[] }[]) : [];
   const exp = Number(d.expires_at ?? 0);
   return {
+    type: String(d.type ?? "").toUpperCase(),
     userId: String(d.user_id ?? ""),
     scopes: Array.isArray(d.scopes) ? d.scopes.map(String) : [],
     expiresAt: exp > 0 ? new Date(exp * 1000) : null,

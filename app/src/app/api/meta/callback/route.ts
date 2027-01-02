@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { actorOf, getSessionUser } from "@/lib/auth";
-import { finishSignIn } from "@/lib/meta/links";
+import { emptyAttempt } from "@/lib/meta/discover";
+import { finishSignIn, recordAttempt } from "@/lib/meta/links";
 import { can } from "@/lib/permissions/features";
 import { publicBase } from "@/lib/public-url";
 
@@ -15,12 +16,16 @@ export async function GET(req: NextRequest) {
   const u = await getSessionUser();
   if (!u?.companyId || u.role !== "admin" || !can(u, u.companyFeatures, "meta", "write") || u.companyIsDemo) return NextResponse.redirect(`${base}/`);
   const q = req.nextUrl.searchParams;
-  const [state, company] = (req.cookies.get("meta_state")?.value ?? "").split(".");
+  const [state, company, module] = (req.cookies.get("meta_state")?.value ?? "").split(".");
   if (!state || q.get("state") !== state || company !== u.companyId) return back("expired");
   const code = q.get("code");
-  if (!code) return back("refused");
+  const actor = actorOf(u as Parameters<typeof actorOf>[0]);
+  if (!code) {
+    await recordAttempt(actor, { ...emptyAttempt(module ?? null), outcome: "cancelled" });
+    return back("refused");
+  }
   try {
-    const r = await finishSignIn(actorOf(u as Parameters<typeof actorOf>[0]), code, `${base}/api/meta/callback`);
+    const r = await finishSignIn(actor, code, `${base}/api/meta/callback`, module ?? null);
     return back(r.assets ? "signed_in" : "no_assets");
   } catch (e) {
     console.error("meta sign-in failed", e instanceof Error ? e.name : "error", e instanceof Error && e.name === "MetaError" ? e.message : "");

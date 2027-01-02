@@ -440,6 +440,11 @@ Protocol changes can break the connection until GOWA/whatsmeow update.
     whatsapp_number row (types instagram, messenger, whatsapp_meta; lib/channels.ts): filter QR numbers with QR_TYPES, never with "not email".
     Newest order `docs/meta-order-2027-01-01.md`: items 1, 2 and 4 built (lib/meta/setup.ts, Platform → Settings → Meta); item 3 (receive and answer on
     Instagram, Messenger, comments, official WhatsApp) = plan steps 4, 5, 7, still to build. Never ask for or accept the App Secret in a chat.
+    Linking (order `docs/order-2027-01-02-meta-portfolio.md`, 2027-01-02, branch fix/meta-portfolio; lib/meta/discover.ts): assets of ANY portfolio. In debug_token a
+    permission without target_ids means ALL assets, never none; pages are read from /me/accounts plus the ids named. **The login configuration must ask for
+    business_management**, or Meta hides every page a portfolio owns. Instagram is subscribed, read and answered through its PAGE with the page's token
+    (meta_asset.parent_external_id); listen() sends one field list for the page and its account together. Every sign-in leaves audit action meta.sign_in_checked
+    (portfolio, received, rejected + Meta's code, missing permissions; never a token or Meta's words), shown on the Meta page with the reason and next step.
     Every send on a Meta channel must pass maySend (lib/meta/window.ts) first. First trial only on Digiti Tech.
     Decision (owner, 2026-12-30): no billing of Meta's message fees through us and no service margin on them; do not add it, nor a place for it.
     Each customer pays Meta directly (Tech Provider model).

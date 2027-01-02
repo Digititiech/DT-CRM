@@ -21,6 +21,6 @@ export async function GET(req: Request) {
   const state = randomBytes(24).toString("base64url");
   const res = NextResponse.redirect(await signInUrl(app.configs[m], `${base}/api/meta/callback`, state));
   // The company is remembered with the state: someone who switches company meanwhile must not link the asset to the other one.
-  res.cookies.set("meta_state", `${state}.${u.companyId}`, { httpOnly: true, secure: base.startsWith("https"), sameSite: "lax", path: "/api/meta", maxAge: 900 });
+  res.cookies.set("meta_state", `${state}.${u.companyId}.${m}`, { httpOnly: true, secure: base.startsWith("https"), sameSite: "lax", path: "/api/meta", maxAge: 900 });
   return res;
 }
